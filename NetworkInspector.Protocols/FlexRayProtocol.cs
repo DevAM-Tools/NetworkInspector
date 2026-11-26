@@ -144,6 +144,9 @@ public sealed partial class FlexRayProtocol : IProtocol
 
     #region Measurement header fields
 
+    [U64Field("flexray.symbol_length", "Symbol Length", IndexGroup = "flexray.symbol")]
+    private FieldId _SymbolLengthFieldId;
+
     [StringField("flexray.channel", "Channel", IndexGroup = _FlexRayIndexGroup)]
     private FieldId _ChannelFieldId;
 
@@ -234,9 +237,10 @@ public sealed partial class FlexRayProtocol : IProtocol
     /// </returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
-        if (data.Length < _MinHeaderSize)
+        int required = data.Length > 0 && (data.Span[0] & _TypeIndexMask) == _TypeIndexFrame ? _MinHeaderSize : 2;
+        if (data.Length < required)
         {
-            return ParseError.InsufficientDataWithInfo(ProtocolName, _MinHeaderSize, (ulong)data.Length);
+            return ParseError.InsufficientDataWithInfo(ProtocolName, (ulong)required, (ulong)data.Length);
         }
 
         ReadOnlySpan<byte> span = data.Span;
@@ -245,7 +249,7 @@ public sealed partial class FlexRayProtocol : IProtocol
         // frame, including symbol frames, because the error-flag container is emitted on both paths below.
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_FlexrayGroupId);
-        context.RecordGroupPresence(_FlexrayErrGroupId);
+
 
 
         // Measurement header (byte 0)
@@ -280,6 +284,13 @@ public sealed partial class FlexRayProtocol : IProtocol
 
             symbolContainer.Append(_ChannelFieldId, FieldValue.NewString(isChannelB ? "Channel B" : "Channel A"));
 
+            if (typeIndex == 2)
+            {
+                context.RecordGroupPresence(_FlexraySymbolGroupId);
+                symbolContainer.Append(_SymbolLengthFieldId, FieldValue.NewU64(span[1]));
+                return 2;
+            }
+            context.RecordGroupPresence(_FlexrayErrGroupId);
             // Error flags container — precomputed display text lists active error flag abbreviations.
             MutField symbolErrFlags = symbolContainer.AppendWithCustomText(
                 _ErrFlagsFieldId, FieldValue.None,
@@ -293,6 +304,7 @@ public sealed partial class FlexRayProtocol : IProtocol
             return 2;
         }
 
+        context.RecordGroupPresence(_FlexrayErrGroupId);
         // FlexRay frame header (bytes 2-6, per ISO 17458-2 Section 8)
         byte headerByte0 = span[2];
         byte headerByte1 = span[3];

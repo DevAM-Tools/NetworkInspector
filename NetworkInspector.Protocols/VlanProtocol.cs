@@ -83,6 +83,12 @@ public sealed partial class VlanProtocol : IProtocol
     // Linear scan over typically 4–6 entries; avoids dictionary hash computation per packet.
     private (ulong Key, ProtocolId Id)[] _EtherTypeSparseCache = [];
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     /// <summary>
     /// Pre-allocates the lazy-field populator delegate and builds the EtherType dispatch cache.
     /// Neither allocation occurs per packet — both are one-time costs at stack start.
@@ -158,12 +164,6 @@ public sealed partial class VlanProtocol : IProtocol
         ushort vid = header.VlanId;
         ushort etherType = header.EtherType;
 
-        // Last write wins, so a nested tag replaces the outer one. TCP reads this as the innermost VLAN.
-        // Per-thread, replaced on every VLAN of this packet, valid only until the next packet parsed on this thread.
-        // A thread-static slot is used instead of a field-tree lookup so the TCP stream key can use it without a tree
-        // (skip mode) and without any locking.
-        SetLastVlan(parentField.Packet.Id, vid);
-
         // Store the 4-byte header so _PopulateVlanFields can re-parse without captured variables. The container title
         // is built from the typed pcp/dei/vid values as format fragments, only if the packet wants custom text.
         ReadOnlyMemory<byte> headerBytes = data[.._HeaderSize];
@@ -176,10 +176,20 @@ public sealed partial class VlanProtocol : IProtocol
         ReadOnlyMemory<byte> payload = data[_HeaderSize..];
         if (_EtherTypeTableId.IsValid)
         {
-            ParseResult dispatchResult = _DispatchEtherType(in parentField, etherType, payload, in context);
-            if (dispatchResult.TryPropagateError(out ParseResult error))
+            // Keep the tag only for this synchronous dispatch. Nested tags temporarily shadow the outer tag.
+            (Packet Owner, ushort VlanId)? previous = _LastVlanCache;
+            SetLastVlan(parentField.Packet, vid);
+            try
             {
-                return error;
+                ParseResult dispatchResult = _DispatchEtherType(in parentField, etherType, payload, in context);
+                if (dispatchResult.TryPropagateError(out ParseResult error))
+                {
+                    return error;
+                }
+            }
+            finally
+            {
+                _LastVlanCache = previous;
             }
         }
 
@@ -189,25 +199,25 @@ public sealed partial class VlanProtocol : IProtocol
     /// <summary>
     /// Caches the VLAN id of the tag just parsed.
     /// Per-thread. Replaced on every VLAN of this packet, so the last write is the innermost tag.
-    /// Valid only until the next packet is parsed on this thread. VLAN id 0 is stored and treated as absent by TCP.
+    /// Valid during the enclosed payload dispatch. VLAN id 0 is stored and treated as absent by TCP.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetLastVlan(PacketId packetId, ushort vlanId)
-        => _LastVlanCache = (packetId.Value, vlanId);
+    internal static void SetLastVlan(Packet packet, ushort vlanId)
+        => _LastVlanCache = (packet, vlanId);
 
     /// <summary>
-    /// Reads the last VLAN id cached for <paramref name="packetId"/>.
+    /// Reads the last VLAN id cached for <paramref name="packet"/>.
     /// Returns <see langword="false"/> when the slot is empty, belongs to another packet, or the id is 0
     /// (VID 0 is a priority-only tag that carries no VLAN identity, IEEE 802.1Q).
     /// </summary>
-    /// <param name="packetId">Packet whose innermost VLAN id is wanted; a slot written for another packet is ignored.</param>
+    /// <param name="packet">Packet whose innermost VLAN id is wanted; a slot written for another packet is ignored.</param>
     /// <param name="vlanId">The VLAN id, or 0 when none is available.</param>
     /// <returns><see langword="true"/> when a non-zero VLAN id of this packet is cached.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool TryGetLastVlan(PacketId packetId, out ushort vlanId)
+    internal static bool TryGetLastVlan(Packet packet, out ushort vlanId)
     {
-        (int PacketId, ushort VlanId)? cached = _LastVlanCache;
-        if (cached.HasValue && cached.Value.PacketId == packetId.Value && cached.Value.VlanId != 0)
+        (Packet Owner, ushort VlanId)? cached = _LastVlanCache;
+        if (cached.HasValue && ReferenceEquals(cached.Value.Owner, packet) && cached.Value.VlanId != 0)
         {
             vlanId = cached.Value.VlanId;
             return true;
@@ -219,7 +229,7 @@ public sealed partial class VlanProtocol : IProtocol
 
     /// <summary>Per-thread last VLAN tag parsed on this thread. Null until the first VLAN.</summary>
     [ThreadStatic]
-    private static (int PacketId, ushort VlanId)? _LastVlanCache;
+    private static (Packet Owner, ushort VlanId)? _LastVlanCache;
 
     /// <summary>
     /// Dispatches to the next protocol by EtherType.
@@ -236,7 +246,7 @@ public sealed partial class VlanProtocol : IProtocol
         {
             if (key == etherType)
             {
-                return parentField.CallProtocol(id, payload, in context);
+                return parentField.CallCachedProtocolU64(id, _EtherTypeTableId, etherType, payload, in context);
             }
         }
 

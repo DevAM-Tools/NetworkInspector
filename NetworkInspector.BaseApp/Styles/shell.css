@@ -1,0 +1,811 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The shell frame: phone first; the page rail with the app menu on top joins at 744 layout px (46.5rem), and below it the phone
+   app-menu button opens the drawer (bands are @container ni-window queries in rem, so they follow the UI scale: at 200 % a
+   1280 px window lays out as a 640 px phone). Exactly one [data-test=app-menu] shows per band. The document never scrolls: the
+   shell is exactly one viewport high and only .ni-page-area scrolls.
+   Sync: Components/Shell/Shell.razor, AppMenu.razor, and AppMenuPhoneButton.razor class names and data-* hooks; the UI tests
+   (Shell/ShellFrameTests.cs and Shell/AppMenuTests.cs: the 744 layout px band, .ni-rail, [data-test=app-menu]; Pages/BasePagesTests.cs
+   BasePages.ScrollsSidewaysAsync, which reads .ni-page-area because the document itself never grows wider). */
+
+html, body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+.ni-shell, .ni-shell-body {
+  height: var(--viewport-height);
+}
+
+/* Phone: the app-menu button has its own cell (menu) at the start of the top row line; the page's top row takes the rest. */
+.ni-shell-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: "menu top" "notice notice" "page page" "status status";
+}
+
+/* The phone app-menu button's cell: the one global button below 744 layout px. It is no part of the page, so a page popup neither makes
+   it inert nor covers it: it lies on the drawer's layer, above page popups (the popup covers the cell's box, and its header leaves
+   the cell's width free, below). It takes the top row's height (the same least height, stretched over the row), so its bottom line
+   is the top row's and, with the same least height on the popup header, the page popup header's. Sync: the width and the least
+   height with .ni-page-popups .ni-popup-header below and .ni-top; Components/Shell/AppMenuPhoneButton.razor. */
+.ni-drawer-button {
+  position: relative;
+  z-index: var(--layer-drawer);
+  grid-area: menu;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: max(var(--toolbar), var(--target));
+  min-height: var(--toolbar);
+  border-bottom: var(--border) solid var(--line);
+  background: var(--panel);
+}
+
+/* The top row: the shown page's (PageTopRow), else the default title; one line, at most --top-row-max high (44 px at 100 %) and
+   never below the touch floor plus its border, so coarse-pointer controls are not cut. It does not clip: a page menu bar's menus
+   drop down over the page; the title ellipsizes and the page tools that do not fit fold into their more menu instead. The default
+   title hides while a page row shows. Sync: Components/Shell/PageTopRowOutlet.razor, Components/Shared/PageTopRow.razor, the UI tests (PageTopRowTests). */
+.ni-top {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--toolbar);
+  max-height: max(var(--top-row-max), calc(var(--target) + var(--border)));
+  padding: 0 var(--space-8);
+  border-bottom: var(--border) solid var(--line);
+  background: var(--panel);
+}
+
+.ni-top:has(.ni-page-top) .ni-page-title-default {
+  display: none;
+}
+
+.ni-page-top {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+/* A row of declared tools (ToolRow) stays on one line. It takes the room its row leaves (basis 0, so its width never depends on the
+   tools); the module hides the tools of the lowest priorities that do not fit (the hidden attribute, which the buttons' own display
+   would override) and shows the More button at the row's end, whose menu lists them. Before the first measure every tool shows
+   inline and the More button hides. The row never gets narrower than one icon button, so a crowded top row shrinks its title
+   instead and the More button never leaves the row. Sync: Components/Shared/ToolRow.razor(.js), the icon button's size in
+   foundation.css (.ni-icon-button). */
+.ni-tool-row {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: max(var(--control), var(--target));
+}
+
+.ni-tool-row > [hidden] {
+  display: none;
+}
+
+.ni-tool-row-more {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The More menu: one entry per folded tool, its icon and its label; a destructive tool in the destructive color, as its button. */
+.ni-tool-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.ni-context-entry.ni-destructive {
+  color: var(--bad-text);
+}
+
+.ni-page-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-page-title);
+  font-weight: var(--weight-strong);
+  color: var(--strong);
+}
+
+/* App menu: one menu bar with one root button at the top of the rail (application chrome: the rail's background and an accent
+   stripe); the tree drops down over the page and its submenus fly out beside their parent (.ni-menu-flyout). In the drawer the tree
+   is inline and unfolds one level at a time, each level indented under its parent. */
+.ni-app-menu {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ni-app-menubar, .ni-menu-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ni-app-menubar {
+  display: flex;
+  min-width: 0;
+}
+
+.ni-menubar-root {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.ni-app-menubar > .ni-menubar-root {
+  flex: 1 1 auto;
+}
+
+/* A page's classic menu bar (MenuBar): its roots in a row; their menus drop down like the app menu's. */
+.ni-menubar {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ni-menubar-item {
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-5);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ni-menubar-item:hover, .ni-menubar-item[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.ni-app-menu-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: max(var(--menu-entry), var(--target));
+  padding: 0 var(--space-8);
+  border: 0;
+  border-left: var(--stripe) solid var(--accent);
+  border-radius: var(--radius-5);
+  background: var(--panel2);
+  color: var(--strong);
+  font-weight: var(--weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-app-menu-button:hover, .ni-app-menu-button[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.ni-app-menu-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-shell[data-menu-collapsed="true"] .ni-rail .ni-app-menu-name {
+  display: none;
+}
+
+.ni-menu-list {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--layer-toolbar-popover);
+  min-width: var(--panel-expanded);
+  max-width: var(--context-menu);
+  padding: var(--space-4);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-6);
+  background: var(--tip-bg);
+  box-shadow: var(--shadow);
+}
+
+/* A nested list in the flow of its parent, indented one step per level (the drawer's tree). */
+.ni-menu-list .ni-menu-list {
+  position: static;
+  margin-inline-start: var(--space-12);
+  border: 0;
+  box-shadow: none;
+}
+
+/* The app menu's submenus from 744 layout px fly out beside their parent item, in the frame of the popover. Fixed, so no parent
+   list clips them and every level can stand beside the last; shell.js (placeSubmenu) writes left and top (here the origin it
+   measures from) and a max-height when a list is taller than the window. Sync: wwwroot/shell.js placeSubmenu (layoutAtLeast(744)),
+   Components/Shell/AppMenu.razor (ni-menu-flyout), 46.5rem ↔ the tablet entry of BANDS. */
+@container ni-window (min-width: 46.5rem) {
+  .ni-menu-list .ni-menu-list.ni-menu-flyout {
+    position: fixed;
+    top: 0;
+    left: 0;
+    margin-inline-start: 0;
+    overflow-y: auto;
+    border: var(--border) solid var(--tip-line);
+    box-shadow: var(--shadow);
+  }
+}
+
+.ni-menu-list[hidden] {
+  display: none;
+}
+
+/* The drawer's tree: in the flow of the drawer, above the pages. Its nested levels take the width the drawer leaves after their
+   indent (no least width of a popover), so the eight levels of AppMenuTree.MaxSubmenuDepth below the Menu node still fit a 320 px window and long
+   labels ellipsize instead of widening the drawer. */
+.ni-menu-list.ni-menu-inline, .ni-menu-inline .ni-menu-list {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ni-app-menu-inline {
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border) solid var(--line);
+}
+
+/* Adjacent entries of the app menu and the page rail are apart by a line in both themes, the same rule as list rows. Sync: the UI
+   tests (ItemSeparationTests). */
+.ni-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: max(var(--menu-entry), var(--target));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-bottom: var(--border) solid var(--line);
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-menu-item:hover, .ni-menu-item:focus-visible, .ni-menu-item[aria-expanded="true"] {
+  background: var(--hover);
+}
+
+.ni-menu-check {
+  display: inline-flex;
+  width: var(--icon);
+  flex: none;
+}
+
+.ni-menu-item-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An entry's own icon, after the check mark's column, so labels of one branch start in one line with and without icons. */
+.ni-menu-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+/* The chevron of a drawer branch (AppMenu.razor in the drawer): first in its line, as every expander of the base, and as wide as the
+   check mark's column of the entries, so a branch reads chevron, icon, label, badge and the labels of one level start in one line.
+   shell.js opens and closes the branch in place and sets aria-expanded; the chevron shows the closed (Icons.Expand) or the open
+   (Icons.Collapse) icon after it. The menu's fly-out branches end in their own chevron instead: they open to the side.
+   Sync: AppMenu.razor (ni-menu-chevron, ni-menu-chevron-closed, ni-menu-chevron-open). */
+.ni-menu-chevron {
+  display: inline-flex;
+  flex: none;
+  width: var(--icon);
+}
+
+.ni-menu-chevron-closed, .ni-menu-chevron-open {
+  display: inline-flex;
+}
+
+.ni-menu-item[aria-expanded="true"] .ni-menu-chevron-closed,
+.ni-menu-item:not([aria-expanded="true"]) .ni-menu-chevron-open {
+  display: none;
+}
+
+/* A disabled entry: muted and without the pointer, its reason as its tooltip; it stays focusable, as the menu pattern asks. */
+.ni-menu-item[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* The line between two groups of one branch (AppMenuTree): stronger than the line under each entry by the room around it. */
+.ni-menu-separator {
+  margin: var(--space-4) 0;
+  border-top: var(--border) solid var(--tip-line);
+}
+
+/* Page rail and drawer. The rail itself never clips (the app menu drops down over the page); its page entries scroll in their own
+   box between the app menu and the collapse button. In the drawer the menu and the pages scroll together in .ni-drawer-scroll; the
+   drawer itself does not scroll, so the Exit control at the foot of both never scrolls away. */
+.ni-rail {
+  display: none;
+}
+
+.ni-rail, .ni-drawer {
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4);
+  background: var(--panel2);
+  border-right: var(--border) solid var(--line);
+}
+
+.ni-drawer-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The heading Pages in the drawer, between the Menu node and the pages: a small muted caption like a rail group's heading, so the
+   pages read as their own block below the commands. Sync: Shell.razor (.ni-drawer-heading). */
+.ni-drawer-heading {
+  flex: none;
+  min-width: 0;
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-8);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-rail-foot {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+}
+
+/* The Exit control (RailExit.razor): the last part of the rail and the drawer, set apart from the pages and the collapse button by a
+   gap and a line, so it never reads as a page. A button with icon and label; collapsed, the label hides and becomes the tooltip.
+   Sync: RailExit.razor (.ni-rail-exit, .ni-rail-exit-button, .ni-rail-exit-label). */
+.ni-rail-exit {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  margin-top: var(--space-12);
+  padding-top: var(--space-8);
+  border-top: var(--border) solid var(--line);
+}
+
+.ni-rail-exit-button {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: max(var(--menu-entry), var(--target));
+  padding: 0 var(--space-8);
+  border: 0;
+  border-radius: var(--radius-5);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-rail-exit-button:hover {
+  background: var(--hover);
+}
+
+.ni-rail-exit-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-shell[data-menu-collapsed="true"] .ni-rail .ni-rail-exit-label {
+  display: none;
+}
+
+.ni-menu-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ni-rail .ni-menu-entries {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* The base pages: the rail's fixed lower block below the scrolling working pages, so Settings never scrolls away; in the drawer it
+   follows the working pages after the same line. Sync: PageRail.razor (.ni-rail-base). */
+.ni-rail-base {
+  border-top: var(--border) solid var(--line);
+  padding-top: var(--space-4);
+}
+
+.ni-rail .ni-rail-base {
+  flex: none;
+  overflow: visible;
+}
+
+.ni-menu-entry {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: max(var(--menu-entry), var(--target));
+  padding: 0 var(--space-8);
+  border-left: var(--stripe) solid transparent;
+  border-bottom: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ni-menu-entry:hover {
+  background: var(--hover);
+}
+
+.ni-menu-entry[aria-current="page"] {
+  border-left-color: var(--accent);
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+}
+
+.ni-menu-entry[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ni-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A rail group's heading: a small caption above the group's first page, no link. The collapsed rail shows a divider instead
+   (PageRail renders it without text). */
+.ni-rail-group {
+  flex: none;
+  min-width: 0;
+  margin-top: var(--space-8);
+  padding: 0 var(--space-8);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ni-rail-divider {
+  height: 0;
+  margin: var(--space-4) 0;
+  padding: 0;
+  border-top: var(--border) solid var(--line);
+}
+
+/* The collapsed rail: icons only (the title is the entry's tooltip). A count badge stays as a mark in the icon's corner, so a running
+   job or an unseen error still shows; the plugin badge leaves with the label. */
+.ni-shell[data-menu-collapsed="true"] .ni-rail .ni-menu-label,
+.ni-shell[data-menu-collapsed="true"] .ni-rail .ni-badge-plugin {
+  display: none;
+}
+
+.ni-shell[data-menu-collapsed="true"] .ni-rail .ni-badge-count {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: var(--font-micro);
+}
+
+.ni-drawer-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-drawer);
+  display: flex;
+}
+
+.ni-drawer {
+  display: flex;
+  width: min(var(--drawer), 100%);
+  height: 100%;
+}
+
+.ni-scrim {
+  flex: 1 1 auto;
+  border: 0;
+  background: var(--scrim);
+  cursor: pointer;
+}
+
+/* Page area: the only scroll region of the shell. It hands its full height to the page host and the host to the page root, so a
+   root with ni-page-fill (lists, dashboard) gets exactly that height; a page without it, or a filling root whose fixed parts need
+   more, keeps its natural height and scrolls here.
+   Sync: README § Style values (ni-page-fill). */
+.ni-page-area {
+  grid-area: page;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-12);
+}
+
+/* The page host (PageHost): grows to the page area; its children are flex items, so ni-page-fill applies to the page root. */
+.ni-page-host {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* A page root that fills: it grows or shrinks to the height between the top row and the status bar (basis 0), never below its
+   content's minimum size (the automatic min-height), so a root whose fixed parts need more still scrolls in the page area. Parts
+   that scroll themselves (lists, widget bodies) add nothing to that minimum and take the rest. Sync: README § Style values
+   (ni-page-fill). */
+.ni-page-fill {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ni-page-area:focus {
+  outline: none;
+}
+
+/* The notice strip's slot: no box of its own (the strip is the grid item), only the inert mark under a page popup. */
+.ni-notice-slot {
+  display: contents;
+}
+
+/* The page popups: one box over the page column from the top row to the page area, at every band (the named lines of the areas
+   top and page exist in both grids); the page rail, the app menu, and the status bar stay outside it. The box takes no hit itself,
+   so an empty layer lets every click through; its layer covers the box. Sync: Components/Shell/Shell.razor, Styles/popups.css. */
+.ni-page-popups {
+  position: relative;
+  z-index: var(--layer-popup);
+  grid-row: top-start / page-end;
+  grid-column: page-start / page-end;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.ni-page-popups > .ni-popup-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+
+/* Below 744 layout px the app-menu button lies over the popup's top start corner: the header starts after it, and it is exactly as high
+   as the top row it covers (the same least height, no block padding), so its bottom line meets the button cell's. Sync:
+   .ni-drawer-button, .ni-top. */
+.ni-page-popups .ni-popup-header {
+  min-height: var(--toolbar);
+  padding-block: 0;
+  padding-inline-start: calc(max(var(--toolbar), var(--target)) + var(--space-8));
+}
+
+/* The application-wide gates of the popup stack (the close question): over the whole window, above the loading screen, below the
+   license popup. */
+.ni-window-popups > .ni-popup-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-gate);
+}
+
+/* Status bar: one line of information. The row never wraps; StatusBar.razor.js hides the items of lowest priority that do not fit
+   and squeezes the last kept one (data-squeeze) so its text ends with an ellipsis. Items are spans, never controls: no pointer
+   cursor, no hover background; focus shows the tooltip only. Sync: Components/Shell/StatusBar.razor and StatusBar.razor.js. */
+.ni-statusbar {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--statusbar);
+  padding: 0 var(--space-8);
+  border-top: var(--border) solid var(--line);
+  background: var(--panel);
+  font-size: var(--font-small);
+}
+
+.ni-status-row {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ni-status-row > [hidden] {
+  display: none;
+}
+
+.ni-status-item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  max-width: 100%;
+  min-height: var(--statusbar);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-3);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.ni-status-item[data-squeeze] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.ni-status-dot {
+  flex: none;
+  width: var(--status-dot);
+  height: var(--status-dot);
+  border-radius: 50%;
+  background: var(--ni-status-tone, var(--muted));
+}
+
+.ni-status-item[data-state="busy"],
+.ni-status-item[data-state="warning"] {
+  --ni-status-tone: var(--busy);
+}
+
+.ni-status-item[data-state="live"] {
+  --ni-status-tone: var(--accent);
+}
+
+.ni-status-item[data-state="ok"] {
+  --ni-status-tone: var(--ok-line);
+}
+
+.ni-status-item[data-state="error"] {
+  --ni-status-tone: var(--bad-line);
+}
+
+.ni-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Badges. */
+.ni-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  padding: 0 var(--space-4);
+  overflow: hidden;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-3);
+  color: var(--muted);
+  font-size: var(--font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Instance badge: the id in a pill filled with the instance's palette color (the ni-swatch-cN class of dashboard.css, so a badge
+   and a widget edge of one color compute to the same value in both themes), the name beside it, cut at --instance-name-max with
+   an ellipsis. The pill's text takes the panel color: the palette is light on the dark panel and dark on the light one, so the
+   panel color reads on every fill. Inline layout, not flex: the space between id and name is the badge's own text, so the
+   visible text and the text a reader or a copy gets are both "1 Front door" (flex items would read as two lines). Below 744 layout px
+   the name leaves and the tooltip names the instance. Sync: the 744 layout px literal with StyleValues.TabletMinWidth;
+   Components/Shared/InstanceBadge.razor. */
+.ni-badge-instance {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ni-badge-instance-id {
+  display: inline-block;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-3);
+  color: var(--panel);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+  vertical-align: middle;
+}
+
+.ni-badge-instance-none {
+  background: var(--line);
+  color: var(--text);
+}
+
+.ni-badge-instance-name {
+  display: none;
+  max-width: var(--instance-name-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+@container ni-window (min-width: 46.5rem) {
+  .ni-badge-instance-name {
+    display: inline-block;
+  }
+}
+
+/* Only a count badge is drawn in the micro size: the one text below 11 px. */
+.ni-badge-count {
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+  font-size: var(--font-micro);
+}
+
+/* From 744 layout px: the rail spans the top row, the notice, and the page in column 1; the status bar spans both columns. The rail's
+   own width sets column 1, so collapsing it to icons widens the page. The phone app-menu button leaves: the rail's is the one.
+   Sync: 46.5rem (744 layout px) with the tablet entry of BANDS in wwwroot/shell.js, which html[data-band] and
+   Dashboard/DashboardPage.razor.js read, and the UI tests (ShellFrameTests, AppMenuTests, ScaleBandsTests). */
+@container ni-window (min-width: 46.5rem) {
+  .ni-shell-body {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "rail top" "rail notice" "rail page" "status status";
+  }
+
+  .ni-rail {
+    display: flex;
+    grid-area: rail;
+    width: var(--panel-expanded);
+  }
+
+  /* Collapsed, the rail is as wide as one icon entry, never narrower than a touch target inside its padding and border (with touch
+     the entries and the app-menu button stay at least --target wide). */
+  .ni-shell[data-menu-collapsed="true"] .ni-rail {
+    width: max(var(--panel-collapsed), calc(var(--target) + 2 * var(--space-4) + var(--border)));
+  }
+
+  .ni-drawer-button {
+    display: none;
+  }
+
+  .ni-page-popups .ni-popup-header {
+    min-height: auto;
+    padding-block: var(--space-8);
+    padding-inline-start: var(--space-12);
+  }
+}

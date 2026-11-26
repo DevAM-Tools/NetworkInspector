@@ -432,7 +432,7 @@ public interface ISession : ISessionReader, IDisposable
     /// <b>What still throws</b> (caller bugs and the factory's own failure): <see cref="ArgumentNullException"/> for a null
     /// argument, <see cref="SessionException"/> with <see cref="SessionErrorCode.Disposed"/> on a disposed session,
     /// <see cref="InvalidOperationException"/> when the factory returns <see langword="null"/>,
-    /// <see cref="ArgumentException"/> when the factory's stack uses another <see cref="FrameInterfaceRegistry"/>, and any
+    /// <see cref="ArgumentException"/> when the factory returns a previously installed stack or uses another <see cref="FrameInterfaceRegistry"/>, and any
     /// exception the factory itself throws, unchanged. A bug in a parser during the re-parse faults the session and then
     /// propagates.
     /// </para>
@@ -470,7 +470,7 @@ public interface ISession : ISessionReader, IDisposable
     /// <exception cref="ArgumentNullException"><paramref name="stackFactory"/> or <paramref name="options"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// The stack returned by <paramref name="stackFactory"/> uses a different <see cref="FrameInterfaceRegistry"/> than the one
-    /// passed to the factory.
+    /// passed to the factory, or has already been installed in this session.
     /// </exception>
     /// <exception cref="InvalidOperationException">The factory returned <see langword="null"/>.</exception>
     /// <exception cref="SessionException"><see cref="SessionErrorCode.Disposed"/> when the session was disposed.</exception>
@@ -553,6 +553,7 @@ public interface ISession : ISessionReader, IDisposable
     /// <exception cref="AggregateException">
     /// Thrown when one or more disposal operations failed during cleanup.
     /// </exception>
+    /// <remarks>Graceful shutdown drains admitted source reads before disposal. A finite timeout permits disposal when the budget expires.</remarks>
     void Shutdown(TimeSpan? timeout = null);
 
     #endregion

@@ -106,7 +106,7 @@ internal static class ExportCommand
     /// <param name="outputsWritten">Number of output files or dataset directories finalized.</param>
     /// <param name="listenerStopped">
     /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from <c>OnPacket</c>
-    /// (it unsubscribed itself, for example after an error); the open output was finished normally, but the input was not
+    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to disk. The input was not
     /// exported completely. A listener that stops because of a cancellation is not reported here.
     /// </param>
     /// <returns>
@@ -119,6 +119,7 @@ internal static class ExportCommand
     /// prepared; the unfinished output was discarded.
     /// </exception>
     /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the unfinished output was discarded.</exception>
+    /// <param name="publication">Publishes completed splits from their staging paths.</param>
     internal static int RunExportLoop(
         List<IFrameSource> sources,
         Func<string, IPacketListener> createExporter,
@@ -133,7 +134,8 @@ internal static class ExportCommand
         ref int packetIdCounter,
         CancellationToken cancellationToken,
         out int outputsWritten,
-        out bool listenerStopped)
+        out bool listenerStopped,
+        CliOutputPublication? publication = null)
     {
         // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are cleared
         // as soon as an output is finished, so the cleanup in the catch block can never delete a finished output.
@@ -208,12 +210,13 @@ internal static class ExportCommand
                     // Finish the previous output first (an output without a packet is discarded instead, see _FinishOutput).
                     if (exporter is not null)
                     {
-                        _FinishOutput(ref exporter, ref currentPath, ref outputsWritten, filePackets, splitManager, error);
+                        _FinishOutput(ref exporter, ref currentPath, ref outputsWritten, filePackets, splitManager, error, publication);
                     }
 
                     // currentPath is set only after the factory returned, so a factory that fails leaves nothing to discard here
                     // (the factory used by the command removes what its own attempt left behind).
                     string nextPath = splitManager.NextPath();
+                    nextPath = publication?.Begin(nextPath) ?? nextPath;
                     exporter = createExporter(nextPath);
                     currentPath = nextPath;
 
@@ -318,7 +321,7 @@ internal static class ExportCommand
 
             // A cancelled export is unfinished: the open output goes away instead of looking like a complete result. The loop
             // condition above ended the run on the cancelled token, so this is a return, not an exception.
-            if (cancellationToken.IsCancellationRequested && exporter is not null)
+            if ((cancellationToken.IsCancellationRequested || (listenerStopped && publication is not null)) && exporter is not null)
             {
                 CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
                 return packetCount;
@@ -328,7 +331,7 @@ internal static class ExportCommand
             // only path that finalizes the output that is still open; every other exit discards it.
             if (exporter is not null)
             {
-                _FinishOutput(ref exporter, ref currentPath, ref outputsWritten, filePackets, splitManager, error);
+                _FinishOutput(ref exporter, ref currentPath, ref outputsWritten, filePackets, splitManager, error, publication);
             }
 
             return packetCount;
@@ -448,7 +451,8 @@ internal static class ExportCommand
         ref int outputsWritten,
         int filePackets,
         SplitOutputManager splitManager,
-        TextWriter error)
+        TextWriter error,
+        CliOutputPublication? publication)
     {
         if (filePackets == 0)
         {
@@ -459,6 +463,7 @@ internal static class ExportCommand
         // OnFinish completes the output, Dispose releases the file handle.
         exporter!.OnFinish(); // Invariant: callers pass an open exporter.
         (exporter as IDisposable)?.Dispose();
+        publication?.Publish();
         outputsWritten++;
 
         // Finished: from here on nothing of it is cleaned up, even when the next output cannot be opened.
@@ -682,9 +687,7 @@ internal static class ExportCommand
         {
             try
             {
-                CliRunFilter? filter = null;
-                if (CliFilter.IsActive(arguments.FilterExpression)
-                    && !CliRunFilter.TryCompile(arguments.FilterExpression, stack, io.Error, out filter))
+                if (!CliRunFilter.TryCompile(arguments.FilterExpression, stack, io.Error, out CliRunFilter? filter))
                 {
                     return (int)ExitCode.ArgumentError;
                 }
@@ -723,8 +726,7 @@ internal static class ExportCommand
     private static int _RunLoop(ExportArguments arguments, PacketFormatConfig format, List<IFrameSource> sources, Stack stack,
         Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CancellationToken token)
     {
-        // Old outputs that --overwrite moved aside; they are settled in the finally block below, whatever the run did.
-        List<TargetReplacement> replacements = [];
+        using CliOutputPublication publication = new(format.IsDirectoryOutput, arguments.Overwrite, io.Error);
         try
         {
             SplitOutputManager splitManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount,
@@ -732,7 +734,7 @@ internal static class ExportCommand
             int packetIdCounter = 0;
             int packetCount = RunExportLoop(
                 sources,
-                path => _CreateListener(format, path, stack, storedLimit, arguments.Overwrite, replacements, io, token),
+                path => _CreateListener(format, path, stack, storedLimit, io, token),
                 splitManager,
                 stack,
                 filter,
@@ -744,7 +746,7 @@ internal static class ExportCommand
                 ref packetIdCounter,
                 token,
                 out int outputsWritten,
-                out bool listenerStopped);
+                out bool listenerStopped, publication);
 
             // The loop returns normally on a cancelled token (it has already discarded the open output), so the token is
             // checked here to report the cancellation instead of a summary.
@@ -782,12 +784,6 @@ internal static class ExportCommand
             io.Error.WriteLine(Invariant($"Error during export: {ex.Message}"));
             return (int)ExitCode.RuntimeError;
         }
-        finally
-        {
-            // A new output that survived the run replaced the old one for good; a missing one (cancelled, failed, never
-            // opened) gets the old one back.
-            CliCommandSupport.SettleReplacements(replacements, io.Error);
-        }
     }
 
     /// <summary>Checks the option texts of the format against its option settings, without creating anything.</summary>
@@ -806,41 +802,14 @@ internal static class ExportCommand
         return false;
     }
 
-    /// <summary>
-    /// Prepares the target (an existing output is replaced only with <c>--overwrite</c>: it is moved aside and added to
-    /// <paramref name="replacements"/>) and creates the listener. Problems of the user's input become a
-    /// <see cref="CliUsageException"/>; the rest are errors of the run. A listener that cannot be created gives the old output
-    /// back after the run.
-    /// </summary>
-    /// <param name="format">The output format.</param>
-    /// <param name="path">The path of the output (a split path when splitting).</param>
-    /// <param name="stack">The stack that parsed the packets.</param>
-    /// <param name="storedLimit">Returns the stored value of a limit key, or <see langword="null"/>; the format's options start there.</param>
-    /// <param name="overwrite">Whether an existing output may be replaced.</param>
-    /// <param name="replacements">Collects the old outputs that were moved aside; settled after the run.</param>
-    /// <param name="io">Receives the warning lines of stored limits that were ignored.</param>
-    /// <param name="token">Cancels the export.</param>
-    /// <returns>The listener.</returns>
-    /// <exception cref="InvalidOperationException">The target cannot be used or the listener cannot be created.</exception>
-    /// <exception cref="CliUsageException">An option text of the format is invalid.</exception>
+    /// <summary>Creates the listener at the private staging path of this split.</summary>
     private static IPacketListener _CreateListener(PacketFormatConfig format, string path, Stack stack,
-        Func<string, LimitValue?> storedLimit, bool overwrite, List<TargetReplacement> replacements, CliIo io, CancellationToken token)
+        Func<string, LimitValue?> storedLimit, CliIo io, CancellationToken token)
     {
-        if (!ExportTargets.TryPrepare(path, format.IsDirectoryOutput, overwrite, out string? fullPath, out TargetReplacement? replacement,
-            out PluginError? targetError))
-        {
-            throw new InvalidOperationException(CliCommandSupport.TargetText(targetError, path));
-        }
-
-        if (replacement is not null)
-        {
-            replacements.Add(replacement);
-        }
-
+        string fullPath = path;
         if (!format.TryCreate(fullPath, stack, storedLimit, ignored => io.Error.WriteLine("Warning: " + ignored.Message),
             out IPacketListener? listener, out PluginError? error, token))
         {
-            // Nothing was written: the leftover is removed, and the settling after the run gives the old output back.
             string message = CliCommandSupport.AbandonTarget(fullPath, format.IsDirectoryOutput, error.Value.Message);
             throw error.Value.Code == PluginErrorCode.InvalidOption
                 ? new CliUsageException(message)

@@ -36,6 +36,7 @@ public sealed partial class SettingsManager
     public IReadOnlyList<string> ApplyChanges(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
+        string[] requested = names.ToArray();
 
         // Same shape as the all-settings ApplyChanges: apply under the lock, raise the event after it is released.
         List<string> changed = [];
@@ -44,7 +45,7 @@ public sealed partial class SettingsManager
         {
             // Resolve every name first so that an unknown name leaves all pending values as they are (all-or-nothing on the
             // names; the apply itself is then per setting).
-            List<Setting> selected = _ResolveLocked(names);
+            List<Setting> selected = _ResolveLocked(requested);
             foreach (Setting setting in selected)
             {
                 if (setting.IsDirty && setting.Apply())
@@ -71,15 +72,20 @@ public sealed partial class SettingsManager
     /// <exception cref="ArgumentNullException"><paramref name="names"/> or one of its elements is <see langword="null"/>
     /// (checked before anything is reset).</exception>
     /// <exception cref="ArgumentException">A name is not registered (checked before anything is reset).</exception>
+    /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress; nothing was reset.</exception>
+    /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public void ResetChanges(IEnumerable<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
+        string[] requested = names.ToArray();
 
+        // One load check under the lock before the first change, like the bulk members.
         List<string> changed = [];
         _ThrowIfDisposed();
         lock (_Lock)
         {
-            foreach (Setting setting in _ResolveLocked(names))
+            _ThrowIfLoading();
+            foreach (Setting setting in _ResolveLocked(requested))
             {
                 if (setting.ResetWithoutEvent())
                 {

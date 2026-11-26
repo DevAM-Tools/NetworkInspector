@@ -106,8 +106,7 @@ public sealed class Filter : IFilter
 
     /// <summary>
     /// Compiles an expression against a stack.
-    /// An empty or whitespace-only expression yields <see cref="AlwaysMatch"/> and ignores
-    /// <paramref name="stack"/>.
+    /// An empty or whitespace-only expression within the source-length limit yields <see cref="AlwaysMatch"/>.
     /// </summary>
     /// <param name="expression">The filter expression.</param>
     /// <param name="stack">The stack to bind names against; may be <see langword="null"/> only for empty expressions.</param>
@@ -120,6 +119,10 @@ public sealed class Filter : IFilter
         FilterCompileOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(expression);
+        if (FilterLimits.CheckExpressionLength(expression, stack) is { } lengthError)
+        {
+            return lengthError;
+        }
 
         if (string.IsNullOrWhiteSpace(expression))
         {
@@ -131,7 +134,7 @@ public sealed class Filter : IFilter
             return FilterError.StackRequired();
         }
 
-        FilterResult<FilterProgram> parsed = _Parse(expression, options);
+        FilterResult<FilterProgram> parsed = _Parse(expression, options, stack);
         if (!parsed.TryGetValue(out FilterProgram? program))
         {
             return FilterResult.Fail<Filter>(parsed.Error);
@@ -146,7 +149,7 @@ public sealed class Filter : IFilter
     /// <summary>
     /// Compiles an expression into a tree-free <see cref="FilterObserver"/>.
     /// Does not construct a <see cref="Filter"/>. An empty expression yields
-    /// <see cref="FilterObserver.AlwaysMatch"/> and ignores <paramref name="stack"/>.
+    /// <see cref="FilterObserver.AlwaysMatch"/>. The source-length limit also applies to whitespace.
     /// A subtree scope fails with <see cref="FilterErrorKind.NeedsFieldTree"/>.
     /// </summary>
     /// <param name="expression">The filter expression.</param>
@@ -158,6 +161,11 @@ public sealed class Filter : IFilter
         in FilterObserverOptions options)
     {
         ArgumentNullException.ThrowIfNull(expression);
+        if (FilterLimits.CheckExpressionLength(expression, stack) is { } lengthError)
+        {
+            return lengthError;
+        }
+
         if (string.IsNullOrWhiteSpace(expression))
         {
             return FilterObserver.AlwaysMatch;
@@ -168,7 +176,7 @@ public sealed class Filter : IFilter
             return FilterError.StackRequired();
         }
 
-        FilterResult<FilterProgram> parsed = _Parse(expression, options.Compile);
+        FilterResult<FilterProgram> parsed = _Parse(expression, options.Compile, stack);
         if (!parsed.TryGetValue(out FilterProgram? program))
         {
             return parsed.Error;
@@ -237,6 +245,11 @@ public sealed class Filter : IFilter
         [NotNullWhen(false)] out FilterError? failure)
     {
         ArgumentNullException.ThrowIfNull(expression);
+        failure = FilterLimits.CheckExpressionLength(expression, null);
+        if (failure is not null)
+        {
+            return false;
+        }
 
         if (string.IsNullOrWhiteSpace(expression))
         {
@@ -289,6 +302,11 @@ public sealed class Filter : IFilter
         ArgumentNullException.ThrowIfNull(expression);
         ArgumentOutOfRangeException.ThrowIfNegative(caretPosition);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(caretPosition, expression.Length);
+
+        if (FilterLimits.CheckExpressionLength(expression, stack) is { } lengthError)
+        {
+            return new FilterCompletions(caretPosition, 0, string.Empty, [], lengthError);
+        }
 
         return FilterCompletionEngine.Complete(expression, caretPosition, stack);
     }
@@ -379,6 +397,13 @@ public sealed class Filter : IFilter
             matched = true;
             failure = null;
             return true;
+        }
+
+        if (!ReferenceEquals(packet.Stack, Stack))
+        {
+            matched = false;
+            failure = FilterError.Runtime("Packet belongs to another stack. Derive the filter for that stack.");
+            return false;
         }
 
         if (!packet.HasFieldTree)
@@ -654,21 +679,32 @@ public sealed class Filter : IFilter
         }
     }
 
-    private static FilterResult<FilterProgram> _Parse(string expression, FilterCompileOptions? options)
+    private static FilterResult<FilterProgram> _Parse(string expression, FilterCompileOptions? options, IStack? stack = null)
     {
         // Check the option before lexing: an out-of-range regex timeout would otherwise make the regular-expression
         // constructor throw and be reported as an invalid pattern, blaming the user's expression for a bad option. It is
         // rejected for every expression, with or without a matches operator, so the failure does not depend on the text.
-        TimeSpan regexTimeout = options?.RegexTimeout ?? FilterBinder.DefaultRegexTimeout;
+        TimeSpan regexTimeout = options?.RegexTimeout ?? FilterLimits.MatchTimeout(stack);
         if (!FilterBinder.TryValidateRegexTimeout(regexTimeout, out FilterError? timeoutFailure))
         {
             return FilterResult.Fail<FilterProgram>(timeoutFailure);
         }
 
+        LimitValue nestingLimit = FilterLimits.Read(FilterLimits.Nesting, stack);
+        LimitValue termLimit = FilterLimits.Read(FilterLimits.Terms, stack);
         FilterLexer lexer = new(expression);
-        FilterResult<List<Token>> tokens = lexer.Tokenize();
+        FilterResult<List<Token>> tokens = lexer.Tokenize(out List<Token> prefix);
         if (!tokens.TryGetValue(out List<Token>? tokenList))
         {
+            if (options?.OnFieldNameSpan is not null)
+            {
+                FilterParser partialParser = new(prefix, expression, options.OnFieldNameSpan, regexTimeout, nestingLimit, termLimit);
+                FilterResult<FilterProgram> partial = partialParser.Parse();
+                if (!partial.IsSuccess && partial.Error.Kind == FilterErrorKind.CallbackFailed)
+                {
+                    return partial;
+                }
+            }
             return FilterResult.Fail<FilterProgram>(tokens.Error);
         }
 
@@ -676,7 +712,9 @@ public sealed class Filter : IFilter
             tokenList,
             expression,
             options?.OnFieldNameSpan,
-            regexTimeout);
+            regexTimeout,
+            nestingLimit,
+            termLimit);
         return parser.Parse();
     }
 

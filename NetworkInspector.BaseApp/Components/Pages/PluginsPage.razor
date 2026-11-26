@@ -1,0 +1,19 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the Plugins journeys (plugins-page, prescan-summary, the tools
+   plugin-paths and details, the reason line plugin-reason; the entry hooks of Lists/EntryList.razor; the details hooks of
+   PluginDetails.razor and dd[data-field] of DetailsFields: name, requiresHost, origin, faults, reason). *@
+<div class="ni-list-page ni-page-fill" data-test="plugins-page">
+    <PageTopRow Tools="@_Tools" />
+    <p class="ni-note" data-test="prescan-summary">@_Summary</p>
+    <div class="ni-list-page-list">
+        <DetailsPanel TItem="PluginPageRow" @ref="_Details" PageId="@BasePages.PluginsId" Selected="_Selected" Gone="_SelectedGone"
+                      DetailsTitle="row => TitleOf(row.Row)" OpenChanged="_OnDetailsOpenChanged">
+            <List>
+                <EntryList TItem="PluginPageRow" @ref="_List" Source="_Source" AccessibleName="@_T.PluginsTitle" Entry="_EntryOf"
+                           CopyText="_CopyLine" ContextMenu="_RowMenu" FactNames="_FactNames" Table="_Table" SelectionChanged="_OnSelectionAsync"
+                           OnEnter="_OnEnterAsync" />
+            </List>
+            <Details Context="row"><PluginDetails Row="row.Row" ClosedKinds="_ClosedKinds" /></Details>
+        </DetailsPanel>
+    </div>
+</div>

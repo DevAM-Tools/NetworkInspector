@@ -56,10 +56,8 @@ internal static class FlatWriter
         {
             SelectedField field = fields[fieldIndex];
 
-            // The entries of one field are found by field id (a selection has a few fields and a packet a few entries for them, so
-            // a scan per field is cheaper than an index) and are already in occurrence order.
-            int count = _CountEntries(stage, field.Id.Value);
-            if (count == 0)
+            int first = stage.FirstIndex(field.Id.Value);
+            if (first < 0)
             {
                 continue;
             }
@@ -83,12 +81,9 @@ internal static class FlatWriter
             }
 
             bool firstValue = true;
-            foreach (ref readonly RowFieldStage.Entry entry in stage.Entries)
+            for (int i = first; i >= 0; i = stage.Entries[i].Next)
             {
-                if (entry.FieldId != field.Id.Value)
-                {
-                    continue;
-                }
+                ref readonly RowFieldStage.Entry entry = ref stage.Entries[i];
 
                 if (asArray)
                 {
@@ -119,24 +114,6 @@ internal static class FlatWriter
         buffer.Write("}"u8);
         _Break(indent, level, ref buffer);
         buffer.WriteByte((byte)'}');
-    }
-
-    /// <summary>Counts the staged entries of one field.</summary>
-    /// <param name="stage">The committed stage of the packet.</param>
-    /// <param name="fieldId">The numeric field id to count.</param>
-    /// <returns>The number of entries of that field; 0 when the packet lacks it.</returns>
-    private static int _CountEntries(RowFieldStage stage, int fieldId)
-    {
-        int count = 0;
-        foreach (ref readonly RowFieldStage.Entry entry in stage.Entries)
-        {
-            if (entry.FieldId == fieldId)
-            {
-                count++;
-            }
-        }
-
-        return count;
     }
 
     #endregion
@@ -241,7 +218,7 @@ internal static class FlatWriter
         // without info never touches it.
         if (content.Info)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             if (info.Length > 0)
             {
                 _Break(indent, level + 1, ref buffer);

@@ -10,10 +10,17 @@ namespace NetworkInspector.Core.Fields;
 /// before accessing properties that depend on the underlying packet.
 /// </para>
 /// <para>
+/// <b>One parse:</b> a field belongs to one parse of its packet. After the packet is recycled
+/// (<c>Packet.TryParse(recycle, …)</c>) every field of the earlier parse is stale: <see cref="IsValid"/> is
+/// <see langword="false"/> and the reading members refuse it (<see cref="Value"/> and <see cref="CustomText"/> throw, the
+/// <c>Try</c> members report a miss, <see cref="ToString()"/> gives the empty line) instead of reading the new parse's slot. Do
+/// not keep fields across a recycle; read what you need before it.
+/// </para>
+/// <para>
 /// <b>Design:</b> a field is addressed by a packet reference plus a 16-bit storage index instead of a heap object per
 /// field, so walking or storing fields allocates nothing; the data stays in the packet's slab (see
-/// <see cref="FieldBody"/>). The struct is 16 bytes: the packet reference (8), the storage index (2), and the cached
-/// field id (4), with padding.
+/// <see cref="FieldBody"/>). The struct is 16 bytes: the packet reference (8), the storage index (2), the parse generation
+/// (2), and the cached field id (4).
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> an immutable handle that can be copied freely. Reads follow the packet's concurrency
@@ -39,8 +46,16 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     internal ushort StorageIndex { get; }
 
     /// <summary>
+    /// The parse of <see cref="Packet"/> this handle belongs to (the packet's <c>ParseStamp</c> at creation). A recycle
+    /// starts a new parse, so a handle of an earlier parse no longer matches and is refused instead of reading the new parse's
+    /// slot. Sits in the padding between <see cref="StorageIndex"/> and <see cref="FieldId"/>, so the struct stays 16 bytes.
+    /// </summary>
+    /// <remarks>Residual risk: a handle kept across exactly a multiple of 32 768 recycles matches again.</remarks>
+    private readonly ushort _Stamp;
+
+    /// <summary>
     /// Cached field identifier. Stored so <see cref="FieldInfo"/> and id comparisons need no slab lookup; the 4-byte id
-    /// sits in the padding that follows the 2-byte <see cref="StorageIndex"/>, so caching it adds no size.
+    /// follows the 2-byte <see cref="StorageIndex"/> and the 2-byte parse stamp, so caching it adds no size.
     /// </summary>
     public FieldId FieldId { get; }
 
@@ -52,6 +67,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     {
         Packet = packet;
         StorageIndex = index;
+        _Stamp = packet.ParseStamp;
         FieldId = packet.GetFieldRef(index).FieldId;
     }
 
@@ -64,6 +80,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     {
         Packet = packet;
         StorageIndex = index;
+        _Stamp = packet.ParseStamp;
         FieldId = fieldId;
     }
 
@@ -71,12 +88,35 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
 
     #region Validity
 
-    /// <summary>Whether this field reference points to a valid packet and index.</summary>
-    /// <remarks>Sync: <c>FieldDisplayLine</c> repeats the condition for the cursors it formats (no packet, or the null index).</remarks>
+    /// <summary>Whether this field reference points to a valid packet and index of the packet's current parse.</summary>
+    /// <remarks>
+    /// <see langword="false"/> for a default field and for a stale one (taken before the packet was recycled, see the type
+    /// remarks). Cost: one load of the packet's generation.
+    /// Sync: <c>FieldDisplayLine</c> repeats the condition for the cursors it formats (no packet, or the null index).
+    /// </remarks>
     public bool IsValid
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Packet is not null && StorageIndex != FieldBody.NullIndex;
+        get => Packet is not null && StorageIndex != FieldBody.NullIndex && _Stamp == Packet.ParseStamp;
+    }
+
+    /// <summary>
+    /// Whether this handle belongs to an earlier parse of its packet. A default field is not stale: it has no packet.
+    /// </summary>
+    private bool _IsStale
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Packet is not null && _Stamp != Packet.ParseStamp;
+    }
+
+    /// <summary>
+    /// Whether navigation and child queries can run: the packet has a field tree and this handle is not stale. A default field
+    /// reports <see langword="false"/> through <see cref="HasFieldTree"/>.
+    /// </summary>
+    private bool _CanRead
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => Packet is not null && _Stamp == Packet.ParseStamp && (_Stamp & Packet.StampTreeBit) != 0;
     }
 
     /// <summary>
@@ -94,7 +134,9 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     #region Reading the field
 
     /// <summary>Gets the field's metadata from the stack registry; <see langword="null"/> when the stack does not know <see cref="FieldId"/>.</summary>
-    public FieldInfo? FieldInfo => Packet.Stack.GetField(FieldId);
+    public FieldInfo? FieldInfo => IsValid
+        ? Packet.Stack.GetField(FieldId)
+        : null;
 
     /// <summary>
     /// The field's value, as a reference to the field's own storage. The string of a deferred custom representation is built
@@ -112,13 +154,11 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
-            // A Skip-mode packet has no field slab: only the synthetic root (index 0) can be read. Anything else would
-            // read memory that does not exist, so it is rejected up front instead of inside the hot GetFieldRef.
-            // SkipStorageIndex is readable only while a skip-tree lazy populator is in flight
-            // (GetFieldRef returns the scratch top, or throws when the stack is empty).
-            if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
+            // Hot path: a handle of the current parse of a packet with a field tree needs no further check (one load and
+            // one compare, see Packet.ParseStamp). Everything else (a stale handle, a Skip packet) takes the cold path.
+            if (!_CanRead)
             {
-                ThrowHelpers.ThrowSkipFieldTreeValue();
+                _CheckValueReadable();
             }
 
             return ref Packet.GetFieldRef(StorageIndex).Value;
@@ -126,8 +166,32 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     }
 
     /// <summary>
+    /// Cold part of <see cref="Value"/> and <see cref="CustomText"/>: throws for a stale handle and for a cursor of a Skip packet
+    /// that keeps no value; only the synthetic Skip root has storable field data.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The handle is stale, or the packet has no field tree and this is not its root.</exception>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private readonly void _CheckValueReadable()
+    {
+        // A handle of an earlier parse would address the slot of the new one (see the type remarks).
+        if (_IsStale)
+        {
+            ThrowHelpers.ThrowStaleField();
+        }
+
+        // A Skip-mode packet has no field slab: only the synthetic root (index 0) can be read. Anything else would
+        // read memory that does not exist, so it is rejected up front instead of inside the hot GetFieldRef.
+        if (Packet is null || StorageIndex != 0)
+        {
+            ThrowHelpers.ThrowSkipFieldTreeValue();
+        }
+    }
+
+    private bool _ValueReadable => IsValid && ((_Stamp & Packet.StampTreeBit) != 0 || StorageIndex == 0);
+
+    /// <summary>
     /// Tries to read this field's value. Returns <see langword="false"/> for skip-tree children
-    /// outside the synthetic root and an in-flight skip-tree populator. Skip packets should only
+    /// and for default or stale handles. Skip packets should only
     /// read the root; use this instead of <see cref="Value"/> when a miss is expected.
     /// </summary>
     /// <param name="value">The field value when the read is allowed.</param>
@@ -135,8 +199,8 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetValue(out FieldValue value)
     {
-        // Same Skip-mode rule as Value, reported as a miss instead of an exception.
-        if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
+        // Use the same lifetime and Skip-root rule for value and text, without acquiring a slot on a miss.
+        if (!_ValueReadable)
         {
             value = FieldValue.None;
             return false;
@@ -159,7 +223,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetCustomText(out LazyString text)
     {
-        if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
+        if (!_ValueReadable)
         {
             text = default;
             return false;
@@ -188,9 +252,10 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
-            if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
+            // Same hot and cold paths as Value.
+            if (!_CanRead)
             {
-                ThrowHelpers.ThrowSkipFieldTreeValue();
+                _CheckValueReadable();
             }
 
             // GetFieldRef yields a ref to the slab slot (no copy), so the reference points at the storage that caches.
@@ -225,7 +290,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool HasChildren(bool materialize)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             return false;
         }
@@ -234,11 +299,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         // counts or checks children does not pay for parsing it never shows.
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.IsLazyPending)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         return Packet.GetFieldRef(StorageIndex).FirstChildIndex != FieldBody.NullIndex;
     }
@@ -253,18 +314,14 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ushort ChildCount(bool materialize)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             return 0;
         }
 
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.IsLazyPending)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         return Packet.GetFieldRef(StorageIndex).ChildCount;
     }
@@ -295,7 +352,8 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// <returns>
     /// The line. Never throws (a debugger, a log line, or an interpolation may call it on any field, and CA1065 forbids exceptions
     /// in <c>ToString</c>): a default (invalid) field gives the empty string; a cursor of a <see cref="FieldTreeMode.Skip"/> packet
-    /// other than its root, which keeps no value or text (see <see cref="Value"/>), gives the label alone. Allocates the result
+    /// other than its root, which keeps no value or text (see <see cref="Value"/>), gives the label alone; a deferred text or
+    /// representation whose formatter threw shows <see cref="LazyString.FormatFailedText"/>. Allocates the result
     /// string (and one temporary for the value part); use
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> on hot paths.
     /// </returns>
@@ -306,7 +364,10 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </remarks>
     /// <seealso cref="FieldValue.ToString()"/>
     /// <seealso cref="CustomText"/>
-    public override string ToString() => FieldDisplayLine.GetLine(Packet, StorageIndex, FieldId);
+    public override string ToString()
+        => _IsStale
+            ? string.Empty
+            : FieldDisplayLine.GetLine(Packet, StorageIndex, FieldId);
 
     /// <summary>Returns <see cref="ToString()"/>; both arguments are ignored (every field has exactly one default line).</summary>
     /// <param name="format">Ignored.</param>
@@ -326,7 +387,16 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// <remarks>Perf: writes straight into <paramref name="destination"/>; no allocation. A deferred custom text is built once and
     /// caches in the field's own slot.</remarks>
     public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
-        => FieldDisplayLine.TryFormat(Packet, StorageIndex, FieldId, destination, out charsWritten);
+    {
+        // A stale handle has no line, like an invalid one: an empty line, nothing written.
+        if (_IsStale)
+        {
+            charsWritten = 0;
+            return true;
+        }
+
+        return FieldDisplayLine.TryFormat(Packet, StorageIndex, FieldId, destination, out charsWritten);
+    }
 
     /// <summary>Formats the default display line as UTF-8; same cases and failure contract as the character overload.</summary>
     /// <param name="utf8Destination">Target span.</param>
@@ -335,7 +405,15 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// <param name="provider">Ignored; numbers use the invariant culture.</param>
     /// <returns><see langword="false"/> when <paramref name="utf8Destination"/> is too small.</returns>
     public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
-        => FieldDisplayLine.TryFormat(Packet, StorageIndex, FieldId, utf8Destination, out bytesWritten);
+    {
+        if (_IsStale)
+        {
+            bytesWritten = 0;
+            return true;
+        }
+
+        return FieldDisplayLine.TryFormat(Packet, StorageIndex, FieldId, utf8Destination, out bytesWritten);
+    }
 
     #endregion
 
@@ -356,7 +434,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </remarks>
     public bool TryGetParent(out Field parent)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             parent = default;
             return false;
@@ -385,7 +463,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </returns>
     public bool TryGetFirstChild(out Field firstChild, bool materialize)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             firstChild = default;
             return false;
@@ -393,11 +471,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
 
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.IsLazyPending)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         // The child link is read with a volatile load; WaitUntilFieldPublished then makes sure the slot it points to is
         // covered by the packet's published field count (a concurrent materializer may have linked it a moment earlier),
@@ -424,7 +498,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </returns>
     public bool TryGetLastChild(out Field lastChild, bool materialize)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             lastChild = default;
             return false;
@@ -432,11 +506,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
 
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.IsLazyPending)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         ushort idx = Packet.WaitUntilFieldPublished(Packet.GetFieldRef(StorageIndex).LastChildIndex);
         if (idx != FieldBody.NullIndex)
@@ -460,7 +530,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </remarks>
     public bool TryGetNext(out Field next)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             next = default;
             return false;
@@ -485,7 +555,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// <remarks>Same preconditions and cost as <see cref="TryGetNext"/>.</remarks>
     public bool TryGetPrev(out Field prev)
     {
-        if (!HasFieldTree)
+        if (!_CanRead)
         {
             prev = default;
             return false;
@@ -511,7 +581,8 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </summary>
     /// <param name="materialize">Whether to materialize lazy children before iterating.</param>
     /// <returns>An enumerable of the direct children in order; empty for a packet parsed with <see cref="FieldTreeMode.Skip"/>.</returns>
-    public FieldChildEnumerable Children(bool materialize) => new(Packet, StorageIndex, materialize);
+    public FieldChildEnumerable Children(bool materialize)
+        => new(Packet, _IsStale ? FieldBody.NullIndex : StorageIndex, materialize); // The null index represents an empty view.
 
     /// <summary>
     /// Iterates all descendants in depth-first pre-order.
@@ -519,25 +590,30 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// </summary>
     /// <param name="materialize">Whether to materialize lazy fields during traversal.</param>
     /// <returns>An enumerable of every descendant, this field excluded; empty for a packet parsed with <see cref="FieldTreeMode.Skip"/>.</returns>
-    public FieldDescendantEnumerable Descendants(bool materialize) => new(Packet, StorageIndex, materialize);
+    public FieldDescendantEnumerable Descendants(bool materialize)
+        => new(Packet, _IsStale ? FieldBody.NullIndex : StorageIndex, materialize); // The null index represents an empty view.
 
     #endregion
 
     #region Equality
 
     /// <inheritdoc />
-    /// <remarks>Two handles are equal when they address the same slot of the same packet instance (reference identity of the packet).</remarks>
+    /// <remarks>
+    /// Two handles are equal when they address the same slot of the same parse of the same packet instance (reference identity of
+    /// the packet): a handle of an earlier parse is not equal to a handle of the current one.
+    /// </remarks>
     /// <param name="other">The handle to compare with.</param>
-    /// <returns><see langword="true"/> when both handles address the same slot of the same packet.</returns>
+    /// <returns><see langword="true"/> when both handles address the same slot of the same parse of the same packet.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public bool Equals(Field other) => ReferenceEquals(Packet, other.Packet) && StorageIndex == other.StorageIndex;
+    public bool Equals(Field other)
+        => ReferenceEquals(Packet, other.Packet) && StorageIndex == other.StorageIndex && _Stamp == other._Stamp;
 
     /// <inheritdoc />
     public override bool Equals(object? obj) => obj is Field other && Equals(other);
 
     /// <inheritdoc />
     /// <remarks>Uses the packet's identity hash so the hash matches the reference-identity <see cref="Equals(Field)"/>.</remarks>
-    public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Packet), StorageIndex);
+    public override int GetHashCode() => HashCode.Combine(RuntimeHelpers.GetHashCode(Packet), StorageIndex, _Stamp);
 
     /// <summary>Whether two handles address the same slot of the same packet (see <see cref="Equals(Field)"/>).</summary>
     /// <param name="left">The first handle.</param>

@@ -4,15 +4,15 @@ namespace NetworkInspector.CLI;
 
 /// <summary>
 /// Plugins, application settings, and profile settings for one command. <see cref="OpenAsync"/> resolves the settings base and
-/// the profile, loads the settings, loads the built-in plugins and those of <c>plugins.paths</c>, builds the profile settings
+/// the profile, loads the settings, scans the built-in plugins and those of <c>plugins.paths</c> by metadata, then loads them, builds the profile settings
 /// (stack contributions and plugin settings), and starts the plugins; <see cref="DisposeAsync"/> stops them in reverse order
 /// and releases everything. Starting and stopping is done by <see cref="PluginLifecycle"/>, which the host and the app use as
-/// well, so the three applications cannot drift apart; the isolation of plugin code (every call on a thread-pool thread, bounded
+/// well, so the applications cannot drift apart; the isolation of plugin code (every call on a thread-pool thread, bounded
 /// by a timeout, a throwing plugin fails only itself) lives there. Single-threaded use by the command, except that plugins may
 /// log from any thread (their lines go through <see cref="CliPluginLog"/>, which locks the error writer).
 /// <para>
 /// Order of <see cref="OpenAsync"/>, and why: the application settings load first because they hold <c>plugins.paths</c>, which
-/// decides which plugins are found; the plugins are loaded and their application settings registered; only then the profile
+/// decides which plugins are found; the plugins are scanned by metadata, then loaded, and their application settings registered; only then the profile
 /// settings are built, because the stack contributions and the profile settings of the plugins are known only after the load;
 /// the plugins start last, when both settings managers are complete, because the context a plugin receives needs both.
 /// </para>
@@ -29,6 +29,23 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
     /// <summary>File name of the plugin scan cache under the settings base.</summary>
     private const string _ScanCacheFile = "plugin-scan-cache.json";
+
+    /// <summary>
+    /// The application name in skip reasons ("… which Network Inspector does not define", "needs Network Inspector 2.0.0 or
+    /// newer, this is 0.22.0").
+    /// </summary>
+    private const string _ApplicationName = "Network Inspector";
+
+    /// <summary>
+    /// The version of <c>ni</c> that plugins state host requirements against: the informational version of the application
+    /// without the <c>+build</c> suffix. Read from the assembly of <see cref="CliEntry"/> (<c>NetworkInspector.CLI.Core</c>):
+    /// the thin host <c>NetworkInspector.CLI</c> and this assembly take the same <c>Version</c> from
+    /// <c>Directory.Build.props</c>, and the tests (which never load the host executable) see the same value.
+    /// </summary>
+    private static readonly SemanticVersion _HostVersion = CliHostVersion.Read();
+
+    /// <summary>The hit sentences of the plugin limits with the change hint of <c>ni</c>.</summary>
+    private static readonly PluginLimitTexts _LimitTexts = PluginLimitTexts.WithChangeHint(CoreLimitPolicy.ChangeHint);
 
     /// <summary>
     /// Largest size of the log file before it rotates: 10 MiB. Limit record: value 10 MiB · threat: unbounded growth of the log
@@ -103,7 +120,7 @@ internal sealed class CliPluginSession : IAsyncDisposable
         {
             // After a failed or cancelled open the report is still the load report: stop only plugins whose start was attempted.
             await PluginLifecycle.StopAsync(OnlyAttempted(Report, _Contexts.Keys), _ContextFor,
-                PluginTimeoutSettings.ReadStop(ApplicationSettings.ReadOnly)).ConfigureAwait(false);
+                PluginLimits.TimeoutOf(_LiveLimit(ApplicationSettings, PluginLimits.StopTimeout)), _LimitTexts).ConfigureAwait(false);
         }
         finally
         {
@@ -251,9 +268,9 @@ internal sealed class CliPluginSession : IAsyncDisposable
             }
 
             PluginPathsSetting.Register(application);
-            PluginTimeoutSettings.Register(application);
+            PluginLimits.Register(application);
 
-            // 3a2. The overrides of the settings that exist now (the limits, plugins.paths, the timeouts) are applied before the
+            // 3a2. The overrides of the settings that exist now (the limits, plugins.paths, the plugin limits) are applied before the
             //      plugins are found, because plugins.paths decides which plugins exist. The others follow in 3d.
             HashSet<string> applied = new(StringComparer.Ordinal);
             foreach (KeyValuePair<string, string> pair in options.Overrides)
@@ -271,14 +288,17 @@ internal sealed class CliPluginSession : IAsyncDisposable
                 }
             }
 
-            // 3b. Load the built-in plugins and those found in the configured folders into the registry. The application tier
-            //     is Core: a plugin of a higher tier (it needs a host or the app) is recorded as skipped and its assembly is
-            //     not loaded.
+            // 3b. Scan (metadata only), then load the kind networkinspector into the registry; a plugin of another kind, one that
+            //     needs a newer ni, or one that loses its name to a built-in or a newer version is listed as skipped and its
+            //     assembly is not loaded.
             IReadOnlyList<string> paths = PluginPathsSetting.Read(application.ReadOnly,
                 text => _LogSession(io, logFile, "Warning", "settings", text));
-            PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(settingsBase, _ScanCacheFile),
-                NetworkInspectorBuiltIns.CreateAll()));
-            PluginLoadReport report = loader.Load(PluginTier.Core, paths, registry, cancellationToken);
+            PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(settingsBase, _ScanCacheFile), _ApplicationName, _HostVersion,
+                [NetworkInspectorPlugins.Kind(registry)], NetworkInspectorBuiltIns.Types,
+                new PluginLoaderLimits(_LiveLimit(application, PluginLimits.MetadataSize), _LiveLimit(application, PluginLimits.CallTimeout)),
+                _LimitTexts));
+            PluginScan scan = loader.Scan(paths, cancellationToken);
+            PluginLoadReport report = await loader.LoadAsync(scan, cancellationToken).ConfigureAwait(false);
 
             // 3c. Settings that plugins contribute to the application scope; a plugin whose contribution fails is reported
             //     and the others carry on.
@@ -303,7 +323,8 @@ internal sealed class CliPluginSession : IAsyncDisposable
             }
 
             session.Report = await PluginLifecycle.StartAsync(report, registry.Disable, session._ContextFor,
-                PluginTimeoutSettings.ReadStart(application.ReadOnly), cancellationToken).ConfigureAwait(false);
+                PluginLimits.TimeoutOf(_LiveLimit(application, PluginLimits.StartTimeout)), _LimitTexts, cancellationToken)
+                .ConfigureAwait(false);
 
             // 0 is ExitCode.Success; the exit code is unused when the session opened.
             return (session, 0);
@@ -422,7 +443,7 @@ internal sealed class CliPluginSession : IAsyncDisposable
             // here; off is also the default of the flag).
             manager = SettingsManagerFactory.Create(
                 CoreSettingsLayout.Instance, SettingsBase, Profile, LoaderLimits);
-            _LogLoadWarnings(manager);
+            _LogSettingsWarnings(manager.Load());
 
             // The overrides of profile settings were applied to the profile manager of the session. This manager is a second one
             // over the same folder, and the protocols read their settings while the stack is built, so each override is
@@ -436,6 +457,7 @@ internal sealed class CliPluginSession : IAsyncDisposable
 
             // Plugin contributions (protocols, fields) are plugin code; a contribution that fails is returned as a failure, reported
             // by plugin name, and does not stop the build. The profile manager of the session reported the same problems already.
+            _LogSettingsWarnings(FilterLimits.Register(manager));
             _LogProfileFailures(Registry.ApplyStackContributions(builder));
             _LogProfileFailures(Registry.ApplySettings(SettingScope.Profile, manager));
             Stack built = builder.Build();
@@ -490,8 +512,17 @@ internal sealed class CliPluginSession : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(attempted);
         HashSet<string> names = new(attempted, StringComparer.OrdinalIgnoreCase);
-        return report with { Plugins = [.. report.Plugins.Where(record => names.Contains(record.Name))] };
+        return report with { Plugins = [.. report.Plugins.Where(record => names.Contains(record.Identity.Name))] };
     }
+
+    /// <summary>The live holder of a plugin limit registered by <see cref="PluginLimits.Register"/>.</summary>
+    /// <param name="application">The application settings manager.</param>
+    /// <param name="definition">One of <see cref="PluginLimits.All"/>.</param>
+    /// <returns>The holder the settings manager updates.</returns>
+    /// <exception cref="InvalidOperationException">The limit is not registered (a bug of the composition order).</exception>
+    private static Limit _LiveLimit(SettingsManager application, LimitDefinition definition) =>
+        application.GetLiveLimit(definition.Key)
+            ?? throw new InvalidOperationException(Invariant($"The limit {definition.Key} is not registered."));
 
     #endregion
 
@@ -549,12 +580,13 @@ internal sealed class CliPluginSession : IAsyncDisposable
             CoreSettingsLayout.Instance, SettingsBase, Profile, LoaderLimits);
         try
         {
-            _LogLoadWarnings(manager);
+            _LogSettingsWarnings(manager.Load());
 
             // The stack builder registers the protocol settings into the manager; it is never built, it only fills the manager.
             // It gets a registry of its own that no source uses. Running the contributions again here (and once more for the
             // real stack in TryBuildStack) is what makes the protocol settings listable without building a stack.
             StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+            _LogSettingsWarnings(FilterLimits.Register(manager));
             _LogProfileFailures(Registry.ApplyStackContributions(builder));
             _LogProfileFailures(Registry.ApplySettings(SettingScope.Profile, manager));
             return manager;
@@ -571,10 +603,10 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// Loads the persisted values of a manager and reports what was skipped (a file too large, too deep, or malformed). A
     /// warning that an earlier load of the same profile reported is not reported again (see <c>_ReportedProfileLines</c>).
     /// </summary>
-    /// <param name="manager">The manager whose folder is loaded.</param>
-    private void _LogLoadWarnings(SettingsManager manager)
+    /// <param name="warnings">Warnings from loading or registering profile settings.</param>
+    private void _LogSettingsWarnings(IReadOnlyList<SettingsLoadWarning> warnings)
     {
-        foreach (SettingsLoadWarning warning in manager.Load())
+        foreach (SettingsLoadWarning warning in warnings)
         {
             if (_ReportedProfileLines.Add("Warning\nsettings\n" + warning.Message))
             {
@@ -604,13 +636,13 @@ internal sealed class CliPluginSession : IAsyncDisposable
     {
         foreach (PluginRecord record in Report.Plugins)
         {
-            if (record.State == PluginLoadState.Failed)
+            if (record.State == PluginState.Failed)
             {
-                _LogSession(_Io, _LogFile, "Error", record.Name, record.Reason ?? "failed to load");
+                _LogSession(_Io, _LogFile, "Error", record.Identity.Name, record.Reason ?? "failed to load");
             }
-            else if (record.State == PluginLoadState.Skipped)
+            else if (record.State == PluginState.Skipped)
             {
-                _LogSession(_Io, _LogFile, "Info", record.Name, record.Reason ?? "skipped");
+                _LogSession(_Io, _LogFile, "Info", record.Identity.Name, record.Reason ?? "skipped");
             }
         }
     }
@@ -624,12 +656,12 @@ internal sealed class CliPluginSession : IAsyncDisposable
     /// <returns>The context.</returns>
     private IPluginContext _ContextFor(PluginRecord record)
     {
-        if (!_Contexts.TryGetValue(record.Name, out PluginContext? context))
+        if (!_Contexts.TryGetValue(record.Identity.Name, out PluginContext? context))
         {
-            context = new PluginContext(record.Name, new CliPluginLog(record.Name, _Io.Error, _LogFile),
-                Path.Combine(SettingsBase, _PluginDataFolder, StorageNames.ToStorageName(record.Name)), ApplicationSettings,
+            context = new PluginContext(record.Identity.Name, new CliPluginLog(record.Identity.Name, _Io.Error, _LogFile),
+                Path.Combine(SettingsBase, _PluginDataFolder, StorageNames.ToStorageName(record.Identity.Name)), ApplicationSettings,
                 ProfileSettings);
-            _Contexts[record.Name] = context;
+            _Contexts[record.Identity.Name] = context;
         }
 
         return context;

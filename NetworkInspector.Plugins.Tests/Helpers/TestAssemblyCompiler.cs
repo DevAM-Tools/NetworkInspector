@@ -18,20 +18,37 @@ internal static class TestAssemblyCompiler
     /// <param name="source">C# source text (language version 12).</param>
     /// <param name="extraReferences">Paths of additional assemblies the source references.</param>
     /// <param name="kind">Output kind; a net module has metadata but no assembly manifest.</param>
+    /// <param name="resources">Embedded resources (name and content), or <see langword="null"/> for none.</param>
+    /// <param name="informationalVersion">When set, the assembly gets this <c>[AssemblyInformationalVersion]</c> (the version of a
+    /// plugin is an assembly attribute, so one test project cannot stand for plugins of several versions).</param>
     /// <returns>The output path.</returns>
     /// <exception cref="InvalidOperationException">The source does not compile; the message lists the diagnostics.</exception>
     internal static string Compile(string path, string assemblyName, string source, IReadOnlyList<string>? extraReferences = null,
-        OutputKind kind = OutputKind.DynamicallyLinkedLibrary)
+        OutputKind kind = OutputKind.DynamicallyLinkedLibrary, IReadOnlyList<(string Name, byte[] Content)>? resources = null,
+        string? informationalVersion = null)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp12));
-        CSharpCompilation compilation = CSharpCompilation.Create(assemblyName, [tree], _References(extraReferences),
+        CSharpParseOptions parse = new(LanguageVersion.CSharp12);
+        List<SyntaxTree> trees = [CSharpSyntaxTree.ParseText(source, parse)];
+        if (informationalVersion is not null)
+        {
+            trees.Add(CSharpSyntaxTree.ParseText(
+                "[assembly: System.Reflection.AssemblyInformationalVersion(" + SymbolDisplay.FormatLiteral(informationalVersion, quote: true) + ")]", parse));
+        }
+
+        CSharpCompilation compilation = CSharpCompilation.Create(assemblyName, trees, _References(extraReferences),
             new CSharpCompilationOptions(kind, nullableContextOptions: NullableContextOptions.Enable));
 
         EmitResult result;
         using (FileStream stream = File.Create(path))
         {
-            result = compilation.Emit(stream);
+            List<ResourceDescription> manifest = [];
+            foreach ((string name, byte[] content) in resources ?? [])
+            {
+                manifest.Add(new ResourceDescription(name, () => new MemoryStream(content), isPublic: true));
+            }
+
+            result = compilation.Emit(stream, manifestResources: manifest);
         }
 
         if (!result.Success)
@@ -64,6 +81,8 @@ internal static class TestAssemblyCompiler
         }
 
         references.Add(MetadataReference.CreateFromFile(typeof(IPlugin).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(IPluginModule).Assembly.Location));
+        references.Add(MetadataReference.CreateFromFile(typeof(PluginKind).Assembly.Location));
         references.Add(MetadataReference.CreateFromFile(typeof(StackBuilder).Assembly.Location));
         references.Add(MetadataReference.CreateFromFile(typeof(SettingsRegistrar).Assembly.Location));
         references.Add(MetadataReference.CreateFromFile(typeof(LimitValue).Assembly.Location));

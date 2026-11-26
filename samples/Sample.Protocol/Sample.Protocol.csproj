@@ -3,10 +3,17 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <RootNamespace>Sample.Protocol</RootNamespace>
-    <Description>Tier 1 sample plugin: protocol on UDP 40000, NIS1 TCP heuristic, post-parser, source, exporter, setting.</Description>
+    <Description>Sample plugin of the kind networkinspector: protocol on UDP 40000, NIS1 TCP heuristic, post-parser, source, exporter, setting.</Description>
+    <!-- The plugin identity's version comes from the assembly's informational version. -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The license inventory is collected and embedded at build; its own entry is a plugin entry, so the plugin list finds it. -->
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
   </PropertyGroup>
   <ItemGroup>
-    <!-- Contract and Core assemblies come from the application at run time; Private=false keeps them out of the folder. -->
+    <!-- Contract and Core assemblies come from the application at run time; copies in this folder are ignored by the loader. -->
     <ProjectReference Include="..\..\NetworkInspector.Plugins\NetworkInspector.Plugins.csproj" Private="false" />
   </ItemGroup>
 </Project>

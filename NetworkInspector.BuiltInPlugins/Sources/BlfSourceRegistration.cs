@@ -46,6 +46,10 @@ internal static class BlfSourceRegistration
     private static void _RegisterOptions(SettingsRegistrar options)
     {
         FileSourceOptions.RegisterUiName(options);
+        foreach (LimitDefinition definition in SourcesLimits.Blf)
+        {
+            options.RegisterLimitOption(definition);
+        }
         FileSourceOptions.RegisterScanMode(options);
         FileSourceOptions.RegisterErrorTolerance(options);
         // Defaults are read from a fresh options object, so the setting default and the Core class default cannot drift
@@ -54,7 +58,7 @@ internal static class BlfSourceRegistration
         FileSourceOptions.RegisterPreloadBudget(options, new BlfSourceOptions().PreloadBudget ?? 0);
 
         // The cache budget is an int in the options class, so the bound keeps every accepted value castable.
-        options.RegisterI64Setting(_CacheBudgetOption, "Container cache", "", new BlfSourceOptions().CacheBudget, min: 0,
+        options.RegisterI64Alias(_CacheBudgetOption, "Container cache", "", new BlfSourceOptions().CacheBudget, min: 0,
             max: int.MaxValue, description: "Byte budget of the decompressed container cache; 0 disables it.");
         FileSourceOptions.RegisterTimeZone(options);
 
@@ -62,13 +66,11 @@ internal static class BlfSourceRegistration
         // Threat: memory exhaustion through an untrusted uncompressedSize field, rejected before any allocation. Secure by
         // default; disabling it is opt-in with 0. Configurable here by whoever opens the source (CLI, MCP, UI); the setting
         // adds no ceiling of its own; the Core options class owns the rule.
-        options.RegisterI64Setting(_MaxContainerOption, "Container size limit", "", BlfSourceOptions.DefaultMaxUncompressedContainerSize,
+        options.RegisterI64Alias(_MaxContainerOption, "Container size limit", "", BlfSourceOptions.DefaultMaxUncompressedContainerSize,
             min: 0, description: "Largest uncompressed container in bytes; 0 disables the check.");
 
-        // Limit: parallel decompressions, 1 to int.MaxValue. Threat: transient memory of up to this number times the container
-        // limit when many reader threads miss the container cache at once. The default is host-derived (core count): it is read
-        // from the Core options class, which derives it from the processor count.
-        options.RegisterI64Setting(_ConcurrencyOption, "Decompression threads", "", new BlfSourceOptions().MaxDecompressionConcurrency,
+        // Legacy numeric option. New requests can use the typed maxParallelDecompressions limit.
+        options.RegisterI64Alias(_ConcurrencyOption, "Decompression threads", "", new BlfSourceOptions().MaxDecompressionConcurrency,
             min: 1, max: int.MaxValue, description: "Number of container decompressions that may run in parallel.");
         FileSourceOptions.RegisterFrameSlab(options);
     }
@@ -94,6 +96,7 @@ internal static class BlfSourceRegistration
         BlfSourceOptions options = new()
         {
             UiName = FileSourceOptions.GetUiName(values),
+            LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
             ScanMode = FileSourceOptions.GetScanMode(values),
             ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
             PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),

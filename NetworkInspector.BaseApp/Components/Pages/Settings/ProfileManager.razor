@@ -1,0 +1,57 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<Card Title="@_T.Profiles">
+    <div class="ni-profiles" data-test="profiles">
+        @foreach (string profile in _Profiles)
+        {
+            string name = profile;
+            bool active = name == _Active;
+            @* One line per profile: the name (cut with its full text as tooltip) or, after Rename, the rename field in its place; the
+               current chip; then the three tools, whose tooltips name the action and the profile. *@
+            <div class="ni-profile-row" data-profile="@name" @key="name">
+                @if (_Renaming == name)
+                {
+                    <input class="ni-input ni-profile-rename" type="text" aria-label="@_T.RenameProfile(name)" data-test="profile-new-name"
+                           value="@_NewNameOf(name)" @oninput="args => _OnNewName(name, args)" @onkeydown="args => _OnRenameKeyAsync(name, args)"
+                           @onblur="() => _OnRenameBlur(name)" @ref="_RenameField" />
+                }
+                else
+                {
+                    <span class="ni-profile-name" data-tip-overflow>@name</span>
+                }
+                @if (active)
+                {
+                    <span class="ni-chip" data-test="profile-current">@_T.Current</span>
+                }
+                <IconButton Icon="@Icons.Switch" Label="@_T.SwitchToProfile(name)" Disabled="@active" DisabledReason="@(active ? _T.ProfileIsActive : null)"
+                            OnClick="() => _SwitchAsync(name)" Extra="@(new Dictionary<string, object> { ["data-test"] = "profile-switch" })" />
+                <IconButton Icon="@Icons.Rename" Label="@_T.RenameProfile(name)" OnClick="() => _StartRename(name)"
+                            Extra="@(new Dictionary<string, object> { ["data-test"] = "profile-rename" })" />
+                <IconButton Icon="@Icons.Delete" Label="@_T.DeleteProfile(name)" Destructive="true" OnClick="() => _DeleteAsync(name)"
+                            Extra="@(new Dictionary<string, object> { ["data-test"] = "profile-delete" })" />
+                @if (_ProblemOf(name) is { } problem)
+                {
+                    <p class="ni-problem" role="alert" data-test="profile-problem">@problem</p>
+                }
+            </div>
+        }
+        <div class="ni-profile-row ni-profile-create">
+            <input class="ni-input" type="text" aria-label="@_T.ProfileName" placeholder="@_T.ProfileName" data-test="profile-create-name"
+                   @bind="_CreateName" @bind:event="oninput" />
+            <label>
+                <span>@_T.CopyFrom</span>
+                <select class="ni-input" data-test="profile-copy-from" @bind="_CopyFrom">
+                    <option value="">@_T.None</option>
+                    @foreach (string profile in _Profiles)
+                    {
+                        <option value="@profile" @key="profile">@profile</option>
+                    }
+                </select>
+            </label>
+            <button type="button" class="ni-button" data-test="profile-create" @onclick="_CreateAsync">@_T.Create</button>
+            @if (_ProblemOf(string.Empty) is { } createProblem)
+            {
+                <p class="ni-problem" role="alert" data-test="profile-problem">@createProblem</p>
+            }
+        </div>
+    </div>
+</Card>

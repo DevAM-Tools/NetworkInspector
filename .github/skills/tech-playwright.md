@@ -220,8 +220,26 @@ rendered, check the console. It does not replace a Playwright journey.
 | Claude Code desktop app | Browser pane |
 | Claude Code CLI / VS Code extension | Claude in Chrome browser tools when connected |
 
-No browser tool in this session: say so once, then use headed Playwright or a
-trace (Commands).
+No browser tool in this session: say so once, then use a headless run with a
+trace (Commands). Headed Playwright only when the person asks to watch.
+
+## Host safety
+
+Rules and budget: `tech-test.md` § Host safety. Mechanics:
+
+- ❗ Run headless in agent runs, `Verify`, and the default run. Never commit
+  `Headless = false`, `headless: false`, `SlowMo`, or `--headed` in code, config,
+  or a documented default command. Use `PWDEBUG`, `--debug`, and `--headed` only for a
+  person who asks to watch.
+- ❗ Never launch a browser per test in your own code. Use the runner’s browser
+  fixture and a new context per test; close each context in teardown.
+- ❗ Start the app under test once per run (in-process host or one process the run
+  owns). Stop it in teardown, process tree included.
+- Cap parallel journeys: .NET `[assembly: ParallelLimiter<HostProcessLimit>]` in
+  `{App}.UiTest` (`tech-tunit.md`) · Node `workers: "50%"` in
+  `playwright.config.ts`, at most 4 · Python `-n` per `tech-pytest.md`.
+- Send downloads to the test’s temp directory. Choose files with
+  `SetInputFiles` / `set_input_files`, never through the OS file dialog.
 
 ## Commands
 
@@ -229,7 +247,7 @@ Run the journey that covers the change. A full UI-project run is for a cross-cut
 
 ### .NET UI tests (TUnit)
 
-Tree filter levels: `/Assembly/Namespace/Class/Test` (`tech-tunit.md`). Exit code 8 = zero tests ran = wrong filter.
+Use the [TUnit filter syntax and failure checks](tech-tunit.md#commands).
 
 ```bash
 dotnet build path/App.UiTest/App.UiTest.csproj -c Release
@@ -237,7 +255,7 @@ dotnet test path/App.UiTest/App.UiTest.csproj -c Release -- --treenode-filter "/
 dotnet test path/App.UiTest/App.UiTest.csproj -c Release
 ```
 
-Headed debug (Unix, then Windows PowerShell):
+Headed debug, only when a person asks to watch (Unix, then Windows PowerShell):
 
 ```bash
 PWDEBUG=1 dotnet test path/App.UiTest/App.UiTest.csproj -c Release -- --treenode-filter "/*/*/HomePageLoads/*"
@@ -307,6 +325,7 @@ The `conftest.py` above reads the variables. `--browser-channel` on the command 
 
 ```bash
 uv run pytest tests/e2e/test_export.py -v
+# Headed: only when a person asks to watch (§ Host safety)
 uv run pytest tests/e2e/test_export.py --headed --slowmo=500
 PLAYWRIGHT_BROWSER_CHANNEL=chrome uv run pytest tests/e2e/test_export.py -v
 PLAYWRIGHT_BROWSER_CHANNEL=bundled uv run playwright install chromium
@@ -344,7 +363,7 @@ pnpm exec playwright screenshot --viewport-size=375,667 file:///ABS/illustration
 `package.json` script when the repo already defines one. Unix env prefix or
 PowerShell `$env:NAME = "value"` — not a `.ps1` wrapper.
 
-Run headed debug with `--debug` or `--headed`. Trace on failure; do not sleep.
+Run headed debug with `--debug` or `--headed` only when a person asks to watch (§ Host safety). Trace on failure; do not sleep.
 
 Fix common misses: wrong cwd; `PLAYWRIGHT_BROWSER_CHANNEL=bundled` without that stack’s install command; branded browser missing on CI (use `bundled` there); a managed browser blocked by policy (Managed browsers above); targeting Debug instead of the running app URL.
 
@@ -357,6 +376,9 @@ Mechanics only. Case design and suite size: `tech-test.md`.
 - **Named UI requirements:** each concrete UI requirement ID / `TEST-<AREA>-<TOPIC>` gets an observable assert. Do not stop at smoke (“heading visible”) when the requirement names validation, navigation, or layout.
 - **Product UI:** run the journey at the viewports of `tech-web.md` § Breakpoints unless the user waived responsiveness.
 - **Product UI, at each viewport:** assert `document.documentElement.scrollWidth <= window.innerWidth`, and that no visible element has `scrollWidth > clientWidth` unless it is a scroll region or an ellipsis with a tooltip. Assert that a table below its container width renders as cards.
+- **Product UI, finger:** run the phone viewport with `hasTouch: true` and, on Chromium, `isMobile: true`. Assert `matchMedia("(pointer: coarse)").matches` first; otherwise the size asserts test the mouse scale. Then assert the finger sizes of `tech-web.md` § Density on every visible button, link, and input (hit box ≥ 40 × 40 CSS px; a full-width list row ≥ 36 px high).
+- **Product UI, tooltips:** run these asserts per tooltip implementation: a shared tooltip component counts once, each hand-made tooltip counts on its own. Pointer: hover the element, assert the tooltip visible; move onto the tooltip, assert it still visible; move to a point outside element and tooltip, assert it hidden. Keyboard: focus the element, assert visible; press `Escape`, assert hidden; focus it again, press `Tab`, assert hidden. Check with `toBeVisible()` and `toBeHidden()`; their auto-wait covers an open or close delay.
+- **Color tokens:** the color test of `tech-web.md` § Visual language reads each token with `getComputedStyle(document.documentElement).getPropertyValue(...)` and its paired surface, then checks every bound of that section (base surface channels, channel spread, contrast range, line contrast). It walks the token list, never a sample.
 - **Illustrations:** asserts in `workflow-illustrate.md` only. Do not apply
   product viewports from `tech-web.md`. Spec files are optional keep-tests in
   the repo, never part of the zip. Illustrations are not required to be

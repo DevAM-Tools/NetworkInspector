@@ -119,14 +119,17 @@ internal sealed class BuffersOrderTests
     public async Task BuffersAloneCanMakeABatchReachItsByteLimit()
     {
         using BufferProbePacketFactory factory = new();
-        using ColumnarPacketBatch on = _Batch(buffers: true, maxBlockSize: 200);
-        using ColumnarPacketBatch off = _Batch(buffers: false, maxBlockSize: 200);
         Packet packet = factory.CreatePacket(_C());
+        using ColumnarPacketBatch measurement = _Batch(buffers: false, maxBlockSize: long.MaxValue);
+        _ = measurement.AddPacket(packet);
+        long threshold = measurement.RetainedBatchBytes + 1;
+        using ColumnarPacketBatch on = _Batch(buffers: true, maxBlockSize: threshold);
+        using ColumnarPacketBatch off = _Batch(buffers: false, maxBlockSize: threshold);
 
         bool flushOn = on.AddPacket(packet);
         bool flushOff = off.AddPacket(packet);
 
-        // The packet itself is small; only the 300 copied buffer bytes cross the limit of 200 bytes.
+        // The packet itself is small; only the 300 copied buffer bytes cross the threshold above the retained packet rows.
         await Assert.That(flushOn).IsTrue();
         await Assert.That(flushOff).IsFalse();
     }

@@ -347,7 +347,7 @@ internal sealed class BlfRandomAccessTests
         }
 
         byte[] blfData = gen.Build();
-        string path = Path.Combine(Path.GetTempPath(), Invariant($"ni-blf-mmap-{Guid.NewGuid():N}.blf"));
+        string path = Path.Combine(TestRunTemp.Root, Invariant($"ni-blf-mmap-{Guid.NewGuid():N}.blf"));
         File.WriteAllBytes(path, blfData);
         try
         {

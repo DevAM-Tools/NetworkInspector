@@ -34,10 +34,10 @@ namespace NetworkInspector.Core.Collections;
 /// <see cref="ChunkedAppendOnlyStore{T}"/> (slot write, then count). Nested-layer nodes
 /// added to an already published entry are published with
 /// <see cref="Volatile"/> writes on the chain head; readers
-/// <see cref="ChunkedAppendOnlyStore{T}.ReadVolatileRefField{TField}"/> that location.
+/// acquire the chain head from that same slot with a volatile read.
 /// <see cref="Clear"/> replaces the generation of the packed store, so a concurrent <see cref="TryGet"/> misses
-/// instead of returning a post-refill row under a stale index. Concurrent
-/// <see cref="Clear"/> with <see cref="Record"/> is a restart; ingest should be idle.
+/// instead of returning a post-refill row under a stale index. <see cref="Clear"/> and <see cref="Record"/> must not
+/// overlap; an overlap throws <see cref="InvalidOperationException"/> (ingest must be idle while the store is cleared).
 /// </para>
 /// </remarks>
 /// <typeparam name="TEffect">Effect payload recorded for one protocol layer.</typeparam>
@@ -127,21 +127,16 @@ public sealed class EffectStore<TEffect> where TEffect : struct
 
     /// <summary>
     /// Packet id of the most recently appended entry, or <see cref="int.MinValue"/> when empty.
-    /// A <see cref="Clear"/> racing the read also yields <see cref="int.MinValue"/>.
+    /// A read overlapping <see cref="Clear"/> samples one generation and may return its pre-clear tail.
     /// </summary>
     public int TailPacketId
     {
         get
         {
-            int count = _Entries.Count;
-            if (count == 0)
-            {
-                return int.MinValue;
-            }
-
-            return _Entries.TryReadPublished(count - 1, out Entry tail)
-                ? tail.PacketId
-                : int.MinValue;
+            ref readonly Entry tail = ref _Entries.PublishedTailOrNull();
+            return Unsafe.IsNullRef(in tail)
+                ? int.MinValue
+                : tail.PacketId;
         }
     }
 
@@ -224,47 +219,43 @@ public sealed class EffectStore<TEffect> where TEffect : struct
         }
         finally
         {
-            _ = Interlocked.Exchange(ref _RecordGate, 0);
+            // Release store: the next writer's compare-exchange (a full fence) orders everything this call wrote.
+            _RecordGate = 0;
         }
     }
 
     /// <summary>
     /// Replays the effect recorded for <paramref name="packetId"/> and <paramref name="layerKey"/>.
-    /// Returns <see langword="false"/> on a miss, including when <see cref="Clear"/> raced or the
-    /// published row at the search index no longer has that packet id.
+    /// Returns <see langword="false"/> when the search misses or the sampled row no longer has the
+    /// requested id. A read that acquired a matching row before <see cref="Clear"/> can finish from that generation.
     /// Lock-free and allocation-free; safe to call from any number of threads, also while <see cref="Record"/> runs.
     /// </summary>
     /// <param name="packetId">Packet id to look up.</param>
     /// <param name="layerKey">Packed buffer-and-offset key from <see cref="MutField.TryGetEffectLayerKey"/>.</param>
     /// <param name="effect">Recorded payload when this method returns <see langword="true"/>.</param>
-    /// <returns><see langword="true"/> when a published entry matches both keys.</returns>
+    /// <returns><see langword="true"/> when an entry in the sampled generation matches both keys.</returns>
     public bool TryGet(int packetId, int layerKey, out TEffect effect)
     {
         // Locate the row. The key-extractor is a static lambda, so the compiler caches the delegate and a lookup
         // allocates nothing (replays run for every re-parse of every packet).
-        int index = _Entries.BinarySearch(packetId, static (in Entry e) => e.PacketId);
-
-        // Re-read the row as a copy and verify its id: a Clear plus refill between the search and this read could have
-        // put a different packet at the same index, and returning that row's effect would be a silent wrong result.
-        if (index < 0
-            || !_Entries.TryReadPublished(index, out Entry entry)
-            || entry.PacketId != packetId)
+        // Entry is ISortKeyed (SortKey = PacketId); the extension caches one static getter per entry type, so this allocates nothing.
+        int index = _Entries.BinarySearch(packetId);
+        // Search can race a clear and refill. Read the id, effect and chain head from one retained slot.
+        // The writer never rewrites its id or inline effect. The acquire pairs with publication of immutable layer nodes.
+        ref readonly Entry entry = ref _Entries.PublishedSlotOrNull(index);
+        if (Unsafe.IsNullRef(in entry) || entry.PacketId != packetId)
         {
             effect = default;
             return false;
         }
 
-        // Fast path: the inline (first) layer, no chain walk.
         if (entry.LayerKey == layerKey)
         {
             effect = entry.Effect;
             return true;
         }
 
-        // Nested layers: re-read the chain head from the live slot with a volatile read instead of using entry.More.
-        // The copy above is a plain read and can predate a node the writer linked in afterwards; the volatile read
-        // pairs with the writer's volatile write. Nodes are immutable once linked, so walking the chain needs no lock.
-        LayerNode? node = _Entries.ReadVolatileRefField(index, static (ref Entry e) => ref e.More);
+        LayerNode? node = Volatile.Read(in entry.More);
         for (; node is not null; node = node.Next)
         {
             if (node.LayerKey == layerKey)
@@ -279,11 +270,28 @@ public sealed class EffectStore<TEffect> where TEffect : struct
     }
 
     /// <summary>
-    /// Drops all recorded effects. Concurrent <see cref="TryGet"/> observes a miss.
+    /// Drops all recorded effects. A concurrent <see cref="TryGet"/> may finish reading an already acquired row or miss.
     /// Must run while ingest is idle.
     /// </summary>
-    public void Clear() =>
-        _Entries.Clear();
+    /// <exception cref="InvalidOperationException">A <see cref="Record"/> runs at the same time (misuse; ingest must be idle).</exception>
+    public void Clear()
+    {
+        // Same misuse detector as Record: an overlap would throw out of Record (its tail row vanishes between the count read and
+        // the row access) or link a nested layer into the replaced generation, where it is lost. Failing loudly beats both.
+        if (Interlocked.CompareExchange(ref _RecordGate, 1, 0) != 0)
+        {
+            throw new InvalidOperationException("Clear must not overlap Record.");
+        }
+
+        try
+        {
+            _Entries.Clear();
+        }
+        finally
+        {
+            _RecordGate = 0;
+        }
+    }
 
     /// <summary>
     /// Whether the row already holds <paramref name="layerKey"/>, inline or in its chain. Writer-side check for

@@ -2,15 +2,19 @@
 
 namespace NetworkInspector.Plugins.Loader;
 
-/// <summary>Fixed inputs of a <see cref="PluginLoader"/>.</summary>
-/// <param name="ScanCacheFile">
-/// Full path of the pre-scan cache file (<c>&lt;settings base&gt;/plugin-scan-cache.json</c>). The folder is created on the
-/// first write. A missing, unreadable, or foreign file is treated as an empty cache.
-/// </param>
-/// <param name="BuiltInPlugins">
-/// Plugin instances that are part of the application. They are loaded before any configured plugin, run through the same
-/// configure path, and win name conflicts against configured plugins. The list and its entries must not be
-/// <see langword="null"/> (the <see cref="PluginLoader"/> constructor checks). Their <c>Info</c>, <c>Configure</c>, and
-/// commit run inside the same failure boundary as an external plugin's.
-/// </param>
-public sealed record PluginLoaderOptions(string ScanCacheFile, IReadOnlyList<IPlugin> BuiltInPlugins);
+/// <summary>Fixed inputs of a <see cref="PluginLoader"/>; validated by its constructor.</summary>
+/// <param name="ScanCacheFile">Full path of the scan cache file; the folder is created on the first write. A missing,
+/// unreadable, or foreign file is treated as an empty cache.</param>
+/// <param name="ApplicationName">The application's UI name, 1–200 characters; appears in skip reasons ("… which Sample
+/// Application does not define", "needs Sample Application 2.0.0 or newer, this is 1.4.0").</param>
+/// <param name="HostVersion">The application's own semantic version, which plugins state host requirements against; for a
+/// base application the identity's version. Any version is valid, <c>0.0.0</c> included.</param>
+/// <param name="Kinds">The plugin kinds the application defines; names unique ignoring case; may be empty (then every
+/// plugin is skipped).</param>
+/// <param name="BuiltInPlugins">Entry types that ship with the application, in load order: public non-abstract classes with
+/// a public parameterless constructor and <see cref="PluginEntryAttribute"/>. The loader creates one instance of each per
+/// load; they win name conflicts against files.</param>
+/// <param name="Limits">Live holders of <c>plugins.metadataSize</c> and <c>plugins.callTimeout</c>.</param>
+/// <param name="Texts">Hit sentences with the application's change hint.</param>
+public sealed record PluginLoaderOptions(string ScanCacheFile, string ApplicationName, SemanticVersion HostVersion,
+    IReadOnlyList<PluginKind> Kinds, IReadOnlyList<Type> BuiltInPlugins, PluginLoaderLimits Limits, PluginLimitTexts Texts);

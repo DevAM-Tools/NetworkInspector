@@ -174,7 +174,7 @@ public sealed class LengthPrefixDetector : IPduBoundaryDetector
 
         return data.Length >= pduLength
             ? PduBoundaryResult.Complete(pduLength)
-            : PduBoundaryResult.Incomplete;
+            : PduBoundaryResult.AwaitingLength(pduLength);
     }
 
     #endregion

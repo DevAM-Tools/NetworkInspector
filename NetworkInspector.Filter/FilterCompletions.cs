@@ -57,11 +57,12 @@ public sealed class FilterCompletions
     #region Construction
 
     /// <summary>Creates a result; <paramref name="items"/> is owned by the new instance.</summary>
-    internal FilterCompletions(int replaceStart, int replaceLength, string prefix, FilterCompletionItem[] items)
+    internal FilterCompletions(int replaceStart, int replaceLength, string prefix, FilterCompletionItem[] items, FilterError? error = null)
     {
         ReplaceStart = replaceStart;
         ReplaceLength = replaceLength;
         Prefix = prefix;
+        Error = error;
 
         // Wrap without copying: the engine hands over a freshly built array nobody else references, and the read-only
         // wrapper keeps callers from mutating it, which is what makes the result immutable and shareable.
@@ -71,6 +72,9 @@ public sealed class FilterCompletions
     #endregion
 
     #region Properties
+
+    /// <summary>Source-length diagnostic when completion was refused. Items and prefix are then empty and the replacement range is the caret.</summary>
+    public FilterError? Error { get; }
 
     /// <summary>Start offset of the text an accepted item replaces.</summary>
     public int ReplaceStart { get; }

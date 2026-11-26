@@ -1,0 +1,38 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names ↔ Styles/lists.css § Plugin details (ni-plugin-details, ni-plugin-kind-group, ni-plugin-kind-head, ni-plugin-kind,
+   ni-plugin-items, ni-plugin-item, ni-plugin-item-name, ni-plugin-item-description); the hooks plugin-details, contribution-group with
+   data-kind, contribution-kind-toggle with aria-expanded, contribution-kind (the heading text) ↔ the Plugins journeys and
+   PluginDetailsRenderTests. *@
+<div class="ni-plugin-details" data-test="plugin-details">
+    @foreach (ContributionGroup group in PluginsPage.GroupsOf(Row))
+    {
+        bool open = IsOpen(group.Kind);
+        <section class="ni-plugin-kind-group" data-test="contribution-group" data-kind="@group.Kind" @key="group.Kind">
+            <h3 class="ni-plugin-kind">
+                @* The whole head is the button, its chevron first in the line, so the open and close control stands where every
+                   expander of the base stands. *@
+                <button type="button" class="ni-plugin-kind-head" aria-expanded="@(open ? "true" : "false")" data-test="contribution-kind-toggle"
+                        @onclick="() => Toggle(group.Kind)">
+                    <IconView Name="@(open ? Icons.Collapse : Icons.Expand)" />
+                    <span data-test="contribution-kind">@_T.ContributionKindHeading(group.Kind, group.Items.Count)</span>
+                </button>
+            </h3>
+            @if (open)
+            {
+                @* Names and descriptions are plugin text: Razor encodes them (markup shows as characters), and each shows complete,
+                   wrapped anywhere, so the panel scrolls only up and down. *@
+                <ul class="ni-plugin-items">
+                    @for (int index = 0; index < group.Items.Count; index++)
+                    {
+                        ContributionItem item = group.Items[index];
+                        <li class="ni-plugin-item" @key="index">
+                            <span class="ni-plugin-item-name">@item.Name</span>
+                            <span class="ni-plugin-item-description">@item.Description</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    <DetailsFields Fields="PluginsPage.FieldsOf(Row, _T)" />
+</div>

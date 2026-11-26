@@ -1,0 +1,13 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <Description>Test application of the UI tests: it states only its identity, so every base page must work without application content.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+  </ItemGroup>
+</Project>

@@ -62,6 +62,7 @@ output.WriteLine(maxEntrySize.Format(maxEntrySize.DefaultValue));
 if (!maxEntrySize.TryParse("256 MiB", out LimitValue chosen, out string? problem))
 {
     output.WriteLine(problem);
+    return;
 }
 
 output.WriteLine(maxEntrySize.Format(chosen));
@@ -76,13 +77,15 @@ Limit live = writer.Limit;
 if (!writer.TrySet(chosen, out problem))
 {
     output.WriteLine(problem);
+    return;
 }
 
 long entrySize = 300L * 1024 * 1024;
-if (entrySize > live.Ceiling)
+LimitValue effective = live.Value;
+if (entrySize > effective.Ceiling)
 {
     // Report the hit with the standard sentence; the application supplies how to change the limit.
-    output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", live.Value, "Change it with app set archive.maxEntrySize <value>."));
+    output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", effective, "Change it with app set archive.maxEntrySize <value>."));
 }
 
 // 5. Check the catalog once in a test: duplicate keys.

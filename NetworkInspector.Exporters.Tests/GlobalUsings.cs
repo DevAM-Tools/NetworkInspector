@@ -88,3 +88,7 @@ global using TUnit.Assertions.Extensions;
 global using TUnit.Core;
 #endregion
 
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion

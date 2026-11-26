@@ -32,7 +32,8 @@ internal sealed class CliPluginLifecycleTests
         await Assert.That(first.Exit).IsEqualTo(0);
         await Assert.That(first.ErrorLines.Count(static line => line == "Info Sample.Protocol: started; greeting=Hello from Sample.Protocol")).IsEqualTo(1);
         await Assert.That(first.ErrorLines.Count(static line => line == "Info Sample.Protocol: stopped")).IsEqualTo(1);
-        string[] started = [.. afterFirst.Where(static line => line.EndsWith("Info Sample.Protocol: started; greeting=Hello from Sample.Protocol", StringComparison.Ordinal))];
+        string[] started = [.. afterFirst.Where(static line =>
+            line.EndsWith("Info Sample.Protocol: started; greeting=Hello from Sample.Protocol", StringComparison.Ordinal))];
         string[] stopped = [.. afterFirst.Where(static line => line.EndsWith("Info Sample.Protocol: stopped", StringComparison.Ordinal))];
         await Assert.That(started.Length).IsEqualTo(1);
         await Assert.That(stopped.Length).IsEqualTo(1);
@@ -75,6 +76,7 @@ internal sealed class CliPluginLifecycleTests
 
     [Test]
     [Category("Slow")]
+    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time.
     public async Task AHangingStartOrStopIsCutAtTheTimeoutAndShutdownContinues()
     {
         using CliSandbox sandbox = new();
@@ -85,8 +87,8 @@ internal sealed class CliPluginLifecycleTests
         // Start: the hanging plugin waits for its token; the lifecycle cancels it after one second.
         // The timeouts are set before the plugin is told to hang: every command of this test starts the plugins, so a command that
         // runs while the plugin hangs would wait for the default timeout.
-        await sandbox.RunAsync("settings", "set", "plugins.startTimeoutSeconds", "1");
-        await sandbox.RunAsync("settings", "set", "plugins.stopTimeoutSeconds", "1");
+        await sandbox.RunAsync("settings", "set", "plugins.startTimeout", "1s");
+        await sandbox.RunAsync("settings", "set", "plugins.stopTimeout", "1s");
         await sandbox.RunAsync("settings", "set", "test.hanging.start", "true", "--scope", "application");
         long startedAt = System.Diagnostics.Stopwatch.GetTimestamp();
         CliResult hangingStart = await sandbox.RunAsync("plugins", "list", "--json");
@@ -96,7 +98,7 @@ internal sealed class CliPluginLifecycleTests
         await Assert.That(startElapsed).IsLessThan(TimeSpan.FromSeconds(10));
         string[] startErrors = [.. hangingStart.ErrorLines.Where(static line => line.StartsWith("Error Test.Hanging", StringComparison.Ordinal))];
         await Assert.That(startErrors.Length).IsEqualTo(1);
-        await Assert.That(startErrors[0]).Contains("plugins.startTimeoutSeconds");
+        await Assert.That(startErrors[0]).Contains("plugins.startTimeout");
         using (JsonDocument document = JsonDocument.Parse(hangingStart.Out))
         {
             JsonElement record = document.RootElement.GetProperty("plugins").EnumerateArray()
@@ -115,7 +117,7 @@ internal sealed class CliPluginLifecycleTests
         await Assert.That(stopElapsed).IsLessThan(TimeSpan.FromSeconds(10));
         string[] stopErrors = [.. hangingStop.ErrorLines.Where(static line => line.StartsWith("Error Test.Hanging", StringComparison.Ordinal))];
         await Assert.That(stopErrors.Length).IsEqualTo(1);
-        await Assert.That(stopErrors[0]).Contains("plugins.stopTimeoutSeconds");
+        await Assert.That(stopErrors[0]).Contains("plugins.stopTimeout");
 
         // Plugins stop in reverse load order: the sample (configured first, loaded before) stops after the hanging one gave up.
         int errorIndex = Array.FindIndex(hangingStop.ErrorLines, static line => line.StartsWith("Error Test.Hanging", StringComparison.Ordinal));
@@ -150,8 +152,8 @@ internal sealed class CliPluginLifecycleTests
     #region Failed open
 
     private static PluginRecord _Record(string name) =>
-        new(name, "1.0.0", PluginTier.Core, PluginLoadState.Loaded, null, string.Empty, false, string.Empty, TimeSpan.Zero, [],
-            new Dictionary<ContributionKind, IReadOnlyList<ContributionEntry>>(), null);
+        new(new PluginIdentity(name, name, string.Empty, "1.0.0", string.Empty, ["networkinspector"], string.Empty, string.Empty, BuiltIn: false),
+            PluginState.Loaded, null, TimeSpan.Zero, [], null, null);
 
     [Test]
     public async Task OnlyAttemptedKeepsThePluginsWithAContextInLoadOrder()
@@ -159,17 +161,17 @@ internal sealed class CliPluginLifecycleTests
         PluginRecord first = _Record("A");
         PluginRecord second = _Record("B");
         PluginRecord third = _Record("C");
-        PluginLoadReport report = new(new PrescanSummary(0, 0, 0, 0, TimeSpan.Zero), [first, second, third]);
+        PluginLoadReport report = new([first, second, third], new PrescanSummary(0, 0, 0, 0, TimeSpan.Zero));
 
         PluginLoadReport result = CliPluginSession.OnlyAttempted(report, ["c", "A"]);
 
-        await Assert.That(result.Plugins.Select(static record => record.Name).ToArray()).IsEquivalentTo(["A", "C"], CollectionOrdering.Matching);
+        await Assert.That(result.Plugins.Select(static record => record.Identity.Name).ToArray()).IsEquivalentTo(["A", "C"], CollectionOrdering.Matching);
     }
 
     [Test]
     public async Task OnlyAttemptedOfNoContextsKeepsNoPlugin()
     {
-        PluginLoadReport report = new(new PrescanSummary(0, 0, 0, 0, TimeSpan.Zero), [_Record("A")]);
+        PluginLoadReport report = new([_Record("A")], new PrescanSummary(0, 0, 0, 0, TimeSpan.Zero));
 
         PluginLoadReport result = CliPluginSession.OnlyAttempted(report, []);
 

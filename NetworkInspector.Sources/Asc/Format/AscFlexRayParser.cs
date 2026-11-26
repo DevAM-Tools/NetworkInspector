@@ -189,7 +189,9 @@ internal static class AscFlexRayParser
             return false;
         }
 
-        if (!_TryParseFlexInt(ref tokenizer, isHex, out channel))
+        // The application channel is the interface: the range of every CAN-family and FlexRay channel applies.
+        if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> channelToken)
+            || !TryParseNewLayoutChannel(channelToken, isHex, out channel))
         {
             return false;
         }
@@ -316,7 +318,37 @@ internal static class AscFlexRayParser
     private static bool _TryParseFlexInt(ref AscTokenizerBytes tokenizer, bool isHex, out int value)
     {
         value = 0;
-        if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> token) || token.IsEmpty)
+        return tokenizer.TryNextToken(out ReadOnlySpan<byte> token) && _TryParseFlexNumber(token, isHex, out value);
+    }
+
+    /// <summary>
+    /// Parses the application channel of the RMSG/PDU layout: a number in the file base, 1 to
+    /// <see cref="AscCanParser.MaxChannel"/> (the u16 channel of the Vector formats, as for CAN).
+    /// </summary>
+    /// <param name="token">The channel column.</param>
+    /// <param name="isHex">True when the header says <c>base hex</c>.</param>
+    /// <param name="channel">The channel; 0 when the method returns false.</param>
+    /// <returns>False when the token is no number or the number lies outside the range.</returns>
+    internal static bool TryParseNewLayoutChannel(ReadOnlySpan<byte> token, bool isHex, out int channel)
+    {
+        if (_TryParseFlexNumber(token, isHex, out channel) && channel >= 1 && channel <= AscCanParser.MaxChannel)
+        {
+            return true;
+        }
+
+        channel = 0;
+        return false;
+    }
+
+    /// <summary>Parses one whole token as a number in the file base (see <see cref="_TryParseFlexInt"/>).</summary>
+    /// <param name="token">The token.</param>
+    /// <param name="isHex">True for hexadecimal.</param>
+    /// <param name="value">The number; 0 on failure.</param>
+    /// <returns>False when the token is empty, has other characters, or does not fit an <see cref="int"/>.</returns>
+    private static bool _TryParseFlexNumber(ReadOnlySpan<byte> token, bool isHex, out int value)
+    {
+        value = 0;
+        if (token.IsEmpty)
         {
             return false;
         }

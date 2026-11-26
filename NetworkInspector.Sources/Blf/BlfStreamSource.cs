@@ -82,6 +82,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// the next decompressed blob. Null when no carry is pending.
     /// </summary>
     private byte[]? _CarryOver;
+    private int _MagicPrefix;
 
     #endregion
 
@@ -128,10 +129,8 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// allocation is attempted. A value of <c>0</c> disables the check.
     /// Fixed at construction: the reader never sees a limit change mid-stream.
     /// </summary>
-    public long MaxUncompressedContainerSize
-    {
-        get;
-    }
+    public long MaxUncompressedContainerSize => _Options.MaxUncompressedContainerSize;
+    private readonly BlfSourceOptions _Options;
 
     #endregion
 
@@ -145,7 +144,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         _LeaveOpen = leaveOpen;
         _TimestampTimeZone = options.TimestampTimeZone;
         ErrorTolerance = options.ErrorTolerance;
-        MaxUncompressedContainerSize = options.MaxUncompressedContainerSize;
+        _Options = options;
         _Slabs = FrameSlabAllocator.CreateOrNull(options.FrameSlabSize);
     }
 
@@ -224,6 +223,11 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <inheritdoc />
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
         ArgumentNullException.ThrowIfNull(registry);
         _SourceId = sourceId;
         _Registry = registry;
@@ -278,7 +282,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         }
 
         // Try to produce a frame — loops until a frame is found or exhausted
-        return _ReadNextFrame();
+        return _ReadNextFrame(cancellationToken);
     }
 
     #endregion
@@ -323,8 +327,12 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     {
         // Read the minimum file header
         byte[] headerBuffer = _EnsureBuffer(BlfConstants.FileHeaderMinSize);
-        if (!_TryReadExact(headerBuffer.AsSpan(0, BlfConstants.FileHeaderMinSize)))
+        if (!_TryReadExact(headerBuffer.AsSpan(0, BlfConstants.FileHeaderMinSize), out int consumed))
         {
+            if (consumed > 0)
+            {
+                _ReportTruncation("Truncated BLF file header.");
+            }
             return false;
         }
 
@@ -341,19 +349,25 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         // discarded and the first object was then looked for in the middle of the header. Such a size cannot be a real
         // header (it is not representable as a buffer length), so the stream is rejected like any other corrupt header.
         long extraHeaderBytesLong = (long)fileInfo.HeaderSize - BlfConstants.FileHeaderMinSize;
-        if (extraHeaderBytesLong > int.MaxValue)
+        long headerAllowance = _Options.MaxObjectSize;
+        if (extraHeaderBytesLong > headerAllowance)
         {
             throw new BlfException(
-                Invariant($"Invalid BLF stream: file header size {fileInfo.HeaderSize} is larger than {int.MaxValue} bytes."));
+                Invariant($"Invalid BLF stream: file header size {fileInfo.HeaderSize} exceeds the allowance of {headerAllowance} bytes."));
         }
 
         int extraHeaderBytes = (int)extraHeaderBytesLong;
         if (extraHeaderBytes > 0)
         {
-            byte[] extraBuffer = _EnsureBuffer(extraHeaderBytes);
-            if (!_TryReadExact(extraBuffer.AsSpan(0, extraHeaderBytes)))
+            while (extraHeaderBytes > 0)
             {
-                return false;
+                int count = Math.Min(headerBuffer.Length, extraHeaderBytes);
+                if (!_TryReadExact(headerBuffer.AsSpan(0, count)))
+                {
+                    _ReportTruncation("Truncated BLF file header.");
+                    return false;
+                }
+                extraHeaderBytes -= count;
             }
         }
 
@@ -371,23 +385,27 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// 2. Reads outer LOBJ blocks from the stream
     /// Returns null when the stream is exhausted.
     /// </summary>
-    private Frame? _ReadNextFrame()
+    private Frame? _ReadNextFrame(CancellationToken cancellationToken)
     {
         while (!_Exhausted)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Level 1: drain pending container objects
             if (_PendingContainer is not null)
             {
-                Frame? containerFrame = _DrainPendingContainer();
+                Frame? containerFrame = _DrainPendingContainer(cancellationToken);
                 if (containerFrame.HasValue)
                 {
                     return containerFrame;
                 }
-                // Container fully consumed, fall through to read next outer block
+                if (_Exhausted)
+                {
+                    return null;
+                }
             }
 
             // Level 2: read next LOBJ block from stream
-            if (!_ReadNextOuterBlock())
+            if (!_ReadNextOuterBlock(cancellationToken))
             {
                 _Exhausted = true;
                 return null;
@@ -404,7 +422,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             // If we got a container, try draining it immediately
             if (_PendingContainer is not null)
             {
-                Frame? containerFrame = _DrainPendingContainer();
+                Frame? containerFrame = _DrainPendingContainer(cancellationToken);
                 if (containerFrame.HasValue)
                 {
                     return containerFrame;
@@ -422,14 +440,19 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// pushes the produced frame into the pending results.
     /// Returns false when the stream cannot provide more blocks.
     /// </summary>
-    private bool _ReadNextOuterBlock()
+    private bool _ReadNextOuterBlock(CancellationToken cancellationToken)
     {
         // Shift-register scan: fill 4 bytes, on mismatch drop byte 0 and read 1 more,
         // until LOBJ or EOF. Then read the remaining 12 bytes of the block header.
         // Padding zeros after the previous object are consumed here, not by a computed pad skip.
         Span<byte> headerSpan = stackalloc byte[BlfConstants.BlockHeaderSize];
-        if (!_TryReadLobjBlockHeader(headerSpan))
+        if (!_TryReadLobjBlockHeader(headerSpan, cancellationToken))
         {
+            if (_CarryOver is { Length: > 0 })
+            {
+                _CarryOver = null;
+                _ReportTruncation("Truncated BLF object at end of stream.");
+            }
             return false;
         }
 
@@ -458,14 +481,15 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             Math.Max(BlfConstants.BlockHeaderSize, objectLength),
             headerSize);
 
-        if (rawObjectSize > BlfConstants.MaxBlockReadSize)
+        if (rawObjectSize > _Options.MaxObjectSize)
         {
             _HandleSkip(new FrameReadErrorEventArgs
             {
                 FrameIndex = _FrameIndex,
                 FileOffset = -1,
                 Kind = FrameReadErrorKind.Other,
-                Message = Invariant($"LOBJ object size {rawObjectSize} exceeds maximum buffer size.")
+                Message = BlfSource.MaxContainerSizeLimit.HitMessage(
+                    Invariant($"LOBJ object size {rawObjectSize} exceeds maximum buffer size"), _Options.MaxContainerSize)
             });
 
             // The 16-byte header is already consumed. Do not skip the claimed body:
@@ -568,7 +592,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             ? objectData[payloadOffset..]
             : ReadOnlySpan<byte>.Empty;
 
-        if (payloadData.IsEmpty)
+        if (payloadData.IsEmpty && uncompressedSize == 0)
         {
             return;
         }
@@ -579,6 +603,15 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
                 MaxUncompressedContainerSize);
             _PendingContainer = _PrependCarry(decoded);
             _ContainerOffset = 0;
+        }
+        catch (BlfDecompressionLimitExceededException ex) when (!_Options.ThrowsOnContainerLimit)
+        {
+            _CarryOver = null;
+            _PendingContainer = null;
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex, FileOffset = -1, Kind = FrameReadErrorKind.DecompressionFailure, Message = ex.Message,
+            });
         }
         catch (Exception ex) when (ex is BlfException or OutOfMemoryException)
         {
@@ -603,7 +636,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Returns the first frame found, or null if the container is exhausted.
     /// Reports corrupt or unparseable objects via <see cref="_HandleSkip"/>.
     /// </summary>
-    private Frame? _DrainPendingContainer()
+    private Frame? _DrainPendingContainer(CancellationToken cancellationToken)
     {
         if (_PendingContainer is null)
         {
@@ -616,6 +649,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         // point, so a consumer reads frames one at a time without buffering a whole container's frames.
         while (_ContainerOffset + BlfConstants.BlockHeaderSize <= containerSpan.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ReadOnlySpan<byte> objectData = containerSpan[_ContainerOffset..];
 
             // The container array is never reused (a new container gets a new array), so frames may alias it: with
@@ -667,6 +701,10 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
             if (objInfo.ObjectType == BlfConstants.ObjTypeAppText)
             {
                 _ProcessAppTextPayload(objInfo.Payload);
+                if (_Exhausted)
+                {
+                    return null;
+                }
                 continue;
             }
 
@@ -751,8 +789,18 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// </summary>
     private void _ProcessAppTextPayload(ReadOnlySpan<byte> payload)
     {
-        if (AppTextParser.TryParseChannelName(
-                payload, out byte channelNumber, out byte busType, out string? name))
+        LimitValue limit = _Options.MaxChannelNameLength;
+        AppTextChannelName result = AppTextParser.ParseChannelName(payload, limit.Ceiling,
+            out byte channelNumber, out byte busType, out string? name, out long length);
+        if (result == AppTextChannelName.TooLong)
+        {
+            string message = BlfSource.MaxChannelNameLengthLimit.HitMessage(Invariant($"BLF channel name of {length} characters was skipped"), limit);
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex, FileOffset = -1, Kind = FrameReadErrorKind.Other, Message = message,
+            });
+        }
+        if (result == AppTextChannelName.Valid)
         {
             _ChannelNames[(busType, channelNumber)] = name!;
         }
@@ -812,6 +860,14 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// so subscribers can log the first offending object even when the source aborts
     /// (per SOURCE_GUIDE.md §12.2).
     /// </summary>
+    private void _ReportTruncation(string message) => _HandleSkip(new FrameReadErrorEventArgs
+    {
+        FrameIndex = _FrameIndex,
+        FileOffset = -1,
+        Kind = FrameReadErrorKind.TruncatedStream,
+        Message = message,
+    });
+
     private void _HandleSkip(FrameReadErrorEventArgs error)
     {
         _SkippedFrameCount.Increment();
@@ -884,36 +940,40 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Consumes bytes until the next <c>LOBJ</c> magic or EOF, then fills the remaining
     /// 12 bytes of the 16-byte block header. Does not treat padding zeros as end-of-stream.
     /// </summary>
-    private bool _TryReadLobjBlockHeader(Span<byte> header16)
+    private bool _TryReadLobjBlockHeader(Span<byte> header16, CancellationToken cancellationToken)
     {
-        if (header16.Length < BlfConstants.BlockHeaderSize)
+        ReadOnlySpan<byte> magic = BlfConstants.ObjectMagicBytes;
+        while (_MagicPrefix < magic.Length)
         {
-            return false;
-        }
-
-        if (!_TryReadExact(header16[..4]))
-        {
-            return false;
-        }
-
-        // Shift register over the 4 magic bytes: a mismatch drops the oldest byte and reads exactly one more, so every
-        // stream byte is read once (no re-reading, no seeking) and padding or garbage between objects is skipped in
-        // linear time. The single-byte reads are cheap because _Stream is buffered or in memory (see the constructor).
-        while (true)
-        {
-            if (BinaryPrimitives.ReadUInt32LittleEndian(header16) == BlfConstants.ObjectMagic)
+            cancellationToken.ThrowIfCancellationRequested();
+            int next = _Stream.ReadByte();
+            if (next < 0)
             {
-                return _TryReadExact(header16[4..]);
-            }
-
-            header16[0] = header16[1];
-            header16[1] = header16[2];
-            header16[2] = header16[3];
-            if (!_TryReadExact(header16.Slice(3, 1)))
-            {
+                if (_MagicPrefix != 0)
+                {
+                    _ReportTruncation("Truncated BLF object header.");
+                }
+                _MagicPrefix = 0;
                 return false;
             }
+            if (next == magic[_MagicPrefix])
+            {
+                _MagicPrefix++;
+            }
+            else
+            {
+                _MagicPrefix = next == magic[0] ? 1 : 0;
+            }
         }
+
+        _MagicPrefix = 0;
+        magic.CopyTo(header16);
+        if (!_TryReadExact(header16[4..]))
+        {
+            _ReportTruncation("Truncated BLF object header.");
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -950,7 +1010,7 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     {
         ReadOnlySpan<byte> tail = _ContainerOffset < containerSpan.Length ? containerSpan[_ContainerOffset..] : [];
         _CarryOver = null;
-        switch (BlfContainerCarry.ClassifyTail(tail))
+        switch (BlfContainerCarry.ClassifyTail(tail, _Options.MaxObjectSize))
         {
             case BlfContainerTailKind.PartialObject:
                 _CarryOver = tail.ToArray();
@@ -975,9 +1035,11 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Returns false if the stream ended before all bytes could be read (EOF).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private bool _TryReadExact(Span<byte> buffer)
+    private bool _TryReadExact(Span<byte> buffer) => _TryReadExact(buffer, out _);
+
+    private bool _TryReadExact(Span<byte> buffer, out int totalRead)
     {
-        int totalRead = 0;
+        totalRead = 0;
         while (totalRead < buffer.Length)
         {
             int read = _Stream.Read(buffer[totalRead..]);
@@ -1001,15 +1063,16 @@ public sealed class BlfStreamSource : IFrameSource, IErrorTolerantFrameSource
         // Doubling growth keeps the number of reallocations logarithmic for a stream of growing objects; the buffer is
         // reused for every block and never shrinks. The cap is the same constant as for object sizes (an untrusted
         // header_size can reach here through the file header), so no input can request more than MaxBlockReadSize.
-        if (minSize > BlfConstants.MaxBlockReadSize)
+        int maximum = _Options.MaxObjectSize;
+        if (minSize > maximum)
         {
             throw new BlfException(
-                Invariant($"Object size {minSize} exceeds maximum buffer size of {BlfConstants.MaxBlockReadSize} bytes. The stream data may be corrupt."));
+                Invariant($"Object size {minSize} exceeds maximum buffer size of {maximum} bytes. The stream data may be corrupt."));
         }
 
         if (_ReadBuffer.Length < minSize)
         {
-            int newSize = Math.Min(Math.Max(minSize, _ReadBuffer.Length * 2), BlfConstants.MaxBlockReadSize);
+            int newSize = (int)Math.Min(Math.Max(minSize, (long)_ReadBuffer.Length * 2), maximum);
             _ReadBuffer = new byte[newSize];
         }
         return _ReadBuffer;

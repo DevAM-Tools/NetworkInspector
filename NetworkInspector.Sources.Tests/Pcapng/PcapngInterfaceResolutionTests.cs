@@ -50,54 +50,19 @@ internal sealed class PcapngInterfaceResolutionTests
     }
 
     [Test]
-    public async Task RepeatedStartWithTheSameRegistryKeepsTheInterfaceIds()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RejectedRestartPreservesTheOriginalFrames(bool useAnotherRegistry)
     {
-        // Arrange: a fully scanned capture read once.
         using PcapngSource source = PcapngSource.FromData(_TwoSectionsWithLateInterfaces(), "repeated-start");
         FrameInterfaceRegistry registry = new();
         FrameSourceId sourceId = registry.RegisterSource(source);
         source.Start(sourceId, registry);
-        List<Frame> first = _ReadAll(source);
-
-        // Act: Start again; the interfaces are already registered, so nothing is registered twice.
-        source.Start(sourceId, registry);
-        List<Frame> second = _ReadAll(source);
-        List<string> problems = [];
-        for (int i = 0; i < first.Count; i++)
-        {
-            Frame? byId = source.FrameById(first[i].Id);
-            bool sequentialSame = i < second.Count && RandomAccessEquivalence.SameFrame(first[i], second[i]);
-            bool byIdSame = byId is not null && RandomAccessEquivalence.SameFrame(first[i], byId.Value);
-            if (!sequentialSame || !byIdSame)
-            {
-                problems.Add(Invariant($"frame {i}: sequential {sequentialSame}, by id {byIdSame}"));
-            }
-        }
-
-        // Assert
-        await Assert.That(second.Count).IsEqualTo(first.Count);
-        await Assert.That(problems).IsEmpty();
-    }
-
-    [Test]
-    public async Task StartWithAnotherRegistryKeepsTheFirstRegistrationInFrameByIdAndNextFrameAlike()
-    {
-        // Arrange: read once under registry 1.
-        using PcapngSource source = PcapngSource.FromData(_TwoSectionsWithLateInterfaces(), "second-registry");
-        List<Frame> first = RandomAccessEquivalence.StartAndReadAll(source);
-
-        // Act: Start under registry 2. The interface table keeps the entries of registry 1 and registers nothing new, so
-        // the ids no longer belong to the registry in use: both read paths report no frame, and they agree.
-        List<Frame> second = RandomAccessEquivalence.StartAndReadAll(source);
-        int byIdFrames = 0;
-        for (int i = 0; i < first.Count; i++)
-        {
-            byIdFrames += source.FrameById(first[i].Id) is null ? 0 : 1;
-        }
-
-        // Assert
-        await Assert.That(first.Count).IsEqualTo(240);
-        await Assert.That(second.Count).IsEqualTo(byIdFrames);
+        Frame first = source.NextFrame()!.Value;
+        FrameInterfaceRegistry second = useAnotherRegistry ? new() : registry;
+        await Assert.That(() => source.Start(sourceId, second)).Throws<InvalidOperationException>();
+        await Assert.That(source.NextFrame()!.Value.Id.Value).IsEqualTo(first.Id.Value + 1);
+        await Assert.That(RandomAccessEquivalence.SameFrame(first, source.FrameById(first.Id)!.Value)).IsTrue();
     }
 
     [Test]

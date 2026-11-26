@@ -6,18 +6,6 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class ValueCacheInternalsCoverageTests
 {
     [Test]
-    public async Task Series_ClearRows_ResetsCount()
-    {
-        ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 4);
-        series.Record(0, 1, 1UL);
-        series.ClearRows();
-        await Assert.That(series.Count).IsEqualTo(0);
-        series.Record(1, 2, 3UL);
-        await Assert.That(series.Count).IsEqualTo(1);
-        await Assert.That(series[0].Value).IsEqualTo(3UL);
-    }
-
-    [Test]
     public async Task Series_NegativeObservedCount_ReturnsEmpty()
     {
         ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.FirstOccurrence, chunkShift: 4);

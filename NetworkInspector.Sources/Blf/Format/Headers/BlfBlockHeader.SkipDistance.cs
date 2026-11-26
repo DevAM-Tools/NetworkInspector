@@ -19,7 +19,9 @@ internal readonly partial struct BlfBlockHeader
     /// <c>object_length</c> is 0 (a reader would loop at one offset), or the skip exceeds
     /// <see cref="BlfConstants.MaxBlockReadSize"/> (untrusted lengths must not force an unbounded read).
     /// </returns>
-    internal static bool TryGetSkipDistance(ReadOnlySpan<byte> data, out BlfBlockHeader header, out int skipDistance)
+    /// <param name="maxObjectSize">Maximum object size, including headers.</param>
+    internal static bool TryGetSkipDistance(ReadOnlySpan<byte> data, out BlfBlockHeader header, out int skipDistance,
+        int maxObjectSize = BlfConstants.MaxBlockReadSize)
     {
         skipDistance = 0;
         if (!TryParse(data, out header)
@@ -34,7 +36,7 @@ internal readonly partial struct BlfBlockHeader
         // the larger of header_size and object_length (header_size is already >= 16 here, the 16 keeps the formula the same
         // as in the other readers). The cap is checked before the int conversion, so the cast below cannot truncate.
         long distance = Math.Max(Math.Max((long)header.HeaderSize, BlfConstants.BlockHeaderSize), header.ObjectLength);
-        if (distance > BlfConstants.MaxBlockReadSize)
+        if (distance > maxObjectSize)
         {
             return false;
         }

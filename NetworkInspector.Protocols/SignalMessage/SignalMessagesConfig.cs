@@ -109,9 +109,25 @@ public sealed class SignalFieldConfig
         get; set;
     }
 
-    /// <summary>Number of bits (1–64); the raw value is extracted into a <see cref="ulong"/>.</summary>
+    /// <summary>
+    /// Number of bits (1–64; 32 or 64 when <see cref="ValueType"/> is <c>float</c>); the raw bit pattern is extracted
+    /// into a <see cref="ulong"/>.
+    /// </summary>
     [JsonPropertyName("bit_length")]
     public int BitLength
+    {
+        get; set;
+    }
+
+    /// <summary>
+    /// How the raw bits are read as a number: <c>unsigned</c>, <c>signed</c> (two's complement), or <c>float</c>
+    /// (IEEE 754; 32 bits single, 64 bits double). Case-insensitive. Omitted and null types default to unsigned.
+    /// Unsupported types skip this signal with a configuration warning.
+    /// </summary>
+    /// <remarks>Sync: Schemas/signal-message-config.schema.json (<c>value_type</c>).</remarks>
+    [JsonPropertyName("value_type")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ValueType
     {
         get; set;
     }
@@ -123,7 +139,10 @@ public sealed class SignalFieldConfig
     [JsonPropertyName("byte_order")]
     public string ByteOrder { get; set; } = "big_endian";
 
-    /// <summary>Scaling factor: physical = raw × factor + offset (raw is always treated as unsigned).</summary>
+    /// <summary>
+    /// Scaling factor: physical = value × factor + offset, where value is the raw bits read as <see cref="ValueType"/>.
+    /// The decimal places of factor and offset determine the resolution used to display explicitly typed integer signals.
+    /// </summary>
     [JsonPropertyName("factor")]
     public double Factor { get; set; } = 1.0;
 
@@ -137,6 +156,20 @@ public sealed class SignalFieldConfig
     /// <summary>Physical unit string.</summary>
     [JsonPropertyName("unit")]
     public string Unit { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Optional number of significant digits (1–17) the field text shows for the physical value, for example 4 shows
+    /// 1234.5678 as <c>1235</c> and 0.000123456 as <c>0.0001235</c>; very large and very small values switch to
+    /// exponent form (<c>1.235E+07</c>). Omitting both the type and the precision preserves the two-decimal display.
+    /// Explicit types use automatic precision by default. Only the text is rounded.
+    /// </summary>
+    /// <remarks>Sync: Schemas/signal-message-config.schema.json (<c>significant_digits</c>).</remarks>
+    [JsonPropertyName("significant_digits")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? SignificantDigits
+    {
+        get; set;
+    }
 
     /// <summary>Optional min physical value (informational only; not validated and not used for parsing).</summary>
     [JsonPropertyName("min")]
@@ -153,18 +186,23 @@ public sealed class SignalFieldConfig
     }
 
     /// <summary>
-    /// Map of raw integer values (decimal string keys, JSON object keys cannot be numbers) to non-empty display
-    /// names. Keys must fit the signal's bit length and the entry count is limited by
-    /// <c>signal_message.max_enum_values</c>.
+    /// Map of integer values (decimal string keys, JSON object keys cannot be numbers) to non-empty display
+    /// names. Keys must fit the signal's bit length and value type: 0 to 2^n − 1 for <c>unsigned</c>,
+    /// −2^(n−1) to 2^(n−1) − 1 for <c>signed</c> (so <c>"-1"</c> names the all-ones pattern); a <c>float</c> signal
+    /// takes no value names. The entry count is limited by <c>signal_message.max_enum_values</c>.
     /// </summary>
     [JsonPropertyName("value_names")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<string, string>? ValueNames
     {
         get; set;
     }
 }
 
-/// <summary>Multiplexer selector signal.</summary>
+/// <summary>
+/// Multiplexer selector signal. The selector is always read as an unsigned number and takes no <c>value_type</c>,
+/// because <c>mux_value</c> keys are unsigned, as in DBC files.
+/// </summary>
 public sealed class MuxSignalConfig
 {
     /// <summary>Registered mux field name (JSON already supplies the target form).</summary>

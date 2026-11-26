@@ -94,19 +94,21 @@ public sealed partial class FrameProtocol : IProtocol
     /// <summary>Pre-allocated delegate for frame field population — captures only 'this'.</summary>
     private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
-    /// <summary>Pre-allocated delegate for interface field population — captures only 'this'.</summary>
-    private LazyPopulator _InterfacePopulator = null!; // null-forgiving: always assigned in _OnStartCustom, before the first Parse
-
     // Sparse dispatch cache built from the link-type protocol table at stack start.
     // Linear scan over typically 1–3 entries; avoids dictionary hash computation per packet.
     private (ulong Key, ProtocolId Id)[] _LinkTypeSparseCache = [];
+
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
 
     /// <summary>Creates the shared populator delegates and the link-type dispatch cache once, after the stack is built.</summary>
     partial void _OnStartCustom(Stack stack)
     {
         // Allocate once — each delegate captures only 'this' (a singleton per registered protocol).
         _Populator = _PopulateFrameFields;
-        _InterfacePopulator = _PopulateInterfaceFields;
         // Link-type table has very few entries (typically just Ethernet = 1); cache all of them.
         _LinkTypeSparseCache = stack.BuildU64SparseIdCache(_LinkTypeTableId);
     }
@@ -136,43 +138,14 @@ public sealed partial class FrameProtocol : IProtocol
         container.Append(_LengthFieldId, FieldValue.NewU64((ulong)data.Length));
         container.Append(_DataFieldId, FieldValue.NewBytes(data));
 
-        // Append interface sub-tree if interface info is registered.
-        if (frame.HasInterface)
+        if (frame.HasInterface
+            && container.Packet.Stack.FrameInterfaceRegistry.TryGet(frame.InterfaceId, out FrameInterfaceInfo? info)
+            && info is not null)
         {
-            FrameInterfaceInfo? interfaceInfo = null;
-            container.Packet.Stack.FrameInterfaceRegistry.TryGet(frame.InterfaceId, out interfaceInfo);
-            if (interfaceInfo is not null)
-            {
-                // Use the pre-cached _InterfacePopulator — zero per-packet allocation.
-                container.AppendLazy(_InterfaceFieldId, FieldValue.None, _InterfacePopulator);
-            }
+            MutField group = container.Append(_InterfaceFieldId, FieldValue.None);
+            group.Append(_InterfaceIdFieldId, FieldValue.NewU64((ulong)frame.InterfaceId.Value));
+            group.Append(_InterfaceNameFieldId, FieldValue.NewString(info.UiName));
         }
-
-        return 0;
-    }
-
-    /// <summary>
-    /// Populates interface child fields at materialisation time.
-    /// Re-queries the interface registry from <see cref="MutField.Packet"/> instead of
-    /// capturing the info object in a per-packet closure.
-    /// </summary>
-    private ParseResult _PopulateInterfaceFields(in MutField container)
-    {
-        Frame frame = container.Packet.Frame;
-        if (!frame.HasInterface)
-        {
-            return ParseError.InvalidData(ProtocolName, "No interface metadata available");
-        }
-
-        FrameInterfaceId interfaceId = frame.InterfaceId;
-        if (!container.Packet.Stack.FrameInterfaceRegistry.TryGet(interfaceId, out FrameInterfaceInfo? interfaceInfo)
-            || interfaceInfo is null)
-        {
-            return ParseError.InvalidData(ProtocolName, Invariant($"Interface {interfaceId.Value} not found in registry"));
-        }
-
-        container.Append(_InterfaceIdFieldId, FieldValue.NewU64((ulong)interfaceId.Value));
-        container.Append(_InterfaceNameFieldId, FieldValue.NewString(interfaceInfo.UiName));
 
         return 0;
     }
@@ -240,33 +213,20 @@ public sealed partial class FrameProtocol : IProtocol
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_FrameGroupId);
 
-        // Extract frame metadata needed for: container title + dispatch + index recording.
-        // (Other fields are re-read inside _PopulateFrameFields at materialisation time.)
-        FrameId frameId = frame.Id;
         LinkType linkType = frame.LinkType;
-        int frameLength = data.Length;
-        string linkTypeName = GetLinkTypeName(linkType);
         ulong linkTypeValue = (ulong)linkType;
-
-        // Check for interface info and record optional index group. This lookup has to happen here and not only in the
-        // lazy interface populator: the index group must be decided eagerly, because a lazy populator is not allowed
-        // to record index presence. The populator repeats the lookup when the tree is materialized.
-        bool hasInterface = frame.HasInterface;
-        FrameInterfaceId interfaceId = frame.InterfaceId;
-        FrameInterfaceInfo? interfaceInfo = null;
-        if (hasInterface)
+        if (context.HasIndex && frame.HasInterface
+            && context.Stack!.FrameInterfaceRegistry.TryGet(frame.InterfaceId, out _))
         {
-            context.Stack!.FrameInterfaceRegistry.TryGet(interfaceId, out interfaceInfo); // null-forgiving: real parse calls always carry the stack
-            if (interfaceInfo is not null)
-            {
-                context.RecordGroupPresence(_FrameInterfaceGroupId);
-            }
+            context.RecordGroupPresence(_FrameInterfaceGroupId);
         }
 
-        // The container title takes the plain values (id, length, link type name) and is formatted lazily, so no string
-        // is built here. Store the full frame data in the field value so _PopulateFrameFields can access it
-        // without any captured state (it reads the bytes back from the container value).
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, data, "Frame ", frameId.Value, ": ", frameLength, " bytes (", linkTypeName, ")", _Populator);
+        // The frame title and header are display fields. Index presence and payload dispatch still run on an unobserved Skip parse.
+        if (parentField.HasFieldConsumers)
+        {
+            parentField.AppendLazyWithCustomText(_ProtocolFieldId, data, "Frame ", frame.Id.Value, ": ", data.Length,
+                " bytes (", GetLinkTypeName(linkType), ")", _Populator);
+        }
 
         // Dispatch to link-layer protocol on parentField (sibling dispatch — all protocols are direct children of root).
         // Only a real error is propagated; a miss (NotDispatched, unknown link type) leaves the frame with its raw bytes.
@@ -287,12 +247,21 @@ public sealed partial class FrameProtocol : IProtocol
     private ParseResult _DispatchLinkType(
         in MutField parentField, ulong linkType, ReadOnlyMemory<byte> data, in ParseContext context)
     {
+        if (linkType == (ulong)LinkType.Raw && !data.IsEmpty)
+        {
+            linkType = (data.Span[0] >> 4) switch
+            {
+                4 => (ulong)LinkType.IPv4,
+                6 => (ulong)LinkType.IPv6,
+                _ => linkType
+            };
+        }
         // Cached ProtocolId; CallProtocol returns ParseError for invalid ids.
         foreach ((ulong key, ProtocolId id) in _LinkTypeSparseCache)
         {
             if (key == linkType)
             {
-                return parentField.CallProtocol(id, data, in context);
+                return parentField.CallCachedProtocolU64(id, _LinkTypeTableId, linkType, data, in context);
             }
         }
 

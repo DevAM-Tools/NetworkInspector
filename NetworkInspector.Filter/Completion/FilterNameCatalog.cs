@@ -85,11 +85,11 @@ internal sealed class FilterNameCatalog
     /// <summary>The members' common type, or <see cref="FieldType.None"/> when they differ or are unknown.</summary>
     private static FieldType _AliasType(IStack stack, FieldAliasGroupInfo alias)
     {
-        FieldType common = FieldType.None;
+        FieldType? common = null;
         foreach (FieldId member in alias.Members.Span)
         {
             FieldType memberType = stack.GetField(member)?.FieldType ?? FieldType.None;
-            if (common == FieldType.None)
+            if (common is null)
             {
                 common = memberType;
             }
@@ -99,7 +99,7 @@ internal sealed class FilterNameCatalog
             }
         }
 
-        return common;
+        return common.GetValueOrDefault();
     }
 
     #endregion

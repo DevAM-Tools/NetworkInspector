@@ -97,7 +97,8 @@ public sealed partial class SomeIpProtocol
         header.InterfaceVersion,
         Settings.MethodTimingIgnoreInterface
             ? 0
-            : packet.Frame.InterfaceId.Value);
+            : packet.Frame.InterfaceId.Value,
+        header.BaseType == 0x80 ? SomeIpFlow.From(packet).Reverse() : SomeIpFlow.From(packet));
 
     /// <summary>
     /// The analysis for a message that is not segmented: a request registers, a response pairs and records its pair. A replay reads
@@ -127,7 +128,7 @@ public sealed partial class SomeIpProtocol
         if (request)
         {
             // Only the first parse registers: a re-parse of this request must not add it a second time.
-            if (!isReplay)
+            if (!isReplay && SomeIpFlow.From(packet).HasEndpoints)
             {
                 _TimingTracker.AddRequest(_TimingKeyOf(in header, packet), packet.Id.Value, packet.Timestamp.AsNanos);
             }
@@ -176,7 +177,7 @@ public sealed partial class SomeIpProtocol
 
         if (request)
         {
-            if (byteOffset == 0)
+            if (byteOffset == 0 && outcome.Kind != FragmentOutcomeKind.Discarded && SomeIpFlow.From(packet).HasEndpoints)
             {
                 _TimingTracker.AddRequest(_TimingKeyOf(in header, packet), packet.Id.Value, packet.Timestamp.AsNanos);
             }

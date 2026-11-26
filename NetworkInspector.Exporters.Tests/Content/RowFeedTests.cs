@@ -128,6 +128,74 @@ internal sealed class RowFeedTests
 
     #endregion
 
+    #region A fault that another reader already contained
+
+    // Core contains a formatter fault where a text is read: a UI list that reads first caches the stand-in text in the field. The
+    // exporters read through the Try members, which still report the fault, so the packet is skipped all the same and the file
+    // never holds the stand-in text.
+
+    private static async Task<(int Skipped, int Errors, string Written)> _ExportAfterAnEarlierRead(
+        Func<CustomFieldPacketFactory, MemoryStream, IPacketListener> createExporter, Func<IPacketListener, int> skipped)
+    {
+        using CustomFieldPacketFactory factory = new();
+        using MemoryStream stream = new();
+        IPacketListener exporter = createExporter(factory, stream);
+        List<ExportErrorEventArgs> errors = [];
+        if (exporter is IErrorTolerantExporter events)
+        {
+            events.ItemSkipped += (_, error) => errors.Add(error);
+        }
+
+        Packet faulty = factory.Create(1, "boom", faultyText: true);
+        foreach (NetworkInspector.Core.Fields.Field field in faulty.IterFieldsFlat(materialize: true))
+        {
+            _ = field.ToString(null, CultureInfo.InvariantCulture);
+        }
+
+        _ = exporter.OnPacket(faulty);
+        exporter.OnFinish();
+        await Task.CompletedTask;
+        return (skipped(exporter), errors.Count, Encoding.UTF8.GetString(stream.ToArray()));
+    }
+
+    [Test]
+    public async Task JsonSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
+    {
+        (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
+            static (factory, stream) => JsonExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static exporter => ((JsonExporter)exporter).SkippedCount);
+
+        await Assert.That(skipped).IsEqualTo(1);
+        await Assert.That(errors).IsEqualTo(1);
+        await Assert.That(written).DoesNotContain(LazyString.FormatFailedText);
+    }
+
+    [Test]
+    public async Task CsvSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
+    {
+        (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
+            static (factory, stream) => CsvExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static exporter => ((CsvExporter)exporter).SkippedCount);
+
+        await Assert.That(skipped).IsEqualTo(1);
+        await Assert.That(errors).IsEqualTo(1);
+        await Assert.That(written).DoesNotContain(LazyString.FormatFailedText);
+    }
+
+    [Test]
+    public async Task TextSkipsAPacketWhoseTextAnEarlierReaderAlreadyContained()
+    {
+        (int skipped, int errors, string written) = await _ExportAfterAnEarlierRead(
+            static (factory, stream) => TextExporter.CreateBuilder().ToStream(stream).WithContent(_Content(factory)).Build(),
+            static exporter => ((TextExporter)exporter).SkippedCount);
+
+        await Assert.That(skipped).IsEqualTo(1);
+        await Assert.That(errors).IsEqualTo(1);
+        await Assert.That(written).DoesNotContain(LazyString.FormatFailedText);
+    }
+
+    #endregion
+
     #region Stages (tree-free parse)
 
     [Test]

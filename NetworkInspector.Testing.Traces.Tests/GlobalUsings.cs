@@ -42,3 +42,7 @@ global using NetworkInspector.Values;
 #region Sample plugin
 global using Sample.Protocol;
 #endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion

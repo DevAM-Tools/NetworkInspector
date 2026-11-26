@@ -288,6 +288,7 @@ public interface ISessionReader
     /// Exactly one of <paramref name="failure"/> and <paramref name="sessionFailure"/> is non-null when the method returns false.
     /// </param>
     /// <returns><see langword="true"/> when the read completed.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is undefined.</exception>
     bool TryReadPackets(
         ListenerId listenerId,
         int startId,

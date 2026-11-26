@@ -22,6 +22,10 @@ global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Index;
 global using NetworkInspector.Core.Infos;
 global using NetworkInspector.Core.Interfaces;
+global using NetworkInspector.Core.Limits;
+global using NetworkInspector.Limits;
+global using NetworkInspector.Limits.Utility;
+global using NetworkInspector.Settings;
 global using NetworkInspector.Values;
 #endregion
 

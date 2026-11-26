@@ -22,26 +22,25 @@ internal sealed class PluginLoaderContributionTests
 
         // The standard protocols come first, as they do in every application; the sample then joins their tables.
         ScriptedPlugin standard = new("Test.Standard", static builder => builder.AddStackContribution(static stack => stack.RegisterStandardProtocols()));
-        PluginLoadReport report = harness.Load([folder], [standard]);
+        PluginLoadReport report = await harness.LoadAsync([folder], [standard]);
 
-        PluginRecord sample = report.Plugins.Single(static record => record.Name == "Sample.Protocol");
-        await Assert.That(sample.State).IsEqualTo(PluginLoadState.Loaded);
-        await Assert.That(sample.Version).IsEqualTo("0.1.0");
-        await Assert.That(sample.License).IsEqualTo("MIT");
-        await Assert.That(sample.BuiltIn).IsFalse();
-        await Assert.That(sample.Tier).IsEqualTo(PluginTier.Core);
+        PluginRecord sample = report.Plugins.Single(static record => record.Identity.Name == "Sample.Protocol");
+        await Assert.That(sample.State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(sample.Identity.Version).IsEqualTo("0.1.0");
+        await Assert.That(sample.Identity.Kinds).IsEquivalentTo(["networkinspector"]);
+        await Assert.That(sample.Identity.BuiltIn).IsFalse();
         await Assert.That(sample.LoadTime).IsGreaterThan(TimeSpan.Zero);
-        await Assert.That(sample.Path).IsEqualTo(Path.GetFullPath(path));
+        await Assert.That(sample.Identity.Path).IsEqualTo(Path.GetFullPath(path));
         await Assert.That(sample.Instance).IsNotNull();
 
-        await Assert.That(_Names(sample, ContributionKind.Protocol)).IsEquivalentTo(_ProtocolNames);
-        await Assert.That(_Names(sample, ContributionKind.Heuristic)).IsEquivalentTo(["sample.heuristic"]);
-        await Assert.That(_Names(sample, ContributionKind.PostParser)).IsEquivalentTo(["sample.post"]);
-        await Assert.That(_Names(sample, ContributionKind.Source)).IsEquivalentTo(["SampleGen"]);
-        await Assert.That(_Names(sample, ContributionKind.Exporter)).IsEquivalentTo(["SampleText"]);
-        await Assert.That(_Names(sample, ContributionKind.Setting)).IsEquivalentTo(["sample.greeting"]);
-        await Assert.That(sample.Contributions.Keys.Count).IsEqualTo(6);
-        await Assert.That(sample.Contributions.Values.SelectMany(static entries => entries).All(static entry => entry.Description.Length > 0)).IsTrue();
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.Protocol)).IsEquivalentTo(_ProtocolNames);
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.Heuristic)).IsEquivalentTo(["sample.heuristic"]);
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.PostParser)).IsEquivalentTo(["sample.post"]);
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.Source)).IsEquivalentTo(["SampleGen"]);
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.Exporter)).IsEquivalentTo(["SampleText"]);
+        await Assert.That(_Names(sample, NetworkInspectorContributionKinds.Setting)).IsEquivalentTo(["sample.greeting"]);
+        await Assert.That(sample.Contributions.Select(static entry => entry.Kind).Distinct().Count()).IsEqualTo(6);
+        await Assert.That(sample.Contributions.All(static entry => entry.Description.Length > 0)).IsTrue();
     }
 
     [Test]
@@ -51,9 +50,9 @@ internal sealed class PluginLoaderContributionTests
         string folder = harness.Folder.FilePath("plugins");
         TestPluginFiles.CopyInto(TestPluginFiles.TestPlugins, folder);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
-        PluginRecord failed = report.Plugins.Single(static record => record.Name == "Test.ConfigureThrows");
+        PluginRecord failed = report.Plugins.Single(static record => record.Identity.Name == "Test.ConfigureThrows");
         await Assert.That(failed.Instance).IsNull();
         await Assert.That(failed.Contributions).IsEmpty();
         await Assert.That(failed.Reason).IsNotNull();
@@ -64,9 +63,7 @@ internal sealed class PluginLoaderContributionTests
     #region Helpers
 
     private static string[] _Names(PluginRecord record, ContributionKind kind) =>
-        record.Contributions.TryGetValue(kind, out IReadOnlyList<ContributionEntry>? entries)
-            ? [.. entries.Select(static entry => entry.Name)]
-            : [];
+        [.. record.Contributions.Where(entry => entry.Kind == kind).Select(static entry => entry.Name)];
 
     #endregion
 }

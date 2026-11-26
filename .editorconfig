@@ -25,6 +25,8 @@ indent_size = 2
 
 # CSharpStyleChecker 2.x defaults CSC001 to 130 characters; the owner keeps the project limit at 160.
 build_property.csc_max_line_length = 160
+roslynator_max_line_length = 160
+dotnet_diagnostic.RCS0056.severity = warning
 
 #### Formatting ####
 

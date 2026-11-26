@@ -63,6 +63,20 @@ public interface IStackBuilder : IStack
 
     #region Field Registration
 
+    /// <summary>Declares that every lazy callback installed on a container emits only fields of the container's protocol,
+    /// including descendants produced by nested dispatch. Core's own diagnostic fields remain possible. An undeclared
+    /// container may produce fields owned by any protocol. Make this declaration only for an audited container.</summary>
+    /// <param name="containerId">The registered container field.</param>
+    void DeclareProtocolLocalLazyContainer(FieldId containerId)
+    {
+        // Builders that predate producer metadata still validate the declaration and use conservative expansion.
+        // In particular a wrapper may expose field descriptors belonging to another, already published stack.
+        if (GetField(containerId) is null)
+        {
+            throw new ArgumentOutOfRangeException(nameof(containerId));
+        }
+    }
+
     /// <summary>
     /// Registers a field definition without an index group. The name shares the conflict namespace of protocols and field
     /// alias groups (see <see cref="RegisterProtocol(IProtocol)"/>); the owning protocol's own container field may carry the

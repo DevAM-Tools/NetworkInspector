@@ -4,19 +4,18 @@ namespace NetworkInspector.Values.Tests;
 
 /// <summary>
 /// Tests for <see cref="MacAddress"/>: construction, formatting, parsing, binary serialization,
-/// equality, comparison, and edge cases including 48-bit masking.
+/// equality, comparison, and edge cases including the refusal of values wider than 48 bits.
 /// </summary>
 internal sealed class MacAddressTests
 {
     // === Construction ===
 
-    [Test]
-    public async Task Constructor_MasksTo48Bits()
+    [Test, Property("Card", "TEST-VALUES-MAC-WIDTH")]
+    public async Task ConstructorRefusesBitsAboveFortyEight()
     {
-        // Upper bits beyond bit 47 must be stripped
-        ulong raw = 0xFFAA_BB00_1122_3344UL; // upper 16 bits should be masked out
-        MacAddress addr = new(raw);
-        await Assert.That(addr.RawValue).IsEqualTo(raw & 0x0000_FFFF_FFFF_FFFFUL);
+        await Assert.That(() => new MacAddress(0x1_0000_0000_0000UL)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new MacAddress(0xFFAA_BB00_1122_3344UL)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(new MacAddress(0xFFFF_FFFF_FFFFUL).IsBroadcast).IsTrue();
     }
 
     [Test]

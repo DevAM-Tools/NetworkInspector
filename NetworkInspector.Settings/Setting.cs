@@ -26,13 +26,20 @@ public sealed class Setting : IReadOnlySetting
     /// never see the current value of one update paired with the pending value of another. Each write allocates a new snapshot;
     /// that is accepted because writes are rare (user edits, loads) while reads are frequent and take no lock.
     /// </summary>
-    private sealed class SettingSnapshot(SettingValue currentValue, SettingValue pendingValue)
+    private sealed class SettingSnapshot(
+        SettingValue currentValue, SettingValue pendingValue, bool currentExplicit = false, bool pendingExplicit = false)
     {
         /// <summary>The current (applied) value.</summary>
         public readonly SettingValue CurrentValue = currentValue;
 
         /// <summary>The pending value (may differ from current before Apply).</summary>
         public readonly SettingValue PendingValue = pendingValue;
+
+        /// <summary>For an inherited limit, an explicit value overrides local defaults even when numerically equal.</summary>
+        public readonly bool CurrentExplicit = currentExplicit;
+
+        /// <summary>Whether the pending value would impose that override when applied.</summary>
+        public readonly bool PendingExplicit = pendingExplicit;
     }
 
     /// <summary>
@@ -63,6 +70,12 @@ public sealed class Setting : IReadOnlySetting
     /// </summary>
     private readonly LimitWriter? _Live;
 
+    /// <summary>Whether setting the default explicitly changes how downstream protocol defaults are resolved.</summary>
+    private readonly bool _PreserveExplicitDefault;
+
+    /// <summary>For a migrated unsigned setting only, accepts a typed preload in the existing base unit.</summary>
+    private readonly bool _AcceptUnsignedPreload;
+
     /// <summary>Creates a setting with the specified metadata and value constraints (used by factory methods).</summary>
     /// <param name="name">The machine-readable name.</param>
     /// <param name="uiName">The text a user interface shows.</param>
@@ -83,6 +96,8 @@ public sealed class Setting : IReadOnlySetting
     /// <exception cref="InvalidNameSettingsException">Thrown when <paramref name="name"/> is not a valid dot-separated
     /// C-style identifier, or <paramref name="groupName"/> is not a valid lowercase dot-separated identifier.</exception>
     /// <exception cref="InvalidUiNameSettingsException">Thrown when <paramref name="uiName"/> is empty or contains control characters.</exception>
+    /// <param name="preserveExplicitDefault">Whether applying the numeric default overrides consumer-local settings.</param>
+    /// <param name="acceptUnsignedPreload">Whether an unsigned base-unit preload from an earlier schema is accepted.</param>
     private Setting(
         string name,
         string uiName,
@@ -95,7 +110,9 @@ public sealed class Setting : IReadOnlySetting
         EnumSettingMetadata? enumMetadata,
         SettingActivation activation,
         LimitDefinition? limit = null,
-        LimitWriter? live = null)
+        LimitWriter? live = null,
+        bool preserveExplicitDefault = false,
+        bool acceptUnsignedPreload = false)
     {
         // Names are validated here, at construction, so a Setting that exists always has a valid identity (the constructor is
         // private; every factory below ends here). SettingsManager.RegisterSetting repeats the name checks.
@@ -111,6 +128,8 @@ public sealed class Setting : IReadOnlySetting
         {
             throw InvalidNameSettingsException.ForName(groupName);
         }
+        _PreserveExplicitDefault = preserveExplicitDefault;
+        _AcceptUnsignedPreload = acceptUnsignedPreload;
         Name = name;
         UiName = uiName;
         Description = description;
@@ -191,12 +210,50 @@ public sealed class Setting : IReadOnlySetting
     /// <seealso cref="LimitDefinition"/>
     public Limit? LiveLimit => _Live?.Limit;
 
+    internal bool HasExplicitValue => _Snapshot.CurrentExplicit;
+
+    /// <summary>Seeds a new request option from its profile. A later inline value takes precedence, even when equal.</summary>
+    public bool TryInheritLimitOption(LimitValue value, [NotNullWhen(false)] out SettingProblem? problem)
+    {
+        if (LimitDefinition is null || Name != LimitDefinition.LocalName)
+        {
+            throw new InvalidOperationException("Only a local limit option can inherit a profile value.");
+        }
+
+        lock (_WriteLock)
+        {
+            _ThrowIfManagerIsLoading();
+            SettingValue inherited = SettingValue.Limit(value);
+            problem = _Validate(inherited);
+            if (problem is not null)
+            {
+                return false;
+            }
+
+            _PublishLive(inherited);
+            _Snapshot = new SettingSnapshot(inherited, inherited, false, false);
+            return true;
+        }
+    }
+
     #endregion
 
     #region Mutable State
 
     /// <summary>Gets the current (applied) value. Lock-free.</summary>
     public SettingValue Value => _Snapshot.CurrentValue;
+
+    /// <summary>The value to persist, including an explicit inherited limit equal to its numerical default.</summary>
+    internal SettingValue? StoredOverride
+    {
+        get
+        {
+            SettingSnapshot snapshot = _Snapshot;
+            return snapshot.CurrentExplicit || snapshot.CurrentValue != DefaultValue
+                ? snapshot.CurrentValue
+                : (SettingValue?)null;
+        }
+    }
 
     /// <summary>Gets the pending value. Lock-free.</summary>
     public SettingValue PendingValue => _Snapshot.PendingValue;
@@ -207,7 +264,7 @@ public sealed class Setting : IReadOnlySetting
         get
         {
             SettingSnapshot snapshot = _Snapshot;
-            return snapshot.CurrentValue != snapshot.PendingValue;
+            return snapshot.CurrentValue != snapshot.PendingValue || snapshot.CurrentExplicit != snapshot.PendingExplicit;
         }
     }
 
@@ -336,6 +393,11 @@ public sealed class Setting : IReadOnlySetting
     {
         lock (_WriteLock)
         {
+            if (_AcceptUnsignedPreload && value.TryGetAsU64(out ulong legacy) && legacy <= long.MaxValue)
+            {
+                value = SettingValue.Limit(LimitValue.Of((long)legacy));
+            }
+
             // Persisted files are a trust boundary: validate before the value becomes visible, never store a refused value.
             SettingProblem? problem = _Validate(value);
             if (problem is not null)
@@ -345,7 +407,7 @@ public sealed class Setting : IReadOnlySetting
 
             // The holder first: if it refuses (a broken invariant), the snapshot is untouched and nothing is half applied.
             _PublishLive(value);
-            _Snapshot = new SettingSnapshot(value, value);
+            _Snapshot = new SettingSnapshot(value, value, _PreserveExplicitDefault, _PreserveExplicitDefault);
         }
     }
 
@@ -418,7 +480,7 @@ public sealed class Setting : IReadOnlySetting
             // Equal to the pending value means nothing to do. Validation can be skipped for it: the pending value was either
             // validated when it was stored or is the default, which the factories checked.
             SettingSnapshot snapshot = _Snapshot;
-            if (snapshot.PendingValue == value)
+            if (snapshot.PendingValue == value && (!_PreserveExplicitDefault || snapshot.PendingExplicit))
             {
                 return false;
             }
@@ -431,7 +493,7 @@ public sealed class Setting : IReadOnlySetting
                 throw _ToException(problem, value);
             }
 
-            _Snapshot = new SettingSnapshot(snapshot.CurrentValue, value);
+            _Snapshot = new SettingSnapshot(snapshot.CurrentValue, value, snapshot.CurrentExplicit, _PreserveExplicitDefault);
         }
 
         // Outside the lock: a handler may read the manager or this setting.
@@ -479,10 +541,10 @@ public sealed class Setting : IReadOnlySetting
             }
 
             SettingSnapshot snapshot = _Snapshot;
-            changed = snapshot.PendingValue != value;
+            changed = snapshot.PendingValue != value || (_PreserveExplicitDefault && !snapshot.PendingExplicit);
             if (changed)
             {
-                _Snapshot = new SettingSnapshot(snapshot.CurrentValue, value);
+                _Snapshot = new SettingSnapshot(snapshot.CurrentValue, value, snapshot.CurrentExplicit, _PreserveExplicitDefault);
             }
         }
 
@@ -510,13 +572,13 @@ public sealed class Setting : IReadOnlySetting
 
             // The pending value was validated when it was stored, so applying needs no second validation.
             SettingSnapshot snapshot = _Snapshot;
-            if (snapshot.CurrentValue == snapshot.PendingValue)
+            if (snapshot.CurrentValue == snapshot.PendingValue && snapshot.CurrentExplicit == snapshot.PendingExplicit)
             {
                 return false;
             }
             // The holder first, as in ApplyFromPersistence: a refusal leaves the snapshot untouched.
             _PublishLive(snapshot.PendingValue);
-            _Snapshot = new SettingSnapshot(snapshot.PendingValue, snapshot.PendingValue);
+            _Snapshot = new SettingSnapshot(snapshot.PendingValue, snapshot.PendingValue, snapshot.PendingExplicit, snapshot.PendingExplicit);
             return true;
         }
     }
@@ -560,8 +622,8 @@ public sealed class Setting : IReadOnlySetting
             _ThrowIfManagerIsLoading();
 
             SettingSnapshot snapshot = _Snapshot;
-            bool changed = snapshot.PendingValue != snapshot.CurrentValue;
-            _Snapshot = new SettingSnapshot(snapshot.CurrentValue, snapshot.CurrentValue);
+            bool changed = snapshot.PendingValue != snapshot.CurrentValue || snapshot.PendingExplicit != snapshot.CurrentExplicit;
+            _Snapshot = new SettingSnapshot(snapshot.CurrentValue, snapshot.CurrentValue, snapshot.CurrentExplicit, snapshot.CurrentExplicit);
             return changed;
         }
     }
@@ -577,7 +639,7 @@ public sealed class Setting : IReadOnlySetting
             _ThrowIfManagerIsLoading();
 
             SettingSnapshot snapshot = _Snapshot;
-            bool changed = snapshot.PendingValue != DefaultValue;
+            bool changed = snapshot.PendingValue != DefaultValue || snapshot.PendingExplicit;
             // The holder first, as in ApplyFromPersistence: a refusal leaves the snapshot untouched.
             _PublishLive(DefaultValue);
             _Snapshot = new SettingSnapshot(DefaultValue, DefaultValue);
@@ -784,6 +846,10 @@ public sealed class Setting : IReadOnlySetting
         long defaultValue, long? min = null, long? max = null,
         string? description = null,
         SettingActivation activation = SettingActivation.Immediate)
+        => CreateI64(name, uiName, groupName, defaultValue, min, max, description, activation, preserveExplicitDefault: false);
+
+    internal static Setting CreateI64(string name, string uiName, string groupName, long defaultValue, long? min, long? max,
+        string? description, SettingActivation activation, bool preserveExplicitDefault)
     {
         if (min.HasValue && max.HasValue && min.Value > max.Value)
         {
@@ -806,7 +872,7 @@ public sealed class Setting : IReadOnlySetting
             ? (SettingValue?)SettingValue.I64(max.Value)
             : null;
         return new Setting(name, uiName, description, groupName,
-            SettingType.I64, def, minVal, maxVal, null, activation);
+            SettingType.I64, def, minVal, maxVal, null, activation, preserveExplicitDefault: preserveExplicitDefault);
     }
 
     /// <summary>Creates a new byte array setting. The default array is copied, so later changes to it do not reach the setting.</summary>
@@ -912,9 +978,9 @@ public sealed class Setting : IReadOnlySetting
             throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"min ({min.Value}) must be <= max ({max.Value})"));
         }
 
-        for (int i = 0; i < defaultValue.Length; i++)
+        SettingValue def = SettingValue.F64Array(defaultValue);
+        foreach (double element in def.F64Elements)
         {
-            double element = defaultValue[i];
             if (!double.IsFinite(element))
             {
                 throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"default f64 value must be finite, got {element}"));
@@ -929,7 +995,6 @@ public sealed class Setting : IReadOnlySetting
             }
         }
 
-        SettingValue def = SettingValue.F64Array(defaultValue);
         SettingValue? minVal = min.HasValue
             ? (SettingValue?)SettingValue.F64(min.Value)
             : null;
@@ -967,9 +1032,9 @@ public sealed class Setting : IReadOnlySetting
             throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"min ({min.Value}) must be <= max ({max.Value})"));
         }
 
-        for (int i = 0; i < defaultValue.Length; i++)
+        SettingValue def = SettingValue.U64Array(defaultValue);
+        foreach (ulong element in def.U64Elements)
         {
-            ulong element = defaultValue[i];
             if (min.HasValue && element < min.Value)
             {
                 throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"default ({element}) must be >= min ({min.Value})"));
@@ -980,7 +1045,6 @@ public sealed class Setting : IReadOnlySetting
             }
         }
 
-        SettingValue def = SettingValue.U64Array(defaultValue);
         SettingValue? minVal = min.HasValue
             ? (SettingValue?)SettingValue.U64(min.Value)
             : null;
@@ -1018,9 +1082,9 @@ public sealed class Setting : IReadOnlySetting
             throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"min ({min.Value}) must be <= max ({max.Value})"));
         }
 
-        for (int i = 0; i < defaultValue.Length; i++)
+        SettingValue def = SettingValue.I64Array(defaultValue);
+        foreach (long element in def.I64Elements)
         {
-            long element = defaultValue[i];
             if (min.HasValue && element < min.Value)
             {
                 throw ValidationSettingsException.For(string.Create(CultureInfo.InvariantCulture, $"default ({element}) must be >= min ({min.Value})"));
@@ -1031,7 +1095,6 @@ public sealed class Setting : IReadOnlySetting
             }
         }
 
-        SettingValue def = SettingValue.I64Array(defaultValue);
         SettingValue? minVal = min.HasValue
             ? (SettingValue?)SettingValue.I64(min.Value)
             : null;
@@ -1115,12 +1178,19 @@ public sealed class Setting : IReadOnlySetting
     /// a setting does not).
     /// </exception>
     /// <seealso cref="FromLimitOption"/>
-    public static Setting FromLimit(LimitDefinition definition, SettingActivation activation = SettingActivation.Immediate)
+    public static Setting FromLimit(LimitDefinition definition, SettingActivation activation = SettingActivation.Immediate) =>
+        FromConfiguredLimit(definition, activation, preserveExplicitDefault: false);
+
+    /// <summary>Creates a limit setting whose explicit default can take precedence over a consumer's local default.</summary>
+    internal static Setting FromConfiguredLimit(LimitDefinition definition, SettingActivation activation, bool preserveExplicitDefault,
+        bool acceptUnsignedPreload = false)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
         return new Setting(definition.Key, definition.Texts.Title, definition.Texts.Description, definition.Group,
-            SettingType.Limit, SettingValue.Limit(definition.DefaultValue), null, null, null, activation, definition);
+            SettingType.Limit, SettingValue.Limit(definition.DefaultValue), null, null, null, activation, definition,
+            preserveExplicitDefault: preserveExplicitDefault,
+            acceptUnsignedPreload: acceptUnsignedPreload);
     }
 
     /// <summary>
@@ -1154,7 +1224,7 @@ public sealed class Setting : IReadOnlySetting
 
         return new Setting(definition.LocalName, definition.Texts.Title, definition.Texts.Description, "",
             SettingType.Limit, SettingValue.Limit(definition.DefaultValue), null, null, null,
-            SettingActivation.Immediate, definition);
+            SettingActivation.Immediate, definition, preserveExplicitDefault: true);
     }
 
     /// <inheritdoc/>

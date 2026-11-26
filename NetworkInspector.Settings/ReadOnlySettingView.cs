@@ -139,6 +139,16 @@ public readonly struct ReadOnlySettingView : IReadOnlySetting
 
     #region Wrapping lists of settings
 
+    /// <summary>Whether the caller explicitly supplied an override to an option that tracks inheritance.</summary>
+    public bool HasExplicitValue => _Owner.HasExplicitValue;
+
+    /// <summary>Gets the applied override for this limit, including an explicitly stored inherited default.</summary>
+    /// <returns>The applied override, or null when the setting contributes only its default or has another type.</returns>
+    public LimitValue? GetLimitOverride()
+        => _Owner.StoredOverride is { } value && value.TryGetAsLimit(out LimitValue limit)
+            ? limit
+            : null;
+
     /// <summary>
     /// Wraps a snapshot of mutable settings as read-only struct views.
     /// Allocates one array of views; does not copy setting state.

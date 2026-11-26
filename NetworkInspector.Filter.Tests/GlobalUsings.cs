@@ -21,6 +21,8 @@ global using NetworkInspector.Core.Infos;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Core.Protocols;
 global using NetworkInspector.Core.Settings;
+global using NetworkInspector.Limits;
+global using NetworkInspector.Limits.Utility;
 global using NetworkInspector.Settings;
 global using NetworkInspector.Filter;
 global using NetworkInspector.Filter.Analysis;
@@ -41,4 +43,8 @@ global using NetworkInspector.Values;
 global using TUnit.Assertions;
 global using TUnit.Assertions.Extensions;
 global using TUnit.Core;
+#endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
 #endregion

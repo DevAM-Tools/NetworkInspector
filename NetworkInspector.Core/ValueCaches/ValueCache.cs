@@ -31,7 +31,7 @@ namespace NetworkInspector.Core.ValueCaches;
 /// parallel array and a linear scan. Otherwise the probe is dense in the stack field count and a
 /// bitset rejects unrecorded ids before the slot is loaded. <see cref="RecordAllFields"/> always
 /// uses the dense probe so a first-seen field can grow a series without a compact rebuild.
-/// Explicit configs are walked from the series arrays. <see cref="RecordAllFields"/> pull fill
+/// Explicit configs use the same single traversal of the published fields as record-all. <see cref="RecordAllFields"/> pull fill
 /// walks the sealed packet and grows payload series on demand. Custom text and custom
 /// representation stay on separate <see cref="ValueCacheSeries{T}"/> string series because one field can record both.
 /// </para>
@@ -45,7 +45,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <see cref="RecordPacket"/> do not call <see cref="Stack.GetField"/> on the fill path.
     /// <para>
     /// A mutable struct in an array, always reached through <c>ref</c> so the writer updates the array element in place.
-    /// <c>Payload</c> is typed <see cref="object"/> because the payload series is generic over a type that depends on the
+    /// <c>Payload</c> uses the common series base type because the payload series is generic over a type that depends on the
     /// stack <see cref="FieldType"/>; the slot stores that field type next to it, and the code casts with
     /// <c>Unsafe.As</c> only after the field type has fixed the generic argument (see
     /// <c>_CreatePayloadSeries</c>, <c>_RecordPayload</c>, and <c>_PayloadTypeMatches</c>, which must stay in step).
@@ -59,7 +59,7 @@ public sealed class ValueCache : IReadOnlyValueCache
         /// fills it once with a release write after <see cref="PayloadType"/> is stored; readers load it with acquire
         /// semantics before they copy the slot.
         /// </summary>
-        public object? Payload;
+        public ValueCacheSeries? Payload;
 
         /// <summary>
         /// The custom-text series of the field, or <see langword="null"/> when the cache records no custom text for it.
@@ -251,29 +251,8 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <summary>The stable list object returned by <see cref="AllSeries"/>.</summary>
     private readonly GrowingReadOnlySeriesList _ReadOnlySeriesList;
 
-    /// <summary>Custom-text series fixed at construction, for the pull fill (<see cref="RecordPacket"/>); writer-only.</summary>
-    private readonly ValueCacheSeries<string>[] _CustomTextSeries;
-
-    /// <summary>Custom-representation series fixed at construction, for the pull fill (<see cref="RecordPacket"/>); writer-only.</summary>
-    private readonly ValueCacheSeries<string>[] _CustomRepresentationSeries;
-
-    /// <summary>Index groups whose lazily populated containers are expanded before a record (all groups under <see cref="RecordAllFields"/>).</summary>
-    private readonly IndexGroupId[] _MaterializeGroups;
-
-    /// <summary>
-    /// One flag per stack index group: whether lazily populated containers of that group must be expanded so that the
-    /// configured fields exist when the cache records. Indexed by group id; read by <see cref="_ShouldMaterialize"/>.
-    /// </summary>
-    private readonly bool[] _MaterializeGroupMask;
-
-    // _PayloadSeries, _AllSeries, and _AllSeriesCount grow under RecordAllFields. _AllSeries / _AllSeriesCount are published
-    // to readers (volatile: array swap, then count). _PayloadSeries is writer-only.
-
-    /// <summary>Payload series for the pull fill, in creation order; the first <see cref="_PayloadSeriesCount"/> entries are valid. Writer-only.</summary>
-    private ValueCacheSeries[] _PayloadSeries;
-
-    /// <summary>Number of valid entries of <see cref="_PayloadSeries"/>. Writer-only.</summary>
-    private int _PayloadSeriesCount;
+    /// <summary>One bit of demand per registered container, computed once from the selected fields and producer declarations.</summary>
+    private readonly bool[] _LazyContainerDemand;
 
     /// <summary>
     /// Every series (payload, custom text, custom representation) in creation order; the first <see cref="_AllSeriesCount"/>
@@ -298,7 +277,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <summary>1 after <see cref="Abandon"/>; every write path checks it.</summary>
     private volatile int _Abandoned;
 
-    /// <summary>1 after <see cref="EnsureMaterialized(Packet, int)"/> hit its pass cap; see <see cref="IsMaterializationIncomplete"/>.</summary>
+    /// <summary>1 if a reentrant pull encountered an in-progress container it could not wait for; see <see cref="IsMaterializationIncomplete"/>.</summary>
     private volatile int _MaterializationIncomplete;
 
     /// <summary>
@@ -309,12 +288,12 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     /// <summary>
     /// Writer-only: the series rows this cache appended so far, over all its series. The single writer of a cache is the only
-    /// thread that changes it; other threads read it only through <see cref="RecordingLimitMessage"/> with an interlocked read.
+    /// thread that changes it. Readers acquire the immutable first-hit diagnostic.
     /// </summary>
     private long _Rows;
 
-    /// <summary>1 once the row limit stopped the recording; sticky, see <see cref="IsRecordingIncomplete"/>.</summary>
-    private volatile int _RecordingIncomplete;
+    /// <summary>First row budget refusal, published once by the sole writer.</summary>
+    private volatile string? _RecordingLimitMessage;
 
     /// <summary>Writer-only: whether a first packet was recorded, so <see cref="_LastPacketId"/> and <see cref="_LastTimestampNanos"/> are valid.</summary>
     private bool _MonotonicInitialized;
@@ -364,270 +343,27 @@ public sealed class ValueCache : IReadOnlyValueCache
                 nameof(fields));
         }
 
-        // Phase 1: collect what to record, keyed by field id (one payload, one custom-text, and one custom-representation
-        // series per field at most). Explicit field configs are processed first and a duplicate is an error; group
-        // expansion below uses TryAdd, so an explicit config always wins over a group for the same series. These
-        // dictionaries are construction-time only; the per-packet path never uses a dictionary.
-        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? payload = null;
-        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customText = null;
-        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customRep = null;
-
-        for (int i = 0; i < fields.Length; i++)
-        {
-            ValueCacheFieldConfig config = fields[i];
-            _ValidateRecordFlags(config.RecordValue, config.RecordCustomText, config.RecordCustomRepresentation, nameof(fields));
-            _ValidateCaptureMode(config.CaptureMode);
-            FieldInfo info = _RequireField(stack, config.FieldId, nameof(fields));
-            if (config.RecordValue)
-            {
-                payload ??= [];
-                if (!payload.TryAdd(info.Id.Value, (info, config.CaptureMode)))
-                {
-                    throw new ArgumentException(
-                        string.Format(CultureInfo.InvariantCulture, "Duplicate payload series for field '{0}'.", info.Name),
-                        nameof(fields));
-                }
-            }
-
-            if (config.RecordCustomText)
-            {
-                customText ??= [];
-                if (!customText.TryAdd(info.Id.Value, (info, config.CaptureMode)))
-                {
-                    throw new ArgumentException(
-                        string.Format(CultureInfo.InvariantCulture, "Duplicate custom-text series for field '{0}'.", info.Name),
-                        nameof(fields));
-                }
-            }
-
-            if (config.RecordCustomRepresentation)
-            {
-                customRep ??= [];
-                if (!customRep.TryAdd(info.Id.Value, (info, config.CaptureMode)))
-                {
-                    throw new ArgumentException(
-                        string.Format(CultureInfo.InvariantCulture, "Duplicate custom-representation series for field '{0}'.", info.Name),
-                        nameof(fields));
-                }
-            }
-        }
-
-        // Group configs expand to every stack field whose index group matches. The stack is final, so the expansion at
-        // construction time is complete; a group that matches no field creates no series.
-        ReadOnlySpan<FieldInfo> stackFields = stack.Fields.Span;
-        for (int g = 0; g < groups.Length; g++)
-        {
-            ValueCacheGroupConfig config = groups[g];
-            _ValidateRecordFlags(config.RecordValue, config.RecordCustomText, config.RecordCustomRepresentation, nameof(groups));
-            _ValidateCaptureMode(config.CaptureMode);
-            _ = _RequireGroup(stack, config.GroupId, nameof(groups));
-            for (int f = 0; f < stackFields.Length; f++)
-            {
-                FieldInfo info = stackFields[f];
-                if (info.IndexGroup is not IndexGroupId groupId || groupId != config.GroupId)
-                {
-                    continue;
-                }
-
-                if (config.RecordValue)
-                {
-                    payload ??= [];
-                    _ = payload.TryAdd(info.Id.Value, (info, config.CaptureMode));
-                }
-
-                if (config.RecordCustomText)
-                {
-                    customText ??= [];
-                    _ = customText.TryAdd(info.Id.Value, (info, config.CaptureMode));
-                }
-
-                if (config.RecordCustomRepresentation)
-                {
-                    customRep ??= [];
-                    _ = customRep.TryAdd(info.Id.Value, (info, config.CaptureMode));
-                }
-            }
-        }
-
-        // Phase 2: pick the probe shape. The sum of the three series counts is an upper bound of the number of distinct
-        // field ids (one field can have up to three series), so it is a safe size for the compact test. RecordAllFields
-        // never uses the compact form because its set of fields is not known up front.
-        int payloadCount = payload?.Count ?? 0;
-        int textCount = customText?.Count ?? 0;
-        int repCount = customRep?.Count ?? 0;
-        int uniqueUpper = payloadCount + textCount + repCount;
-        bool useCompact = !RecordAllFields && uniqueUpper > 0 && uniqueUpper <= _CompactRecordLimit;
-
-        ValueCacheProbeSlot[] dense = useCompact
-            ? []
-            : new ValueCacheProbeSlot[stack.FieldCount];
-        Dictionary<int, ValueCacheProbeSlot>? compactSlots = useCompact
-            ? []
-            : null;
-        ValueCacheSeries[] payloadSeries = payloadCount == 0
-            ? []
-            : new ValueCacheSeries[payloadCount];
-        ValueCacheSeries<string>[] textSeries = textCount == 0
-            ? []
-            : new ValueCacheSeries<string>[textCount];
-        ValueCacheSeries<string>[] repSeries = repCount == 0
-            ? []
-            : new ValueCacheSeries<string>[repCount];
-        ValueCacheSeries[] all = new ValueCacheSeries[payloadCount + textCount + repCount];
-        int allIndex = 0;
-        HashSet<int>? materializeGroups = null;
-
-        // Phase 3: create the configured series and register each in its probe slot. For explicit configs (not
-        // RecordAllFields) the index groups of the recorded fields are collected as well: those groups' lazily populated
-        // containers have to be expanded for the fields to exist when a packet is recorded.
-        if (payload is not null)
-        {
-            int payloadIndex = 0;
-            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in payload)
-            {
-                ValueCacheSeries series = (ValueCacheSeries)_CreatePayloadSeries(entry.Value.Info, entry.Value.Mode);
-                payloadSeries[payloadIndex++] = series;
-                all[allIndex++] = series;
-                _SetPayloadSlot(dense, compactSlots, entry.Key, series, entry.Value.Info.FieldType);
-                if (!RecordAllFields)
-                {
-                    _CollectMaterializeGroup(ref materializeGroups, entry.Value.Info);
-                }
-            }
-        }
-
-        if (customText is not null)
-        {
-            int textIndex = 0;
-            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in customText)
-            {
-                ValueCacheSeries<string> series = new(entry.Value.Info.Id, FieldType.String, entry.Value.Mode, ChunkShift);
-                textSeries[textIndex++] = series;
-                all[allIndex++] = series;
-                _SetCustomTextSlot(dense, compactSlots, entry.Key, series);
-                if (!RecordAllFields)
-                {
-                    _CollectMaterializeGroup(ref materializeGroups, entry.Value.Info);
-                }
-            }
-        }
-
-        if (customRep is not null)
-        {
-            int repIndex = 0;
-            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in customRep)
-            {
-                ValueCacheSeries<string> series = new(entry.Value.Info.Id, FieldType.String, entry.Value.Mode, ChunkShift);
-                repSeries[repIndex++] = series;
-                all[allIndex++] = series;
-                _SetCustomRepresentationSlot(dense, compactSlots, entry.Key, series);
-                if (!RecordAllFields)
-                {
-                    _CollectMaterializeGroup(ref materializeGroups, entry.Value.Info);
-                }
-            }
-        }
-
-        // Phase 4: publish the series arrays. The object is not shared with any other thread until the constructor returns,
-        // so plain assignments are enough here; later growth (RecordAllFields) goes through _AppendSeries.
-        _PayloadSeries = payloadSeries;
-        _PayloadSeriesCount = payloadCount;
-        _CustomTextSeries = textSeries;
-        _CustomRepresentationSeries = repSeries;
-        _AllSeries = all;
-        _AllSeriesCount = allIndex;
+        // The construction phases (see #region Construction phases). The series and probe fields are readonly, so each phase
+        // returns what it built and this constructor assigns it.
+        // Phase 1: what to record, keyed by field id. Phase 2: the probe shape. Phase 3: the configured series, registered in
+        // their probe slots.
+        SeriesPlan plan = _CollectSeriesPlan(stack, fields, groups);
+        RecordsDisplayText = plan.TextCount != 0 || plan.RepresentationCount != 0;
+        ProbeShape shape = _ChooseProbeShape(plan, stack);
+        _AllSeries = _CreateSeries(plan, shape);
+        _AllSeriesCount = _AllSeries.Length;
         _SeriesList = new GrowingSeriesList(this);
         _ReadOnlySeriesList = new GrowingReadOnlySeriesList(this);
 
-        // Phase 5: freeze the probe. The compact form turns the construction-time dictionary into two parallel arrays
-        // (field ids and slots) in the same order. The dense form keeps the stack-sized slot array; without
-        // RecordAllFields a bitset marks the recorded fields (it is left empty when every field is recorded, see
-        // _BuildRecordedBits).
-        if (compactSlots is not null)
-        {
-            int n = compactSlots.Count;
-            int[] compactIds = new int[n];
-            ValueCacheProbeSlot[] compact = new ValueCacheProbeSlot[n];
-            int compactIndex = 0;
-            foreach (KeyValuePair<int, ValueCacheProbeSlot> pair in compactSlots)
-            {
-                compactIds[compactIndex] = pair.Key;
-                compact[compactIndex] = pair.Value;
-                compactIndex++;
-            }
+        // Phase 5: freeze the probe.
+        (_UseCompactRecord, _AllSlotsRecorded, _CompactFieldIds, _Probe, _RecordedBits) = _FreezeProbe(plan, shape);
 
-            _UseCompactRecord = true;
-            _AllSlotsRecorded = false;
-            _CompactFieldIds = compactIds;
-            _Probe = compact;
-            _RecordedBits = [];
-        }
-        else if (RecordAllFields)
-        {
-            _UseCompactRecord = false;
-            _CompactFieldIds = [];
-            _Probe = dense;
-            _AllSlotsRecorded = dense.Length > 0;
-            _RecordedBits = [];
-        }
-        else
-        {
-            _UseCompactRecord = false;
-            _CompactFieldIds = [];
-            _Probe = dense;
-            _RecordedBits = _BuildRecordedBits(dense.Length, payload, customText, customRep, out bool allRecorded);
-            _AllSlotsRecorded = allRecorded;
-        }
+        // Most writers select payload fields only. Avoid a probe and writer bookkeeping for the synthetic root on those parses.
+        RecordsRootPresence = (RecordAllFields && _RecordContainerPresence)
+            || (_TryGetRecordedSlot(stack.RootFieldId.Value, out int rootSlot) && _Probe[rootSlot].Payload is not null);
 
-        // Phase 6: the set of index groups whose lazy containers must be expanded. RecordAllFields needs every group; with
-        // explicit configs it is the groups collected in phase 3. Only the mask is read later (by _ShouldMaterialize).
-        if (RecordAllFields)
-        {
-            ReadOnlySpan<IndexGroupInfo> groupsSpan = stack.IndexGroups.Span;
-            if (groupsSpan.Length == 0)
-            {
-                _MaterializeGroups = [];
-                _MaterializeGroupMask = [];
-            }
-            else
-            {
-                _MaterializeGroups = new IndexGroupId[groupsSpan.Length];
-                _MaterializeGroupMask = new bool[Math.Max(stack.IndexGroupCount, 0)];
-                for (int i = 0; i < groupsSpan.Length; i++)
-                {
-                    IndexGroupId id = groupsSpan[i].Id;
-                    _MaterializeGroups[i] = id;
-                    if ((uint)id.Value < (uint)_MaterializeGroupMask.Length)
-                    {
-                        _MaterializeGroupMask[id.Value] = true;
-                    }
-                }
-            }
-        }
-        else if (materializeGroups is null || materializeGroups.Count == 0)
-        {
-            _MaterializeGroups = [];
-            _MaterializeGroupMask = [];
-        }
-        else
-        {
-            _MaterializeGroups = new IndexGroupId[materializeGroups.Count];
-            int groupIndex = 0;
-            foreach (int raw in materializeGroups)
-            {
-                _MaterializeGroups[groupIndex++] = new IndexGroupId(raw);
-            }
-
-            _MaterializeGroupMask = new bool[Math.Max(stack.IndexGroupCount, 0)];
-            for (int i = 0; i < _MaterializeGroups.Length; i++)
-            {
-                int raw = _MaterializeGroups[i].Value;
-                if ((uint)raw < (uint)_MaterializeGroupMask.Length)
-                {
-                    _MaterializeGroupMask[raw] = true;
-                }
-            }
-        }
+        // Bind selected columns to all potential lazy producers once.
+        _LazyContainerDemand = RecordAllFields ? [] : _BuildLazyContainerDemand(stack, _AllSeries);
     }
 
     #endregion
@@ -636,6 +372,12 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     /// <summary>Stack this cache was built against.</summary>
     public Stack Stack { get; }
+
+    /// <summary>Whether any selected column records display text. Fixed at construction even for record-all caches.</summary>
+    internal bool RecordsDisplayText { get; }
+
+    /// <summary>Whether parse-time recording should emit the synthetic root's presence row.</summary>
+    internal bool RecordsRootPresence { get; }
 
     /// <summary>Whether construction used <see cref="ValueCacheBuildOptions.RecordAllFields"/>.</summary>
     public bool RecordAllFields { get; }
@@ -662,7 +404,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     public bool TimestampsStrictlyIncreasing => _TimestampsStrict != 0;
 
     /// <summary>
-    /// Sticky: <see cref="EnsureMaterialized(Packet)"/> hit its iteration cap. Columns may be incomplete.
+    /// Sticky: a pull from inside a populator encountered a required container still in progress. Columns may be incomplete.
     /// </summary>
     public bool IsMaterializationIncomplete => _MaterializationIncomplete != 0;
 
@@ -671,26 +413,13 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// stay readable; later occurrences were not recorded, so the columns are incomplete. <see cref="RecordingLimitMessage"/>
     /// says which limit and how to change it.
     /// </summary>
-    public bool IsRecordingIncomplete => _RecordingIncomplete != 0;
+    public bool IsRecordingIncomplete => _RecordingLimitMessage is not null;
 
     /// <summary>
     /// The sentence of the row-limit hit with the name of the limit and the way to change it, or <see langword="null"/> while the
     /// cache has not hit the limit. Thread-safe.
     /// </summary>
-    public string? RecordingLimitMessage
-    {
-        get
-        {
-            if (_RecordingIncomplete == 0)
-            {
-                return null;
-            }
-
-            return CoreLimits.MaxValueCacheRows.HitMessage(
-                Invariant($"Value cache stopped recording after {Interlocked.Read(ref _Rows)} rows"),
-                _RowLimit.Value);
-        }
-    }
+    public string? RecordingLimitMessage => _RecordingLimitMessage;
 
     /// <summary>
     /// All payload and optional custom-text / custom-representation series.
@@ -870,6 +599,19 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     #endregion
 
+    /// <inheritdoc/>
+    public bool TryGetBytes(FieldId fieldId, int row, out ReadOnlyMemory<byte> bytes)
+    {
+        if (TryGetSeries(fieldId, out ValueCacheSeries<byte[]>? series) && (uint)row < (uint)series.Count)
+        {
+            bytes = series.GetValue(row);
+            return true;
+        }
+
+        bytes = default;
+        return false;
+    }
+
     #region IReadOnlyValueCache
 
     /// <inheritdoc/>
@@ -914,10 +656,9 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     /// <summary>
     /// Pull ingest for a caller who owns the writer. Walks the sealed packet in storage order
-    /// when <see cref="RecordAllFields"/> is set (grows payload series on first sight);
-    /// otherwise walks the pre-created series arrays.
+    /// once, looking up each occurrence in the configured probe. RecordAllFields also creates payload series on first sight.
     /// </summary>
-    /// <param name="packet">A finalized packet of this cache's stack, parsed with a field tree; lazy containers of the recorded groups are expanded.</param>
+    /// <param name="packet">A finalized packet of this cache's stack, parsed with a field tree; potential producers of selected columns are expanded.</param>
     /// <exception cref="ArgumentNullException"><paramref name="packet"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// Stack mismatch, the packet is not finalized, or the packet was parsed with <see cref="FieldTreeMode.Skip"/>.
@@ -946,23 +687,19 @@ public sealed class ValueCache : IReadOnlyValueCache
 
         // Expand lazy containers first so the configured fields exist, then update the cache-level flags once for the packet.
         EnsureMaterialized(packet);
-        _UpdateMonotonicFlags(packet.Id.Value, packet.Timestamp.AsNanos);
+        NotePacket(packet.Id.Value, packet.Timestamp.AsNanos);
 
-        // RecordAllFields walks the packet in storage order and lets Record grow series on first sight. Otherwise each
-        // pre-created series looks up its own field occurrences, which touches only the configured fields.
-        if (RecordAllFields)
+        // One traversal preserves occurrence order within each column. The probe rejects unselected ids before reading
+        // their values or resolving text. The cache-wide timestamp and id were updated once for this packet above.
+        foreach (Field field in packet.IterFieldsFlat(materialize: false))
         {
-            foreach (Field field in packet.IterFieldsFlat(materialize: false))
+            FieldId id = field.FieldId;
+            if (_TryGetRecordedSlot(id.Value, out int slot))
             {
-                Record(packet.Id.Value, packet.Timestamp.AsNanos, field.FieldId, in field.Value, in field.CustomText);
+                _RecordHit(id, packet.Id.Value, packet.Timestamp.AsNanos, in field.Value, in field.CustomText,
+                    recordRepresentation: true, ref _Probe[slot]);
             }
-
-            return;
         }
-
-        _RecordPayloadSeries(packet);
-        _RecordCustomTextSeries(packet);
-        _RecordCustomRepresentationSeries(packet);
     }
 
     /// <summary>
@@ -982,6 +719,34 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     #region Parse-time record and materialization
 
+    /// <summary>Resolves an emitted field once, before the parser inspects display metadata.
+    /// An abandoned writer fails even when the field was not selected.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool TryGetParseSlot(FieldId fieldId, out int slot)
+    {
+        _ThrowIfAbandoned();
+        return _TryGetRecordedSlot(fieldId.Value, out slot);
+    }
+
+    /// <summary>Whether the resolved slot has the specific display column requested.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal bool HasTextColumn(int slot, bool representation) => representation
+        ? _Probe[slot].CustomRepresentation is not null
+        : _Probe[slot].CustomText is not null;
+
+    /// <summary>Parse-time writer for an already resolved slot; the packet id and timestamp were registered at parse start.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal void RecordParseSlot(int slot, FieldId id, int packetId, long timestamp, in FieldValue value, in LazyString text, bool representation)
+    {
+        // A formatter or observer may have recorded another packet reentrantly. Resume the outer packet ordering then.
+        if (packetId != _LastPacketId)
+        {
+            NotePacket(packetId, timestamp);
+        }
+
+        _RecordHit(id, packetId, timestamp, in value, in text, representation, ref _Probe[slot]);
+    }
+
     /// <summary>
     /// Parse-time record. Compact linear scan when few fields are recorded; otherwise a bitset miss
     /// before the dense slot is loaded. Predicted not-taken when this field has no series.
@@ -992,21 +757,50 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <param name="fieldId">The appended field.</param>
     /// <param name="value">The field value, passed by reference to avoid copying the struct per field.</param>
     /// <param name="customText">The field's custom text; a null text records no custom-text row.</param>
+    /// <param name="recordRepresentation">
+    /// <see langword="false"/> when the caller keeps the custom representation back and records it after the parse through
+    /// <see cref="RecordCustomRepresentation"/>, because a deferred representation may still be completed.
+    /// </param>
     /// <exception cref="InvalidOperationException">This cache was evicted.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal void Record(int packetId, long timestampNanos, FieldId fieldId, in FieldValue value, in LazyString customText)
+    internal void Record(
+        int packetId,
+        long timestampNanos,
+        FieldId fieldId,
+        in FieldValue value,
+        in LazyString customText,
+        bool recordRepresentation = true)
     {
-        // Called once per appended field of a parse that has this cache attached, so the miss path (field not recorded)
-        // is the common one and must stay cheap: no allocation, no dictionary, and the hit logic lives in a separate
-        // non-inlined method. 'value' is passed by reference to avoid copying the FieldValue struct per field.
         _ThrowIfAbandoned();
-        _UpdateMonotonicFlags(packetId, timestampNanos);
-        if (!_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
+        NotePacket(packetId, timestampNanos);
+        if (_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
+        {
+            RecordParseSlot(slotIndex, fieldId, packetId, timestampNanos, in value, in customText, recordRepresentation);
+        }
+    }
+
+    /// <summary>
+    /// Custom-representation record of a representation that <see cref="Record"/> was told to leave out
+    /// (<c>recordRepresentation: false</c>): the parse ended, so a deferred representation is complete. Null is a no-op.
+    /// </summary>
+    /// <param name="packetId">Id of the packet being parsed.</param>
+    /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
+    /// <param name="fieldId">The field whose value carried the representation.</param>
+    /// <param name="representation">The representation; a null text records nothing.</param>
+    /// <exception cref="InvalidOperationException">This cache was evicted.</exception>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal void RecordCustomRepresentation(int packetId, long timestampNanos, FieldId fieldId, in LazyString representation)
+    {
+        _ThrowIfAbandoned();
+        if (representation.IsNull || !_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
         {
             return;
         }
 
-        _RecordHitCold(fieldId, packetId, timestampNanos, in value, in customText, ref _Probe[slotIndex]);
+        if (_Probe[slotIndex].CustomRepresentation is { } series && series.AcceptsOccurrence(packetId) && _TryReserveRow())
+        {
+            series.Record(packetId, timestampNanos, representation.AsString);
+        }
     }
 
     /// <summary>
@@ -1027,89 +821,59 @@ public sealed class ValueCache : IReadOnlyValueCache
             return;
         }
 
-        _UpdateMonotonicFlags(packetId, timestampNanos);
+        NotePacket(packetId, timestampNanos);
         if (!_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
         {
             return;
         }
 
-        if (_Probe[slotIndex].CustomText is { } series && _TryReserveRow())
+        RecordTextAt(slotIndex, packetId, timestampNanos, in customText);
+    }
+
+    /// <summary>Records a present custom text after its slot has been selected by the parse hook or deferred queue.</summary>
+    internal void RecordTextAt(int slotIndex, int packetId, long timestampNanos, in LazyString customText)
+    {
+        if (_Probe[slotIndex].CustomText is { } series && series.AcceptsOccurrence(packetId) && _TryReserveRow())
         {
             series.Record(packetId, timestampNanos, customText.AsString);
         }
     }
 
     /// <summary>
-    /// Materializes lazy fields whose index group is configured (or every lazy field when
-    /// <see cref="RecordAllFields"/>). Caps outer repeats at <see cref="ushort.MaxValue"/> and
-    /// sets <see cref="IsMaterializationIncomplete"/> instead of throwing.
+    /// Materializes all potential producers of the configured fields (or every lazy field when
+    /// <see cref="RecordAllFields"/>). Every registered container exists before the seal.
     /// </summary>
-    /// <param name="packet">The packet whose lazy fields are expanded; a packet without a field tree is left alone.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="packet"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">This cache was evicted.</exception>
-    internal void EnsureMaterialized(Packet packet) => EnsureMaterialized(packet, ushort.MaxValue);
-
-    /// <summary>
-    /// Materializes lazy fields, capping outer repeats at <paramref name="maxPasses"/>.
-    /// Production callers use <see cref="EnsureMaterialized(Packet)"/> (<see cref="ushort.MaxValue"/>).
-    /// </summary>
-    /// <param name="packet">The packet whose lazy fields are expanded; a packet without a field tree is left alone.</param>
-    /// <param name="maxPasses">Maximum number of passes, greater than zero; hitting it sets <see cref="IsMaterializationIncomplete"/>.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="packet"/> is <see langword="null"/>.</exception>
-    /// <exception cref="InvalidOperationException">This cache was evicted.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxPasses"/> is not greater than zero (checked after the tree test).</exception>
-    internal void EnsureMaterialized(Packet packet, int maxPasses)
+    internal void EnsureMaterialized(Packet packet)
     {
         ArgumentNullException.ThrowIfNull(packet);
         _ThrowIfAbandoned();
-        if (!packet.HasFieldTree)
+        if (!packet.HasFieldTree || !packet.HasUnpopulatedLazyFields)
         {
             return;
         }
 
-        if (maxPasses <= 0)
+        int count = packet.FieldCount(materialize: false);
+        for (int i = 0; i < count && packet.HasUnpopulatedLazyFields; i++)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxPasses), maxPasses, "maxPasses must be greater than zero.");
-        }
-
-        // Each pass expands the lazy containers that exist right now; expanding one can create children that are lazy
-        // themselves, which the next pass picks up, so a pass descends one nesting level. Threat: a hostile or broken
-        // capture whose populators keep producing lazy fields would loop forever. Mitigation: a hard cap on passes; hitting
-        // it sets IsMaterializationIncomplete (an expected failure, so a flag and not an exception). The production cap is
-        // ushort.MaxValue, the packet's field capacity (storage indexes are ushort), so legitimate nesting cannot reach it.
-        // Constant, not configurable by users; the internal overload takes the cap as a parameter so that a caller can
-        // pass a smaller one. The check for remaining lazy fields runs at the start of a pass, so a packet that needs
-        // exactly maxPasses passes is flagged as incomplete too (conservative).
-        for (int pass = 0; pass < maxPasses; pass++)
-        {
-            if (!packet.HasUnpopulatedLazyFields)
+            if (packet.IsTombstone(i))
             {
-                return;
+                continue;
             }
 
-            // The field count is read once per pass, so children created by this pass are visited in the next pass, not in
-            // this loop (that is what bounds the work of one pass and makes the pass cap meaningful).
-            bool materialized = false;
-            int count = packet.FieldCount(materialize: false);
-            for (int i = 0; i < count; i++)
+            ref FieldBody body = ref packet.GetFieldRef(i);
+            if (body.IsLazyPending && _ShouldMaterialize(body.FieldId))
             {
-                ref FieldBody body = ref packet.GetFieldRef(i);
-                if (!body.NeedsMaterialization || !_ShouldMaterialize(body.FieldId))
-                {
-                    continue;
-                }
-
                 packet.MaterializeLazyField((ushort)i);
-                materialized = true;
-            }
-
-            if (!materialized)
-            {
-                return;
+                if (!packet.IsFinalized)
+                {
+                    count = packet.FieldCount(materialize: false);
+                }
+                if (body.IsLazyPending)
+                {
+                    _MaterializationIncomplete = 1;
+                }
             }
         }
-
-        _MaterializationIncomplete = 1;
     }
 
     /// <summary>
@@ -1120,6 +884,9 @@ public sealed class ValueCache : IReadOnlyValueCache
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal bool ShouldMaterialize(FieldId fieldId) => _ShouldMaterialize(fieldId);
 
+    /// <summary>Whether producing this field can supply a retained column, including record-all and presence-only columns.</summary>
+    internal bool RecordsField(FieldId fieldId) => _TryGetRecordedSlot(fieldId.Value, out _);
+
     /// <summary>
     /// True when this cache records custom text or custom representation for <paramref name="fieldId"/>.
     /// <see cref="RecordAllFields"/> does not force display text for every field.
@@ -1128,7 +895,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <returns><see langword="true"/> when a custom-text or custom-representation series exists for the field.</returns>
     internal bool WantsDisplayText(FieldId fieldId)
     {
-        if (!_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
+        if (!RecordsDisplayText || !_TryGetRecordedSlot(fieldId.Value, out int slotIndex))
         {
             return false;
         }
@@ -1178,7 +945,7 @@ public sealed class ValueCache : IReadOnlyValueCache
         ValueCacheProbeSlot[] dense,
         Dictionary<int, ValueCacheProbeSlot>? compactSlots,
         int fieldId,
-        object series,
+        ValueCacheSeries series,
         FieldType fieldType)
     {
         if (compactSlots is not null)
@@ -1333,12 +1100,16 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// 0 or 1 for a flag); I64 and Timestamp are <c>long</c> (a timestamp as nanoseconds); U64, MacAddress, and Eui64 are
     /// <c>ulong</c> (addresses as their raw 64-bit value); IPv4 is the raw <c>uint</c>; the remaining types are stored as
     /// they are. Typed series keep the columns unboxed and contiguous (SoA), which the chunk scans rely on.
+    /// <para>
+    /// Sync: _RecordPayload, _PayloadTypeMatches (the FieldType → CLR type mapping; a disagreement lets <c>Unsafe.As</c>
+    /// reinterpret a series of another type).
+    /// </para>
     /// </summary>
     /// <param name="info">The stack field the series records.</param>
     /// <param name="mode">Capture mode of the series.</param>
     /// <returns>A <see cref="ValueCacheSeries{T}"/> of the CLR type mapped from the field type, as <see cref="object"/>.</returns>
     /// <exception cref="ArgumentException">The field type has no series representation.</exception>
-    private object _CreatePayloadSeries(FieldInfo info, ValueCaptureMode mode)
+    private ValueCacheSeries _CreatePayloadSeries(FieldInfo info, ValueCaptureMode mode)
     {
         FieldId id = info.Id;
         int shift = ChunkShift;
@@ -1365,97 +1136,297 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     #endregion
 
-    #region Pull fill
+    #region Construction phases
+
+    // The constructor runs these phases in order. Each returns what it built, because the series and probe fields are readonly and
+    // only the constructor assigns them. The objects below exist during construction only.
 
     /// <summary>
-    /// Pull fill of the payload series (no RecordAllFields): for every configured series, visits each occurrence of its
-    /// field in the packet via the field lookup cookie. Reads fields without materializing; the lazy containers that matter
-    /// were expanded by <see cref="EnsureMaterialized(Packet)"/> before. Writer thread only.
+    /// The series to create, collected from the field and group configs: one payload, one custom-text, and one
+    /// custom-representation series per field at most, keyed by raw field id. A dictionary is <see langword="null"/> when no
+    /// config asked for that kind of series.
     /// </summary>
-    /// <param name="packet">A finalized packet of this cache's stack with a field tree.</param>
-    private void _RecordPayloadSeries(Packet packet)
+    /// <param name="payload">Fields with a payload series.</param>
+    /// <param name="customText">Fields with a custom-text series.</param>
+    /// <param name="customRep">Fields with a custom-representation series.</param>
+    private sealed class SeriesPlan(
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? payload,
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customText,
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customRep)
     {
-        ValueCacheSeries[] series = _PayloadSeries;
-        int count = _PayloadSeriesCount;
-        int packetId = packet.Id.Value;
-        long timestampNanos = packet.Timestamp.AsNanos;
-        for (int i = 0; i < count; i++)
-        {
-            ValueCacheSeries item = series[i];
-            FieldId fieldId = item.FieldId;
-            FieldType fieldType = item.FieldType;
-            FieldLookupCookie cookie = FieldLookupCookie.Start;
-            while (packet.TryGetNextField(fieldId, ref cookie, out Field field, materialize: false))
-            {
-                if (_TryReserveRow())
-                {
-                    _RecordPayload(item, fieldType, packetId, timestampNanos, field.Value);
-                }
-            }
-        }
+        /// <summary>Fields with a payload series.</summary>
+        internal Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? Payload { get; } = payload;
+
+        /// <summary>Fields with a custom-text series.</summary>
+        internal Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? CustomText { get; } = customText;
+
+        /// <summary>Fields with a custom-representation series.</summary>
+        internal Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? CustomRep { get; } = customRep;
+
+        /// <summary>Number of payload series to create.</summary>
+        internal int PayloadCount => Payload is null
+            ? 0
+            : Payload.Count;
+
+        /// <summary>Number of custom-text series to create.</summary>
+        internal int TextCount => CustomText is null
+            ? 0
+            : CustomText.Count;
+
+        /// <summary>Number of custom-representation series to create.</summary>
+        internal int RepresentationCount => CustomRep is null
+            ? 0
+            : CustomRep.Count;
+    }
+
+    /// <summary>The probe being built: the compact map or the dense array, filled while the series are created.</summary>
+    /// <param name="useCompact">Whether the compact shape (linear scan over few field ids) is built.</param>
+    /// <param name="dense">The dense probe array, or an empty array for the compact shape.</param>
+    /// <param name="compactSlots">The construction-time map of the compact shape, or <see langword="null"/> for the dense shapes.</param>
+    private sealed class ProbeShape(bool useCompact, ValueCacheProbeSlot[] dense, Dictionary<int, ValueCacheProbeSlot>? compactSlots)
+    {
+        /// <summary>Whether the compact shape is built.</summary>
+        internal bool UseCompact { get; } = useCompact;
+
+        /// <summary>The dense probe array, or an empty array for the compact shape.</summary>
+        internal ValueCacheProbeSlot[] Dense { get; } = dense;
+
+        /// <summary>The construction-time map of the compact shape, or <see langword="null"/> for the dense shapes.</summary>
+        internal Dictionary<int, ValueCacheProbeSlot>? CompactSlots { get; } = compactSlots;
     }
 
     /// <summary>
-    /// Pull fill of the custom-text series configured at construction: for each of them, records the custom text of every
-    /// occurrence of its field in the packet (see <see cref="_RecordStringSeries"/>). Needs a finalized packet of this cache's stack
-    /// whose lazy containers were expanded by <see cref="EnsureMaterialized(Packet)"/>; changes only the custom-text series.
-    /// Writer thread only.
+    /// Phase 1: collects what to record, keyed by field id. Explicit field configs are processed first and a duplicate is an
+    /// error; group expansion uses <c>TryAdd</c>, so an explicit config always wins over a group for the same series. The
+    /// dictionaries are construction-time only; the per-packet path never uses a dictionary.
     /// </summary>
-    /// <param name="packet">A finalized packet of this cache's stack with a field tree.</param>
-    private void _RecordCustomTextSeries(Packet packet) =>
-        _RecordStringSeries(_CustomTextSeries, packet, customText: true);
-
-    /// <summary>
-    /// Pull fill of the custom-representation series configured at construction: for each of them, records the custom
-    /// representation of every occurrence of its field in the packet (see <see cref="_RecordStringSeries"/>). Needs a finalized
-    /// packet of this cache's stack whose lazy containers were expanded by <see cref="EnsureMaterialized(Packet)"/>; changes only
-    /// the custom-representation series. Writer thread only.
-    /// </summary>
-    /// <param name="packet">A finalized packet of this cache's stack with a field tree.</param>
-    private void _RecordCustomRepresentationSeries(Packet packet) =>
-        _RecordStringSeries(_CustomRepresentationSeries, packet, customText: false);
-
-    /// <summary>
-    /// Pull fill of the custom-text or custom-representation series: records the display text of each occurrence of the
-    /// field, skipping occurrences that have none (a null text is not a row). Writer thread only.
-    /// </summary>
-    /// <param name="series">The string series to fill; each one's field id selects the occurrences.</param>
-    /// <param name="packet">A finalized packet with a field tree.</param>
-    /// <param name="customText">
-    /// <see langword="true"/> to read the field's custom text; <see langword="false"/> to read the value's custom representation.
-    /// </param>
-    private void _RecordStringSeries(ValueCacheSeries<string>[] series, Packet packet, bool customText)
+    /// <param name="stack">The stack whose fields and index groups the configs name.</param>
+    /// <param name="fields">Explicit per-field configs.</param>
+    /// <param name="groups">Group configs, expanded to every stack field of the group.</param>
+    /// <returns>The series to create.</returns>
+    /// <exception cref="ArgumentException">A config is contradictory, names an unknown field or group, or duplicates a series.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">A capture mode is out of range.</exception>
+    private static SeriesPlan _CollectSeriesPlan(
+        Stack stack,
+        ReadOnlySpan<ValueCacheFieldConfig> fields,
+        ReadOnlySpan<ValueCacheGroupConfig> groups)
     {
-        int packetId = packet.Id.Value;
-        long timestampNanos = packet.Timestamp.AsNanos;
-        for (int i = 0; i < series.Length; i++)
-        {
-            ValueCacheSeries<string> column = series[i];
-            FieldId fieldId = column.FieldId;
-            FieldLookupCookie cookie = FieldLookupCookie.Start;
-            while (packet.TryGetNextField(fieldId, ref cookie, out Field field, materialize: false))
-            {
-                // The custom text is read through its reference so that evaluating it caches the string in the field, where the
-                // tree and the exporters read it later; the representation is read through the reference to the stored value for the same reason.
-                if (customText)
-                {
-                    ref readonly LazyString text = ref field.CustomText;
-                    if (!text.IsNull && _TryReserveRow())
-                    {
-                        column.Record(packetId, timestampNanos, text.AsString);
-                    }
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? payload = null;
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customText = null;
+        Dictionary<int, (FieldInfo Info, ValueCaptureMode Mode)>? customRep = null;
 
+        for (int i = 0; i < fields.Length; i++)
+        {
+            ValueCacheFieldConfig config = fields[i];
+            _ValidateRecordFlags(config.RecordValue, config.RecordCustomText, config.RecordCustomRepresentation, nameof(fields));
+            _ValidateCaptureMode(config.CaptureMode);
+            FieldInfo info = _RequireField(stack, config.FieldId, nameof(fields));
+            if (config.RecordValue)
+            {
+                payload ??= [];
+                if (!payload.TryAdd(info.Id.Value, (info, config.CaptureMode)))
+                {
+                    throw new ArgumentException(
+                        string.Format(CultureInfo.InvariantCulture, "Duplicate payload series for field '{0}'.", info.Name),
+                        nameof(fields));
+                }
+            }
+
+            if (config.RecordCustomText)
+            {
+                customText ??= [];
+                if (!customText.TryAdd(info.Id.Value, (info, config.CaptureMode)))
+                {
+                    throw new ArgumentException(
+                        string.Format(CultureInfo.InvariantCulture, "Duplicate custom-text series for field '{0}'.", info.Name),
+                        nameof(fields));
+                }
+            }
+
+            if (config.RecordCustomRepresentation)
+            {
+                customRep ??= [];
+                if (!customRep.TryAdd(info.Id.Value, (info, config.CaptureMode)))
+                {
+                    throw new ArgumentException(
+                        string.Format(CultureInfo.InvariantCulture, "Duplicate custom-representation series for field '{0}'.", info.Name),
+                        nameof(fields));
+                }
+            }
+        }
+
+        // Group configs expand to every stack field whose index group matches. The stack is final, so the expansion at
+        // construction time is complete; a group that matches no field creates no series.
+        ReadOnlySpan<FieldInfo> stackFields = stack.Fields.Span;
+        for (int g = 0; g < groups.Length; g++)
+        {
+            ValueCacheGroupConfig config = groups[g];
+            _ValidateRecordFlags(config.RecordValue, config.RecordCustomText, config.RecordCustomRepresentation, nameof(groups));
+            _ValidateCaptureMode(config.CaptureMode);
+            _ = _RequireGroup(stack, config.GroupId, nameof(groups));
+            for (int f = 0; f < stackFields.Length; f++)
+            {
+                FieldInfo info = stackFields[f];
+                if (info.IndexGroup is not IndexGroupId groupId || groupId != config.GroupId)
+                {
                     continue;
                 }
 
-                ref readonly LazyString representation = ref field.Value.CustomRepresentation;
-                if (!representation.IsNull && _TryReserveRow())
+                if (config.RecordValue)
                 {
-                    column.Record(packetId, timestampNanos, representation.AsString);
+                    payload ??= [];
+                    _ = payload.TryAdd(info.Id.Value, (info, config.CaptureMode));
+                }
+
+                if (config.RecordCustomText)
+                {
+                    customText ??= [];
+                    _ = customText.TryAdd(info.Id.Value, (info, config.CaptureMode));
+                }
+
+                if (config.RecordCustomRepresentation)
+                {
+                    customRep ??= [];
+                    _ = customRep.TryAdd(info.Id.Value, (info, config.CaptureMode));
                 }
             }
         }
+
+        return new SeriesPlan(payload, customText, customRep);
     }
+
+    /// <summary>
+    /// Phase 2: picks the probe shape. The sum of the three series counts is an upper bound of the number of distinct field ids
+    /// (one field can have up to three series), so it is a safe size for the compact test. <see cref="RecordAllFields"/> never
+    /// uses the compact form because its set of fields is not known up front.
+    /// </summary>
+    /// <param name="plan">The series to create.</param>
+    /// <param name="stack">The stack; its field count sizes the dense array.</param>
+    /// <returns>The empty probe of the chosen shape.</returns>
+    private ProbeShape _ChooseProbeShape(SeriesPlan plan, Stack stack)
+    {
+        int uniqueUpper = plan.PayloadCount + plan.TextCount + plan.RepresentationCount;
+        bool useCompact = !RecordAllFields && uniqueUpper > 0 && uniqueUpper <= _CompactRecordLimit;
+        ValueCacheProbeSlot[] dense = useCompact
+            ? []
+            : new ValueCacheProbeSlot[stack.FieldCount];
+        Dictionary<int, ValueCacheProbeSlot>? compactSlots = useCompact
+            ? []
+            : null;
+        return new ProbeShape(useCompact, dense, compactSlots);
+    }
+
+    /// <summary>
+    /// Creates configured series and registers each in its probe slot.
+    /// </summary>
+    /// <param name="plan">The series to create.</param>
+    /// <param name="shape">The probe being built; its slots are filled in place.</param>
+    /// <returns>The series, in creation order: payload, then custom text, then custom representation.</returns>
+    private ValueCacheSeries[] _CreateSeries(SeriesPlan plan, ProbeShape shape)
+    {
+        int payloadCount = plan.PayloadCount;
+        int textCount = plan.TextCount;
+        int repCount = plan.RepresentationCount;
+        ValueCacheSeries[] all = new ValueCacheSeries[payloadCount + textCount + repCount];
+        int allIndex = 0;
+        ValueCacheProbeSlot[] dense = shape.Dense;
+        Dictionary<int, ValueCacheProbeSlot>? compactSlots = shape.CompactSlots;
+
+        if (plan.Payload is not null)
+        {
+            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in plan.Payload)
+            {
+                ValueCacheSeries series = _CreatePayloadSeries(entry.Value.Info, entry.Value.Mode);
+                all[allIndex++] = series;
+                _SetPayloadSlot(dense, compactSlots, entry.Key, series, entry.Value.Info.FieldType);
+            }
+        }
+
+        if (plan.CustomText is not null)
+        {
+            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in plan.CustomText)
+            {
+                ValueCacheSeries<string> series = new(entry.Value.Info.Id, FieldType.String, entry.Value.Mode, ChunkShift);
+                all[allIndex++] = series;
+                _SetCustomTextSlot(dense, compactSlots, entry.Key, series);
+            }
+        }
+
+        if (plan.CustomRep is not null)
+        {
+            foreach (KeyValuePair<int, (FieldInfo Info, ValueCaptureMode Mode)> entry in plan.CustomRep)
+            {
+                ValueCacheSeries<string> series = new(entry.Value.Info.Id, FieldType.String, entry.Value.Mode, ChunkShift);
+                all[allIndex++] = series;
+                _SetCustomRepresentationSlot(dense, compactSlots, entry.Key, series);
+            }
+        }
+
+        return all;
+    }
+
+    /// <summary>
+    /// Phase 5: freezes the probe. The compact form turns the construction-time dictionary into two parallel arrays (field ids
+    /// and slots) in the same order. The dense form keeps the stack-sized slot array; without <see cref="RecordAllFields"/> a
+    /// bitset marks the recorded fields (it is left empty when every field is recorded, see <c>_BuildRecordedBits</c>).
+    /// </summary>
+    /// <param name="plan">The series that were created.</param>
+    /// <param name="shape">The probe that the series filled.</param>
+    /// <returns>The probe fields of the cache: shape flag, "all slots recorded" flag, compact ids, slots, and recorded bits.</returns>
+    private (bool UseCompact, bool AllSlotsRecorded, int[] CompactIds, ValueCacheProbeSlot[] Slots, ulong[] RecordedBits) _FreezeProbe(
+        SeriesPlan plan,
+        ProbeShape shape)
+    {
+        if (shape.CompactSlots is not null)
+        {
+            int n = shape.CompactSlots.Count;
+            int[] compactIds = new int[n];
+            ValueCacheProbeSlot[] compact = new ValueCacheProbeSlot[n];
+            int compactIndex = 0;
+            foreach (KeyValuePair<int, ValueCacheProbeSlot> pair in shape.CompactSlots)
+            {
+                compactIds[compactIndex] = pair.Key;
+                compact[compactIndex] = pair.Value;
+                compactIndex++;
+            }
+
+            return (true, false, compactIds, compact, []);
+        }
+
+        if (RecordAllFields)
+        {
+            return (false, shape.Dense.Length > 0, [], shape.Dense, []);
+        }
+
+        ulong[] recordedBits = _BuildRecordedBits(shape.Dense.Length, plan.Payload, plan.CustomText, plan.CustomRep, out bool allRecorded);
+        return (false, allRecorded, [], shape.Dense, recordedBits);
+    }
+
+    /// <summary>Precomputes deferred producers for exact columns. Undeclared producers and Core diagnostic requests
+    /// require conservative expansion. Registration ownership narrows only containers with an explicit output declaration.</summary>
+    private static bool[] _BuildLazyContainerDemand(Stack stack, ValueCacheSeries[] columns)
+    {
+        HashSet<ProtocolId> owners = [];
+        bool wantsError = false;
+        foreach (ValueCacheSeries column in columns)
+        {
+            FieldInfo info = stack.Fields.Span[column.FieldId.Value];
+            owners.Add(info.ProtocolId);
+            wantsError |= column.FieldId == stack.PacketErrorFieldId;
+        }
+
+        bool[] demand = new bool[stack.FieldCount];
+        foreach (FieldInfo container in stack.Fields.Span)
+        {
+            demand[container.Id.Value] = wantsError || !container.HasProtocolLocalLazyOutput || owners.Contains(container.ProtocolId);
+        }
+
+        return demand;
+    }
+
+    #endregion
+
+    #region Pull fill
 
     /// <summary>
     /// Appends one value to the payload series <paramref name="boxed"/>, converting it to the series' stored type (see
@@ -1468,56 +1439,71 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <param name="packetId">Owning packet id.</param>
     /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
     /// <param name="value">The field value to store.</param>
+    /// <remarks>
+    /// Reserves the row (<see cref="_TryReserveRow"/>) only for a value that is recorded: the conversion comes first, so a skipped
+    /// value does not count toward the row limit and <see cref="RecordingLimitMessage"/> reports the rows the columns hold.
+    /// Sync: _CreatePayloadSeries, _PayloadTypeMatches (the FieldType → CLR type mapping; a case here that disagrees makes
+    /// <c>Unsafe.As</c> reinterpret a series of another type).
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _RecordPayload(object boxed, FieldType fieldType, int packetId, long timestampNanos, in FieldValue value)
+    private void _RecordPayload(ValueCacheSeries boxed, FieldType fieldType, int packetId, long timestampNanos, in FieldValue value)
     {
         // Dispatch on the stored FieldType with one switch instead of a virtual call per type. Each case casts with
         // Unsafe.As, which is sound because the slot's series was created for exactly this FieldType and its generic
         // argument, and skips the type check a normal cast would repeat for every recorded value.
+        if (!boxed.AcceptsOccurrence(packetId))
+        {
+            return;
+        }
+
         switch (fieldType)
         {
             case FieldType.None:
-                Unsafe.As<ValueCacheSeries<byte>>(boxed).Record(packetId, timestampNanos, 0);
+                if (_TryReserveRow())
+                {
+                    Unsafe.As<ValueCacheSeries<byte>>(boxed).RecordAccepted(packetId, timestampNanos, 0);
+                }
+
                 return;
             case FieldType.Bool:
             {
-                if (value.Data.TryGetAsBool(out bool flag))
+                if (value.Data.TryGetAsBool(out bool flag) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<byte>>(boxed).Record(packetId, timestampNanos, flag ? (byte)1 : (byte)0);
+                    Unsafe.As<ValueCacheSeries<byte>>(boxed).RecordAccepted(packetId, timestampNanos, flag ? (byte)1 : (byte)0);
                 }
 
                 return;
             }
             case FieldType.I64:
             {
-                if (value.Data.TryGetAsI64(out long i64))
+                if (value.Data.TryGetAsI64(out long i64) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<long>>(boxed).Record(packetId, timestampNanos, i64);
+                    Unsafe.As<ValueCacheSeries<long>>(boxed).RecordAccepted(packetId, timestampNanos, i64);
                 }
 
                 return;
             }
             case FieldType.U64:
             {
-                if (value.Data.TryGetAsU64(out ulong u64))
+                if (value.Data.TryGetAsU64(out ulong u64) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).Record(packetId, timestampNanos, u64);
+                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).RecordAccepted(packetId, timestampNanos, u64);
                 }
 
                 return;
             }
             case FieldType.F64:
             {
-                if (value.Data.TryGetAsF64(out double f64))
+                if (value.Data.TryGetAsF64(out double f64) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<double>>(boxed).Record(packetId, timestampNanos, f64);
+                    Unsafe.As<ValueCacheSeries<double>>(boxed).RecordAccepted(packetId, timestampNanos, f64);
                 }
 
                 return;
             }
             case FieldType.String:
             {
-                if (value.Data.TryGetAsString(out string text))
+                if (value.Data.TryGetAsString(out string text) && _TryReserveRow())
                 {
                     Unsafe.As<ValueCacheSeries<string>>(boxed).Record(packetId, timestampNanos, text);
                 }
@@ -1526,13 +1512,14 @@ public sealed class ValueCache : IReadOnlyValueCache
             }
             case FieldType.Bytes:
             {
-                if (value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
+                if (value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes) && _TryReserveRow())
                 {
                     // The series keeps the bytes for the lifetime of the cache, so it must own them: the value may alias the
                     // frame or packet buffer, whose lifetime is not tied to the cache (packets are recycled).
                     byte[] copy = bytes.Length == 0
                         ? []
                         : bytes.ToArray();
+                    // A custom MemoryManager can run caller code while copying. Recheck occurrence under the series gate.
                     Unsafe.As<ValueCacheSeries<byte[]>>(boxed).Record(packetId, timestampNanos, copy);
                 }
 
@@ -1540,54 +1527,54 @@ public sealed class ValueCache : IReadOnlyValueCache
             }
             case FieldType.MacAddress:
             {
-                if (value.Data.TryGetAsMacAddress(out MacAddress mac))
+                if (value.Data.TryGetAsMacAddress(out MacAddress mac) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).Record(packetId, timestampNanos, mac.RawValue);
+                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).RecordAccepted(packetId, timestampNanos, mac.RawValue);
                 }
 
                 return;
             }
             case FieldType.IPv4Address:
             {
-                if (value.Data.TryGetAsIPv4(out IPv4Address ipv4))
+                if (value.Data.TryGetAsIPv4(out IPv4Address ipv4) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<uint>>(boxed).Record(packetId, timestampNanos, ipv4.RawValue);
+                    Unsafe.As<ValueCacheSeries<uint>>(boxed).RecordAccepted(packetId, timestampNanos, ipv4.RawValue);
                 }
 
                 return;
             }
             case FieldType.IPv6Address:
             {
-                if (value.Data.TryGetAsIPv6(out IPv6Address ipv6))
+                if (value.Data.TryGetAsIPv6(out IPv6Address ipv6) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<IPv6Address>>(boxed).Record(packetId, timestampNanos, ipv6);
+                    Unsafe.As<ValueCacheSeries<IPv6Address>>(boxed).RecordAccepted(packetId, timestampNanos, ipv6);
                 }
 
                 return;
             }
             case FieldType.Eui64:
             {
-                if (value.Data.TryGetAsEui64(out Eui64 eui))
+                if (value.Data.TryGetAsEui64(out Eui64 eui) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).Record(packetId, timestampNanos, eui.RawValue);
+                    Unsafe.As<ValueCacheSeries<ulong>>(boxed).RecordAccepted(packetId, timestampNanos, eui.RawValue);
                 }
 
                 return;
             }
             case FieldType.Uuid:
             {
-                if (value.Data.TryGetAsUuid(out Uuid uuid))
+                if (value.Data.TryGetAsUuid(out Uuid uuid) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<Uuid>>(boxed).Record(packetId, timestampNanos, uuid);
+                    Unsafe.As<ValueCacheSeries<Uuid>>(boxed).RecordAccepted(packetId, timestampNanos, uuid);
                 }
 
                 return;
             }
             case FieldType.Timestamp:
             {
-                if (value.Data.TryGetAsTimestamp(out Timestamp timestamp))
+                if (value.Data.TryGetAsTimestamp(out Timestamp timestamp) && _TryReserveRow())
                 {
-                    Unsafe.As<ValueCacheSeries<long>>(boxed).Record(packetId, timestampNanos, timestamp.AsNanos);
+                    Unsafe.As<ValueCacheSeries<long>>(boxed).RecordAccepted(packetId, timestampNanos, timestamp.AsNanos);
                 }
 
                 return;
@@ -1603,8 +1590,7 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     /// <summary>
     /// Whether the lazy container <paramref name="fieldId"/> has to be expanded for this cache: always under
-    /// <see cref="RecordAllFields"/>, otherwise only when its index group is one of the groups of the recorded fields.
-    /// Lazy containers outside those groups stay unexpanded, which keeps the fill cheap.
+    /// <see cref="RecordAllFields"/>, otherwise according to its producer declaration and the selected columns.
     /// </summary>
     /// <param name="fieldId">The lazy container field.</param>
     /// <returns><see langword="true"/> when the container has to be expanded.</returns>
@@ -1615,14 +1601,7 @@ public sealed class ValueCache : IReadOnlyValueCache
             return true;
         }
 
-        FieldInfo? info = Stack.GetField(fieldId);
-        if (info?.IndexGroup is not IndexGroupId group || !group.IsValid)
-        {
-            return false;
-        }
-
-        int raw = group.Value;
-        return (uint)raw < (uint)_MaterializeGroupMask.Length && _MaterializeGroupMask[raw];
+        return (uint)fieldId.Value < (uint)_LazyContainerDemand.Length && _LazyContainerDemand[fieldId.Value];
     }
 
     /// <summary>
@@ -1631,7 +1610,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// </summary>
     /// <param name="packetId">Id of the packet being recorded; repeated calls with the same id (one per field) are one packet.</param>
     /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
-    private void _UpdateMonotonicFlags(int packetId, long timestampNanos)
+    internal void NotePacket(int packetId, long timestampNanos)
     {
         // The first record only sets the baseline.
         if (!_MonotonicInitialized)
@@ -1671,72 +1650,81 @@ public sealed class ValueCache : IReadOnlyValueCache
 
     /// <summary>
     /// Counts one series row against <see cref="CoreLimits.MaxValueCacheRows"/> and says whether it may be appended. At the limit
-    /// the answer is no for every later row, <see cref="IsRecordingIncomplete"/> is set for good, and nothing is dropped
+    /// rows are refused while the current setting is exhausted, <see cref="IsRecordingIncomplete"/> is set for good, and nothing is dropped
     /// silently: the flag and <see cref="RecordingLimitMessage"/> report it. Writer thread only.
     /// </summary>
     /// <returns><see langword="true"/> when the row may be appended; <see langword="false"/> once the limit is reached.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool _TryReserveRow()
     {
-        if (_Rows >= _RowLimit.Ceiling)
+        long rows = _Rows; // The writer's own counter: only this thread changes it, so a plain read is current.
+        LimitValue effective = _RowLimit.Value;
+        if (rows >= effective.Ceiling)
         {
-            _RecordingIncomplete = 1;
+            _ReportRowLimit(rows, effective);
             return false;
         }
 
-        // Interlocked only because RecordingLimitMessage reads the value from other threads; there is one writer.
-        _ = Interlocked.Increment(ref _Rows);
+        // The parse writer owns this counter. Readers acquire the first immutable diagnostic string.
+        _Rows = rows + 1;
         return true;
+    }
+
+    /// <summary>Keeps formatting and allocation on the first refused row out of each typed recording hot path.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void _ReportRowLimit(long rows, LimitValue effective)
+    {
+        _RecordingLimitMessage ??= CoreLimits.MaxValueCacheRows.HitMessage(
+            Invariant($"Value cache stopped recording after {rows} rows"), effective);
     }
 
     /// <summary>
     /// Records the value, the custom representation, and the custom text of a field that has a probe slot. A first-seen
     /// field under <see cref="RecordAllFields"/> creates its payload series here (once, then the slot is resolved). Each
-    /// part is optional: a slot may hold only a custom-text series, for example. Inlined only into <c>_RecordHitCold</c>.
+    /// part is optional: a slot may hold only a custom-text series, for example. Shared by an already filtered parse-time slot and the single-pass pull.
     /// </summary>
     /// <param name="fieldId">The appended field.</param>
     /// <param name="packetId">Id of the packet being parsed.</param>
     /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
     /// <param name="value">The field value.</param>
     /// <param name="customText">The field's custom text; a null text records no custom-text row.</param>
+    /// <param name="recordRepresentation">
+    /// <see langword="false"/> when the caller records the custom representation later (see <see cref="RecordCustomRepresentation"/>).
+    /// </param>
     /// <param name="slot">The field's probe slot, updated in place when a payload series is created.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void _RecordHit(FieldId fieldId, int packetId, long timestampNanos, in FieldValue value, in LazyString customText, ref ValueCacheProbeSlot slot)
+    private void _RecordHit(
+        FieldId fieldId,
+        int packetId,
+        long timestampNanos,
+        in FieldValue value,
+        in LazyString customText,
+        bool recordRepresentation,
+        ref ValueCacheProbeSlot slot)
     {
         if (slot.Payload is null && RecordAllFields && !slot.PayloadGrowResolved)
         {
             _GrowPayloadSeriesOnRecord(fieldId, ref slot);
         }
 
-        if (slot.Payload is not null && _TryReserveRow())
+        if (slot.Payload is not null)
         {
             _RecordPayload(slot.Payload, slot.PayloadType, packetId, timestampNanos, in value);
         }
 
-        if (slot.CustomRepresentation is { } representation && !value.CustomRepresentation.IsNull && _TryReserveRow())
+        if (recordRepresentation
+            && slot.CustomRepresentation is { } representation
+            && !value.CustomRepresentation.IsNull
+            && representation.AcceptsOccurrence(packetId) && _TryReserveRow())
         {
             representation.Record(packetId, timestampNanos, value.CustomRepresentation.AsString);
         }
 
-        if (slot.CustomText is { } text && !customText.IsNull && _TryReserveRow())
+        if (slot.CustomText is { } text && !customText.IsNull && text.AcceptsOccurrence(packetId) && _TryReserveRow())
         {
             text.Record(packetId, timestampNanos, customText.AsString);
         }
     }
-
-    /// <summary>
-    /// Out-of-line wrapper around <c>_RecordHit</c>: the hit logic is compiled once into this method instead of being
-    /// inlined into <c>Record</c>, so the frequent miss path in <c>Record</c> stays small.
-    /// </summary>
-    /// <param name="fieldId">The appended field.</param>
-    /// <param name="packetId">Id of the packet being parsed.</param>
-    /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
-    /// <param name="value">The field value.</param>
-    /// <param name="customText">The field's custom text; a null text records no custom-text row.</param>
-    /// <param name="slot">The field's probe slot, updated in place when a payload series is created.</param>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void _RecordHitCold(FieldId fieldId, int packetId, long timestampNanos, in FieldValue value, in LazyString customText, ref ValueCacheProbeSlot slot)
-        => _RecordHit(fieldId, packetId, timestampNanos, in value, in customText, ref slot);
 
     /// <summary>
     /// First-seen <see cref="RecordAllFields"/> payload. Writer thread only. Declines
@@ -1758,7 +1746,7 @@ public sealed class ValueCache : IReadOnlyValueCache
         // Fill the slot completely, publish the series reference last (release), then add it to the Series list. A reader
         // that finds Payload non-null through a lookup therefore sees an initialized series; the Series list catches up one
         // step later, so a lookup by field id can succeed slightly before the series shows up in the list.
-        ValueCacheSeries series = (ValueCacheSeries)_CreatePayloadSeries(info, _DefaultCaptureMode);
+        ValueCacheSeries series = _CreatePayloadSeries(info, _DefaultCaptureMode);
         slot.PayloadType = info.FieldType;
         slot.PayloadGrowResolved = true;
         Volatile.Write(ref slot.Payload, series);
@@ -1770,7 +1758,7 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// Order: grow arrays, store the item, then volatile-write count so readers never
     /// observe a count past a live slot.
     /// </summary>
-    /// <param name="series">The new payload series; added to both the reader-visible list and the writer-only payload list.</param>
+    /// <param name="series">The new payload series; added to the reader-visible list.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _AppendSeries(ValueCacheSeries series)
     {
@@ -1788,17 +1776,7 @@ public sealed class ValueCache : IReadOnlyValueCache
         all[count] = series;
         _AllSeriesCount = count + 1;
 
-        // Writer-only list of payload series for the pull fill: plain fields, no publication needed.
-        int payloadCount = _PayloadSeriesCount;
-        ValueCacheSeries[] payload = _PayloadSeries;
-        if (payloadCount == payload.Length)
-        {
-            payload = _GrowSeriesBuffer(payload);
-            _PayloadSeries = payload;
-        }
 
-        payload[payloadCount] = series;
-        _PayloadSeriesCount = payloadCount + 1;
     }
 
     /// <summary>Returns a copy of <paramref name="current"/> in an array of twice the length (4 when empty): amortized O(1) per append.</summary>
@@ -1940,7 +1918,7 @@ public sealed class ValueCache : IReadOnlyValueCache
         // default) and then pair it with the series the writer published in between; a reader asking for the wrong element
         // type would pass the type check and Unsafe.As would reinterpret a series of another type (memory unsafe).
         ref ValueCacheProbeSlot live = ref _Probe[slotIndex];
-        object? payload = Volatile.Read(ref live.Payload);
+        ValueCacheSeries? payload = Volatile.Read(ref live.Payload);
         slot = live;
         slot.Payload = payload;
         return true;
@@ -1974,6 +1952,10 @@ public sealed class ValueCache : IReadOnlyValueCache
     /// <paramref name="fieldType"/>. This is the gate in front of <c>Unsafe.As</c> in <see cref="TryGetSeries{T}(FieldId, out ValueCacheSeries{T})"/>: it
     /// must list exactly the mapping of <c>_CreatePayloadSeries</c>, and any field type that is missing here (the default
     /// arm) can never be looked up.
+    /// <para>
+    /// Sync: _CreatePayloadSeries, _RecordPayload (the FieldType → CLR type mapping; a disagreement lets <c>Unsafe.As</c>
+    /// reinterpret a series of another type).
+    /// </para>
     /// </summary>
     /// <param name="fieldType">The stack field type recorded in the probe slot.</param>
     /// <param name="type">The CLR type the caller asks for.</param>
@@ -2088,22 +2070,6 @@ public sealed class ValueCache : IReadOnlyValueCache
         }
 
         return info;
-    }
-
-    /// <summary>
-    /// Adds the index group of a recorded field to the set of groups whose lazily populated containers must be expanded
-    /// for the configured fields to exist when a packet is recorded. A field without a valid index group adds nothing.
-    /// Construction only (explicit configs; <see cref="RecordAllFields"/> materializes every group).
-    /// </summary>
-    /// <param name="groups">The set under construction; created on the first group found, so it stays <see langword="null"/> when no field has one.</param>
-    /// <param name="info">The stack field of a series being created.</param>
-    private static void _CollectMaterializeGroup(ref HashSet<int>? groups, FieldInfo info)
-    {
-        if (info.IndexGroup is IndexGroupId group && group.IsValid)
-        {
-            groups ??= [];
-            _ = groups.Add(group.Value);
-        }
     }
 
     #endregion

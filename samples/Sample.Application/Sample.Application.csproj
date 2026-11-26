@@ -1,0 +1,36 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <AssemblyName>sample</AssemblyName>
+    <RootNamespace>Sample.Application</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <Description>The sample application of the NetworkInspector base: one item for each extension point it uses.</Description>
+    <!-- Collects and embeds the license inventory of this application (kind Application, the default of an executable). -->
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <!-- The desktop window needs the supported OS list of the manifest on Windows (see the file). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- A local tool, not a server farm: workstation GC keeps one heap instead of one per logical processor. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The code tests of the developer page reach its pure helpers without widening them. -->
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+    <ProjectReference Include="..\..\NetworkInspector.BaseApp.Desktop\NetworkInspector.BaseApp.Desktop.csproj" />
+    <ProjectReference Include="..\Sample.Application.Contract\Sample.Application.Contract.csproj" />
+    <!-- Built first, never referenced: the sample ships its demo plugin in its own plugin folder (below), not as a dependency. -->
+    <ProjectReference Include="..\Sample.Application.Plugin\Sample.Application.Plugin.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- The application plugin folder plugins/sample next to the executable: the plugin's whole output, flat, so its private dependency
+       travels with it. SampleApplication.Configure declares the folder (AddApplicationFolder); the UI and integration test projects copy
+       the same files next to their assemblies, because the in-process sample resolves the folder against the test's base directory. -->
+  <Target Name="_CopySamplePluginFolder" AfterTargets="Build">
+    <ItemGroup>
+      <_SamplePluginFile Include="$(MSBuildProjectDirectory)\..\Sample.Application.Plugin\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SamplePluginFile)" DestinationFolder="$(OutDir)plugins\sample\" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

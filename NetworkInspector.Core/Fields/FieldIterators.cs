@@ -16,7 +16,8 @@ namespace NetworkInspector.Core.Fields;
 /// <c>WaitUntilFieldPublished</c> so a link that a concurrent materializer has just written is not followed before the
 /// slot it points to is visible.
 /// </para>
-/// <para><b>Thread-safety:</b> the enumerable is an immutable value; an enumerator belongs to one thread.</para>
+/// <para><b>Thread-safety:</b> the enumerable is an immutable value; an enumerator belongs to one thread. Child and descendant views
+/// belong to the parse that created them. After exclusive recycle, their enumerators stay empty, including after Reset.</para>
 /// </summary>
 /// <param name="packet">The packet that owns the fields.</param>
 /// <param name="parentIndex">Storage index of the parent whose children are enumerated.</param>
@@ -24,17 +25,20 @@ namespace NetworkInspector.Core.Fields;
 public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, bool materialize)
     : IEnumerable<Field>
 {
+    // Capture the parse at view creation, including when the first GetEnumerator is delayed.
+    private readonly ushort _Stamp = packet?.ParseStamp ?? 0;
+
     /// <summary>
     /// Returns the zero-alloc struct-based enumerator for <see langword="foreach"/> loops.
     /// </summary>
     /// <returns>An enumerator over the direct children, first to last; it materializes the parent's lazy children first when requested.</returns>
-    public FieldChildEnumerator GetEnumerator() => new(packet, parentIndex, materialize);
+    public FieldChildEnumerator GetEnumerator() => new(packet, parentIndex, materialize, _Stamp);
 
     /// <summary>
     /// Returns an allocating class-based enumerator for LINQ and <see cref="IEnumerable{T}"/> compatibility.
     /// </summary>
     /// <returns>An enumerator over the direct children; one allocation, and it materializes lazily on the first <c>MoveNext</c>.</returns>
-    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, parentIndex, materialize);
+    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, parentIndex, materialize, _Stamp);
 
     /// <inheritdoc/>
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<Field>)this).GetEnumerator();
@@ -45,8 +49,9 @@ public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, b
     /// </summary>
     /// <param name="p">The packet that owns the fields.</param>
     /// <param name="parentIdx">Storage index of the parent whose children are enumerated.</param>
+    /// <param name="stamp">The packet generation that owns the view.</param>
     /// <param name="mat">Whether to populate the parent's lazy children on the first <c>MoveNext</c>.</param>
-    private sealed class BoxedEnumerator(Packet p, ushort parentIdx, bool mat) : IEnumerator<Field>
+    private sealed class BoxedEnumerator(Packet p, ushort parentIdx, bool mat, ushort stamp) : IEnumerator<Field>
     {
         /// <summary>Storage index of the current child; the null index before the first <c>MoveNext</c> and after the last child.</summary>
         private ushort _CurrentIndex = FieldBody.NullIndex;
@@ -55,7 +60,9 @@ public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, b
         private bool _Started;
 
         /// <inheritdoc/>
-        public Field Current => new(p, _CurrentIndex);
+        public Field Current => p is not null && p.ParseStamp == stamp && _CurrentIndex != FieldBody.NullIndex
+            ? new(p, _CurrentIndex)
+            : default;
 
         /// <inheritdoc/>
         object IEnumerator.Current => Current;
@@ -63,19 +70,24 @@ public readonly struct FieldChildEnumerable(Packet packet, ushort parentIndex, b
         /// <inheritdoc/>
         public bool MoveNext()
         {
+            if (p is null || p.ParseStamp != stamp)
+            {
+                return false;
+            }
+
             if (!_Started)
             {
                 _Started = true;
-                if (!p.HasFieldTree)
+                if (!p.IsPublishedTreeSlot(parentIdx))
                 {
                     _CurrentIndex = FieldBody.NullIndex;
                     return false;
                 }
 
                 // Materialize the lazy parent before reading its first child index.
-                if (mat && p.HasUnpopulatedLazyFields && p.GetFieldRef(parentIdx).IsLazyPending)
+                if (mat)
                 {
-                    p.MaterializeLazyField(parentIdx);
+                    p.PrepareChildRead(parentIdx);
                 }
                 _CurrentIndex = p.WaitUntilFieldPublished(p.GetFieldRef(parentIdx).FirstChildIndex);
                 return _CurrentIndex != FieldBody.NullIndex;
@@ -112,6 +124,7 @@ public ref struct FieldChildEnumerator
 {
     /// <summary>The packet that owns the fields.</summary>
     private readonly Packet _Packet;
+    private readonly ushort _Stamp;
 
     /// <summary>Storage index of the current child; before the first <c>MoveNext</c> it holds the first child (or the null index).</summary>
     private ushort _CurrentIndex;
@@ -123,12 +136,15 @@ public ref struct FieldChildEnumerator
     /// <param name="packet">The owning packet.</param>
     /// <param name="parentIndex">Storage index of the parent field.</param>
     /// <param name="materialize">Whether to materialize the parent's lazy children before iterating.</param>
+    /// <param name="stamp">The generation captured by the view.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal FieldChildEnumerator(Packet packet, ushort parentIndex, bool materialize)
+    internal FieldChildEnumerator(Packet packet, ushort parentIndex, bool materialize, ushort stamp)
     {
         _Packet = packet;
+        _Stamp = stamp;
 
-        if (!packet.HasFieldTree)
+        // The null index is the parent of a stale handle (see Field.Children): no children, like a packet without a tree.
+        if (packet is null || packet.ParseStamp != stamp || !packet.IsPublishedTreeSlot(parentIndex))
         {
             _CurrentIndex = FieldBody.NullIndex;
             _Started = false;
@@ -137,13 +153,9 @@ public ref struct FieldChildEnumerator
 
         // Optionally materialize lazy parent before reading its child list.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
-        if (materialize && packet.HasUnpopulatedLazyFields)
+        if (materialize)
         {
-            ref readonly FieldBody parentBody = ref packet.GetFieldRef(parentIndex);
-            if (parentBody.IsLazyPending)
-            {
-                packet.MaterializeLazyField(parentIndex);
-            }
+            packet.PrepareChildRead(parentIndex);
         }
 
         _CurrentIndex = packet.WaitUntilFieldPublished(packet.GetFieldRef(parentIndex).FirstChildIndex);
@@ -154,7 +166,9 @@ public ref struct FieldChildEnumerator
     public readonly Field Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => new(_Packet, _CurrentIndex);
+        get => _Packet is not null && _Packet.ParseStamp == _Stamp && _CurrentIndex != FieldBody.NullIndex
+            ? new(_Packet, _CurrentIndex)
+            : default;
     }
 
     /// <summary>Advances to the next child.</summary>
@@ -162,6 +176,11 @@ public ref struct FieldChildEnumerator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
+        if (_Packet is null || _Packet.ParseStamp != _Stamp)
+        {
+            return false;
+        }
+
         // First call: the constructor already resolved the first child, so return it without advancing.
         if (!_Started)
         {
@@ -195,17 +214,20 @@ public ref struct FieldChildEnumerator
 public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex, bool materialize)
     : IEnumerable<Field>
 {
+    // Capture the parse at view creation, including when the first GetEnumerator is delayed.
+    private readonly ushort _Stamp = packet?.ParseStamp ?? 0;
+
     /// <summary>
     /// Returns the zero-alloc struct-based enumerator for <see langword="foreach"/> loops.
     /// </summary>
     /// <returns>An enumerator over every descendant in depth-first pre-order, the root excluded.</returns>
-    public FieldDescendantEnumerator GetEnumerator() => new(packet, rootIndex, materialize);
+    public FieldDescendantEnumerator GetEnumerator() => new(packet, rootIndex, materialize, _Stamp);
 
     /// <summary>
     /// Returns an allocating class-based enumerator for LINQ and <see cref="IEnumerable{T}"/> compatibility.
     /// </summary>
     /// <returns>An enumerator over every descendant in depth-first pre-order, the root excluded; one allocation plus a stack.</returns>
-    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, rootIndex, materialize);
+    IEnumerator<Field> IEnumerable<Field>.GetEnumerator() => new BoxedEnumerator(packet, rootIndex, materialize, _Stamp);
 
     /// <inheritdoc/>
     IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable<Field>)this).GetEnumerator();
@@ -215,6 +237,7 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
     {
         /// <summary>The packet that owns the fields.</summary>
         private readonly Packet _Packet;
+        private readonly ushort _Stamp;
 
         /// <summary>Storage index of the field whose descendants are enumerated.</summary>
         private readonly ushort _RootIndex;
@@ -232,9 +255,11 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
         /// <param name="packet">The packet that owns the fields.</param>
         /// <param name="rootIndex">Storage index of the field whose descendants are enumerated.</param>
         /// <param name="materialize">Whether to populate lazy fields while traversing.</param>
-        internal BoxedEnumerator(Packet packet, ushort rootIndex, bool materialize)
+        /// <param name="stamp">The generation captured by the view.</param>
+        internal BoxedEnumerator(Packet packet, ushort rootIndex, bool materialize, ushort stamp)
         {
             _Packet = packet;
+            _Stamp = stamp;
             _RootIndex = rootIndex;
             _Materialize = materialize;
             Initialize();
@@ -248,16 +273,15 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
         {
             _Stack.Clear();
             _Current = FieldBody.NullIndex;
-            if (!_Packet.HasFieldTree)
+            if (_Packet is null || _Packet.ParseStamp != _Stamp || !_Packet.IsPublishedTreeSlot(_RootIndex))
             {
                 return;
             }
 
             // Materialize root before reading its child list.
-            if (_Materialize && _Packet.HasUnpopulatedLazyFields
-                && _Packet.GetFieldRef(_RootIndex).IsLazyPending)
+            if (_Materialize)
             {
-                _Packet.MaterializeLazyField(_RootIndex);
+                _Packet.PrepareChildRead(_RootIndex);
             }
             // Push first child of root to begin DFS traversal (root itself is not yielded).
             ushort firstChild = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_RootIndex).FirstChildIndex);
@@ -268,7 +292,9 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
         }
 
         /// <inheritdoc/>
-        public Field Current => new(_Packet, _Current);
+        public Field Current => _Packet is not null && _Packet.ParseStamp == _Stamp && _Current != FieldBody.NullIndex
+            ? new(_Packet, _Current)
+            : default;
 
         /// <inheritdoc/>
         object IEnumerator.Current => Current;
@@ -276,22 +302,26 @@ public readonly struct FieldDescendantEnumerable(Packet packet, ushort rootIndex
         /// <inheritdoc/>
         public bool MoveNext()
         {
+            if (_Packet is null || _Packet.ParseStamp != _Stamp)
+            {
+                return false;
+            }
+
             if (_Stack.Count == 0)
             {
                 return false;
             }
             _Current = _Stack.Pop();
-            // Push next sibling first so it is processed after all descendants of _Current.
-            ushort next = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_Current).NextIndex);
-            if (next != FieldBody.NullIndex)
-            {
-                _Stack.Push(next);
-            }
-            // Materialize before reading children.
             if (_Materialize && _Packet.HasUnpopulatedLazyFields
                 && _Packet.GetFieldRef(_Current).IsLazyPending)
             {
                 _Packet.MaterializeLazyField(_Current);
+            }
+
+            ushort next = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_Current).NextIndex);
+            if (next != FieldBody.NullIndex)
+            {
+                _Stack.Push(next);
             }
             // Push first child so it is processed before the sibling.
             ushort child = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_Current).FirstChildIndex);
@@ -321,6 +351,7 @@ public ref struct FieldDescendantEnumerator
 {
     /// <summary>The packet that owns the fields.</summary>
     private readonly Packet _Packet;
+    private readonly ushort _Stamp;
 
     /// <summary>Whether lazy fields are populated while traversing.</summary>
     private readonly bool _Materialize;
@@ -335,27 +366,26 @@ public ref struct FieldDescendantEnumerator
     /// <param name="packet">The owning packet.</param>
     /// <param name="rootIndex">Storage index of the root field (not yielded).</param>
     /// <param name="materialize">Whether to materialize lazy fields during traversal.</param>
-    internal FieldDescendantEnumerator(Packet packet, ushort rootIndex, bool materialize)
+    /// <param name="stamp">The generation captured by the view.</param>
+    internal FieldDescendantEnumerator(Packet packet, ushort rootIndex, bool materialize, ushort stamp)
     {
         _Packet = packet;
+        _Stamp = stamp;
         _Materialize = materialize;
         _Stack = default;
         _Current = FieldBody.NullIndex;
 
-        if (!packet.HasFieldTree)
+        // The null index is the root of a stale handle (see Field.Descendants): no descendants, like a packet without a tree.
+        if (packet is null || packet.ParseStamp != stamp || !packet.IsPublishedTreeSlot(rootIndex))
         {
             return;
         }
 
         // Optionally materialize root before reading its child list.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
-        if (materialize && packet.HasUnpopulatedLazyFields)
+        if (materialize)
         {
-            ref readonly FieldBody rootBody = ref packet.GetFieldRef(rootIndex);
-            if (rootBody.IsLazyPending)
-            {
-                packet.MaterializeLazyField(rootIndex);
-            }
+            packet.PrepareChildRead(rootIndex);
         }
 
         // Push the first child of the root to start traversal
@@ -370,7 +400,9 @@ public ref struct FieldDescendantEnumerator
     public readonly Field Current
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => new(_Packet, _Current);
+        get => _Packet is not null && _Packet.ParseStamp == _Stamp && _Current != FieldBody.NullIndex
+            ? new(_Packet, _Current)
+            : default;
     }
 
     /// <summary>Advances to the next descendant in DFS pre-order.</summary>
@@ -378,6 +410,11 @@ public ref struct FieldDescendantEnumerator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
+        if (_Packet is null || _Packet.ParseStamp != _Stamp)
+        {
+            return false;
+        }
+
         if (_Stack.Count == 0)
         {
             return false;
@@ -385,18 +422,18 @@ public ref struct FieldDescendantEnumerator
 
         _Current = _Stack.Pop();
 
-        // Push next sibling first so children are processed before it
-        ushort next = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_Current).NextIndex);
-        if (next != FieldBody.NullIndex)
-        {
-            _Stack.Push(next);
-        }
-
         // Optionally materialize before descending into children.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
         if (_Materialize && _Packet.HasUnpopulatedLazyFields && _Packet.GetFieldRef(_Current).IsLazyPending)
         {
             _Packet.MaterializeLazyField(_Current);
+        }
+
+        // Push next sibling first so children are processed before it
+        ushort next = _Packet.WaitUntilFieldPublished(_Packet.GetFieldRef(_Current).NextIndex);
+        if (next != FieldBody.NullIndex)
+        {
+            _Stack.Push(next);
         }
 
         // Push first child to descend
@@ -662,21 +699,32 @@ public readonly struct FieldFlatEnumerable(Packet packet, bool materialize)
         /// <inheritdoc/>
         public bool MoveNext()
         {
-            _CurrentIndex++;
-            // FieldCount is checked dynamically so materialized children are also visited.
-            // materialize: false — this enumerator owns materialization via _Materialize.
-            if (!_Packet.HasFieldTree || _CurrentIndex >= _Packet.FieldCount(materialize: false))
+            while (true)
             {
-                return false;
+                _CurrentIndex++;
+                // FieldCount is checked dynamically so materialized children are also visited.
+                // materialize: false — this enumerator owns materialization via _Materialize.
+                if (!_Packet.HasFieldTree || _CurrentIndex >= _Packet.FieldCount(materialize: false))
+                {
+                    return false;
+                }
+
+                // A tombstone is storage, not a field: skip it like the tree walk does.
+                if (_Packet.IsTombstone(_CurrentIndex))
+                {
+                    continue;
+                }
+
+                // Materialize lazy field; newly appended children will be at higher indices
+                // and will be visited when _CurrentIndex reaches them.
+                if (_Materialize && _Packet.HasUnpopulatedLazyFields
+                    && _Packet.GetFieldRef(_CurrentIndex).IsLazyPending)
+                {
+                    _Packet.MaterializeLazyField((ushort)_CurrentIndex);
+                }
+
+                return true;
             }
-            // Materialize lazy field; newly appended children will be at higher indices
-            // and will be visited when _CurrentIndex reaches them.
-            if (_Materialize && _Packet.HasUnpopulatedLazyFields
-                && _Packet.GetFieldRef(_CurrentIndex).IsLazyPending)
-            {
-                _Packet.MaterializeLazyField((ushort)_CurrentIndex);
-            }
-            return true;
         }
 
         /// <inheritdoc/>
@@ -729,27 +777,36 @@ public ref struct FieldFlatEnumerator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool MoveNext()
     {
-        _CurrentIndex++;
-
-        // Dynamic check: FieldCount may grow during materialization.
-        // materialize: false — this enumerator owns materialization via _Materialize.
-        if (!_Packet.HasFieldTree || _CurrentIndex >= _Packet.FieldCount(materialize: false))
+        while (true)
         {
-            return false;
-        }
+            _CurrentIndex++;
 
-        // Optionally materialize — newly added children will be appended
-        // to the array and visited when _CurrentIndex reaches them.
-        // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
-        if (_Materialize && _Packet.HasUnpopulatedLazyFields)
-        {
-            if (_Packet.GetFieldRef(_CurrentIndex).IsLazyPending)
+            // Dynamic check: FieldCount may grow during materialization.
+            // materialize: false — this enumerator owns materialization via _Materialize.
+            if (!_Packet.HasFieldTree || _CurrentIndex >= _Packet.FieldCount(materialize: false))
             {
-                _Packet.MaterializeLazyField((ushort)_CurrentIndex);
+                return false;
             }
-        }
 
-        return true;
+            // A tombstone is storage, not a field: skip it like the tree walk does.
+            if (_Packet.IsTombstone(_CurrentIndex))
+            {
+                continue;
+            }
+
+            // Optionally materialize — newly added children will be appended
+            // to the array and visited when _CurrentIndex reaches them.
+            // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
+            if (_Materialize && _Packet.HasUnpopulatedLazyFields)
+            {
+                if (_Packet.GetFieldRef(_CurrentIndex).IsLazyPending)
+                {
+                    _Packet.MaterializeLazyField((ushort)_CurrentIndex);
+                }
+            }
+
+            return true;
+        }
     }
 }
 

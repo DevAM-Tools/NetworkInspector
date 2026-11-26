@@ -27,4 +27,5 @@ global using NetworkInspector.Values;
 
 #region NetworkInspector.Plugins
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 #endregion

@@ -4,6 +4,8 @@
     <Description>Trust-boundary limits for any .NET application: one declaration per limit with its explanation, a value that can be off or read-only, a lock-free live holder for hot loops, composable unit parts, a standard hit sentence, and a catalog check. It depends on nothing application-specific.</Description>
     <PackageTags>limits;settings;security;configuration;trust-boundary</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The package lists no dependency: formatting uses string.Create with the invariant culture. -->
+    <ReferenceInvariantStringHelper>false</ReferenceInvariantStringHelper>
   </PropertyGroup>
 
   <ItemGroup>

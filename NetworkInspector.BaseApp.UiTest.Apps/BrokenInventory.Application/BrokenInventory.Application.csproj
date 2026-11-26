@@ -1,0 +1,18 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <!-- No collected inventory: the application embeds a damaged one instead (the broken-inventory test). -->
+    <NiLicenseCollect>false</NiLicenseCollect>
+    <Description>Test application of the UI tests: embeds a license inventory cut in the middle of an entry.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="broken-licenses.json" LogicalName="NetworkInspector.Licenses.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+  </ItemGroup>
+</Project>

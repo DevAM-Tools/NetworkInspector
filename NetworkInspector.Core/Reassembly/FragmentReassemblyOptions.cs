@@ -14,7 +14,7 @@ public enum FragmentOverlapPolicy : byte
 
     /// <summary>
     /// IPv6 behavior (RFC 5722): a fragment whose bytes intersect a stored fragment at a different offset discards the whole
-    /// datagram. A duplicate at the same offset still follows the largest-wins rule.
+    /// datagram. A same-offset replacement can grow up to the next stored fragment.
     /// </summary>
     DiscardDatagram,
 

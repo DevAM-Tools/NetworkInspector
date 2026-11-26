@@ -413,8 +413,11 @@ internal static class SignalMessageCompiler
             startBit,
             bitLength,
             bigEndian,
+            SignalValueType.Unsigned,
             Factor: 1.0,
             Offset: 0.0,
+            ResolutionDecimals: 0,
+            SignalInfo.AutomaticDigits,
             FieldId.Invalid,
             FieldId.Invalid,
             FieldId.Invalid,
@@ -534,7 +537,8 @@ internal static class SignalMessageCompiler
 
     /// <summary>
     /// Validates one signal DTO. Returns <see langword="false"/> for missing names, invalid
-    /// identifiers, bad bit layout, or unusable <c>value_names</c>. Does not throw.
+    /// identifiers, bad bit layout, an unusable <c>value_type</c>, or unusable <c>value_names</c>.
+    /// Does not throw.
     /// </summary>
     private static bool _TryCompileSignal(
         SignalFieldConfig cfg,
@@ -575,26 +579,44 @@ internal static class SignalMessageCompiler
             return false;
         }
 
-        // JSON object keys are strings; convert them to numeric raw values (invariant culture, so the result does not
+        // The value type comes before the value names because it decides which keys are valid.
+        if (!_TryParseValueType(cfg.ValueType, bitLength, out SignalValueType valueType, out error))
+        {
+            return false;
+        }
+
+        // JSON object keys are strings; convert them to raw bit patterns (invariant culture, so the result does not
         // depend on the machine's locale). Two keys that denote the same number (for example "1" and "01") are a
         // configuration mistake: with a plain assignment the later one would win and the other name would vanish
         // without a trace, so the signal is rejected with a warning that names the key (like an invalid key).
         Dictionary<ulong, string>? numericNames = null;
-        if (cfg.ValueNames is { Count: > 0 })
+        if (cfg.ValueNames is { } names)
         {
-            numericNames = new Dictionary<ulong, string>(cfg.ValueNames.Count);
-            foreach (KeyValuePair<string, string> kvp in cfg.ValueNames)
+            // A float value rarely equals a listed number exactly, so names on floats would mostly never match;
+            // rejecting them is clearer than accepting names that silently never show.
+            if (valueType == SignalValueType.Float)
             {
-                if (!ulong.TryParse(kvp.Key, NumberStyles.Integer, CultureInfo.InvariantCulture, out ulong key))
+                error = "value_names are not supported for value_type 'float'.";
+                return false;
+            }
+
+            // Apply the registration limit before allocating or populating the numeric copy of an external map.
+            if (!SignalEnumTableBuilder.CheckCount(names.Count, settings.MaxEnumValues, out error))
+            {
+                return false;
+            }
+
+            numericNames = new Dictionary<ulong, string>(names.Count);
+            foreach (KeyValuePair<string, string> kvp in names)
+            {
+                if (!_TryParseValueNameKey(kvp.Key, valueType, bitLength, out ulong pattern, out error))
                 {
-                    error = Invariant($"invalid value_names key '{kvp.Key}'.");
                     return false;
                 }
 
-                if (!numericNames.TryAdd(key, kvp.Value))
+                if (!numericNames.TryAdd(pattern, kvp.Value))
                 {
-                    error = Invariant($"duplicate value_names key '{kvp.Key}': another key denotes the same number ")
-                        + Invariant($"{key.ToString(CultureInfo.InvariantCulture)}.");
+                    error = Invariant($"duplicate value_names key '{kvp.Key}': another key denotes the same bit pattern ({pattern}).");
                     return false;
                 }
             }
@@ -607,12 +629,21 @@ internal static class SignalMessageCompiler
             return false;
         }
 
+        if (!_TryParseSignificantDigits(cfg.SignificantDigits, out byte significantDigits, out error))
+        {
+            return false;
+        }
+
+        bool fixedTwoDecimals = cfg.ValueType is null && cfg.SignificantDigits is null;
         compiled = new SignalInfo(
             startBit,
             bitLength,
             bigEndian,
+            valueType,
             cfg.Factor,
             cfg.Offset,
+            fixedTwoDecimals ? SignalInfo.NoResolution : _ResolveResolutionDecimals(valueType, cfg.Factor, cfg.Offset),
+            fixedTwoDecimals ? SignalInfo.FixedTwoDecimals : significantDigits,
             FieldId.Invalid,
             FieldId.Invalid,
             FieldId.Invalid,
@@ -677,6 +708,204 @@ internal static class SignalMessageCompiler
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Parses the optional <c>value_type</c> (<c>unsigned</c>, <c>signed</c>, <c>float</c>; case-insensitive) and
+    /// checks that it fits the bit length: a float is 32 or 64 bits.
+    /// </summary>
+    /// <param name="valueType">JSON text. An omitted type selects unsigned decoding.</param>
+    /// <param name="bitLength">Already validated bit length (1–64).</param>
+    /// <param name="parsed">The value type when the method returns <see langword="true"/>.</param>
+    /// <param name="error">The warning detail when the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the value type is known and fits the bit length.</returns>
+    private static bool _TryParseValueType(
+        string? valueType,
+        int bitLength,
+        out SignalValueType parsed,
+        [NotNullWhen(false)] out string? error)
+    {
+        parsed = SignalValueType.Unsigned;
+        error = null;
+        if (valueType is null || valueType.Equals("unsigned", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (valueType.Equals("signed", StringComparison.OrdinalIgnoreCase))
+        {
+            parsed = SignalValueType.Signed;
+            return true;
+        }
+
+        if (!valueType.Equals("float", StringComparison.OrdinalIgnoreCase))
+        {
+            error = Invariant($"unsupported value_type '{valueType}' (expected unsigned, signed, or float).");
+            return false;
+        }
+
+        // IEEE 754 defines binary32 and binary64 as the interchange formats DBC and AUTOSAR use for float signals;
+        // any other width has no defined meaning.
+        if (bitLength != 32 && bitLength != 64)
+        {
+            error = Invariant($"value_type 'float' needs bit_length 32 or 64, not {bitLength}.");
+            return false;
+        }
+
+        parsed = SignalValueType.Float;
+        return true;
+    }
+
+    /// <summary>
+    /// Converts one <c>value_names</c> key to the raw bit pattern it names. Unsigned keys are taken as they are
+    /// (the enum table builder checks their range); signed keys must lie in the two's complement range of the bit
+    /// length and are stored as their pattern, so <c>-1</c> at 8 bits names <c>0xFF</c>.
+    /// </summary>
+    /// <param name="key">JSON object key: a decimal integer, invariant culture.</param>
+    /// <param name="valueType">Unsigned or signed (float signals take no value names).</param>
+    /// <param name="bitLength">Signal bit length (1–64).</param>
+    /// <param name="pattern">The bit pattern when the method returns <see langword="true"/>.</param>
+    /// <param name="error">The warning detail when the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the key is a number the signal can carry.</returns>
+    /// <remarks>
+    /// Keys are stored by pattern because the extractor delivers the pattern: the enum lookup and the precomputed
+    /// display table then need no signed variant. A signed key is never accepted in its unsigned spelling
+    /// (<c>"255"</c> for −1), so each name has exactly one key.
+    /// </remarks>
+    private static bool _TryParseValueNameKey(
+        string key,
+        SignalValueType valueType,
+        int bitLength,
+        out ulong pattern,
+        [NotNullWhen(false)] out string? error)
+    {
+        pattern = 0;
+        error = null;
+        if (valueType != SignalValueType.Signed)
+        {
+            if (!ulong.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out pattern))
+            {
+                error = Invariant($"invalid value_names key '{key}'.");
+                return false;
+            }
+
+            return true;
+        }
+
+        if (!long.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out long value))
+        {
+            error = Invariant($"invalid value_names key '{key}'.");
+            return false;
+        }
+
+        // The signed range of n bits is -2^(n-1)..2^(n-1)-1; at 64 bits every long fits, and 1L << 63 would be
+        // long.MinValue, so that width is answered without the shift.
+        if (bitLength < 64)
+        {
+            long max = (1L << (bitLength - 1)) - 1;
+            long min = -max - 1;
+            if (value < min || value > max)
+            {
+                error = Invariant($"value_names key '{key}' is outside the signed range {min}..{max} of ")
+                    + Invariant($"bit_length {bitLength}.");
+                return false;
+            }
+        }
+
+        // Two's complement pattern of the value, cut to the signal width (the cast reinterprets the bits).
+        pattern = unchecked((ulong)value) & SignalMessageBits.MaxRawForBitLength(bitLength);
+        return true;
+    }
+
+    /// <summary>
+    /// Parses the optional <c>significant_digits</c>: absent means <see cref="SignalInfo.AutomaticDigits"/>, otherwise
+    /// 1 to <see cref="SignalInfo.MaxSignificantDigits"/>.
+    /// </summary>
+    /// <param name="significantDigits">JSON value; <see langword="null"/> when absent.</param>
+    /// <param name="parsed">The digits when the method returns <see langword="true"/>.</param>
+    /// <param name="error">The warning detail when the method returns <see langword="false"/>.</param>
+    /// <returns><see langword="true"/> when the value is absent or in range.</returns>
+    /// <remarks>
+    /// The range is a fact of <see cref="double"/>, not a resource bound: 0 digits show nothing, and 17 already tell
+    /// every double apart, so more would only print zeros.
+    /// </remarks>
+    private static bool _TryParseSignificantDigits(int? significantDigits, out byte parsed, [NotNullWhen(false)] out string? error)
+    {
+        parsed = SignalInfo.AutomaticDigits;
+        error = null;
+        if (significantDigits is not { } digits)
+        {
+            return true;
+        }
+
+        if (digits < 1 || digits > SignalInfo.MaxSignificantDigits)
+        {
+            error = Invariant($"significant_digits must be in the range 1..{SignalInfo.MaxSignificantDigits}, not {digits}.");
+            return false;
+        }
+
+        parsed = (byte)digits;
+        return true;
+    }
+
+    /// <summary>
+    /// Finds the decimal places of the step of an integer signal: as many as factor and offset have (factor 0.1 → 1,
+    /// 0.25 → 2, offset −40 → 0). The field text rounds to them, so no binary residue (0.30000000000000004, or
+    /// −5.55E−17 for −0.3 + 0.3) appears and no digit the signal can carry is lost. Float signals, and scalings without
+    /// a short decimal form (factor 1/3), get <see cref="SignalInfo.NoResolution"/>.
+    /// </summary>
+    /// <param name="valueType">Value type of the signal.</param>
+    /// <param name="factor">JSON <c>factor</c>.</param>
+    /// <param name="offset">JSON <c>offset</c>.</param>
+    /// <returns>0–15, or <see cref="SignalInfo.NoResolution"/>.</returns>
+    /// <remarks>
+    /// An integer signal changes in steps of the factor, shifted by the offset, so its physical values have no more
+    /// decimals than those two: the step is the precision the signal carries, known at compile time. Rounding by
+    /// significant digits alone would fail near zero, where a residue of −0.3 + 0.3 is tiny in absolute terms but
+    /// all of its digits are noise. A float has no step, so its precision is that of its width.
+    /// </remarks>
+    private static byte _ResolveResolutionDecimals(SignalValueType valueType, double factor, double offset)
+    {
+        if (valueType == SignalValueType.Float)
+        {
+            return SignalInfo.NoResolution;
+        }
+
+        int factorDecimals = _DecimalPlaces(factor);
+        int offsetDecimals = _DecimalPlaces(offset);
+        if (factorDecimals < 0 || offsetDecimals < 0)
+        {
+            return SignalInfo.NoResolution;
+        }
+
+        return (byte)Math.Max(factorDecimals, offsetDecimals);
+    }
+
+    /// <summary>
+    /// Returns the fewest decimal places (0–15) at which <paramref name="value"/> rounds to itself, or −1 when it
+    /// needs more than 15 (beyond the precision of <see cref="double"/>) or is not finite.
+    /// </summary>
+    /// <param name="value">A factor or offset.</param>
+    /// <remarks>
+    /// <see cref="Math.Round(double, int)"/> compares in the same binary representation the parser computes with, so
+    /// 0.1 counts as one decimal although it has no exact binary form. 15 is the most digits that method accepts.
+    /// </remarks>
+    private static int _DecimalPlaces(double value)
+    {
+        if (!double.IsFinite(value))
+        {
+            return -1;
+        }
+
+        for (int decimals = 0; decimals <= 15; decimals++)
+        {
+            if (Math.Round(value, decimals) == value)
+            {
+                return decimals;
+            }
+        }
+
+        return -1;
     }
 
     /// <summary>Trims JSON description; returns <see cref="DefaultMessageDescription"/> when omitted or whitespace.</summary>

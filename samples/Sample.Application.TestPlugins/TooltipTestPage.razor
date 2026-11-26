@@ -1,0 +1,20 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@using NetworkInspector.BaseApp.Lists
+@* Sync: TooltipTests and TooltipLayerTests (data-test=tip-hostile-tool, tip-throwing, tip-working, tip-stale, tip-plain,
+   tip-throwing-list; the list's accessible name Throwing rows). *@
+<div class="ni-list-page ni-page-fill" data-test="tooltip-test-page">
+    <p>
+        <button type="button" class="ni-button" data-test="tip-hostile-tool" data-tip="@_HostileText">Hostile tool</button>
+        <span tabindex="0" data-test="tip-throwing" data-tip-source="@_Throwing?.Key">Throwing tooltip</span>
+        <span tabindex="0" data-test="tip-working" data-tip-source="@_Working?.Key">Working tooltip target</span>
+        <span tabindex="0" data-test="tip-stale" data-tip-source="@_Stale?.Key">Stale tooltip target</span>
+        <span tabindex="0" data-test="tip-plain">No tooltip</span>
+    </p>
+    <div class="ni-list-page-list" data-test="tip-throwing-list">
+        <VirtualList TItem="string" Source="_Rows" AccessibleName="Throwing rows" RowTooltip="_ThrowingRowTip">
+            <Columns>
+                <ListColumn TItem="string" Id="text" Title="Text" Text="static text => text" WidthRem="10" MinWidthRem="6" />
+            </Columns>
+        </VirtualList>
+    </div>
+</div>

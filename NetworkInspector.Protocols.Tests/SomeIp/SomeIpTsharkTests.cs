@@ -290,7 +290,7 @@ internal sealed class SomeIpTsharkTests : SomeIpPayloadKit
             return;
         }
 
-        string work = Path.Combine(Path.GetTempPath(), "ni_someip_uat_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string work = Path.Combine(TestRunTemp.Root, "ni_someip_uat_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(work);
         try
         {

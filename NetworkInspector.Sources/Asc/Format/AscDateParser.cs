@@ -121,8 +121,7 @@ internal static class AscDateParser
     {
         // The header date is a wall-clock time without zone: attach the configured zone's offset for that civil time.
         DateTime unspecified = DateTime.SpecifyKind(civil, DateTimeKind.Unspecified);
-        DateTimeOffset dto = new(unspecified, dateTimeZone.GetUtcOffset(unspecified));
-        long ticks = dto.UtcDateTime.Ticks - DateTime.UnixEpoch.Ticks;
+        long ticks = unspecified.Ticks - dateTimeZone.GetUtcOffset(unspecified).Ticks - DateTime.UnixEpoch.Ticks;
 
         // 1 tick = 100 ns; reject a tick count whose nanosecond value would not fit in a long instead of wrapping.
         if (ticks > long.MaxValue / 100L || ticks < long.MinValue / 100L)

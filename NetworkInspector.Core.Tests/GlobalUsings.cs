@@ -63,3 +63,7 @@ global using TUnit.Core;
 
 #region External Dependencies
 #endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion

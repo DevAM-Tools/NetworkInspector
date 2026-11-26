@@ -358,4 +358,35 @@ internal sealed class RandomOptionsRangeTests
     }
 
     #endregion
+
+    [Test]
+    public async Task UnknownModeAndMissingStreamOptionsAreRejectedAtConstruction()
+    {
+        await Assert.That(() => new RandomFrameSource(new RandomSourceOptions { Mode = (RandomFrameMode)255 }))
+            .Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new RandomFrameSource(new RandomSourceOptions { Mode = RandomFrameMode.TcpStreamIPv6, TcpStreamOptions = null! }))
+            .Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    [Arguments(62)]
+    [Arguments(63)]
+    [Arguments(1518)]
+    public async Task UdpV6ChecksumValidatesWithThePseudoHeader(int length)
+    {
+        Frame frame = _FirstFrame(new RandomSourceOptions { Mode = RandomFrameMode.UdpIPv6, MinFrameSize = length, MaxFrameSize = length });
+        byte[] data = frame.Data.ToArray();
+        uint sum = 17u + (uint)(length - 54);
+        for (int i = 22; i < length; i++)
+        {
+            sum += (uint)data[i] << ((i & 1) == 0 ? 8 : 0);
+        }
+        while (sum > 65535)
+        {
+            sum = (sum & 65535) + (sum >> 16);
+        }
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(60))).IsNotEqualTo((ushort)0);
+        await Assert.That(sum).IsEqualTo(65535u);
+    }
+
 }

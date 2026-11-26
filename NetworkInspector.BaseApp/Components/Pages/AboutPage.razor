@@ -1,0 +1,65 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/pages.css § About (class names); the hooks of the About journeys (about-page, about-rows, copy-preview,
+   copy-program-info, about-license, the part id licenses). Every plugin and inventory text renders as text. *@
+<div class="ni-page ni-about" data-test="about-page" @ref="_Root">
+    <div class="ni-cards">
+        <Card Title="@_Identity.DisplayName">
+            <dl class="ni-rows" data-test="about-rows">
+                @for (int index = 0; index < _Rows.Count; index++)
+                {
+                    AboutRow row = _Rows[index];
+                    @* A plugin row stands indented under the counts; its label is the plugin's UI name. *@
+                    <div class="@(row.Key == ProgramInfo.PluginKey ? "ni-row ni-about-plugin" : "ni-row")" data-row="@row.Key" @key="index">
+                        <dt>@row.Name</dt>
+                        <dd>
+                            @row.Value
+                            @if (ReferenceEquals(row, _LicenseRow))
+                            {
+                                <a href="/licenses" class="ni-row-link" @onclick="_OpenLicensesAsync" @onclick:preventDefault>@_T.LicensesTitle</a>
+                            }
+                        </dd>
+                    </div>
+                }
+            </dl>
+            @if (_Web.Shell.About is { } about)
+            {
+                <ContributionBoundary ItemId="application.about" Component="@about" OwnerName="@_Identity.DisplayName" Kind="About content" />
+            }
+            @* Copy info: the sentence of what is never copied stays visible in the closed summary; the preview is exactly the text the
+               button copies (one string, AboutPage._Copy). *@
+            <details class="ni-about-copy">
+                <summary class="ni-about-copy-head">
+                    <span>@_T.WhatIsCopied</span>
+                    <span class="ni-about-never">@_T.NeverCopied</span>
+                </summary>
+                <pre class="ni-about-preview" data-test="copy-preview">@_Copy</pre>
+            </details>
+            <div class="ni-card-actions">
+                <button type="button" class="ni-button" data-test="copy-program-info" @onclick="_CopyAsync">
+                    <IconView Name="@Icons.Copy" />
+                    <span>@_T.CopyProgramInfo</span>
+                </button>
+            </div>
+        </Card>
+        @* The application's own license with its text, laid out like an opened component entry. *@
+        <Card Title="@_T.ApplicationLicense(_ApplicationLicense?.License ?? DetailsField.Absent)" data-test="about-license">
+            <div class="ni-license-text">
+                @if (_LicenseParagraphs.Count == 0)
+                {
+                    <p>@DetailsField.Absent</p>
+                }
+                else
+                {
+                    foreach (string paragraph in _LicenseParagraphs)
+                    {
+                        <p>@paragraph</p>
+                    }
+                }
+            </div>
+        </Card>
+    </div>
+    @* The licenses part: the target of the alias licenses and of part=licenses (AboutPage.LicensesPart). *@
+    <Card Title="@_T.LicensesTitle" id="@LicensesPart">
+        <LicenseEntries Filter="true" />
+    </Card>
+</div>

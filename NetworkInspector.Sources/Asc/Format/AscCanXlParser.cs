@@ -139,8 +139,7 @@ internal static class AscCanXlParser
         }
 
         if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> channelToken)
-            || !AscCanParser.TryParseChannel(channelToken, out channel)
-            || channel < 0)
+            || !AscCanParser.TryParseChannel(channelToken, out channel))
         {
             return false;
         }

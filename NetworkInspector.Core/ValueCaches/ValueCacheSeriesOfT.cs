@@ -145,14 +145,14 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
 
     #endregion
 
-    #region Row append and clear
+    #region Row append
 
     /// <summary>
     /// Appends one occurrence or skips it (FirstOccurrence same consecutive packet id).
     /// Contended callers wait on the series gate so the three column appends stay atomic as a row.
     /// AllOccurrences is bounded by the packet field cap (<c>ushort.MaxValue - 1</c>), not by a series counter.
     /// The gate is also what lets the three column stores skip their own single-writer compare-exchange: the row is
-    /// appended with <c>AppendOwned</c>, whose precondition is that every append and clear of the store is serialized by
+    /// appended with <c>AppendOwned</c>, whose precondition is that every append to the store is serialized by
     /// the caller. Never call <c>AppendOwned</c> without this gate.
     /// </summary>
     /// <param name="packetId">Packet id of the row.</param>
@@ -165,43 +165,48 @@ public sealed class ValueCacheSeries<T> : ValueCacheSeries, IReadOnlyValueCacheS
         _EnterAppendGate();
         try
         {
-            // FirstOccurrence: a repeat within the same packet is dropped. LastPacketId is writer state, so it is only
-            // read under the gate. The skip happens before any column is touched, so nothing is half-appended.
-            if (CaptureMode == ValueCaptureMode.FirstOccurrence && packetId == LastPacketId)
+            if (AcceptsOccurrence(packetId))
             {
-                return;
+                _AppendRow(packetId, timestampNanos, value);
             }
-
-            // Order matters: key columns first, value column second, Count last. Count is the only thing readers trust,
-            // so a row is invisible until all three slots are written. All three stores share one row index, so an
-            // index-limit failure surfaces from the first append before any column has changed.
-            AppendKeys(packetId, timestampNanos);
-            _Values.AppendOwned(in value);
-            PublishCount();
         }
         finally
         {
-            // Release the gate on every exit, including the FirstOccurrence skip and an exception from a column append.
-            _ = Interlocked.Exchange(ref _AppendGate, 0);
+            _AppendGate = 0;
         }
     }
 
-    /// <summary>
-    /// Drops all published rows. Takes the same gate as <see cref="Record"/>, which is the precondition of the column
-    /// stores' <c>Clear</c> (serialized with every append). Count and monotonic flags are reset by the key-column clear.
-    /// </summary>
-    internal override void ClearRows()
+    /// <summary>Appends a converted scalar whose occurrence and row quota the sole cache writer already admitted.
+    /// No user callback runs between admission and this call. Keep the gate so the three columns publish atomically.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void RecordAccepted(int packetId, long timestampNanos, T value)
     {
         _EnterAppendGate();
         try
         {
-            ClearKeyColumns();
-            _Values.Clear();
+            _AppendRow(packetId, timestampNanos, value);
         }
         finally
         {
-            _ = Interlocked.Exchange(ref _AppendGate, 0);
+            _AppendGate = 0;
         }
+    }
+
+    /// <summary>Commits the three columns under the series writer gate. Count publishes their common initialized prefix.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void _AppendRow(int packetId, long timestampNanos, T value)
+    {
+        // Every check and allocation of the row first: after these three calls the appends below cannot throw, so a failure
+        // (an index limit, an out-of-memory chunk) leaves all three columns as they were. Without it, a failure in the second
+        // or third store would leave the packet-id column one row longer, and every later row would be misaligned.
+        PrepareKeyColumns();
+        _Values.PrepareNextSlot();
+
+        // Order matters: key columns first, value column second, Count last. Count is the only thing readers trust,
+        // so a row is invisible until all three slots are written.
+        AppendKeys(packetId, timestampNanos);
+        _Values.AppendOwned(in value);
+        PublishCount();
     }
 
     /// <summary>

@@ -1,0 +1,361 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The Settings page: tabs with their edit marks, the search and its hint, groups (the Limits group in one part per owner; each
+   group framed, with its head set off by a background of its own), one compact row per setting (name and Restore default, the
+   one-line description, the control, the key, the state, and when a change takes effect, the limit facts, stacked), the Apply bar,
+   the token row, and the profile management (one line per profile with its icon tools). The page fills the page area (its root also
+   carries ni-page-fill): tabs at the top, the scroll part in the middle, the Apply bar at the lower edge, so Apply is in view at every
+   scroll position, width, and scale; only when tabs and bar need more height than the window has (a phone with its keyboard open)
+   does the page area scroll. One column at every width and scale: one row below the other, each at most a form width (40 rem) wide,
+   so no control sits at the far edge of a wide window. Served inside @layer ni-base. Sync: class names and data-* hooks ↔
+   Components/Pages/Settings and the Settings journeys (SettingsLayoutTests: one column, group look; SettingsUsabilityTests: the bar
+   in view, the activation mark; ProfileManagerTests: the profile line); .ni-field-note (the scale note of the UI scale row) ↔
+   Components/Shared/SettingEditor.razor and fillScaleNotes in wwwroot/shell.js. */
+.ni-settings {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-8);
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border-bottom: var(--border) solid var(--line);
+}
+
+/* A tab never drops below the touch floor in either direction: an instance tab on a phone holds only its short badge. */
+.ni-tab {
+  min-width: max(var(--control), var(--target));
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4) var(--space-12);
+  border: 0;
+  border-bottom: var(--focus-width) solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ni-tab[aria-selected="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: var(--weight-strong);
+}
+
+/* The edit mark of a tab: a count pill (ni-badge-count) after the title; its tooltip says what it counts. */
+.ni-tab-mark {
+  display: inline-block;
+  margin-inline-start: var(--space-4);
+  font-weight: var(--weight-text);
+  vertical-align: middle;
+}
+
+/* The middle part scrolls by itself, so the bar below it never covers a row: the browser scrolls a focused row into this part. The
+   scroll padding leaves a little air between that row and the part's edges. */
+.ni-settings-scroll {
+  display: grid;
+  align-content: start;
+  gap: var(--space-8);
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  scroll-padding-block: var(--space-8);
+}
+
+.ni-settings-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.ni-settings-bar .ni-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: var(--form-width);
+}
+
+/* The hint under the search sits close to it: the scroll area's gap would part what belongs together. */
+.ni-settings-hint {
+  margin: calc(var(--space-4) - var(--space-8)) 0 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+/* The search shows here as typed text; a long one wraps instead of widening the page. */
+.ni-settings-no-match {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ni-settings-group {
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  background: var(--panel);
+}
+
+/* The head of a group: its own background sets it off from the rows below it (same weight as a row's name), and an open group's
+   head ends in a line. The group's radius rounds the head's top corners too. */
+.ni-settings-group-head {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  width: 100%;
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-6) var(--space-12);
+  border: 0;
+  border-radius: var(--radius-5);
+  background: var(--panel2);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-settings-group-head[aria-expanded="true"] {
+  border-bottom: var(--border) solid var(--line);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.ni-settings-group-title {
+  font-weight: var(--weight-strong);
+}
+
+.ni-settings-group-count {
+  color: var(--muted);
+}
+
+.ni-chip {
+  display: inline-flex;
+  padding: 0 var(--space-6);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-10);
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+/* The title of one owner's part of the Limits group. */
+.ni-settings-owner {
+  margin: 0;
+  padding: var(--space-8) var(--space-12) 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+}
+
+/* One column of rows parted by lines, as in a list: a row never shares its line with another row. */
+.ni-settings-rows {
+  display: grid;
+  padding: 0 var(--space-12);
+}
+
+.ni-settings-row {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6) 0;
+  border-bottom: var(--border) solid var(--line);
+}
+
+.ni-settings-row:last-child {
+  border-bottom: 0;
+}
+
+/* A setting row: the editor's root box gives up its own layout (display: contents), so its label, description, and control box
+   take the areas of the row's grid next to the row's own key line, Restore default, and limit facts. At every width: name and
+   Restore default on the first line, then the description, the control, the key, and the facts, within a form width. */
+.ni-settings-row[data-key] {
+  max-width: var(--form-width);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "name restore"
+    "desc desc"
+    "control control"
+    "key key"
+    "facts facts"
+    "help help";
+  gap: var(--space-2) var(--space-8);
+  align-items: center;
+}
+
+.ni-settings-row[data-key] > .ni-field-compact {
+  display: contents;
+}
+
+.ni-settings-row[data-key] .ni-field-label {
+  grid-area: name;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-settings-row[data-key] .ni-field-compact > .ni-field-description {
+  grid-area: desc;
+}
+
+.ni-settings-row[data-key] .ni-field-compact > .ni-field-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  grid-area: control;
+  min-width: 0;
+}
+
+.ni-settings-restore {
+  grid-area: restore;
+  align-self: start;
+}
+
+.ni-settings-row[data-key] > .ni-settings-key {
+  grid-area: key;
+}
+
+.ni-settings-row[data-key] > .ni-limit-facts {
+  grid-area: facts;
+}
+
+.ni-settings-row[data-key] > .ni-limit-help {
+  grid-area: help;
+}
+
+/* The scale note under the UI scale choice: shown only while this window shows a smaller scale than the chosen one (fillScaleNotes
+   in wwwroot/shell.js toggles hidden). Muted and small: a fact about this window, not a problem of the value. */
+.ni-field-note {
+  margin: var(--space-4) 0 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.ni-field-note[hidden] {
+  display: none;
+}
+
+.ni-settings-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+/* When a change of the row takes effect (after a restart or a reset), in the key line after the state chip; it wraps with the line
+   and never widens the row. */
+.ni-settings-activation {
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.ni-limit-facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-8);
+  margin: 0;
+}
+
+.ni-limit-facts dt {
+  color: var(--muted);
+}
+
+.ni-limit-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-limit-help {
+  margin: 0;
+  padding-inline-start: var(--space-16);
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+.ni-warning {
+  color: var(--bad-text);
+}
+
+.ni-apply-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  justify-content: flex-end;
+  padding: var(--space-8) var(--space-12);
+  border-top: var(--border) solid var(--line);
+  background: var(--panel2);
+}
+
+.ni-apply-bar [aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ni-button-primary {
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.ni-token {
+  overflow-wrap: anywhere;
+}
+
+.ni-token-actions,
+.ni-profile-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* One column as wide as the card: an auto column would grow to the longest profile name and push the tools out of the card. */
+.ni-profiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+}
+
+/* A profile is one line at every width: the name (or its rename field) takes the room the chip and the three tools leave and cuts
+   with an ellipsis, its full text in the tooltip (data-tip-overflow), so a long name never pushes a tool out of reach. The create row
+   (ni-profile-create) wraps instead. */
+.ni-profile-row[data-profile] {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+/* A refusal is a line of its own below the name or the field. */
+.ni-profile-row[data-profile]:has(> .ni-problem) {
+  flex-wrap: wrap;
+}
+
+.ni-profile-row > .ni-problem {
+  flex-basis: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-profile-row[data-profile] > .ni-chip,
+.ni-profile-row[data-profile] > .ni-icon-button {
+  flex: none;
+}
+
+.ni-profile-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-profile-rename {
+  flex: 1 1 auto;
+  min-width: 0;
+}

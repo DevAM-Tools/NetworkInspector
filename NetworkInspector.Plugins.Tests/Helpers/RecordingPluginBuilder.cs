@@ -62,5 +62,15 @@ internal sealed class RecordingPluginBuilder : IPluginBuilder
     /// <inheritdoc/>
     public void AddPacketExporter(ExporterRegistration<IPacketListener> exporter) => PacketExporters.Add(exporter);
 
+    /// <summary>The recorder of this test keeps nothing to publish.</summary>
+    public void Commit()
+    {
+    }
+
+    /// <summary>The recorder of this test keeps nothing to publish.</summary>
+    public void Discard()
+    {
+    }
+
     #endregion
 }

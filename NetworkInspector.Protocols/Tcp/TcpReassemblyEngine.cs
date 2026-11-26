@@ -190,8 +190,8 @@ internal sealed class TcpReassemblyEngine
     /// <param name="stream">The stream state.</param>
     /// <param name="isForward">Direction to read.</param>
     /// <param name="discardedBytes">Number of buffered bytes the event dropped.</param>
-    /// <returns><see langword="true"/> when a limit event was pending.</returns>
-    internal static bool TakeLimitHit(TcpStreamState stream, bool isForward, out int discardedBytes) =>
+    /// <returns>The recorded diagnostic, or null when no admission was refused.</returns>
+    internal static string? TakeLimitHit(TcpStreamState stream, bool isForward, out int discardedBytes) =>
         stream.GetBuffer(isForward).TakeLimitHit(out discardedBytes);
 
     /// <summary>

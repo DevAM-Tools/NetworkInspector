@@ -55,6 +55,19 @@ internal sealed class CliProfileTests
 
     #endregion
 
+    [Test]
+    [Arguments("--profile")]
+    [Arguments("--set")]
+    [Arguments("--copy-from")]
+    public async Task ListRejectsInapplicableOptionsWithoutChangingProfiles(string option)
+    {
+        using CliSandbox sandbox = new();
+        string[] before = _Snapshot(sandbox.Base);
+        CliResult result = await sandbox.RunAsync("profile", "list", option, "unused");
+        await Assert.That(result.Exit).IsEqualTo((int)ExitCode.ArgumentError);
+        await Assert.That(_Snapshot(sandbox.Base)).IsEquivalentTo(before, CollectionOrdering.Matching);
+    }
+
     #region Names
 
     [Test]

@@ -273,7 +273,7 @@ internal sealed class StorageNamesTests
     [Test]
     public async Task ResolvePathUsesTheStorageNameOfTheProfile()
     {
-        string basePath = Path.Combine(Path.GetTempPath(), "base");
+        string basePath = Path.Combine(TestRunTemp.Root, "base");
         string longName = new('x', 200);
 
         await Assert.That(SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, "Ethernet lab")).IsEqualTo(Path.Combine(basePath, "Ethernet lab"));

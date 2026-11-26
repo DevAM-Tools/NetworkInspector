@@ -108,8 +108,12 @@ internal sealed class FilterLexer
     /// wins and no further tokens are produced. Call at most once per instance.
     /// </summary>
     /// <returns>The token list (owned by the caller afterwards) or the first lexical error.</returns>
-    public FilterResult<List<Token>> Tokenize()
+    public FilterResult<List<Token>> Tokenize() => Tokenize(out _);
+
+    /// <summary>Also exposes the recognized prefix, terminated at the error for editor span callbacks.</summary>
+    public FilterResult<List<Token>> Tokenize(out List<Token> prefix)
     {
+        prefix = _Tokens;
         // Scan until the input is exhausted. _Append (not _Tokens.Add) must be used: it tracks the bracket state
         // that decides how the following digits are classified.
         while (true)
@@ -123,6 +127,7 @@ internal sealed class FilterLexer
             FilterResult<Token> next = _NextToken();
             if (!next.TryGetValue(out Token token))
             {
+                _Tokens.Add(Token.Eof(next.Error.Position));
                 return FilterResult.Fail<List<Token>>(next.Error);
             }
 
@@ -136,7 +141,7 @@ internal sealed class FilterLexer
     /// <summary>
     /// Tokenizes as far as the source is lexically valid and stops silently at the first error. Used by
     /// completion, which must read the context of a half-typed expression such as <c>udp.port =</c>. Unlike
-    /// <see cref="Tokenize"/> it appends no <see cref="TokenKind.Eof"/>, so the caller can tell where valid input ended.
+    /// <see cref="Tokenize()"/> it appends no <see cref="TokenKind.Eof"/>, so the caller can tell where valid input ended.
     /// Call at most once per instance.
     /// </summary>
     /// <param name="unterminatedString">
@@ -356,15 +361,15 @@ internal sealed class FilterLexer
             char prefix = _Source[_Position + 1];
             if (prefix is 'x' or 'X')
             {
-                return _LexRadix(start, 2, static c => char.IsAsciiHexDigit(c) || c == '_');
+                return _LexRadix(start, 2, char.IsAsciiHexDigit);
             }
             if (prefix is 'b' or 'B')
             {
-                return _LexRadix(start, 2, static c => c is '0' or '1' or '_');
+                return _LexRadix(start, 2, static c => c is '0' or '1');
             }
             if (prefix is 'o' or 'O')
             {
-                return _LexRadix(start, 2, static c => c is >= '0' and <= '7' or '_');
+                return _LexRadix(start, 2, static c => c is >= '0' and <= '7');
             }
         }
 
@@ -455,6 +460,10 @@ internal sealed class FilterLexer
         while (_Position < _Source.Length && isDigit(_Source[_Position]))
         {
             _Position++;
+            if (_Peek(0) == '_' && isDigit(_Peek(1)))
+            {
+                _Position++;
+            }
         }
         return new Token(TokenKind.Integer, new FilterSpan(start, _Position - start), _Slice(start));
     }

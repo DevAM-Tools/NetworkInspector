@@ -26,8 +26,35 @@ public readonly ref struct ParseContext
 {
     #region Configuration and state
 
+    // The guard counts the physical synchronous call chain, including recursion through another packet or stack.
+    // A real root resolves its thread's storage once and descendants borrow the same managed reference.
+    [ThreadStatic]
+    private static int _PhysicalProtocolDepth;
+
+    /// <summary>The current thread's depth slot. Only a default context can arrive without one.</summary>
+    private readonly ref int _Depth;
+
+    /// <summary>Provides the physical depth slot also for a direct call made with a default context.</summary>
+    internal ref int ProtocolDepth
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get
+        {
+            if (Unsafe.IsNullRef(in _Depth))
+            {
+                return ref _PhysicalProtocolDepth;
+            }
+
+            return ref _Depth;
+        }
+    }
+
     /// <summary>The packet index that records group and protocol presence; null for a parse without an index.</summary>
     private readonly PacketIndex? _Index;
+
+    // The table match lives in the dispatching call's stack frame. This ref struct cannot escape that lifetime.
+    // Passing a reference here avoids copying the whole key, table and caller record through each protocol hop.
+    private readonly ref readonly DispatchContext _Dispatch;
 
     /// <summary>Whether the parse skips the field tree (<see cref="HasFieldTree"/> is the inverse).</summary>
     private readonly bool _SkipFieldTree;
@@ -45,9 +72,10 @@ public readonly ref struct ParseContext
     internal ParseContext(Stack stack, bool skipFieldTree = false, bool isReplay = false)
     {
         _Index = null;
-        Dispatch = default;
+        _Depth = ref _PhysicalProtocolDepth;
+        _Dispatch = ref Unsafe.NullRef<DispatchContext>();
         Stack = stack;
-        SelfProtocolId = ProtocolId.Invalid;
+        _SelfProtocolId = ProtocolId.Invalid;
         _SkipFieldTree = skipFieldTree;
         _IsReplay = isReplay;
     }
@@ -60,27 +88,30 @@ public readonly ref struct ParseContext
     internal ParseContext(PacketIndex index, Stack stack, bool skipFieldTree = false, bool isReplay = false)
     {
         _Index = index;
-        Dispatch = default;
+        _Depth = ref _PhysicalProtocolDepth;
+        _Dispatch = ref Unsafe.NullRef<DispatchContext>();
         Stack = stack;
-        SelfProtocolId = ProtocolId.Invalid;
+        _SelfProtocolId = ProtocolId.Invalid;
         _SkipFieldTree = skipFieldTree;
         _IsReplay = isReplay;
     }
 
-    /// <summary>Full private constructor used by <see cref="WithDispatch"/> and <see cref="WithSelfProtocol"/> to produce updated copies.</summary>
+    /// <summary>Copies the parse-wide state and initializes the identity of one successful dispatch.</summary>
     /// <param name="index">The packet index, or null.</param>
     /// <param name="dispatch">The dispatch context to carry.</param>
     /// <param name="stack">The stack, or null for the empty context.</param>
     /// <param name="selfProtocolId">The protocol that is parsing.</param>
     /// <param name="skipFieldTree">Whether the parse stores no field tree.</param>
     /// <param name="isReplay">The stack's replay verdict.</param>
+    /// <param name="depth">The thread's existing depth slot, shared also by reentrant roots.</param>
     private ParseContext(
-        PacketIndex? index, DispatchContext dispatch, Stack? stack, ProtocolId selfProtocolId, bool skipFieldTree, bool isReplay)
+        PacketIndex? index, in DispatchContext dispatch, Stack? stack, ProtocolId selfProtocolId, bool skipFieldTree, bool isReplay, ref int depth)
     {
         _Index = index;
-        Dispatch = dispatch;
+        _Depth = ref depth;
+        _Dispatch = ref dispatch;
         Stack = stack;
-        SelfProtocolId = selfProtocolId;
+        _SelfProtocolId = selfProtocolId;
         _SkipFieldTree = skipFieldTree;
         _IsReplay = isReplay;
     }
@@ -143,7 +174,12 @@ public readonly ref struct ParseContext
     /// <c>TryCallNextProtocol*</c>.
     /// </para>
     /// </summary>
-    public ProtocolId SelfProtocolId { get; }
+    public ProtocolId SelfProtocolId => Stack is null
+        ? ProtocolId.Invalid
+        : _SelfProtocolId;
+
+    /// <summary>Protocol executing on the attached stack; an empty context has no protocol.</summary>
+    private readonly ProtocolId _SelfProtocolId;
 
     /// <summary>
     /// The dispatch context for the protocol currently being parsed.
@@ -155,41 +191,24 @@ public readonly ref struct ParseContext
     /// inspecting individual parent-protocol fields.
     /// </para>
     /// </summary>
-    public DispatchContext Dispatch { get; }
+    public DispatchContext Dispatch => Unsafe.IsNullRef(ref Unsafe.AsRef(in _Dispatch))
+        ? default
+        : _Dispatch;
 
     #endregion
 
     #region Derived contexts and presence recording
 
-    /// <summary>
-    /// Returns a copy of this context with the given <see cref="DispatchContext"/> applied.
-    /// Called by <c>MutField.TryCallNextProtocol*</c> immediately before dispatching to a
-    /// child protocol — the child's <c>parentField</c> will carry this updated context.
-    /// The current <see cref="SelfProtocolId"/> is preserved so that child protocols can
-    /// read <see cref="DispatchContext.CallerProtocolId"/> to identify their parent.
-    /// <para>
-    /// <b>Accessibility:</b> <c>internal</c> — only <c>NetworkInspector.Core</c> can set the
-    /// dispatch context. Protocol implementations in other assemblies may only read it via
-    /// <see cref="Dispatch"/>.
-    /// </para>
-    /// </summary>
-    /// <param name="dispatch">The dispatch that invokes the child protocol; only Core can create one.</param>
-    /// <returns>The updated copy; this context is unchanged.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ParseContext WithDispatch(DispatchContext dispatch)
-        => new(_Index, dispatch, Stack, SelfProtocolId, _SkipFieldTree, _IsReplay);
+    // Only stack dispatch sets callee identity. Delaying construction until the lookup succeeds keeps misses allocation-free.
 
-    /// <summary>
-    /// Returns a copy of this context with <see cref="SelfProtocolId"/> set to
-    /// <paramref name="protocolId"/>. Called by <see cref="Stack.CallProtocol"/> immediately
-    /// before invoking a protocol's parse delegate so that every protocol can always read
-    /// its own <see cref="ProtocolId"/> from the context without storing it manually.
-    /// </summary>
-    /// <param name="protocolId">The protocol that is about to parse.</param>
-    /// <returns>The updated copy; this context is unchanged.</returns>
+    /// <summary>Builds the callee context in one copy, including the actual table provenance (empty on a direct call).</summary>
+    /// <param name="target">Protocol being invoked.</param>
+    /// <param name="dispatch">Matched table key and caller, or the empty value for direct/heuristic invocation.</param>
+    /// <param name="depth">Physical thread depth shared by the whole synchronous call chain.</param>
+    /// <returns>A context scoped to the callee.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ParseContext WithSelfProtocol(ProtocolId protocolId)
-        => new(_Index, Dispatch, Stack, protocolId, _SkipFieldTree, _IsReplay);
+    internal ParseContext EnterProtocol(ProtocolId target, in DispatchContext dispatch, ref int depth)
+        => new(_Index, in dispatch, Stack, target, _SkipFieldTree, _IsReplay, ref depth);
 
     /// <summary>
     /// Records that the current packet contains the given index group.

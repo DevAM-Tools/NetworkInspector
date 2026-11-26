@@ -103,7 +103,7 @@ internal static class DependencyAnalyzer
     private static DependencyNode _Leaf(string name, SymbolResolver resolver)
     {
         FilterSymbol? symbol = resolver.Resolve(name);
-        if (symbol is null)
+        if (symbol is null || symbol is { Kind: FilterSymbolKind.Protocol, Name: "root" })
         {
             return DependencyUnknown.Instance;
         }

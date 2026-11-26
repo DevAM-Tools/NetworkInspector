@@ -70,3 +70,7 @@ global using NetworkInspector.Exporters;
 global using NetworkInspector.Exporters.Csv;
 global using NetworkInspector.Exporters.DuckDb;
 #endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion

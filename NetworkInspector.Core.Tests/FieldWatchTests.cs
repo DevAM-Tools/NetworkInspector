@@ -73,6 +73,32 @@ internal sealed class FieldWatchTests
     #region Reports
 
     [Test]
+    [Arguments(FieldTreeMode.Build, "http.host", "example.test", "json.key")]
+    [Arguments(FieldTreeMode.Build, "json.key", "rate", "http.host")]
+    [Arguments(FieldTreeMode.Skip, "http.host", "example.test", "json.key")]
+    [Arguments(FieldTreeMode.Skip, "json.key", "rate", "http.host")]
+    public async Task SelectedCacheKeepsHttpAndJsonDetailsIndependent(FieldTreeMode mode, string key, string expected, string other)
+    {
+        using Stack stack = _Standard();
+        byte[] data = "POST / HTTP/1.1\r\nHost: example.test\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"rate\":7}"u8.ToArray();
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        ProtocolId http = stack.GetProtocolId("http")!.Value;
+        FieldId selected = stack.GetFieldId(key)!.Value;
+        ValueCache cache = new(stack, [new ValueCacheFieldConfig(selected)]);
+        ParseOptions options = new(mode, cache, firstProtocol: http);
+        await Assert.That(Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure _)).IsTrue();
+        ValueCacheSeries<string> series = cache.GetSeries<string>(selected);
+        await Assert.That(series.Count).IsEqualTo(1);
+        await Assert.That(series[0].Value).IsEqualTo(expected);
+        if (mode == FieldTreeMode.Build)
+        {
+            FieldId unrelated = stack.GetFieldId(other)!.Value;
+            await Assert.That(packet!.TryGetFieldValue(selected, out _, materialize: false)).IsTrue();
+            await Assert.That(packet.TryGetFieldValue(unrelated, out _, materialize: false)).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task All_ReportsProbeFieldsInOrder()
     {
         (Stack stack, ProbeProtocol probe, ProtocolId protocolId) = _Probe();

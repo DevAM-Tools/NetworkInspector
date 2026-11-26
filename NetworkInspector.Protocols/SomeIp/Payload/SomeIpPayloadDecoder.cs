@@ -924,7 +924,9 @@ internal static class SomeIpPayloadDecoder
             }
 
             cursor += type.UnionLengthSize;
-            unionEnd = cursor + _ClampExtent(in parent, ref state, site, lengthRead, end - cursor);
+            // The untagged length counts member bytes after the selector. The TLV extent above includes the selector.
+            int memberStart = cursor + Math.Min(type.UnionTypeSize, end - cursor);
+            unionEnd = memberStart + _ClampExtent(in parent, ref state, site, lengthRead, end - memberStart);
         }
 
         state.Nodes++;

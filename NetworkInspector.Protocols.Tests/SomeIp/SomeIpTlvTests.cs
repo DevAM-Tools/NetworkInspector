@@ -295,9 +295,9 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
     public async Task AUnionDecodesTheAlternativeThatItsSelectorNames()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(_RecordMethod(), _RecordTypes));
-        byte[] odometer = new SomeIpBytes().U32(8).U32(1).U32Le(123456).U8(1).ToArray();
-        byte[] vin = new SomeIpBytes().U32(4 + 17).U32(2).Utf8("WVWZZZ1JZXW000001").U8(2).ToArray();
-        byte[] note = new SomeIpBytes().U32(4 + 1 + 2).U32(3).U8(2).Utf8("ok").U8(3).ToArray();
+        byte[] odometer = new SomeIpBytes().U32(4).U32(1).U32Le(123456).U8(1).ToArray();
+        byte[] vin = new SomeIpBytes().U32(17).U32(2).Utf8("WVWZZZ1JZXW000001").U8(2).ToArray();
+        byte[] note = new SomeIpBytes().U32(1 + 2).U32(3).U8(2).Utf8("ok").U8(3).ToArray();
 
         Packet first = s.Parse(UdpFrame(odometer));
         Packet second = s.Parse(UdpFrame(vin));
@@ -319,7 +319,7 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(_RecordMethod(), _RecordTypes));
 
-        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U32(4).U32(0).U8(9).ToArray()));
+        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U32(0).U32(0).U8(9).ToArray()));
 
         await Assert.That(Texts(s, packet, InName("rec", "value"))).IsEquivalentTo(One("union record_value (empty)"));
         await Assert.That(s.U64s(packet, InName("rec", "after"))).IsEquivalentTo(One(9UL));
@@ -331,8 +331,8 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(_RecordMethod(), _RecordTypes));
 
-        Packet unknown = s.Parse(UdpFrame(new SomeIpBytes().U32(4 + 3).U32(7).Bytes([1, 2, 3]).U8(5).ToArray()));
-        Packet shortUnion = s.Parse(UdpFrame(new SomeIpBytes().U32(4 + 2).U32(1).U8(1).U8(2).U8(5).ToArray()));
+        Packet unknown = s.Parse(UdpFrame(new SomeIpBytes().U32(3).U32(7).Bytes([1, 2, 3]).U8(5).ToArray()));
+        Packet shortUnion = s.Parse(UdpFrame(new SomeIpBytes().U32(2).U32(1).U8(1).U8(2).U8(5).ToArray()));
 
         await Assert.That(s.ByteLengths(unknown, "someip.payload.tlv.unknown")).IsEquivalentTo(One(3));
         await Assert.That(Errors(s, unknown).Count).IsEqualTo(1);
@@ -351,7 +351,7 @@ internal sealed class SomeIpTlvTests : SomeIpPayloadKit
             _Union("small_union", """{"1":{"name":"x","type_reference":"uint8"}}""", ",\"size_of_length\":2,\"size_of_type\":1"));
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U16(2).U8(1).U8(0x42).ToArray()));
+        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U16(1).U8(1).U8(0x42).ToArray()));
 
         await Assert.That(s.U64s(packet, InName("small", "value.x"))).IsEquivalentTo(One(0x42UL));
         await Assert.That(Errors(s, packet)).IsEmpty();

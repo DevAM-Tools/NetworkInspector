@@ -14,6 +14,31 @@ internal sealed class BatchWriterPipelineTests
     #region Overlap
 
     [Test]
+    public async Task PendingBytesRemainVisibleWhileTheWriterIsBlocked()
+    {
+        using GatedWriter writer = new() { GateFirstWrite = true };
+        using BatchWriterPipeline<TestBatch> pipeline = new("Test", ExportWriteMode.Background, static () => new TestBatch(), writer);
+        pipeline.TrackOutput(() => 10);
+        pipeline.Current.Add(1);
+        long before = pipeline.EstimateOutput();
+        pipeline.Submit(0);
+        long during;
+        try
+        {
+            writer.WaitUntilWriting();
+            during = pipeline.EstimateOutput();
+        }
+        finally
+        {
+            writer.OpenGate();
+        }
+        pipeline.Complete(1);
+        await Assert.That(before).IsEqualTo(18L);
+        await Assert.That(during).IsEqualTo(before);
+        await Assert.That(pipeline.EstimateOutput()).IsEqualTo(before);
+    }
+
+    [Test]
     public async Task WriterWritesBatchOneWhileTheCallerFillsBatchTwo()
     {
         GatedWriter writer = new() { GateFirstWrite = true };

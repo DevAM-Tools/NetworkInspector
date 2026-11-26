@@ -45,7 +45,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_iso_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_iso_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try
@@ -110,7 +110,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_dup_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_dup_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try
@@ -172,7 +172,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_sib_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_sib_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try
@@ -226,7 +226,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_dups_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_dups_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try
@@ -286,7 +286,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_share_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_share_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try
@@ -332,7 +332,7 @@ internal sealed class SignalMessageRegistrationIsolationTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_spdu_eq_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_spdu_eq_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try

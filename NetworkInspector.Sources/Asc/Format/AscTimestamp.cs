@@ -13,12 +13,6 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
 {
     private const int _NanosPerSecond = 1_000_000_000;
 
-    /// <summary>Largest whole-second count whose product with 1e9 fits a <see cref="long"/>.</summary>
-    private const long _MaxScalableSeconds = long.MaxValue / _NanosPerSecond;
-
-    /// <summary>Smallest whole-second count whose product with 1e9 fits a <see cref="long"/>.</summary>
-    private const long _MinScalableSeconds = long.MinValue / _NanosPerSecond;
-
     /// <summary>
     /// Parses an ASC timestamp token. An optional leading <c>-</c> is allowed.
     /// Up to nine fractional digits are kept; a tenth digit <c>&gt;= 5</c> rounds up by one nanosecond.
@@ -172,23 +166,13 @@ internal readonly record struct AscTimestamp(long WholeSeconds, int Nanoseconds)
             return false;
         }
 
-        // Every step is range-checked without exceptions (a hostile timestamp must not cost one exception per line): seconds
-        // x 1e9 overflows a long beyond about 292 years, and adding the fraction or the header date can overflow too. The
-        // seconds are checked against the largest and smallest count whose product with 1e9 still fits, so the multiplication
-        // below cannot wrap.
-        if (offset.WholeSeconds > _MaxScalableSeconds || offset.WholeSeconds < _MinScalableSeconds)
+        Int128 total = (Int128)offset.WholeSeconds * _NanosPerSecond + offset.Nanoseconds + startUnixNanos;
+        if (total > long.MaxValue || total < long.MinValue)
         {
             return false;
         }
 
-        long scaledSeconds = offset.WholeSeconds * _NanosPerSecond;
-        if (!_TryAddLongs(scaledSeconds, offset.Nanoseconds, out long extra)
-            || !_TryAddLongs(startUnixNanos, extra, out long total))
-        {
-            return false;
-        }
-
-        unixNanos = total;
+        unixNanos = (long)total;
         return true;
     }
 

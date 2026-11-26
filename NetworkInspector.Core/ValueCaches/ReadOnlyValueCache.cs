@@ -43,6 +43,10 @@ public readonly struct ReadOnlyValueCache : IReadOnlyValueCache
     #region Cache state
 
     /// <inheritdoc/>
+    public bool TryGetBytes(FieldId fieldId, int row, out ReadOnlyMemory<byte> bytes) =>
+        _Owner.TryGetBytes(fieldId, row, out bytes);
+
+    /// <inheritdoc/>
     public bool IsAbandoned => _Owner.IsAbandoned;
 
     /// <inheritdoc/>
@@ -62,6 +66,12 @@ public readonly struct ReadOnlyValueCache : IReadOnlyValueCache
 
     /// <inheritdoc/>
     public bool IsMaterializationIncomplete => _Owner.IsMaterializationIncomplete;
+
+    /// <inheritdoc/>
+    public bool IsRecordingIncomplete => _Owner.IsRecordingIncomplete;
+
+    /// <inheritdoc/>
+    public string? RecordingLimitMessage => _Owner.RecordingLimitMessage;
 
     /// <inheritdoc/>
     public IReadOnlyList<ReadOnlyValueCacheSeries> AllSeries => _Owner.AllSeries;

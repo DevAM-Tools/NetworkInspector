@@ -26,9 +26,11 @@ global using System.Xml.Linq;
 global using NetworkInspector.Core;
 global using NetworkInspector.Core.Fields;
 global using NetworkInspector.Core.Ids;
+global using NetworkInspector.Core.Index;
 global using NetworkInspector.Core.Infos;
 global using NetworkInspector.Core.Reassembly;
 global using NetworkInspector.Core.Settings;
+global using NetworkInspector.Limits;
 global using NetworkInspector.Settings;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Core.Protocols;
@@ -72,4 +74,8 @@ global using NetworkInspector.Protocols.Tests.Infrastructure.TsharkUat;
 global using TUnit.Assertions;
 global using TUnit.Assertions.Extensions;
 global using TUnit.Core;
+#endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
 #endregion

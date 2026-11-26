@@ -1,0 +1,67 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the forms and classes of ContextMenuEntry (header, text block, submenu, item) ↔ Styles/overlays.css § Context menu and
+   wwwroot/shell.js (openContextMenu, placeSubmenu: ni-context-group, ni-context-submenu, ni-context-flip). *@
+@if (_Menu is { } menu)
+{
+    <div class="ni-context-menu" role="menu" aria-label="@_Label" data-test="context-menu" @ref="_Element" @key="menu">
+        @foreach (ContextMenuEntry entry in menu.Entries)
+        {
+            @_Entry(entry)
+        }
+    </div>
+}
+
+@code {
+    /// <summary>One entry in its form: a header line or a text block (no menu items, skipped by the arrow keys), a submenu that flies
+    /// out from the tablet band (744 layout px) and shows inline below, or an item with its icon, label, detail, and tooltip.</summary>
+    private RenderFragment _Entry(ContextMenuEntry entry) => __builder =>
+    {
+        string label = _Resolve(entry.Label);
+        if (entry.IsHeader)
+        {
+            <div class="ni-context-header" role="presentation" data-tip-overflow @key="entry">@label</div>
+        }
+        else if (entry.TextBlock is { } block)
+        {
+            <div class="ni-context-text" role="presentation" @key="entry">@block</div>
+        }
+        else if (entry.Children is { Count: > 0 } children)
+        {
+            <div class="ni-context-group" @key="entry">
+                <button type="button" class="ni-context-entry" role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="false"
+                        data-tip="@_Tip(entry, null)">
+                    @_Parts(entry, label)
+                    <IconView Name="@Icons.Expand" />
+                </button>
+                <div class="ni-context-submenu" role="menu" aria-label="@label" hidden>
+                    @foreach (ContextMenuEntry child in children)
+                    {
+                        @_Entry(child)
+                    }
+                </div>
+            </div>
+        }
+        else
+        {
+            string? reason = entry.DisabledReason is { } disabled ? _Resolve(disabled) : null;
+            <button type="button" class="ni-context-entry" role="menuitem" tabindex="-1" @key="entry"
+                    aria-disabled="@(reason is null ? null : "true")" data-tip="@_Tip(entry, reason)" @onclick="() => _RunAsync(entry, reason)">
+                @_Parts(entry, label)
+            </button>
+        }
+    };
+
+    /// <summary>The icon, the label, and the trailing detail of an item or a submenu opener.</summary>
+    private RenderFragment _Parts(ContextMenuEntry entry, string label) => __builder =>
+    {
+        @if (entry.Icon is { } icon)
+        {
+            <span class="ni-context-icon" aria-hidden="true"><IconView Name="@icon" /></span>
+        }
+        <span class="ni-context-label">@label</span>
+        @if (entry.Detail is { } detail)
+        {
+            <span class="ni-context-detail">@detail</span>
+        }
+    };
+}

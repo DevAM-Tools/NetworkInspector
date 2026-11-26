@@ -1,0 +1,128 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the classes ni-json, ni-json-node, ni-json-line, ni-json-fold, ni-json-name, ni-json-index, ni-json-punct, ni-json-summary,
+   ni-json-string, ni-json-scalar, ni-json-long, ni-json-children, ni-json-more ↔ Styles/lists.css § JSON structure; the hooks
+   data-test=json-tree, json-text, json-fold (with data-path and aria-expanded), json-more ↔ the Commands journeys and JsonTreeRenderTests. *@
+@if (_Document is { } document)
+{
+    <div class="ni-json" data-test="json-tree">@_Node(document.RootElement, RootPath, 0, null)</div>
+}
+else
+{
+    @* Not JSON (a shortened log entry, a text deeper than 64 levels): the stored text as it is, in the details' own scroll area. *@
+    <pre class="ni-details-pre" data-test="json-text">@Json</pre>
+}
+
+@code {
+    /// <summary>One value of the document: an object or array as its line with a fold button first (and its children below while it is
+    /// open), any other value as one line of name and value.</summary>
+    /// <param name="element">The value.</param>
+    /// <param name="path">The value's position path (<see cref="ChildPath"/>).</param>
+    /// <param name="depth">The value's level: 0 for the outermost value.</param>
+    /// <param name="name">The property name, the index of an array item, or null for the outermost value.</param>
+    /// <returns>The fragment.</returns>
+    /// <remarks>Security: every name and value renders as text (Razor encodes it), never as markup.</remarks>
+    private RenderFragment _Node(JsonElement element, string path, int depth, ChildName? name) => __builder =>
+    {
+        @if (element.ValueKind is JsonValueKind.Object or JsonValueKind.Array)
+        {
+            bool open = IsOpen(path, depth);
+            string label = LabelOf(name, _T);
+            <div class="ni-json-node">
+                <div class="ni-json-line">
+                    <button type="button" class="ni-icon-button ni-json-fold" aria-expanded="@(open ? "true" : "false")"
+                            aria-label="@(open ? _T.Fold(label) : _T.Unfold(label))" data-tip="@(open ? _T.Fold(label) : _T.Unfold(label))"
+                            data-test="json-fold" data-path="@path" @onclick="() => Toggle(path)" @onkeydown="args => OnFoldKey(path, depth, args)">
+                        <IconView Name="@(open ? Icons.Collapse : Icons.Expand)" />
+                    </button>
+                    @_Name(name)
+                    @if (!open)
+                    {
+                        <span class="ni-json-summary">@SummaryOf(element)</span>
+                    }
+                </div>
+                @if (open)
+                {
+                    <div class="ni-json-children">
+                        @_Children(element, path, depth)
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="ni-json-line">
+                @_Name(name)
+                @if (element.ValueKind == JsonValueKind.String && element.GetString() is { } text)
+                {
+                    @if (text.Length > LongString)
+                    {
+                        <pre class="ni-json-long">@text</pre>
+                    }
+                    else
+                    {
+                        <span class="ni-json-string">"@text"</span>
+                    }
+                }
+                else
+                {
+                    <span class="ni-json-scalar">@element.GetRawText()</span>
+                }
+            </div>
+        }
+    };
+
+    /// <summary>The children of an open object or array: at most <see cref="ShownChildren"/>, then the line that says how many more
+    /// there are and that Copy holds them.</summary>
+    /// <param name="element">The object or array.</param>
+    /// <param name="path">Its position path.</param>
+    /// <param name="depth">Its level.</param>
+    /// <returns>The fragment.</returns>
+    private RenderFragment _Children(JsonElement element, string path, int depth) => __builder =>
+    {
+        int shown = 0;
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonProperty property in element.EnumerateObject())
+            {
+                if (shown == ShownChildren)
+                {
+                    break;
+                }
+
+                @_Node(property.Value, ChildPath(path, shown), depth + 1, new ChildName(property.Name, false))
+                shown++;
+            }
+        }
+        else
+        {
+            foreach (JsonElement item in element.EnumerateArray())
+            {
+                if (shown == ShownChildren)
+                {
+                    break;
+                }
+
+                @_Node(item, ChildPath(path, shown), depth + 1, new ChildName(shown.ToString(CultureInfo.InvariantCulture), true))
+                shown++;
+            }
+        }
+
+        long more = CountOf(element) - shown;
+        if (more > 0)
+        {
+            <div class="ni-json-line ni-json-more" data-test="json-more">@_T.JsonMoreChildren(more)</div>
+        }
+    };
+
+    /// <summary>The name part of a line: a property name in the name colour, an array index muted, then the colon; nothing for the
+    /// outermost value.</summary>
+    /// <param name="name">The name, or null.</param>
+    /// <returns>The fragment.</returns>
+    private static RenderFragment _Name(ChildName? name) => __builder =>
+    {
+        @if (name is { } shown)
+        {
+            <span class="@(shown.IsIndex ? "ni-json-index" : "ni-json-name")">@shown.Text</span><span class="ni-json-punct">:</span>
+        }
+    };
+}

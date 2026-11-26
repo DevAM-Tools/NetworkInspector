@@ -8,8 +8,8 @@ namespace NetworkInspector.Core.Reassembly;
 /// <b>Limits:</b> a size that the registering code does not assign reads as the default of its limit
 /// (<see cref="CoreLimits.MaxStreamPduSize"/>, <see cref="CoreLimits.MaxStreamBufferSize"/>,
 /// <see cref="CoreLimits.MaxStreamRebases"/>), and <see cref="WithLimits"/> replaces such an unassigned size by the live value
-/// of the setting, so a user changes the default of every stream that has no value of its own. A size that the registering code
-/// assigns is that protocol's own choice and stays.
+/// of the setting. A protocol can supply its own default or deployment limit. An explicitly applied global value
+/// also constrains that protocol, including when the explicit value equals the global default.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> Configuration is exposed through <c>get; init;</c> properties — all
@@ -29,19 +29,27 @@ public sealed class StreamReassemblyConfig
     private readonly int? _MaxRebases;
 
     /// <summary>
-    /// Maximum PDU size in bytes. Unassigned: the default of <see cref="CoreLimits.MaxStreamPduSize"/> (64 KiB, the largest DNS
-    /// message over TCP with its length prefix).
-    /// Limit record: threat is a boundary detector (driven by untrusted stream bytes) that announces a huge PDU.
-    /// Enforced by the stream's segment buffer: a complete PDU longer than this moves the stream to its error state
-    /// instead of being copied out. Configurable by the code that registers the stream (initializer, range: positive
-    /// int; a user changes the unassigned default with the setting <c>reassembly.maxStreamPduSize</c>); an assigned value of
-    /// zero or less is rejected. Posture: secure by default (small default, raising it is explicit).
+    /// Maximum complete message size in bytes. The registration may supply a local ceiling, a protocol setting or a
+    /// wire-format maximum. The generic fallback is 64 KiB. When the operator explicitly applies
+    /// <c>reassembly.maxStreamPduSize</c>, it also caps the registered policy. The stream buffer rejects an oversized
+    /// message before copying it out and records the reason on the triggering packet.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The assigned value is zero or negative.</exception>
     public int MaxPduSize
     {
-        get => _MaxPduSize
-            ?? (int)CoreLimits.MaxStreamPduSize.Default;
+        get
+        {
+            if (_MaxPduSize is int configured)
+            {
+                return configured;
+            }
+            if (ProtocolPduLimit is { } limit)
+            {
+                return CoreLimitSet.IntCeiling(limit);
+            }
+            return WirePduMaximum
+                ?? (int)CoreLimits.MaxStreamPduSize.Default;
+        }
         init
         {
             // A zero or negative limit would make every PDU "too large" and the stream would fail on its first segment, so a
@@ -52,22 +60,27 @@ public sealed class StreamReassemblyConfig
     }
 
     /// <summary>
-    /// Maximum buffer size per direction in bytes. Unassigned: the default of <see cref="CoreLimits.MaxStreamBufferSize"/>
-    /// (1 MiB, 16 times the default PDU size).
-    /// Limit record: threat is memory exhaustion by a peer that never completes a PDU or leaves holes that hold later
-    /// segments. Enforced by <see cref="SequenceStreamBuffer"/> on the sum of the contiguous prefix and the held
-    /// segments; an append beyond it is refused and the stream goes to its error state, never truncated silently.
-    /// Configurable by the code that registers the stream (initializer, range: positive int, and at least
-    /// <see cref="MaxPduSize"/> for a maximal PDU to be able to complete; that relation is not checked here, because the two
-    /// initializers run in any order, but <see cref="StackBuilder.RegisterStreamReassemblyConfig"/> refuses a pair that
-    /// breaks it); an assigned value of zero or less is rejected. A user changes the unassigned default with the setting
-    /// <c>reassembly.maxStreamBufferSize</c>. Posture: secure by default.
+    /// Maximum retained payload bytes per stream direction, including the contiguous prefix and segments held behind
+    /// holes. The generic fallback is 1 MiB. An explicitly applied <c>reassembly.maxStreamBufferSize</c> caps every
+    /// protocol. A direction discards buffered data on an admission refusal and records the setting that imposed it.
+    /// <see cref="WithLimits"/> also constrains the complete message size to this budget.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The assigned value is zero or negative.</exception>
     public int MaxBufferSize
     {
-        get => _MaxBufferSize
-            ?? (int)CoreLimits.MaxStreamBufferSize.Default;
+        get
+        {
+            if (_MaxBufferSize is int configured)
+            {
+                return configured;
+            }
+            if (ProtocolBufferLimit is { } limit)
+            {
+                return CoreLimitSet.IntCeiling(limit);
+            }
+            return _DerivedBufferSize(_Sample(ProtocolPduLimit)?.Size)
+                ?? (int)CoreLimits.MaxStreamBufferSize.Default;
+        }
         init
         {
             // Same reason as MaxPduSize: with zero or less every append would be refused.
@@ -92,6 +105,47 @@ public sealed class StreamReassemblyConfig
             _MaxRebases = value;
         }
     }
+
+    /// <summary>Optional live deployment policy for the size of one message. Sampled once per stream direction.</summary>
+    public Limit? ProtocolPduLimit { get; init; }
+
+    /// <summary>Optional live deployment policy for retained bytes. Sampled once per stream direction.</summary>
+    public Limit? ProtocolBufferLimit { get; init; }
+
+    /// <summary>Optional retention headroom above the protocol's local PDU setting. A segment can end one PDU and start a second.</summary>
+    /// <remarks>Used when the registration derives its buffer from the message setting. An explicit global buffer ceiling still applies.</remarks>
+    public int BufferHeadroomAboveProtocolPdu
+    {
+        get;
+        init
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+        }
+    }
+
+    /// <summary>Wire-format maximum including framing, for detectors whose encoded length has a fixed width.</summary>
+    public int? WirePduMaximum
+    {
+        get;
+        init
+        {
+            if (value is int maximum)
+            {
+                ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maximum);
+            }
+            field = value;
+        }
+    }
+
+    /// <summary>Whether a resolved message maximum is imposed by the wire format itself.</summary>
+    public bool PduLimitedByWireFormat { get; private init; }
+
+    /// <summary>Setting responsible for the effective per-message policy, used for a stable diagnostic on refusal.</summary>
+    public LimitDefinition PduLimitDefinition { get; init; } = CoreLimits.MaxStreamPduSize;
+
+    /// <summary>Setting responsible for admission of retained payload in one direction.</summary>
+    public LimitDefinition BufferLimitDefinition { get; init; } = CoreLimits.MaxStreamBufferSize;
 
     /// <summary>PDU boundary detector; <see langword="null"/> puts the stream in its error state at the first segment.</summary>
     public IPduBoundaryDetector? BoundaryDetector
@@ -118,25 +172,82 @@ public sealed class StreamReassemblyConfig
     }
 
     /// <summary>
-    /// Returns a configuration in which every size that this one leaves unassigned is the current value of its limit. An assigned
-    /// size, the detector, the heuristic, and <see cref="CopySegments"/> are copied unchanged. A limit that is switched off reads as
-    /// the largest <see cref="int"/>.
+    /// Resolves the independent message and memory budgets when a stream opens. An unassigned generic limit
+    /// supplies a fallback; an explicitly applied one caps even a protocol's own policy. The effective message size
+    /// also fits the wire format and the direction's buffer. Diagnostics retain the setting that imposed the bound.
     /// </summary>
     /// <param name="limits">The limits of the stack (<see cref="Stack.Limits"/>).</param>
     /// <returns>A new configuration; this instance is not changed.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="limits"/> is <see langword="null"/>.</exception>
-    /// <remarks>Cost: one small allocation; call it when a stream is created, not per segment.</remarks>
+    /// <remarks>The configuration and any size-sensitive resynchronization heuristic are resolved at stream creation, once per direction.</remarks>
     public StreamReassemblyConfig WithLimits(CoreLimitSet limits)
     {
         ArgumentNullException.ThrowIfNull(limits);
+        // The same sampled message size drives its policy and any derived buffer headroom, even during a concurrent settings change.
+        (int Size, LimitDefinition Definition)? localPdu = _Sample(ProtocolPduLimit);
+        (int pdu, LimitDefinition pduDefinition) = _Resolve(_MaxPduSize ?? WirePduMaximum, localPdu,
+            limits.MaxStreamPduSize, limits.StreamPduSetting, PduLimitDefinition);
+        int? derivedBuffer = _DerivedBufferSize(localPdu?.Size);
+        (int buffer, LimitDefinition bufferDefinition) = _Resolve(_MaxBufferSize ?? derivedBuffer, _Sample(ProtocolBufferLimit),
+            limits.MaxStreamBufferSize, limits.StreamBufferSetting, BufferLimitDefinition);
+        (int rebases, _) = _Resolve(_MaxRebases, null, limits.MaxStreamRebases, limits.StreamRebaseSetting, CoreLimits.MaxStreamRebases);
+
+        bool wireBound = WirePduMaximum is int wire && wire <= pdu && wire <= buffer;
+        int effectivePdu = Math.Min(Math.Min(pdu, buffer), WirePduMaximum ?? int.MaxValue);
         return new StreamReassemblyConfig
         {
             BoundaryDetector = BoundaryDetector,
-            ResyncHeuristic = ResyncHeuristic,
+            ResyncHeuristic = ResyncHeuristic?.WithMaximumPdu(effectivePdu),
             CopySegments = CopySegments,
-            MaxPduSize = _MaxPduSize ?? CoreLimitSet.IntCeiling(limits.MaxStreamPduSize),
-            MaxBufferSize = _MaxBufferSize ?? CoreLimitSet.IntCeiling(limits.MaxStreamBufferSize),
-            MaxRebases = _MaxRebases ?? CoreLimitSet.IntCeiling(limits.MaxStreamRebases),
+            MaxPduSize = effectivePdu,
+            WirePduMaximum = WirePduMaximum,
+            MaxBufferSize = buffer,
+            MaxRebases = rebases,
+            PduLimitDefinition = buffer < pdu ? bufferDefinition : pduDefinition,
+            BufferLimitDefinition = bufferDefinition,
+            BufferHeadroomAboveProtocolPdu = derivedBuffer == buffer && bufferDefinition == localPdu?.Definition
+                ? BufferHeadroomAboveProtocolPdu
+                : 0,
+            PduLimitedByWireFormat = wireBound,
         };
+    }
+
+    /// <summary>Computes the retained-byte budget where a protocol defines it as one local message plus framing headroom.</summary>
+    private int? _DerivedBufferSize(int? messageSize)
+    {
+        if (BufferHeadroomAboveProtocolPdu == 0 || messageSize is not int size)
+        {
+            return null;
+        }
+        return (int)Math.Min((long)size + BufferHeadroomAboveProtocolPdu, int.MaxValue);
+    }
+
+    /// <summary>Reads a protocol setting once when the direction opens.</summary>
+    private static (int Size, LimitDefinition Definition)? _Sample(Limit? policy) =>
+        policy is null
+            ? null
+            : (CoreLimitSet.IntCeiling(policy), policy.Definition);
+
+    /// <summary>Resolves one independent budget, preserving the source and amount of the tightest ceiling.</summary>
+    private static (int Size, LimitDefinition Definition) _Resolve(
+        int? local, (int Size, LimitDefinition Definition)? policy, Limit generic, ReadOnlySettingView? setting, LimitDefinition definition)
+    {
+        if (local is null && policy is null)
+        {
+            return (CoreLimitSet.IntCeiling(generic), generic.Definition);
+        }
+
+        int size = local ?? int.MaxValue;
+        if (policy is { } budget && budget.Size <= size)
+        {
+            size = budget.Size;
+            definition = budget.Definition;
+        }
+        if (setting?.GetLimitOverride() is { } global && global.Ceiling <= size)
+        {
+            return ((int)global.Ceiling, generic.Definition);
+        }
+
+        return (size, definition);
     }
 }

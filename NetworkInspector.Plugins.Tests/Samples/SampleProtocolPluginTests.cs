@@ -2,7 +2,7 @@
 
 namespace NetworkInspector.Plugins.Tests;
 
-/// <summary>The sample plugin as an entry type: shape, info, contributions, references, and its application setting.</summary>
+/// <summary>The sample plugin as an entry type: shape, identity, contributions, references, and its application setting.</summary>
 internal sealed class SampleProtocolPluginTests
 {
     #region Constants
@@ -29,7 +29,7 @@ internal sealed class SampleProtocolPluginTests
     [Test]
     public async Task SampleListsThePluginInterfaceInItsOwnInterfaceList()
     {
-        // The pre-scan reads the class's own interface list, so the class must name the interface itself.
+        // The scan reads the class's own interface list, so the class must name the interface itself.
         await Assert.That(typeof(SampleProtocolPlugin).GetInterfaces()).Contains(typeof(IPlugin));
     }
 
@@ -45,15 +45,16 @@ internal sealed class SampleProtocolPluginTests
     }
 
     [Test]
-    public async Task InfoDescribesTheSample()
+    public async Task TheEntryAttributeAndTheInformationalVersionDescribeTheSample()
     {
-        PluginInfo info = new SampleProtocolPlugin().Info;
+        PluginEntryAttribute entry = Expect.NotNull(typeof(SampleProtocolPlugin).GetCustomAttribute<PluginEntryAttribute>());
+        string version = Expect.NotNull(typeof(SampleProtocolPlugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>())
+            .InformationalVersion;
 
-        await Assert.That(info.Name).IsEqualTo("Sample.Protocol");
-        await Assert.That(info.Version).IsEqualTo("0.1.0");
-        await Assert.That(info.License).IsEqualTo("MIT");
-        await Assert.That(info.Description).IsNotEmpty();
-        await Assert.That(info.Dependencies).IsEmpty();
+        await Assert.That(entry.Name).IsEqualTo("Sample.Protocol");
+        await Assert.That(entry.UiName).IsEqualTo("Sample protocol");
+        await Assert.That(entry.Description).StartsWith("Sample protocol on UDP 40000");
+        await Assert.That(version.Split('+')[0]).IsEqualTo("0.1.0");
     }
 
     #endregion

@@ -282,7 +282,7 @@ public sealed partial class SomeIpProtocol
     /// <param name="header">The header of the message; for a segmented message the header of the delivering segment.</param>
     /// <param name="names">The names of the message (service and member the model resolved, if any).</param>
     /// <param name="payload">The payload: the message payload, or the bytes a segmented message delivered.</param>
-    /// <param name="partial">Whether the payload is the gap-free prefix of an incomplete segmented message.</param>
+    /// <param name="partial">Whether the bytes are a captured prefix of a shortened message or a contiguous prefix from TP reassembly.</param>
     /// <param name="context">Parse context, for index recording.</param>
     private void _AppendPayload(
         in MutField container,

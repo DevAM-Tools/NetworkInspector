@@ -71,9 +71,10 @@ public interface IFilter
     /// Verdicts are cached per packet id, so re-querying a packet is cheap and, for stateful
     /// filters, does not replay the state machine (stateful filters always keep the cache, even when
     /// <see cref="FilterCompileOptions.EnableMatchCache"/> is <see langword="false"/>). Use
-    /// <see cref="TryIsMatch{TIndex}"/> when an index is available so protocol presence stays O(1).
+    /// <see cref="TryIsMatch{TIndex}"/> when an index is available for fast positive protocol-presence lookups.
     /// </para>
     /// <para>
+    /// A packet from another stack returns a runtime error before the verdict cache is consulted.
     /// A packet parsed with <see cref="FieldTreeMode.Skip"/> has no field tree. Evaluation then
     /// returns <see langword="false"/> with <see cref="FilterErrorKind.NoFieldTree"/> (not a negative
     /// match), except <see cref="Filter.AlwaysMatch"/>.
@@ -115,7 +116,7 @@ public interface IFilter
     /// <para>
     /// Returns <see langword="false"/> ("no pruning possible, evaluate every packet") for an always-match filter and
     /// when <paramref name="index"/> belongs to another stack than the filter. A returned bitmap is a superset of the
-    /// matching packets, never a final verdict.
+    /// matching packets among IDs with complete index entries. Evaluate all other IDs separately.
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="index"/> is <see langword="null"/> (or a view over no index).</exception>
@@ -125,7 +126,8 @@ public interface IFilter
     /// <summary>
     /// Tests whether <paramref name="packetId"/> can possibly match using live presence bitmaps.
     /// No bitmap is copied; newly committed packets become visible on later calls without
-    /// obtaining a new view. Returns <see langword="false"/> when the expression offers nothing
+    /// obtaining a new view. An uncovered ID in a built-in index remains a candidate. For a custom reader, the caller
+    /// must ensure that each queried ID is fully indexed. Returns <see langword="false"/> when the expression offers nothing
     /// to prune on (including every stateful filter). When this returns <see langword="true"/>,
     /// <paramref name="isCandidate"/> is the prune verdict — packets with
     /// <paramref name="isCandidate"/> false need not reach <see cref="TryIsMatch"/>.

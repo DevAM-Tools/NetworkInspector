@@ -3,7 +3,7 @@
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// The settings options every command accepts: <c>--profile</c>, <c>--settings-path</c>, and <c>--set &lt;key&gt;=&lt;value&gt;</c>
+/// Options for commands that load settings: <c>--profile</c>, <c>--settings-path</c>, and <c>--set &lt;key&gt;=&lt;value&gt;</c>
 /// (repeatable). Immutable.
 /// <para>
 /// <c>--set</c> overrides one setting for the current run only; nothing is written. The value uses the text form of the setting

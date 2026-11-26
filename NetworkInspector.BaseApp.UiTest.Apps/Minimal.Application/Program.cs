@@ -1,0 +1,17 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+namespace Minimal.Application;
+
+/// <summary>A test application that states only its identity: every base page must work without application content.</summary>
+public static class Program
+{
+    /// <summary>Starts the application.</summary>
+    /// <param name="args">The process arguments.</param>
+    /// <returns>The exit code.</returns>
+    public static async Task<int> Main(string[] args)
+    {
+        BaseApplicationBuilder builder = BaseApplication.CreateBuilder(args,
+            ApplicationIdentity.FromEntryAssembly("Minimal.Application", "Minimal Application", "MinimalApplication"));
+        return await builder.Build().RunAsync().ConfigureAwait(false);
+    }
+}

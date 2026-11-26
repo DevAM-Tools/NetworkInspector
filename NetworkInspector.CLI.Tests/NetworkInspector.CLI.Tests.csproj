@@ -12,6 +12,10 @@
     <TestPluginProject Include="..\samples\Sample.Protocol\Sample.Protocol.csproj" />
     <TestPluginProject Include="..\NetworkInspector.Plugins.Tests.TestPlugins\NetworkInspector.Plugins.Tests.TestPlugins.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Byte-exact outputs of the sample plugin recorded before the generic loader; the same-system test compares with them. -->
+    <None Update="Expected\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <Target Name="_CopyTestPlugins" AfterTargets="Build">
     <MSBuild Projects="@(TestPluginProject)" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
       <Output TaskParameter="TargetOutputs" ItemName="_TestPluginAssembly" />

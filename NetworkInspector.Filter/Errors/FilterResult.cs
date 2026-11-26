@@ -19,6 +19,7 @@ public readonly struct FilterResult<T> : IEquatable<FilterResult<T>>
 {
     #region Fields
 
+    private static readonly FilterError _UninitializedError = FilterError.Compiler("Filter result was not initialized.");
     private readonly T? _Value;
     private readonly FilterError? _Error;
 
@@ -38,6 +39,7 @@ public readonly struct FilterResult<T> : IEquatable<FilterResult<T>>
     internal FilterResult(FilterError error)
     {
         _Value = default;
+        ArgumentNullException.ThrowIfNull(error);
         _Error = error;
         IsSuccess = false;
     }
@@ -65,7 +67,8 @@ public readonly struct FilterResult<T> : IEquatable<FilterResult<T>>
     /// <exception cref="InvalidOperationException">When this result carries a value.</exception>
     public FilterError Error => IsSuccess
         ? throw new InvalidOperationException("Cannot read Error from a successful FilterResult.")
-        : _Error!;
+        : _Error
+            ?? _UninitializedError;
 
     #endregion
 
@@ -85,7 +88,7 @@ public readonly struct FilterResult<T> : IEquatable<FilterResult<T>>
     /// <returns><see langword="true"/> when this result carries an error.</returns>
     public bool TryGetError([MaybeNullWhen(false)] out FilterError error)
     {
-        error = _Error;
+        error = IsSuccess ? null : Error;
         return !IsSuccess;
     }
 

@@ -8,9 +8,7 @@ internal sealed class BuiltInPluginTests
     #region Helpers
 
     private static string[] _Names(PluginRecord record, ContributionKind kind) =>
-        record.Contributions.TryGetValue(kind, out IReadOnlyList<ContributionEntry>? entries)
-            ? [.. entries.Select(static entry => entry.Name)]
-            : [];
+        [.. record.Contributions.Where(entry => entry.Kind == kind).Select(static entry => entry.Name)];
 
     private static string _ExpectedVersion()
     {
@@ -24,24 +22,58 @@ internal sealed class BuiltInPluginTests
 
     private static string[] _ProtocolNames(Stack stack) => [.. stack.Protocols.ToArray().Select(static p => p.Name).Order(StringComparer.Ordinal)];
 
+    /// <summary>The name and the UI name of a row, as one text for an ordered comparison.</summary>
+    /// <param name="identity">The row identity.</param>
+    /// <returns><c>name|uiName</c>.</returns>
+    private static string _NameAndUiName(PluginIdentity identity) => identity.Name + "|" + identity.UiName;
+
+    /// <summary>The name and license of the inventory's own plugin entry, the entry the license column of the plugin list shows.</summary>
+    /// <param name="licenses">The inventory; must hold exactly one plugin entry.</param>
+    /// <returns><c>name:license</c>.</returns>
+    private static string _OwnLicense(LicenseInventory? licenses)
+    {
+        LicenseEntry own = Expect.NotNull(licenses).Entries.Single(static entry => entry.Kind == LicenseEntryKind.Plugin);
+        return own.Name + ":" + own.License;
+    }
+
+    #endregion
+
+    #region Identity
+
+    [Test]
+    [Category("Slow")] // Slow by design: loads the four built-ins and their protocol tables.
+    public async Task TheScanReadsTheIdentityAndLicenseOfEachBuiltInFromMetadata()
+    {
+        using LoaderHarness harness = new("builtins-scan");
+
+        await harness.LoadAsync([], NetworkInspectorBuiltIns.Types);
+
+        ScannedPlugin[] rows = [.. Expect.NotNull(harness.LastScan).Plugins];
+        await Assert.That(rows.Select(static row => _NameAndUiName(Expect.NotNull(row.Identity))).ToArray()).IsEquivalentTo(
+            ["NetworkInspector.StandardProtocols|Standard protocols", "NetworkInspector.FileSources|File sources",
+                "NetworkInspector.RandomSource|Random source", "NetworkInspector.Exporters|Exporters"], CollectionOrdering.Matching);
+        foreach (ScannedPlugin row in rows)
+        {
+            await Assert.That(Expect.NotNull(row.Identity).Version).IsEqualTo(_ExpectedVersion());
+            await Assert.That(_OwnLicense(row.Licenses)).IsEqualTo("NetworkInspector.BuiltInPlugins:MIT");
+        }
+    }
+
     #endregion
 
     #region Instances
 
     [Test]
-    public async Task CreateAllReturnsFourNewPluginsInTheFixedOrder()
+    public async Task TypesListsTheFourEntryTypesInTheFixedOrder()
     {
-        IReadOnlyList<IPlugin> first = NetworkInspectorBuiltIns.CreateAll();
-        IReadOnlyList<IPlugin> second = NetworkInspectorBuiltIns.CreateAll();
+        IReadOnlyList<Type> types = NetworkInspectorBuiltIns.Types;
 
-        await Assert.That(first.Select(static plugin => plugin.Info.Name).ToArray()).IsEquivalentTo(
+        await Assert.That(types.Select(static type => Expect.NotNull(type.GetCustomAttribute<PluginEntryAttribute>()).Name).ToArray()).IsEquivalentTo(
             ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource", "NetworkInspector.Exporters"],
             CollectionOrdering.Matching);
-        for (int i = 0; i < first.Count; i++)
+        foreach (Type type in types)
         {
-            Type type = first[i].GetType();
-            await Assert.That(type.IsPublic && type.IsSealed).IsTrue();
-            await Assert.That(ReferenceEquals(first[i], second[i])).IsFalse();
+            await Assert.That(type.IsPublic && type.IsSealed && typeof(IPlugin).IsAssignableFrom(type)).IsTrue();
         }
     }
 
@@ -50,40 +82,42 @@ internal sealed class BuiltInPluginTests
     #region Contributions
 
     [Test]
+    [Category("Slow")] // Slow by design: loads the four built-ins and their protocol tables.
     public async Task TheLoaderRecordsFourLoadedBuiltInsWithTheirContributions()
     {
         using LoaderHarness harness = new("builtins-records");
 
-        PluginLoadReport report = harness.Load([], NetworkInspectorBuiltIns.CreateAll());
+        PluginLoadReport report = await harness.LoadAsync([], NetworkInspectorBuiltIns.Types);
 
         await Assert.That(report.Plugins.Count).IsEqualTo(4);
         foreach (PluginRecord record in report.Plugins)
         {
-            await Assert.That(Invariant($"{record.Name}:{record.State}:{record.BuiltIn}:{record.Tier}:{record.License}:{record.Version}"))
-                .IsEqualTo(Invariant($"{record.Name}:Loaded:True:Core:MIT:{_ExpectedVersion()}"));
-            await Assert.That(record.Dependencies).IsEmpty();
+            string kinds = string.Join(",", record.Identity.Kinds);
+            await Assert.That(Invariant($"{record.Identity.Name}:{record.State}:{record.Identity.BuiltIn}:{kinds}:{record.Identity.Version}"))
+                .IsEqualTo(Invariant($"{record.Identity.Name}:Loaded:True:networkinspector:{_ExpectedVersion()}"));
+            await Assert.That(_OwnLicense(record.Licenses)).IsEqualTo("NetworkInspector.BuiltInPlugins:MIT");
         }
 
-        PluginRecord protocols = report.Plugins.Single(static r => r.Name == "NetworkInspector.StandardProtocols");
-        string[] protocolNames = _Names(protocols, ContributionKind.Protocol);
+        PluginRecord protocols = report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.StandardProtocols");
+        string[] protocolNames = _Names(protocols, NetworkInspectorContributionKinds.Protocol);
         await Assert.That(protocolNames).Contains("eth");
         await Assert.That(protocolNames).Contains("ip");
         await Assert.That(protocolNames).Contains("udp");
         await Assert.That(protocolNames).Contains("tcp");
         await Assert.That(protocolNames).Contains("dns");
         await Assert.That(protocolNames).Contains("http");
-        await Assert.That(_Names(protocols, ContributionKind.Heuristic).Length).IsGreaterThanOrEqualTo(3);
-        await Assert.That(_Names(protocols, ContributionKind.Reassembly)).Contains("dns");
-        await Assert.That(_Names(protocols, ContributionKind.Reassembly)).Contains("http");
-        await Assert.That(_Names(protocols, ContributionKind.Setting)).Contains("tcp.relative_sequence_numbers");
-        await Assert.That(_Names(protocols, ContributionKind.Setting)).Contains("signal_message.config_file");
+        await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Heuristic).Length).IsGreaterThanOrEqualTo(3);
+        await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Reassembly)).Contains("dns");
+        await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Reassembly)).Contains("http");
+        await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Setting)).Contains("tcp.relative_sequence_numbers");
+        await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Setting)).Contains("signal_message.config_file");
 
         // The file sources, the random source, and the exporters each register exactly their own kinds.
-        await Assert.That(_Names(report.Plugins.Single(static r => r.Name == "NetworkInspector.FileSources"), ContributionKind.Source))
+        await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.FileSources"), NetworkInspectorContributionKinds.Source))
             .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC"], CollectionOrdering.Matching);
-        await Assert.That(_Names(report.Plugins.Single(static r => r.Name == "NetworkInspector.RandomSource"), ContributionKind.Source))
+        await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.RandomSource"), NetworkInspectorContributionKinds.Source))
             .IsEquivalentTo(["Random"], CollectionOrdering.Matching);
-        await Assert.That(_Names(report.Plugins.Single(static r => r.Name == "NetworkInspector.Exporters"), ContributionKind.Exporter))
+        await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.Exporters"), NetworkInspectorContributionKinds.Exporter))
             .IsEquivalentTo(["BLF", "PCAPNG", "ASC", "CSV", "JSON", "Text", "PBF", "Parquet", "DuckDB"], CollectionOrdering.Matching);
         await Assert.That(harness.Registry.Sources.Count).IsEqualTo(5);
         await Assert.That(harness.Registry.FrameExporters.Count).IsEqualTo(3);
@@ -98,11 +132,11 @@ internal sealed class BuiltInPluginTests
         string pluginFolder = Path.Combine(harness.Folder.Path, "plugins");
         TestPluginFiles.CopyInto(typeof(NetworkInspectorBuiltIns).Assembly.Location, pluginFolder);
 
-        PluginLoadReport report = harness.Load([pluginFolder], NetworkInspectorBuiltIns.CreateAll());
+        PluginLoadReport report = await harness.LoadAsync([pluginFolder], NetworkInspectorBuiltIns.Types);
 
         // The built-ins come first; the copies found in the folder lose against them by name.
-        await Assert.That(report.Plugins.Count(static r => r.State == PluginLoadState.Loaded && r.BuiltIn)).IsEqualTo(4);
-        await Assert.That(report.Plugins.Where(static r => !r.BuiltIn).All(static r => r.State != PluginLoadState.Loaded)).IsTrue();
+        await Assert.That(report.Plugins.Count(static r => r.State == PluginState.Loaded && r.Identity.BuiltIn)).IsEqualTo(4);
+        await Assert.That(report.Plugins.Where(static r => !r.Identity.BuiltIn).All(static r => r.State != PluginState.Loaded)).IsTrue();
         await Assert.That(harness.Registry.Sources.Count).IsEqualTo(5);
     }
 
@@ -114,7 +148,7 @@ internal sealed class BuiltInPluginTests
     public async Task TheBuiltInStackEqualsTheStackOfTheDirectRegistration()
     {
         using LoaderHarness harness = new("builtins-stack");
-        harness.Load([], NetworkInspectorBuiltIns.CreateAll());
+        await harness.LoadAsync([], NetworkInspectorBuiltIns.Types);
         using SettingsManager viaPluginSettings = new();
         using SettingsManager directSettings = new();
         StackBuilder viaPlugins = new(viaPluginSettings, new FrameInterfaceRegistry());
@@ -140,25 +174,25 @@ internal sealed class BuiltInPluginTests
     {
         using LoaderHarness harness = new("builtins-warning");
         using LifecycleContexts contexts = new();
-        PluginLoadReport report = harness.Load([], NetworkInspectorBuiltIns.CreateAll());
-        PluginRecord record = report.Plugins.Single(static r => r.Name == "NetworkInspector.StandardProtocols");
-        IPlugin plugin = Expect.NotNull(record.Instance);
+        PluginLoadReport report = await harness.LoadAsync([], NetworkInspectorBuiltIns.Types);
+        PluginRecord record = report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.StandardProtocols");
+        IPlugin plugin = (IPlugin)Expect.NotNull(record.Instance);
         string missing = Path.Combine(harness.Folder.Path, "missing-signals.json");
 
         // The probe build at load time ran without a log: nothing was logged, and nothing is replayed at the start.
         await plugin.StartAsync(contexts.For(record), CancellationToken.None);
-        await Assert.That(contexts.LogOf(record.Name)).IsEmpty();
+        await Assert.That(contexts.LogOf(record.Identity.Name)).IsEmpty();
 
         // A stack with a clean profile has nothing to report; a profile that points to a missing file makes the next stack
         // report it. Every stack gets a settings manager of its own, as every session does.
         using SettingsManager clean = new();
         harness.Registry.ApplyStackContributions(new StackBuilder(clean, new()));
-        await Assert.That(contexts.LogOf(record.Name)).IsEmpty();
+        await Assert.That(contexts.LogOf(record.Identity.Name)).IsEmpty();
         using SettingsManager broken = new();
         broken.PreloadValue("signal_message.config_file", SettingValue.String(missing));
         harness.Registry.ApplyStackContributions(new StackBuilder(broken, new()));
 
-        IReadOnlyList<LogEntry> entries = contexts.LogOf(record.Name);
+        IReadOnlyList<LogEntry> entries = contexts.LogOf(record.Identity.Name);
         await Assert.That(entries.Count).IsEqualTo(1);
         await Assert.That(entries[0].Level).IsEqualTo("Warning");
         await Assert.That(entries[0].Text).Contains("signal_message.config_file");
@@ -168,7 +202,7 @@ internal sealed class BuiltInPluginTests
         using SettingsManager late = new();
         late.PreloadValue("signal_message.config_file", SettingValue.String(missing));
         harness.Registry.ApplyStackContributions(new StackBuilder(late, new()));
-        await Assert.That(contexts.LogOf(record.Name).Count).IsEqualTo(1);
+        await Assert.That(contexts.LogOf(record.Identity.Name).Count).IsEqualTo(1);
     }
 
     #endregion

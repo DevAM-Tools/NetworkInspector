@@ -1,0 +1,64 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@page "/"
+@page "/{Address}"
+@* Class names and data-* hooks are the test contract. Sync: Styles/shell.css, the UI tests. *@
+<AppearanceHost PageTitle="@_Title">
+    <div class="ni-shell" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")" data-gate="@(_GateOpen ? "open" : "closed")"
+         data-menu-collapsed="@(_MenuCollapsed ? "true" : "false")" data-drawer-open="@(_Session.DrawerOpen ? "true" : "false")">
+        <div class="ni-shell-body" inert="@_BodyInert">
+            <nav class="ni-rail" aria-label="@_T.MainNavigation">
+                <AppMenu />
+                <PageRail Collapsed="@_MenuCollapsed" />
+                <div class="ni-rail-foot">
+                    <IconButton Icon="@(_MenuCollapsed ? Icons.PanelExpand : Icons.PanelCollapse)" Label="@(_MenuCollapsed ? _T.ExpandMenu : _T.CollapseMenu)"
+                                OnClick="_ToggleCollapsedAsync" data-test="menu-collapse" />
+                </div>
+                @* The one Exit of the shell, at the very foot below the collapse button and outside the scrolling pages. *@
+                <RailExit Collapsed="@_MenuCollapsed" />
+            </nav>
+            @* Below the tablet band (744 layout px) the one global button sits in its own cell at the start of the top row line: never inert under a page
+               popup, and above it. *@
+            <AppMenuPhoneButton />
+            <header class="ni-top" data-test="top-row" inert="@_PageInert">
+                <PageTopRowOutlet Title="@_Title" />
+            </header>
+            <div class="ni-notice-slot" inert="@_PageInert"><NoticeStrip /></div>
+            <main class="ni-page-area" id="ni-page" tabindex="-1" inert="@_PageInert">
+                @* No page before acceptance (see _ShowPage): the area stays empty under the license popup. *@
+                @if (_ShowPage)
+                {
+                    <PageHost Address="@Address" OnShown="@_OnShown" />
+                }
+            </main>
+            @* The page popups: over the top row, the notice, and the page area of the page column only. *@
+            <div class="ni-page-popups"><PopupLayer Page="@_Shown?.Id" Kind="PopupLayerKind.Page" /></div>
+            <footer class="ni-statusbar" aria-label="@_T.StatusBar"><StatusBar /></footer>
+        </div>
+        @* The application-wide gates of the popup stack (the close question): over the whole window. *@
+        <div class="ni-window-popups"><PopupLayer Kind="PopupLayerKind.Window" /></div>
+        @if (_Session.DrawerOpen)
+        {
+            <div class="ni-drawer-wrap">
+                <nav class="ni-drawer" aria-label="@_T.MainNavigation" data-test="drawer" @ref="_Drawer">
+                    @* The menu and the pages scroll in their own box, so the Exit control below them never scrolls away. The pages
+                       stand under a heading of their own, apart from the commands of the Menu node above them. *@
+                    <div class="ni-drawer-scroll">
+                        <AppMenu InDrawer="true" />
+                        <h2 class="ni-drawer-heading">@_T.Pages</h2>
+                        <PageRail InDrawer="true" />
+                    </div>
+                    <RailExit />
+                </nav>
+                <button type="button" class="ni-scrim" aria-label="@_T.CloseMenu" @onclick="_Session.CloseDrawer"></button>
+            </div>
+        }
+        @if (_ShowLoading)
+        {
+            <LoadingScreen />
+        }
+        @if (_ShowLicensePopup)
+        {
+            <LicensePopup />
+        }
+    </div>
+</AppearanceHost>

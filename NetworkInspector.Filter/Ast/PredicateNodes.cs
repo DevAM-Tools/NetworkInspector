@@ -142,11 +142,14 @@ internal sealed class StringPredicateNode(
 /// <see langword="false"/> rather than raising an error.
 /// </para>
 /// </summary>
-internal sealed class ScopeNode(string name, int? occurrence, FilterNode body, int position, int length)
+internal sealed class ScopeNode(string name, int? occurrence, FilterNode body, int position, int length, int namePosition = -1)
     : FilterNode(position, length)
 {
     /// <summary>The anchor name to locate with breadth-first search.</summary>
     public string Name { get; } = name;
+
+    /// <summary>UTF-16 offset of the anchor token for binding diagnostics.</summary>
+    public int NamePosition { get; } = namePosition >= 0 ? namePosition : position + 1;
 
     /// <summary>Optional 0-based BFS hit index.</summary>
     public int? Occurrence { get; } = occurrence;

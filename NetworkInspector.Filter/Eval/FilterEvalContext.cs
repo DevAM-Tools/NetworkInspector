@@ -42,6 +42,8 @@ internal sealed class FilterEvalContext
     private int _BfsTop;
     private Field[] _ScopeHits;
     private int _HitsTop;
+    private int _QueueUsed;
+    private int _HitsUsed;
 
     #endregion
 
@@ -126,6 +128,12 @@ internal sealed class FilterEvalContext
     /// <summary>Clears the packet reference so a finished evaluation does not pin the packet.</summary>
     public void Unbind()
     {
+        // Field handles retain their packet even after the logical stack pointers have been rewound.
+        _Domain = default;
+        Array.Clear(_BfsQueue, 0, _QueueUsed);
+        Array.Clear(_ScopeHits, 0, _HitsUsed);
+        _QueueUsed = 0;
+        _HitsUsed = 0;
         _Packet = null;
         _ConcreteIndex = null;
         _Index = null;
@@ -176,9 +184,10 @@ internal sealed class FilterEvalContext
 
         if (_DomainDepth == 0
             && _IndexUsable
-            && _TryGetProtocolBitmap(protocolId, out ReadOnlyRoaringBitmap bitmap))
+            && _TryGetProtocolBitmap(protocolId, out ReadOnlyRoaringBitmap bitmap)
+            && bitmap.Contains((uint)packet.Id.Value))
         {
-            return bitmap.Contains((uint)packet.Id.Value);
+            return true;
         }
 
         if (containerField.IsValid)
@@ -291,7 +300,7 @@ internal sealed class FilterEvalContext
             return true;
         }
 
-        return _Packet!.HasUnpopulatedLazyFields
+        return Error is null && _Packet!.HasUnpopulatedLazyFields
             && _AnyValueSubtree(accessor, ref predicate, materialize: true);
     }
 
@@ -305,10 +314,13 @@ internal sealed class FilterEvalContext
             while (packet.TryGetNextField(fieldId, ref cookie, out Field valueField, materialize: true))
             {
                 ref readonly FieldValue value = ref valueField.Value;
-                if (accessor.TryTransform(value.Data, out FieldValueData transformed)
-                    && predicate.Test(transformed))
+                if (_TestValue(value.Data, accessor, ref predicate))
                 {
                     return true;
+                }
+                if (Error is not null)
+                {
+                    return false;
                 }
             }
         }
@@ -325,6 +337,10 @@ internal sealed class FilterEvalContext
 
         foreach (Field field in _Domain.Descendants(materialize))
         {
+            if (Error is not null)
+            {
+                return false;
+            }
             if (_TestNode(field, accessor, ref predicate))
             {
                 return true;
@@ -334,7 +350,7 @@ internal sealed class FilterEvalContext
         return false;
     }
 
-    private static bool _TestNode<TPredicate>(in Field field, ValueAccessor accessor, ref TPredicate predicate)
+    private bool _TestNode<TPredicate>(in Field field, ValueAccessor accessor, ref TPredicate predicate)
         where TPredicate : struct, IValuePredicate
     {
         FieldId id = field.FieldId;
@@ -354,7 +370,22 @@ internal sealed class FilterEvalContext
         }
 
         FieldValue value = field.Value;
-        return accessor.TryTransform(value.Data, out FieldValueData transformed) && predicate.Test(transformed);
+        return _TestValue(value.Data, accessor, ref predicate);
+    }
+
+    /// <summary>Propagates a failed deferred value to the packet verdict while preserving ordinary missing-value semantics.</summary>
+    private bool _TestValue<TPredicate>(in FieldValueData value, ValueAccessor accessor, ref TPredicate predicate)
+        where TPredicate : struct, IValuePredicate
+    {
+        if (accessor.TryRead(value, out FieldValueData transformed, out FilterError? failure))
+        {
+            return predicate.Test(transformed);
+        }
+        if (failure is not null)
+        {
+            SetError(failure);
+        }
+        return false;
     }
 
     #endregion
@@ -382,24 +413,8 @@ internal sealed class FilterEvalContext
     {
         hitsBase = _HitsTop;
 
-        // Whole-packet scope: if the presence index proves the protocol is absent, skip BFS.
-        if (_DomainDepth == 0
-            && anchorProtocol.IsValid
-            && _IndexUsable
-            && _TryGetProtocolBitmap(anchorProtocol, out ReadOnlyRoaringBitmap bitmap)
-            && !bitmap.Contains((uint)_Packet!.Id.Value))
-        {
-            return 0;
-        }
-
-        // Prefer a non-materializing walk; only expand lazy nodes when that finds nothing.
-        int collected = _Bfs(anchorFields, anchorProtocol, limit, materialize: false);
-        if (collected == 0 && _Packet!.HasUnpopulatedLazyFields)
-        {
-            collected = _Bfs(anchorFields, anchorProtocol, limit, materialize: true);
-        }
-
-        return collected;
+        // An index miss may be an unindexed packet. Visit lazy and eager anchors in the same BFS order.
+        return _Bfs(anchorFields, anchorProtocol, limit, _Packet!.HasUnpopulatedLazyFields);
     }
 
     /// <summary>Reads a hit collected by <see cref="FindAnchors"/>.</summary>
@@ -479,6 +494,7 @@ internal sealed class FilterEvalContext
             Array.Resize(ref _BfsQueue, _BfsQueue.Length * 2);
         }
         _BfsQueue[_BfsTop++] = field;
+        _QueueUsed = Math.Max(_QueueUsed, _BfsTop);
     }
 
     private void _PushHit(in Field field)
@@ -488,6 +504,7 @@ internal sealed class FilterEvalContext
             Array.Resize(ref _ScopeHits, _ScopeHits.Length * 2);
         }
         _ScopeHits[_HitsTop++] = field;
+        _HitsUsed = Math.Max(_HitsUsed, _HitsTop);
     }
 
     #endregion

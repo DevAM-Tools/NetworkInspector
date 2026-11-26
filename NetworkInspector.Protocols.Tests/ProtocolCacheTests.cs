@@ -2,148 +2,71 @@
 
 namespace NetworkInspector.Protocols.Tests;
 
-/// <summary>
-/// Tests for the per-protocol thread-local address caches embedded directly in
-/// <see cref="IPv4Protocol"/>, <see cref="IPv6Protocol"/>, and
-/// <see cref="EthernetProtocol"/>.
-/// <para>
-/// Verifies write/read round-trips, PacketId validation (stale entry rejection),
-/// tunnel overwrite behaviour (innermost layer wins), and independence of the
-/// IPv4 and IPv6 caches for the same packet.
-/// </para>
-/// <para>
-/// <b>Thread-safety note:</b> Each cache uses [ThreadStatic]. Tests run on a
-/// single thread, so each test sees isolated cache state within the test run.
-/// </para>
-/// </summary>
+/// <summary>Exercises the real thread-local address scopes during dispatch, including another stack with packet id zero.</summary>
 internal sealed class ProtocolCacheTests
 {
-    #region IPv4Protocol cache
-
     [Test]
-    public async Task IPv4Cache_Set_ThenGet_SamePacket_ReturnsAddresses()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task TunnelReportsItsInnerAddressesOnlyToThePacketBeingParsed(bool innerIpv6)
     {
-        PacketId id = 42;
-        IPv4Address src = new(0x0A000001);
-        IPv4Address dst = new(0x0A000002);
-        IPv4Protocol.SetCachedAddresses(id, src, dst);
+        using Stack other = ProtocolTestHelper.BuildStack();
+        Packet foreign = ProtocolTestHelper.ParseFrame(other, [], 0, Timestamp.FromMillis(0));
+        AddressProbe probe = new(foreign);
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        ProtocolRegistration.RegisterStandardProtocols(builder);
+        ProtocolId id = builder.RegisterProtocol(probe);
+        builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, 253, id);
+        byte tunnelType = innerIpv6 ? (byte)41 : (byte)4;
+        builder.RegisterParserInU64TableByName(IPv4Protocol.IpProtoTableName, tunnelType, builder.GetProtocolId(innerIpv6 ? "ipv6" : "ip")!.Value);
+        using Stack stack = builder.Build();
+        EthernetLayer eth = new(default, default);
+        IPv4Layer outer = new(new IPv4Address(1), new IPv4Address(2), protocol: tunnelType);
+        IPv4Layer inner4 = new(new IPv4Address(3), new IPv4Address(4), protocol: 253);
+        IPv6Layer inner6 = new(new IPv6Address(5, 6), new IPv6Address(7, 8), nextHeader: 253);
+        byte[] frame = innerIpv6
+            ? FrameStack.Start(eth).Then(outer).Then(inner6).CreateWithFixedValues().EmitFrame([42])
+            : FrameStack.Start(eth).Then(outer).Then(inner4).CreateWithFixedValues().EmitFrame([42]);
+        Packet own = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
+        bool lingering = IPv4Protocol.TryGetCachedAddresses(own, out _, out _) || IPv6Protocol.TryGetCachedAddresses(own, out _, out _);
 
-        bool found = IPv4Protocol.TryGetCachedAddresses(id, out IPv4Address outSrc, out IPv4Address outDst);
-        await Assert.That(found).IsTrue();
-        await Assert.That(outSrc).IsEqualTo(src);
-        await Assert.That(outDst).IsEqualTo(dst);
+        await Assert.That(probe.Calls).IsEqualTo(1);
+        await Assert.That(probe.ForeignMatched).IsFalse();
+        await Assert.That(probe.Source4.RawValue).IsEqualTo(innerIpv6 ? 1U : 3U);
+        await Assert.That(probe.Destination4.RawValue).IsEqualTo(innerIpv6 ? 2U : 4U);
+        await Assert.That(probe.Found6).IsEqualTo(innerIpv6);
+        if (innerIpv6)
+        {
+            await Assert.That(probe.Source6).IsEqualTo(new IPv6Address(5, 6));
+            await Assert.That(probe.Destination6).IsEqualTo(new IPv6Address(7, 8));
+        }
+        await Assert.That(lingering).IsFalse();
     }
 
-    [Test]
-    public async Task IPv4Cache_Get_DifferentPacketId_ReturnsFalse()
+    private sealed class AddressProbe(Packet foreign) : IProtocol
     {
-        IPv4Protocol.SetCachedAddresses(10, new IPv4Address(1), new IPv4Address(2));
+        public string Name => "ipaddressprobe";
+        public string UiName => "IP address probe";
+        internal int Calls { get; private set; }
+        internal bool ForeignMatched { get; private set; }
+        internal IPv4Address Source4 { get; private set; }
+        internal IPv4Address Destination4 { get; private set; }
+        internal bool Found6 { get; private set; }
+        internal IPv6Address Source6 { get; private set; }
+        internal IPv6Address Destination6 { get; private set; }
 
-        bool found = IPv4Protocol.TryGetCachedAddresses(11, out _, out _);
-        await Assert.That(found).IsFalse();
+        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
+        {
+            Calls++;
+            ForeignMatched = IPv4Protocol.TryGetCachedAddresses(foreign, out _, out _) || IPv6Protocol.TryGetCachedAddresses(foreign, out _, out _);
+            IPv4Protocol.TryGetCachedAddresses(parentField.Packet, out IPv4Address src4, out IPv4Address dst4);
+            Source4 = src4;
+            Destination4 = dst4;
+            Found6 = IPv6Protocol.TryGetCachedAddresses(parentField.Packet, out IPv6Address src6, out IPv6Address dst6);
+            Source6 = src6;
+            Destination6 = dst6;
+            return data.Length;
+        }
     }
-
-    [Test]
-    public async Task IPv4Cache_OverwrittenByNewerPacket_ReturnsNewData()
-    {
-        IPv4Protocol.SetCachedAddresses(1, new IPv4Address(0x01), new IPv4Address(0x02));
-        IPv4Protocol.SetCachedAddresses(2, new IPv4Address(0xAA), new IPv4Address(0xBB));
-
-        bool oldFound = IPv4Protocol.TryGetCachedAddresses(1, out _, out _);
-        await Assert.That(oldFound).IsFalse();
-
-        bool newFound = IPv4Protocol.TryGetCachedAddresses(2, out IPv4Address outSrc, out IPv4Address outDst);
-        await Assert.That(newFound).IsTrue();
-        await Assert.That(outSrc.RawValue).IsEqualTo(0xAAu);
-        await Assert.That(outDst.RawValue).IsEqualTo(0xBBu);
-    }
-
-    [Test]
-    public async Task IPv4Cache_TunnelOverwrite_InnermostWins()
-    {
-        // Simulates Ethernet → outer IPv4 → inner IPv4 (IP-in-IP tunnel).
-        // The inner IPv4 layer calls Set last; UDP reads the inner (correct) addresses.
-        PacketId id = 99;
-        IPv4Protocol.SetCachedAddresses(id, new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002)); // outer
-        IPv4Protocol.SetCachedAddresses(id, new IPv4Address(0x0A000001), new IPv4Address(0x0A000002)); // inner
-
-        bool found = IPv4Protocol.TryGetCachedAddresses(id, out IPv4Address outSrc, out IPv4Address outDst);
-        await Assert.That(found).IsTrue();
-        await Assert.That(outSrc.RawValue).IsEqualTo(0x0A000001u); // inner
-        await Assert.That(outDst.RawValue).IsEqualTo(0x0A000002u); // inner
-    }
-
-    #endregion
-
-    #region IPv6Protocol cache
-
-    [Test]
-    public async Task IPv6Cache_Set_ThenGet_SamePacket_ReturnsAddresses()
-    {
-        PacketId id = 50;
-        IPv6Address src = new(0x2001_0DB8_0000_0001UL, 0x0000_0000_0000_0001UL);
-        IPv6Address dst = new(0x2001_0DB8_0000_0002UL, 0x0000_0000_0000_0002UL);
-        IPv6Protocol.SetCachedAddresses(id, src, dst);
-
-        bool found = IPv6Protocol.TryGetCachedAddresses(id, out IPv6Address outSrc, out IPv6Address outDst);
-        await Assert.That(found).IsTrue();
-        await Assert.That(outSrc).IsEqualTo(src);
-        await Assert.That(outDst).IsEqualTo(dst);
-    }
-
-    [Test]
-    public async Task IPv6Cache_Get_DifferentPacketId_ReturnsFalse()
-    {
-        IPv6Protocol.SetCachedAddresses(60, new IPv6Address(1UL, 2UL), new IPv6Address(3UL, 4UL));
-
-        bool found = IPv6Protocol.TryGetCachedAddresses(61, out _, out _);
-        await Assert.That(found).IsFalse();
-    }
-
-    #endregion
-
-    #region EthernetProtocol cache
-
-    [Test]
-    public async Task EthernetCache_Set_ThenGet_SamePacket_ReturnsAddresses()
-    {
-        PacketId id = 70;
-        MacAddress src = new(0x0011_2233_4455UL);
-        MacAddress dst = new(0xAABB_CCDD_EEFFUL);
-        EthernetProtocol.SetCachedAddresses(id, src, dst);
-
-        bool found = EthernetProtocol.TryGetCachedAddresses(id, out MacAddress outSrc, out MacAddress outDst);
-        await Assert.That(found).IsTrue();
-        await Assert.That(outSrc).IsEqualTo(src);
-        await Assert.That(outDst).IsEqualTo(dst);
-    }
-
-    [Test]
-    public async Task EthernetCache_Get_DifferentPacketId_ReturnsFalse()
-    {
-        EthernetProtocol.SetCachedAddresses(80, new MacAddress(1UL), new MacAddress(2UL));
-
-        bool found = EthernetProtocol.TryGetCachedAddresses(81, out _, out _);
-        await Assert.That(found).IsFalse();
-    }
-
-    #endregion
-
-    #region IPv4 and IPv6 caches are independent
-
-    [Test]
-    public async Task IPv4Cache_AndIPv6Cache_BothValid_SamePacket()
-    {
-        // Both caches are independent; setting one does not invalidate the other.
-        PacketId id = 200;
-        IPv4Protocol.SetCachedAddresses(id, new IPv4Address(0x01020304), new IPv4Address(0x05060708));
-        IPv6Protocol.SetCachedAddresses(id, new IPv6Address(1UL, 2UL), new IPv6Address(3UL, 4UL));
-
-        bool ipv4Found = IPv4Protocol.TryGetCachedAddresses(id, out _, out _);
-        bool ipv6Found = IPv6Protocol.TryGetCachedAddresses(id, out _, out _);
-        await Assert.That(ipv4Found).IsTrue();
-        await Assert.That(ipv6Found).IsTrue();
-    }
-
-    #endregion
 }

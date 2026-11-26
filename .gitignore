@@ -73,3 +73,6 @@ todo.md
 /requirements/
 
 __pycache__
+
+# Local tools (dotnet-trace for profiling, installed with --tool-path)
+/.tools/

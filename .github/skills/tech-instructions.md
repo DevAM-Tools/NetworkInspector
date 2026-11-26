@@ -1,6 +1,7 @@
 # Instruction and Skill Authoring
 
-Load when `.github/copilot-instructions.md`, `.github/skills/**`, `.github/prompts/**`, `.cursor/**`, `.claude/skills/**`, `AGENTS.md`, `CLAUDE.md`, or `custom_instructions.md` is in scope.
+Load when `.github/copilot-instructions.md`, `.github/skills/**`, `.github/prompts/**`, `.cursor/**`,
+`.claude/skills/**`, `.agents/skills/**`, `AGENTS.md`, `CLAUDE.md`, or `custom_instructions.md` is in scope.
 
 The reader is an agent, sometimes a weak one with 100k tokens. Every token is paid on every load. Quality wins over length: a shorter text that changes agent behavior for the worse is a regression.
 
@@ -39,8 +40,21 @@ Right: | Repo | Section 4.7: OS and CPU matrix; UTF-8 console; Debug = Release; 
 - ❗ Name the skill to load in the stage that needs it: `Read x.md now.` A load that only a far-away table implies gets forgotten.
 - Move templates into a companion skill loaded at the writing stage (`workflow-plan-templates.md`, `workflow-review-templates.md`).
 - Move implementation into a package or project and name it in one bullet. Move rationale into a decision record.
-- Pointer files (`.claude/skills/*/SKILL.md`, `.github/prompts/*`, `.cursor/commands/*`) hold no rules: name, description, argument hint, read list. A `description` states the load trigger: tools pick skills from it.
+- Limit pointer files to the name, description, argument hint, and read list. A `description` states the load trigger.
+- Keep the [Codex entry skill](../../.agents/skills/repo-workflow/SKILL.md) pointed at the central routers in Sections 3
+  and 6. New workflow and technology skills reach this entry through those sections.
 - ❗ Separate artifacts by reader (`tech-reporting.md`). A workflow never requires a person to read an agent handoff.
+
+## New language skill
+
+❗ A language skill (`tech-<language>.md`) has a **Comments and docs** section that defines the four mechanisms `tech-docs.md` relies on, before the first plan in that language:
+
+| Need | C# · Rust · Python (examples) |
+|------|-------------------------------|
+| Doc comment form with the fields of `tech-docs.md` § Doc comments | XML docs · `///` with `# Errors`, `# Panics` · Google docstrings |
+| Checked link for Related | `<see cref>` · intra-doc link · qualified name in backticks (grep-checked) |
+| Section marker for `tech-docs.md` § Large files | `#region` · `// region:` · `# region` |
+| Doc lint that fails the build | CS1591, CS1574 · `missing_docs`, `rustdoc::broken_intra_doc_links` · ruff `D` |
 
 ## Size budgets
 
@@ -86,6 +100,9 @@ These files change together. Nothing fails when one is forgotten.
 | Change a gate or `spec/state.md` | `workflow-evolve.md` (§ Progress note reads **Queue** and **Position**) · `tech-reporting.md` · §5.1 |
 | Change a progress note field or point | `tech-reporting.md` § Progress note · `workflow-implement.md` Stage 2 item 12 · `workflow-evolve.md` § Progress note, Stage 0, Gate A, Stage 4, Stage 5, Completion · §5.1 |
 | Change a breakpoint | `tech-web.md` · `tech-playwright.md` |
+| Change when a tooltip opens or closes | `tech-web.md` § Icons and tooltips · `tech-playwright.md` § Specs (tooltip asserts) · `workflow-review.md` **UI** hunt |
+| Change the density scale, a target size, or the color bounds | `tech-web.md` § Density, § Visual language · `tech-playwright.md` § Specs (finger and color-token asserts) |
+| Change a host effect class, the resource budget, or the opt-in mechanism | `tech-test.md` § Host safety · `tech-tunit.md` § Fixtures and parallelism · `tech-pytest.md` § Markers · `tech-rust-test.md` § Host tests · `tech-playwright.md` § Host safety · `workflow-plan.md` Stage 3 **Host**, Stage 6, Stage 7 · `workflow-evolve.md` Stage 2, Gate A, Stage 4, § Builder · `workflow-implement.md` Stage 2 items 3 and 9 · `workflow-review.md` § Tests · `tech-reporting.md` § Spec delta · `copilot-instructions.md` §4.5, §5.1 |
 
 ## Review
 

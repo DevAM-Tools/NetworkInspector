@@ -93,6 +93,18 @@ internal static class SignalMessageConfigBridge
             FromLayout(layout),
             SignalMessagesConfigContext.Default.SignalMessagesConfig);
 
+    /// <summary>Returns the parser's JSON <c>value_type</c> of a layout encoding.</summary>
+    /// <param name="encoding">How the layout signal carries its value.</param>
+    /// <returns>Null for layouts using the unsigned default, otherwise <c>signed</c> or <c>float</c>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="encoding"/> is not a defined member (a bug).</exception>
+    private static string? _ValueTypeName(SignalValueEncoding encoding) => encoding switch
+    {
+        SignalValueEncoding.Unsigned => null,
+        SignalValueEncoding.Signed => "signed",
+        SignalValueEncoding.Float => "float",
+        _ => throw new ArgumentOutOfRangeException(nameof(encoding), encoding, "Unknown signal value encoding."),
+    };
+
     /// <summary>Qualifies a layout-local encoder key as the JSON field name.</summary>
     private static string _QualifiedFieldName(string messageName, string signalName)
         => Invariant($"{messageName}.{signalName}");
@@ -114,7 +126,10 @@ internal static class SignalMessageConfigBridge
         return defs;
     }
 
-    /// <summary>Converts one layout signal; JSON <c>name</c> is <c>{message}.{signal}</c>.</summary>
+    /// <summary>
+    /// Converts one layout signal; JSON <c>name</c> is <c>{message}.{signal}</c>. The layout keys value names by bit
+    /// pattern; for a signed signal the JSON key is the signed number of that pattern, as the parser requires.
+    /// </summary>
     private static SignalFieldConfig _ConvertSignal(string messageName, in SignalSpec s)
     {
         Dictionary<string, string>? valueNames = null;
@@ -123,7 +138,10 @@ internal static class SignalMessageConfigBridge
             valueNames = new Dictionary<string, string>(s.ValueNames.Count, StringComparer.Ordinal);
             foreach (KeyValuePair<ulong, string> kvp in s.ValueNames)
             {
-                valueNames[kvp.Key.ToString(CultureInfo.InvariantCulture)] = kvp.Value;
+                string key = s.ValueEncoding == SignalValueEncoding.Signed
+                    ? SignalMessageBits.ToSigned(kvp.Key, s.BitLength).ToString(CultureInfo.InvariantCulture)
+                    : kvp.Key.ToString(CultureInfo.InvariantCulture);
+                valueNames[key] = kvp.Value;
             }
         }
 
@@ -136,6 +154,7 @@ internal static class SignalMessageConfigBridge
             StartBit = s.StartBit,
             BitLength = s.BitLength,
             ByteOrder = s.Endian == SignalEndian.Big ? "big_endian" : "little_endian",
+            ValueType = _ValueTypeName(s.ValueEncoding),
             Factor = s.Factor,
             Offset = s.Offset,
             Unit = s.Unit ?? string.Empty,

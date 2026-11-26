@@ -1,0 +1,214 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* An unlayered rule of the application: it wins over the base .ni-button background of @layer ni-base. */
+.sample-counter-button {
+    background: var(--danger);
+    color: var(--on-fill);
+}
+
+/* The Counter page's value with its mark: a dot in palette color 3, read from the base's custom property, so it follows the
+   theme. Sync: the token data-3 (StyleValues). */
+.sample-counter-value {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.sample-counter-mark {
+    display: inline-block;
+    flex: none;
+    width: var(--icon);
+    height: var(--icon);
+    border-radius: 50%;
+    background: var(--data-3);
+}
+
+/* The styled-rows variant of the Lists page: unlayered owner rules on the rows (backgrounds, a border, no outline). The base focus
+   ring is a pseudo-element of the active row, so these rules cannot remove it. */
+.sample-styled .ni-list-row {
+    background: var(--panel3);
+    border: var(--border) solid var(--accent);
+    outline: none;
+}
+
+.sample-styled .ni-list-row:nth-child(odd) {
+    background: var(--panel2);
+}
+
+/* The Demo page (and the developer page): sections one below the other; each section its heading, the intro sentence, then the
+   buttons, which wrap on a phone. Sync: Pages/Demo/DemoPage.razor (.sample-demo-section, .sample-demo-heading). */
+.sample-demo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
+    padding: var(--space-8);
+}
+
+.sample-demo-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+.sample-demo-heading {
+    margin: 0;
+    font-size: inherit;
+    font-weight: 600;
+}
+
+.sample-demo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+/* The Gallery's top row: the menu bar's wrapper leaves no box of its own. On a phone the six tools after it get the room of two
+   tools and the More button, so the fold by priority shows there; from 744 layout px they take the rest of the row and every tool fits.
+   Why: this is the sample's demonstration of the fold. Six icon buttons fit a 390 px row by themselves, so without this rule a
+   phone would never show the More menu; a real page needs no such rule, its tools fold when they do not fit.
+   Sync: Pages/GalleryPage.razor (.gallery-menu), the base's .ni-tool-row (flex basis 0) and icon button size (--control,
+   --target), ToolFoldTests (two tools at 390 px, six at 1920 px). */
+.gallery-menu {
+    display: contents;
+}
+
+.gallery-menu + .ni-tool-row {
+    flex: 0 1 calc(3 * max(var(--control), var(--target)) + 2 * var(--space-4));
+}
+
+@container ni-window (min-width: 46.5rem) {
+    .gallery-menu + .ni-tool-row {
+        flex: 1 1 0;
+    }
+}
+
+/* The Gallery: one card per component, one column on a phone, more where they fit; the two list cards take the whole row and a
+   fixed height, because a virtual list fills the box it is given. */
+.gallery-page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
+    padding: var(--space-8);
+}
+
+.gallery-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: var(--space-8);
+}
+
+.gallery-cards > .ni-card {
+    min-width: 0;
+}
+
+.gallery-wide {
+    grid-column: 1 / -1;
+}
+
+.gallery-list {
+    display: flex;
+    flex-direction: column;
+    height: 16rem;
+    min-height: 0;
+}
+
+/* The EntryList card's second list: as wide as a narrow dashboard column (300 px), never wider than the card, so its entries show
+   the card form at every window width. Sync: Pages/GalleryPage.razor (data-test=entry-list-narrow), EntryListTests. */
+.gallery-column {
+    width: 300px;
+    max-width: 100%;
+    margin-block-start: var(--space-8);
+}
+
+.gallery-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+}
+
+/* The palette card: the colors wrap in rows, each a swatch with its number and name. */
+.gallery-palette {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.gallery-palette-color {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.gallery-target {
+    display: inline-block;
+    overflow-wrap: anywhere;
+}
+
+/* One row of the icon catalog: the icon and its name fill the row, the Copy name button follows. The name is cut with an ellipsis
+   (the shell's tooltip shows a cut text whole). Sync: Pages/GalleryPage.razor (the icon card). */
+.gallery-icon-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+.gallery-icon {
+    display: inline-flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+.gallery-icon-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The developer page: its sections as cards, two side by side where they fit; JSON and exceptions scroll inside their own box. */
+.developer-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 28rem), 1fr));
+    gap: var(--space-8);
+}
+
+.developer-cards > .ni-card {
+    min-width: 0;
+}
+
+.developer-json {
+    max-height: 20rem;
+    margin: 0;
+    overflow: auto;
+    white-space: pre;
+}
+
+.developer-field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    align-items: center;
+}
+
+.developer-path,
+.developer-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.developer-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-8) 0 0;
+    padding-left: var(--space-8);
+}

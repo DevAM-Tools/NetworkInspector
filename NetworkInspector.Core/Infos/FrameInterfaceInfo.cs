@@ -30,7 +30,7 @@ public sealed record FrameInterfaceInfo
         // instead of being sanitized by every consumer later. Sources that read names from files check IsValidUiName
         // themselves and substitute a generated name before they get here.
         ArgumentNullException.ThrowIfNull(uiName);
-        if (!NameValidation.IsValidUiName(uiName))
+        if (!NameValidation.IsValidInterfaceName(uiName))
         {
             throw InvalidUiNameRegistrationException.For(uiName);
         }

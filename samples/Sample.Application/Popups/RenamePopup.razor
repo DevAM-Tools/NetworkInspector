@@ -1,0 +1,14 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits PopupView<RenameParameters, RenameResult>
+<div class="ni-option-form" data-test="rename-popup">
+    <label class="ni-field-label" for="sample-rename-name">@_T.Current.Rename</label>
+    <input class="ni-input" id="sample-rename-name" type="text" data-autofocus data-test="rename-name" @bind="_Name" @bind:event="oninput" />
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons">
+        <button type="button" class="ni-button" data-test="rename-cancel" @onclick="CancelAsync">@_Base.Current.Cancel</button>
+        <button type="button" class="ni-button ni-primary" data-test="rename-ok" @onclick="_RenameAsync">@_T.Current.Rename</button>
+    </div>
+</div>

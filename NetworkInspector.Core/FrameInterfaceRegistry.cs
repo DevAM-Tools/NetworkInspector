@@ -91,6 +91,15 @@ public sealed class FrameInterfaceRegistry
         Volatile.Write(ref _InterfaceLimit, limit);
     }
 
+    private volatile Limit _CachedPayloadLimit = CoreLimitSet.Defaults.MaxCachedPayload;
+
+    /// <summary>The live payload budget applied individually by each cached source that uses this registry.</summary>
+    public Limit CachedPayloadLimit
+    {
+        get => _CachedPayloadLimit;
+        internal set => _CachedPayloadLimit = value;
+    }
+
     /// <summary>Creates an empty registry.</summary>
     public FrameInterfaceRegistry()
     {
@@ -99,6 +108,13 @@ public sealed class FrameInterfaceRegistry
     #endregion
 
     #region Snapshot append
+
+    /// <summary>
+    /// Computes the next table length without overflowing the signed array index near its representable maximum.
+    /// </summary>
+    /// <param name="length">Length of the existing full array. Admission has already checked the next index.</param>
+    /// <returns>A doubled capacity clamped to the runtime array maximum, with room for four entries at startup.</returns>
+    internal static int NextTableCapacity(int length) => (int)Math.Clamp(2L * length, 4L, Array.MaxLength);
 
     /// <summary>
     /// Appends one entry to a snapshot table at index <c>current.Count</c>: into spare capacity when there is some, otherwise
@@ -121,7 +137,7 @@ public sealed class FrameInterfaceRegistry
         {
             // Full: grow into a private array (doubling keeps the total copy work linear). Nobody sees it before the publish,
             // so a lost race costs only this allocation.
-            T[] grown = new T[Math.Max(4, items.Length * 2)];
+            T[] grown = new T[NextTableCapacity(items.Length)];
             items.AsSpan(0, count).CopyTo(grown);
             grown[count] = entry;
             return ReferenceEquals(
@@ -172,8 +188,8 @@ public sealed class FrameInterfaceRegistry
         // Validate the display name here, before the retry loop. Names come from capture files and sources (untrusted); the
         // same check also runs inside FrameInterfaceInfo, but doing it first fails fast, before any array is copied, and
         // names the caller's parameter.
-        ArgumentException.ThrowIfNullOrWhiteSpace(uiName);
-        if (!NameValidation.IsValidUiName(uiName))
+        ArgumentNullException.ThrowIfNull(uiName);
+        if (!NameValidation.IsValidInterfaceName(uiName))
         {
             throw new ArgumentException(
                 "Interface UI name must be non-empty and must not contain control characters.",
@@ -215,12 +231,13 @@ public sealed class FrameInterfaceRegistry
             // The configured limit (frames.maxInterfaces): a capture file that is nothing but interface descriptions registers
             // as many interfaces as it can hold, so the registration is refused with the name of the limit. An exception, as
             // for the id range above: the registration of an interface is a setup call of a source, not a per-packet result.
-            Limit interfaceLimit = Volatile.Read(ref _InterfaceLimit);
-            if (count >= interfaceLimit.Ceiling)
+            // A settings update may race this registration. Use the same immutable value to refuse and explain it.
+            LimitValue effective = Volatile.Read(ref _InterfaceLimit).Value;
+            if (count >= effective.Ceiling)
             {
                 throw new InvalidOperationException(CoreLimits.MaxInterfaces.HitMessage(
                     Invariant($"Maximum frame interface count exceeded: the registry already holds {count} interfaces"),
-                    interfaceLimit.Value));
+                    effective));
             }
 
             FrameInterfaceId id = new(count);

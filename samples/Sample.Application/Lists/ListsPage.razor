@@ -1,0 +1,128 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<PageTopRow Tools="@_Tools" />
+<section class="sample-lists ni-page-fill" data-test="lists-page">
+    <div class="sample-lists-controls">
+        <label>
+            <span>@_T.Current.ListKind</span>
+            <select class="ni-input" data-test="list-kind" @onchange="_OnKind">
+                <option value="synthetic" selected="@(!_ShowGrowing && !_ShowMixed)">@_T.Current.Synthetic</option>
+                <option value="growing" selected="@_ShowGrowing">@_T.Current.Growing</option>
+                <option value="mixed" selected="@_ShowMixed">@_T.Current.MixedHeights</option>
+            </select>
+        </label>
+        @if (_ShowMixed)
+        {
+            <label>
+                <span>@_T.Current.RowsInList</span>
+                <select class="ni-input" data-test="mixed-count" @onchange="_OnMixedCount">
+                    @foreach (long count in _MixedCounts)
+                    {
+                        <option value="@_Raw(count)" selected="@(count == _Mixed.Count)">@_N(count)</option>
+                    }
+                </select>
+            </label>
+        }
+        else if (!_ShowGrowing)
+        {
+            <label>
+                <span>@_T.Current.RowsInList</span>
+                <select class="ni-input" data-test="list-count" @onchange="_OnCount">
+                    @foreach (long count in _Counts)
+                    {
+                        <option value="@_Raw(count)" selected="@(count == _Synthetic.Count)">@_N(count)</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <input type="checkbox" data-test="list-fail" checked="@_Synthetic.Faulty" @onchange="_OnFaulty" />
+                <span>@_T.Current.FailRows</span>
+            </label>
+            <label>
+                <input type="checkbox" data-test="list-styled" checked="@_Styled" @onchange="_OnStyled" />
+                <span>@_T.Current.StyledRows</span>
+            </label>
+        }
+        else
+        {
+            <label>
+                <span>@_T.Current.StartRows</span>
+                <select class="ni-input" data-test="list-prefill" @onchange="_OnPrefillAsync">
+                    @foreach (long rows in _Prefills)
+                    {
+                        <option value="@_Raw(rows)">@_N(rows)</option>
+                    }
+                </select>
+            </label>
+            <label>
+                <span>@_T.Current.RowsPerSecond</span>
+                <select class="ni-input" data-test="list-rate" @onchange="_OnRate">
+                    @foreach (long rate in _Rates)
+                    {
+                        <option value="@_Raw(rate)" selected="@(rate == _Feed.Rate)">@_N(rate)</option>
+                    }
+                </select>
+            </label>
+            <button type="button" class="ni-button" data-test="list-reverse" @onclick="_OnReverse">
+                @(_Growing.Reversed ? _T.Current.RestoreOrder : _T.Current.ReverseOrder)
+            </button>
+        }
+        <PasteButton Pasted="_OnPasted" />
+        <output data-pasted-bytes="@(_PastedBytes?.ToString(CultureInfo.InvariantCulture))" data-test="pasted-bytes">
+            @(_PastedBytes is long bytes ? _T.Current.PastedBytes(bytes) : string.Empty)
+        </output>
+        <output data-test="lists-selected">@_T.Current.SelectedRows(_Selected)</output>
+    </div>
+    @* The three lists show their row numbers and the go-to input (VirtualList.ShowRowNumbers): the list journeys go to rows by
+       number. Sync: ListGoToTests and the go-to journeys (ListJourneys.GoToAsync). *@
+    @* The native reference sits above the list, so the list is the last box of the page and fills the height down to the status bar. *@
+    <details class="sample-native-frame" data-test="native-reference">
+        <summary>@_T.Current.NativeReference</summary>
+        <div class="sample-native" data-test="native-list">
+            @for (int index = 0; index < 1_000; index++)
+            {
+                <div class="sample-native-row" data-index="@index">@Invariant($"Item {index + 1:N0}")</div>
+            }
+        </div>
+    </details>
+    <div class="sample-lists-list @(_Styled ? "sample-styled" : null)" data-test="lists-list">
+        @if (_ShowMixed)
+        {
+            <VirtualList TItem="long" Source="_Mixed" Heights="_MixedHeights" AccessibleName="@_T.Current.MixedHeights" ShowRowNumbers="true"
+                         CopyText="static row => row.ToString(CultureInfo.InvariantCulture)" SelectionChanged="_OnSelection">
+                <RowTemplate Context="row">
+                    <div class="sample-mixed" data-lines="@MixedRowSource.LinesOf(row)">
+                        @for (int line = 1; line <= MixedRowSource.LinesOf(row); line++)
+                        {
+                            <span>@_T.Current.MixedLine(row + 1, line)</span>
+                        }
+                    </div>
+                </RowTemplate>
+            </VirtualList>
+        }
+        else if (!_ShowGrowing)
+        {
+            <VirtualList TItem="SampleRow" Source="_Synthetic" AccessibleName="@_T.Current.ListsTitle" CopyText="static row => row.CopyLine"
+                         ContextMenu="_RowMenu" SelectionChanged="_OnSelection" SortRequested="_OnSort" RowTooltip="_RowTip" ShowRowNumbers="true">
+                <Columns>
+                    <ListColumn TItem="SampleRow" Id="time" Title="@_T.Current.ColumnTime" Text="static row => row.Time" WidthRem="14" MinWidthRem="10" />
+                    <ListColumn TItem="SampleRow" Id="size" Title="@_T.Current.ColumnSize" Text="_SizeText"
+                                Align="ListAlign.End" Sortable="true" Sort="_SizeSort" WidthRem="6" MinWidthRem="4" />
+                    @* A title longer than its default width: the list shows it cut with its full text as tooltip. Before Info, the last column,
+                       which takes the remaining width and would show the title whole. *@
+                    <ListColumn TItem="SampleRow" Id="description" Title="@_T.Current.ColumnDescription" Text="static row => row.Description"
+                                WidthRem="7" MinWidthRem="4" />
+                    <ListColumn TItem="SampleRow" Id="info" Title="@_T.Current.ColumnInfo" Text="static row => row.Info" WidthRem="20" MinWidthRem="8" />
+                </Columns>
+            </VirtualList>
+        }
+        else
+        {
+            <VirtualList TItem="int" Source="_Growing" AccessibleName="@_T.Current.Growing" ShowRowNumbers="true"
+                         CopyText="static value => value.ToString(CultureInfo.InvariantCulture)" SelectionChanged="_OnSelection">
+                <RowTemplate Context="value">
+                    <span class="sample-row-info">@_N(value)</span>
+                </RowTemplate>
+            </VirtualList>
+        }
+    </div>
+</section>

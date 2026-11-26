@@ -4,8 +4,17 @@
     <IsPackable>false</IsPackable>
     <Description>Entry types that the plugin loader tests load by path: one healthy plugin and one misdeclared or failing plugin per failure kind.</Description>
   </PropertyGroup>
+  <PropertyGroup>
+    <!-- The license inventory is collected and embedded at build; its own entry is a plugin entry, so the plugin list finds it. -->
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The scan tests read this version and expect the build metadata after '+' to be cut. -->
+    <InformationalVersion>1.2.3+abc</InformationalVersion>
+  </PropertyGroup>
   <ItemGroup>
-    <!-- The contract and Core come from the application at run time; Private=false keeps them out of the output folder. -->
+    <!-- Contract and Core assemblies come from the application at run time; copies in this folder are ignored by the loader. -->
     <ProjectReference Include="..\NetworkInspector.Plugins\NetworkInspector.Plugins.csproj" Private="false" />
   </ItemGroup>
 </Project>

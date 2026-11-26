@@ -36,8 +36,9 @@ namespace NetworkInspector.Protocols.SignalMessage;
 /// Mux-group signals hang under the mux field.
 /// </para>
 /// <para>
-/// <b>Pipeline (inside populator):</b> extract raw <see cref="ulong"/> → physical =
-/// <c>raw × factor + offset</c> → optional enum name → CustomText →
+/// <b>Pipeline (inside populator):</b> extract the raw bit pattern as <see cref="ulong"/> → read it as
+/// <see cref="SignalInfo.ValueType"/> (unsigned, two's complement, IEEE 754) → physical =
+/// <c>value × factor + offset</c> → optional enum name → CustomText →
 /// append signal under the container with <see cref="FieldValue.NewF64"/>.
 /// </para>
 /// <para>
@@ -381,10 +382,18 @@ internal sealed class SignalMessageProtocol : IProtocol
         }
 
         // Optional children: their ids are Invalid unless the show_raw / show_enum setting was on and
-        // registration succeeded, so a disabled child costs only this check.
+        // registration succeeded, so a disabled child costs only this check. A signed raw value is shown with its
+        // sign (I64, matching its registered type); unsigned and float raw values are the bit pattern (U64).
         if (signal.RawFieldId.IsValid)
         {
-            signalField.Append(signal.RawFieldId, FieldValue.NewU64(raw));
+            if (signal.ValueType == SignalValueType.Signed)
+            {
+                signalField.Append(signal.RawFieldId, FieldValue.NewI64(SignalMessageBits.ToSigned(raw, signal.BitLength)));
+            }
+            else
+            {
+                signalField.Append(signal.RawFieldId, FieldValue.NewU64(raw));
+            }
         }
 
         if (signal.EnumFieldId.IsValid && enumName is not null)
@@ -398,43 +407,167 @@ internal sealed class SignalMessageProtocol : IProtocol
     #region Custom Text
 
     /// <summary>
-    /// Builds CustomText: <c>{ui_name}: {phys:F}[ {unit}] ({raw})[ [{enum}]]</c>.
-    /// Numbers use <see cref="CultureInfo.InvariantCulture"/>: <c>{phys:F}</c> under the invariant culture gives the same
-    /// two-decimal text the former <c>Formatted&lt;double&gt;</c> fragment produced. The text stays lazy: one state box
-    /// now, the string only when somebody reads the field.
+    /// General format strings for 0–17 significant digits, indexed by <see cref="SignalInfo.SignificantDigits"/>; index 0
+    /// (<see cref="SignalInfo.AutomaticDigits"/>) is <c>G15</c>, the precision a double carries.
+    /// Perf: a static table instead of composing <c>"G" + n</c> per formatted value.
     /// </summary>
+    private static readonly string[] _SignificantDigitFormats =
+    [
+        "G15", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9", "G10", "G11", "G12", "G13", "G14", "G15", "G16", "G17",
+    ];
+
+    /// <summary>
+    /// Everything the CustomText of one signal value needs, captured by value so the text can be built later.
+    /// </summary>
+    /// <param name="UiName">Signal UI name.</param>
+    /// <param name="Unit">Physical unit; empty for none.</param>
+    /// <param name="EnumName">Value name of the raw pattern; <see langword="null"/> for none.</param>
+    /// <param name="Physical">Physical value from <see cref="SignalMessageBits.ToPhysical"/>.</param>
+    /// <param name="Raw">Raw bit pattern.</param>
+    /// <param name="ValueType">Value type of the signal (decides the raw text).</param>
+    /// <param name="BitLength">Signal bit length (sign extension and float width).</param>
+    /// <param name="UnscaledSingle">The physical value is an unscaled IEEE binary32 value.</param>
+    /// <param name="ResolutionDecimals">Decimals of the signal step, or <see cref="SignalInfo.NoResolution"/>.</param>
+    /// <param name="SignificantDigits">Configured digits, or <see cref="SignalInfo.AutomaticDigits"/>.</param>
+    private readonly record struct CustomTextParts(
+        string UiName,
+        string Unit,
+        string? EnumName,
+        double Physical,
+        ulong Raw,
+        SignalValueType ValueType,
+        byte BitLength,
+        bool UnscaledSingle,
+        byte ResolutionDecimals,
+        byte SignificantDigits);
+
+    /// <summary>
+    /// Builds the CustomText <c>{ui_name}: {physical}[ {unit}] ({raw})[ [{enum}]]</c> lazily: one state box now, the
+    /// string only when somebody reads the field. The text itself is <see cref="_FormatCustomText"/>.
+    /// </summary>
+    /// <param name="signal">Signal descriptor.</param>
+    /// <param name="raw">Raw bit pattern.</param>
+    /// <param name="phys">Physical value of <paramref name="raw"/>.</param>
+    /// <param name="enumName">Value name of <paramref name="raw"/>; <see langword="null"/> for none.</param>
+    /// <returns>The deferred text.</returns>
     private static LazyString _BuildCustomText(in SignalInfo signal, ulong raw, double phys, string? enumName)
+        => LazyString.FormatLazy(_CustomTextPartsOf(in signal, raw, phys, enumName), static p => _FormatCustomText(in p));
+
+    /// <summary>Captures the parts of the CustomText of <paramref name="raw"/>.</summary>
+    /// <param name="signal">Signal descriptor.</param>
+    /// <param name="raw">Raw bit pattern.</param>
+    /// <param name="phys">Physical value of <paramref name="raw"/>.</param>
+    /// <param name="enumName">Value name of <paramref name="raw"/>; <see langword="null"/> for none.</param>
+    /// <returns>The parts by value.</returns>
+    private static CustomTextParts _CustomTextPartsOf(in SignalInfo signal, ulong raw, double phys, string? enumName)
+        => new(
+            signal.UiName,
+            signal.Unit,
+            enumName,
+            phys,
+            raw,
+            signal.ValueType,
+            signal.BitLength,
+            signal.ValueType == SignalValueType.Float && signal.BitLength == 32 && signal.Factor == 1 && signal.Offset == 0,
+            signal.ResolutionDecimals,
+            signal.SignificantDigits);
+
+    /// <summary>
+    /// Formats <c>{ui_name}: {physical}[ {unit}] ({raw})[ [{enum}]]</c> in the invariant culture, for example
+    /// <c>Temperature: -0.1 °C (-1)</c>, <c>Speed: 12.5 km/h (1250)</c>, or <c>Pressure: 0.1 bar (0x3DCCCCCD)</c>.
+    /// Absent unit and enum parts leave no separator behind.
+    /// </summary>
+    /// <param name="parts">The captured parts.</param>
+    /// <returns>The text.</returns>
+    /// <remarks>
+    /// Physical value, in three stages:
+    /// <list type="number">
+    ///   <item>An integer signal is rounded to its step (<see cref="CustomTextParts.ResolutionDecimals"/>), which
+    ///   removes binary residue: 3 × 0.1 prints <c>0.3</c>, −0.3 + 0.3 prints <c>0</c>, not <c>-5.55111512312578E-17</c>
+    ///   or <c>-0</c>.</item>
+    ///   <item>Configured significant digits format with <c>G{n}</c>.</item>
+    ///   <item>Otherwise the shortest text within the precision of the source: an unscaled 32-bit float at single precision
+    ///   (0.1f reads <c>0.1</c>, not <c>0.10000000149011612</c>), every other value with at most 15 significant
+    ///   digits, the digits a double carries reliably; digits 16 and 17 are where residue lives.</item>
+    /// </list>
+    /// The general format never pads with zeros and switches to exponent form for magnitudes from 10^15 (or 10^n with
+    /// n configured digits) and below 10^−4: 2^64 − 1 reads <c>1.84467440737096E+19</c>, while the raw part keeps the
+    /// exact integer.
+    /// Raw value: signed in decimal with its sign, unsigned in decimal, float as the hexadecimal bit pattern (8 or 16
+    /// digits), because the decimal number of a float pattern means nothing to a reader.
+    /// Perf: written into one pooled interpolation buffer; the only allocation is the result string.
+    /// </remarks>
+    private static string _FormatCustomText(in CustomTextParts parts)
     {
-        string unit = signal.Unit;
-        string uiName = signal.UiName;
+        DefaultInterpolatedStringHandler text = new(literalLength: 8, formattedCount: 5, CultureInfo.InvariantCulture);
+        text.AppendFormatted(parts.UiName);
+        text.AppendLiteral(": ");
 
-        // One FormatLazy call per shape (unit and/or enum present) instead of passing empty strings: the interpolation is
-        // fixed per call, and omitting absent parts avoids stray separators in the text. The lambdas are static (no
-        // closure allocation); the tuple is the whole captured state.
-        if (enumName is not null)
+        // Physical value, stage 1: an integer signal never shows digits below its step.
+        double shown = parts.Physical;
+        if (parts.ResolutionDecimals != SignalInfo.NoResolution)
         {
-            if (unit.Length > 0)
+            shown = Math.Round(shown, parts.ResolutionDecimals);
+            if (shown == 0.0)
             {
-                return LazyString.FormatLazy(
-                    (uiName, phys, unit, raw, enumName),
-                    static s => string.Create(CultureInfo.InvariantCulture, $"{s.uiName}: {s.phys:F} {s.unit} ({s.raw}) [{s.enumName}]"));
+                // Comparing equal to 0.0 is true for −0.0 as well; assigning +0.0 drops the sign the rounding left.
+                shown = 0.0;
             }
-
-            return LazyString.FormatLazy(
-                (uiName, phys, raw, enumName),
-                static s => string.Create(CultureInfo.InvariantCulture, $"{s.uiName}: {s.phys:F} ({s.raw}) [{s.enumName}]"));
         }
 
-        if (unit.Length > 0)
+        // Scaling happens in double precision. Narrowing the result can merge distinct physical values.
+        if (parts.SignificantDigits == SignalInfo.FixedTwoDecimals)
         {
-            return LazyString.FormatLazy(
-                (uiName, phys, unit, raw),
-                static s => string.Create(CultureInfo.InvariantCulture, $"{s.uiName}: {s.phys:F} {s.unit} ({s.raw})"));
+            text.AppendFormatted(shown, "F2");
+        }
+        else if (parts.SignificantDigits == SignalInfo.AutomaticDigits && parts.UnscaledSingle)
+        {
+            text.AppendFormatted((float)shown);
+        }
+        else
+        {
+            text.AppendFormatted(shown, _SignificantDigitFormats[parts.SignificantDigits]);
         }
 
-        return LazyString.FormatLazy(
-            (uiName, phys, raw),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.uiName}: {s.phys:F} ({s.raw})"));
+        if (parts.Unit.Length > 0)
+        {
+            text.AppendLiteral(" ");
+            text.AppendFormatted(parts.Unit);
+        }
+
+        // Raw value in the reading of its value type.
+        text.AppendLiteral(" (");
+        if (parts.ValueType == SignalValueType.Signed)
+        {
+            text.AppendFormatted(SignalMessageBits.ToSigned(parts.Raw, parts.BitLength));
+        }
+        else if (parts.ValueType == SignalValueType.Float)
+        {
+            text.AppendLiteral("0x");
+            if (parts.BitLength == 32)
+            {
+                text.AppendFormatted(parts.Raw, "X8");
+            }
+            else
+            {
+                text.AppendFormatted(parts.Raw, "X16");
+            }
+        }
+        else
+        {
+            text.AppendFormatted(parts.Raw);
+        }
+
+        text.AppendLiteral(")");
+
+        if (parts.EnumName is not null)
+        {
+            text.AppendLiteral(" [");
+            text.AppendFormatted(parts.EnumName);
+            text.AppendLiteral("]");
+        }
+
+        return text.ToStringAndClear();
     }
 
     /// <summary>
@@ -470,8 +603,7 @@ internal sealed class SignalMessageProtocol : IProtocol
                 }
             }
 
-            LazyString lazy = _BuildCustomText(in signal, rawU, phys, enumName);
-            table[raw] = lazy.AsString;
+            table[raw] = _FormatCustomText(_CustomTextPartsOf(in signal, rawU, phys, enumName));
         }
 
         return table;
@@ -513,6 +645,8 @@ internal sealed class SignalMessageProtocol : IProtocol
             _PendingMuxSignal = null;
             return;
         }
+
+        builder.DeclareProtocolLocalLazyContainer(_ContainerFieldId);
 
         // Static signals: a failed signal is dropped, the others stay usable (best effort).
         _StaticSignals = _RegisterSignalArray(builder, protocolId, _PendingStaticSignals, warnings);
@@ -638,7 +772,7 @@ internal sealed class SignalMessageProtocol : IProtocol
                     fieldName,
                     src.UiName,
                     FieldType.F64,
-                    "Physical signal value (raw × factor + offset)",
+                    "Physical signal value (value × factor + offset)",
                     warnings,
                     out FieldId signalId))
             {
@@ -649,13 +783,19 @@ internal sealed class SignalMessageProtocol : IProtocol
             FieldId enumId = FieldId.Invalid;
             if (_ShowRaw)
             {
+                // Sync: _AppendSignal appends I64 for a signed raw value and U64 (the bit pattern) otherwise.
+                bool signed = src.ValueType == SignalValueType.Signed;
                 if (!_TryRegisterField(
                         builder,
                         protocolId,
                         Invariant($"{fieldName}.raw"),
                         "Raw Value",
-                        FieldType.U64,
-                        "Raw signal bits",
+                        signed
+                            ? FieldType.I64
+                            : FieldType.U64,
+                        signed
+                            ? "Raw signal value (two's complement)"
+                            : "Raw signal bits",
                         warnings,
                         out rawId))
                 {

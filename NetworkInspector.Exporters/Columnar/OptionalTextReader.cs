@@ -36,7 +36,7 @@ internal static class OptionalTextReader
             return null;
         }
 
-        return text.AsString;
+        return ExportTextReader.Read(in text);
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ internal static class OptionalTextReader
         LazyString custom = value.CustomRepresentation;
         return custom.IsNull
             ? null
-            : custom.AsString;
+            : ExportTextReader.Read(in custom);
     }
 
     /// <summary>
@@ -78,7 +78,7 @@ internal static class OptionalTextReader
         ref readonly LazyString text = ref field.CustomText;
         return text.IsNull
             ? null
-            : text.AsString;
+            : ExportTextReader.Read(in text);
     }
 
     #endregion

@@ -1,0 +1,189 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@typeparam TItem
+@* Sync: the class names and data-* hooks are the contract of Styles/lists.css § Entry list (ni-entry-list, data-own-empty,
+   ni-entry-empty, ni-entry, data-tone, data-detail, data-note, data-progress, ni-entry-stripe, ni-entry-state, ni-entry-head, ni-entry-title,
+   ni-entry-mark with data-tone, ni-entry-detail, ni-entry-note, ni-entry-facts, ni-entry-fact with data-color, ni-entry-fact-name, ni-entry-progress,
+   ni-entry-progress-text, ni-entry-tools with ni-entry-menu inside it,
+   ni-entry-expand, ni-entry-more) and of the UI tests (EntryListTests: data-test=entry-expand and the class names;
+   MessagesPageTests: data-test=entry-mark, data-fact-index; JobsPageTests: data-test=entry-progress with its progress element or
+   the BusyPulse's ni-pulse, ni-entry-progress-text; CommandsPageTests: entry-mark with data-tone).
+   Sync: data-fact-tips on the root and data-fact-index on each fact ↔ wwwroot/shell.js tipOf (the fact tooltip).
+   Sync: the table form (data-table, --ni-entry-cols, ni-entry-headrow with data-column on each cell, role=columnheader on the titled
+   ones) ↔ Styles/lists.css § Entry list, EntryList.razor.cs TableRuleOf, and the UI tests (EntryTableTests). *@
+<div class="ni-entry-list" id="@(Table is null ? null : _TableId)" data-own-empty="@(EmptyText is null ? null : "true")"
+     data-fact-tips="@FactTipsJson" data-table="@(Table is null ? null : "true")" style="@TableColumns">
+    @if (EmptyText is not null)
+    {
+        @* Shown by the stylesheet only while the list shows no row (it renders .ni-list-empty then), in place of the base text. *@
+        <p class="ni-entry-empty">@EmptyText</p>
+    }
+    @if (Table is not null)
+    {
+        @* The table form's rule: it shows the heading row and lays every entry on the list's one track list where all columns fit
+           (TableRuleOf); below that width the row stays hidden and the entries are cards. *@
+        <style>@TableRule</style>
+    }
+    @* NumberRowsInMenu false: an entry names a thing by its text, so the row menu opens without the header Row {n}. Head: the table
+       form's heading row goes into the grid as its first rowgroup (VirtualList.Head), so it never scrolls and reaches assistive
+       technology with the rows; null without a table. *@
+    <VirtualList TItem="TItem" @ref="_List" Source="Source" AccessibleName="@AccessibleName" Heights="_Heights" CopyText="CopyText"
+                 ContextMenu="ContextMenu" RowTooltip="RowTooltip" SelectionChanged="SelectionChanged" OnEnter="OnEnter"
+                 NumberRowsInMenu="false" Head="@(Table is { } table ? _HeadRow(table) : null)">
+        <RowTemplate Context="item">
+            @{
+                // One call of the owner's function per rendered row and render; a failing call shows the failed entry.
+                EntryView? view = _ViewOf(item);
+            }
+            @if (view is null)
+            {
+                <div class="ni-entry" data-tone="failed" data-failed="true">
+                    <span class="ni-entry-stripe" aria-hidden="true"></span>
+                    <span class="ni-entry-state">@_T.EntryFailedWord</span>
+                    <span class="ni-entry-head"><span class="ni-entry-title" data-tip-overflow>@_T.EntryFailed</span></span>
+                </div>
+            }
+            else
+            {
+                bool expanded = Expanded is not null && IsExpanded(item);
+                <div class="ni-entry" data-tone="@ToneName(view.Tone)" data-detail="@(view.Detail is null ? null : "true")"
+                     data-note="@(view.Note is null ? null : "true")" data-progress="@(view.Progress is null ? null : "true")">
+                    <span class="ni-entry-stripe" aria-hidden="true"></span>
+                    @* The open and close control stands first in the line and first in the Tab order, before the entry's
+                       tools (Styles/lists.css puts its grid area right after the stripe). *@
+                    @if (Expanded is not null)
+                    {
+                        <span class="ni-entry-expand">
+                            <IconButton Icon="@(expanded ? Icons.Collapse : Icons.Expand)" Label="@(expanded ? _T.EntryHideDetails : _T.EntryShowDetails)"
+                                        OnClick="() => ToggleExpanded(item)" aria-expanded="@(expanded ? "true" : "false")" data-test="entry-expand" />
+                        </span>
+                    }
+                    @* data-tip-overflow: a state word longer than the table's state column ends in an ellipsis and shows whole. *@
+                    <span class="ni-entry-state" data-tip-overflow>@view.StateWord</span>
+                    @* The head holds the main line and, after it, the badge and the mark: one grid cell, so the title shrinks
+                       and cuts while badge and mark keep their width (Styles/lists.css § Entry list). *@
+                    <span class="ni-entry-head">
+                        <span class="ni-entry-title" data-tip-overflow>@view.Title</span>
+                        @if (view.Instance is { } instance)
+                        {
+                            <InstanceBadge Instance="instance" />
+                        }
+                        @if (view.Mark is { } mark)
+                        {
+                            @* A toned mark carries its tone's name (Styles/lists.css colors its text and frame); a plain one none. *@
+                            <span class="ni-chip ni-entry-mark" data-test="entry-mark" data-tone="@MarkToneName(view)"
+                                  data-tip="@view.MarkTip">@mark</span>
+                        }
+                    </span>
+                    @if (view.Detail is { } detail)
+                    {
+                        @* An owner's detail tip shows on hover and focus even when the line fits (shell.js tipOf: data-tip); without
+                           one the line shows its own text, and only when it is cut (data-tip-overflow). *@
+                        @if (view.DetailTip is { } detailTip)
+                        {
+                            <span class="ni-entry-detail" data-tip="@detailTip">@detail</span>
+                        }
+                        else
+                        {
+                            <span class="ni-entry-detail" data-tip-overflow>@detail</span>
+                        }
+                    }
+                    @if (view.Note is { } note)
+                    {
+                        <span class="ni-entry-note" data-test="@note.Test" data-tip-overflow>@note.Text</span>
+                    }
+                    @if (view.Facts.Count > 0)
+                    {
+                        @* Perf: each fact names only its position; its tooltip is the list root's data-fact-tips entry at that
+                           position (shell.js tipOf), so no row carries a tooltip text. The name before the value shows in the card form
+                           only (Styles/lists.css hides it in the one-line form and the table form, where the name is the tooltip or the
+                           heading). An empty fact renders nothing: it keeps its position, so the facts after it keep their names and their
+                           table columns, and a card shows no name without a value. *@
+                        <span class="ni-entry-facts">
+                            @for (int index = 0; index < view.Facts.Count; index++)
+                            {
+                                @if (view.Facts[index].Length > 0)
+                                {
+                                    string? name = _NameAt(index);
+                                    @* data-color: a fact the owner colors draws its value in that palette color (the name stays muted). *@
+                                    <span class="ni-entry-fact" data-tip-overflow data-fact-index="@index" data-color="@FactColorValue(view, index)">
+                                        @if (name is not null)
+                                        {
+                                            <span class="ni-entry-fact-name">@name</span>
+                                        }
+                                        @view.Facts[index]
+                                    </span>
+                                }
+                            }
+                        </span>
+                    }
+                    @if (view.Progress is { } progress)
+                    {
+                        @* A bar with its percent, or the pulse when the work knows no total; the text beside it is never cut
+                           (Styles/lists.css § Entry list, the progress area). *@
+                        <span class="ni-entry-progress" data-test="entry-progress">
+                            @if (progress.Fraction is double fraction)
+                            {
+                                <progress max="100" value="@ProgressValue(fraction)" aria-label="@view.Title"></progress>
+                            }
+                            else
+                            {
+                                <BusyPulse Label="@progress.Text" />
+                            }
+                            <span class="ni-entry-progress-text" data-tip="@progress.Tip">@progress.Text</span>
+                        </span>
+                    }
+                    @* The tools cell ends the main line: the owner's tools (one-line form only, Styles/lists.css), then More at every
+                       width, so an entry without tools takes no empty column and its main text keeps the whole line. More: the list's
+                       module opens the row menu for any [data-list-more] with one delegated listener, so it costs no handler per entry;
+                       its tooltip is the list root's data-more-tip (VirtualList.razor, shell.js tipOf), never an attribute per entry. *@
+                    <span class="ni-entry-tools">
+                        @if (view.Tools.Count > 0)
+                        {
+                            <ToolRow AccessibleName="@view.Title" Tools="@view.Tools" Owner="@AccessibleName" />
+                        }
+                        <span class="ni-entry-menu">
+                            <button type="button" class="ni-icon-button ni-list-more" data-list-more tabindex="-1" aria-label="@_T.MoreActions"
+                                    data-test="list-more">
+                                <IconView Name="@Icons.More" />
+                            </button>
+                        </span>
+                    </span>
+                    @if (Expanded is { } more && expanded)
+                    {
+                        <div class="ni-entry-more">@more(item)</div>
+                    }
+                </div>
+            }
+        </RowTemplate>
+    </VirtualList>
+</div>
+
+@code {
+    /// <summary>The heading row of the table form: one cell per column of the track list, in its order (<see cref="TableColumnsOf"/>).
+    /// The titled columns are <c>role="columnheader"</c> cells that cut with an ellipsis and show whole in their tooltip; the stripe,
+    /// expand, and More columns have no title and are spacers hidden from assistive technology. Each cell names its column by
+    /// <c>data-column</c> (<see cref="FactColumn"/> for a fact).</summary>
+    /// <param name="table">The checked table.</param>
+    /// <returns>The fragment, which the virtual list renders in its head slot (<see cref="VirtualList{TItem}.Head"/>).</returns>
+    /// <remarks>Security: the titles render as text (Razor encodes them). Sync: the area order of <see cref="TableRuleOf"/>, the UI
+    /// tests (EntryTableTests: data-column).</remarks>
+    private RenderFragment _HeadRow(EntryTable table) =>
+        @<div class="ni-entry-headrow" role="row">
+            <span class="ni-entry-headcell" data-column="stripe" aria-hidden="true"></span>
+            @if (Expanded is not null)
+            {
+                <span class="ni-entry-headcell" data-column="expand" aria-hidden="true"></span>
+            }
+            <span class="ni-entry-headcell" role="columnheader" data-column="state" data-tip-overflow>@table.StateTitle</span>
+            <span class="ni-entry-headcell" role="columnheader" data-column="title" data-tip-overflow>@table.MainTitle</span>
+            @for (int index = 0; index < table.FactWidthsRem.Count; index++)
+            {
+                <span class="ni-entry-headcell" role="columnheader" data-column="@FactColumn(index)" data-tip-overflow>@_NameAt(index)</span>
+            }
+            @if (table.ProgressTitle is { } progressTitle)
+            {
+                <span class="ni-entry-headcell" role="columnheader" data-column="progress" data-tip-overflow>@progressTitle</span>
+            }
+            <span class="ni-entry-headcell" data-column="tools" aria-hidden="true"></span>
+        </div>;
+}

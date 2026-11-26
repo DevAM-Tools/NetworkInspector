@@ -3,10 +3,10 @@
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// The core-tier context of one plugin (used by the CLI). It forwards the <c>SettingsApplied</c> events of the application
+/// The context of one plugin that the loader offers (used by the CLI). It forwards the <c>SettingsApplied</c> events of the application
 /// and the profile settings manager; each handler runs in its own try block and a throwing handler becomes one error entry
 /// <c>SettingsApplied handler failed: …</c> in the plugin's log, never an exception for the caller that applied the settings.
-/// An application of a higher tier implements its own context.
+/// An application may implement its own context deriving from <see cref="IPluginContext"/>.
 /// <para>
 /// Thread safety: members are thread-safe. The event keeps an immutable handler array that is swapped with
 /// <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>, so subscribing, unsubscribing, and raising never block each other;
@@ -15,28 +15,37 @@ namespace NetworkInspector.Plugins.Loader;
 /// </summary>
 public sealed class PluginContext : IPluginContext, IDisposable
 {
-    #region Fields
+    #region Configuration and state
 
-    // The writable managers are kept only to subscribe and unsubscribe; plugins get the read-only views (see the properties).
+    /// <summary>
+    /// The application's writable settings manager, kept only to subscribe and unsubscribe; plugins get the read-only view
+    /// (see the properties).
+    /// </summary>
     private readonly SettingsManager _ApplicationManager;
 
+    /// <summary>The profile's writable settings manager, kept only to subscribe and unsubscribe; plugins get the read-only view.</summary>
     private readonly SettingsManager _ProfileManager;
 
+    /// <summary>The plugin's own data folder, as handed out by <see cref="DataDirectory"/>.</summary>
     private readonly string _DataDirectory;
 
-    // Set when the data folder could not be created; the read of DataDirectory reports it. Assigned only in the constructor.
+    /// <summary>Set when the data folder could not be created; the read of DataDirectory reports it. Assigned only in the constructor.</summary>
     private readonly string? _DataDirectoryProblem;
 
-    // Backs Stopping. Cancelled by hand in SignalStopping, inside a try, and never by a timer: callbacks that the plugin
-    // registered on the token run inside Cancel, and on a timer thread a throwing callback would end the process.
+    /// <summary>
+    /// Backs Stopping. Cancelled by hand in SignalStopping, inside a try, and never by a timer: callbacks that the plugin
+    /// registered on the token run inside Cancel, and on a timer thread a throwing callback would end the process.
+    /// </summary>
     private readonly CancellationTokenSource _StoppingSource = new();
 
-    // Copy on write: the array is never changed after it is published. Subscribe and unsubscribe swap it with a CAS loop; a
-    // raise reads it once, so it iterates a stable snapshot. An array (not a multicast delegate) so that the raise can run
-    // every handler in its own try; invoking a delegate list directly would stop at the first handler that throws.
+    /// <summary>
+    /// Copy on write: the array is never changed after it is published. Subscribe and unsubscribe swap it with a CAS loop; a
+    /// raise reads it once, so it iterates a stable snapshot. An array (not a multicast delegate) so that the raise can run
+    /// every handler in its own try; invoking a delegate list directly would stop at the first handler that throws.
+    /// </summary>
     private EventHandler<SettingsAppliedEventArgs>[] _Handlers = [];
 
-    // 0 = live, 1 = disposed. Interlocked/Volatile only; makes Dispose idempotent and SignalStopping a no-op afterwards.
+    /// <summary>0 = live, 1 = disposed. Interlocked/Volatile only; makes Dispose idempotent and SignalStopping a no-op afterwards.</summary>
     private int _Disposed;
 
     #endregion
@@ -192,7 +201,7 @@ public sealed class PluginContext : IPluginContext, IDisposable
 
     #endregion
 
-    #region Public API
+    #region Stopping signal
 
     /// <summary>
     /// Cancels <see cref="Stopping"/>; idempotent and a no-op after <see cref="Dispose"/>. A callback of the plugin that throws
@@ -222,14 +231,14 @@ public sealed class PluginContext : IPluginContext, IDisposable
             // entry in the log of this plugin, so the author can see which callback failed.
             foreach (Exception inner in ex.InnerExceptions)
             {
-                _TryLogError("A Stopping callback failed: " + PluginActivator.Describe(inner), inner);
+                _TryLogError("A Stopping callback failed: " + PluginFailures.Describe(inner), inner);
             }
         }
     }
 
     #endregion
 
-    #region Private helpers
+    #region Settings events and error logging
 
     /// <summary>
     /// Forwards the event of either manager. A handler that throws is reported once and does not stop the others or the caller.
@@ -251,7 +260,7 @@ public sealed class PluginContext : IPluginContext, IDisposable
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 // Plugin code: report it in the plugin's own log and keep going.
-                _TryLogError("SettingsApplied handler failed: " + PluginActivator.Describe(ex), ex);
+                _TryLogError("SettingsApplied handler failed: " + PluginFailures.Describe(ex), ex);
             }
         }
     }

@@ -33,7 +33,7 @@ internal sealed class SourceConfigTests
     [Arguments("log.asc", "ASC")]
     public async Task BarePathsFindTheirKindByExtension(string spec, string kind)
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse(spec, registry.Registry);
 
@@ -50,7 +50,7 @@ internal sealed class SourceConfigTests
     [Arguments("asc:path=x.asc", "ASC", "x.asc")]
     public async Task TypedSpecsFindTheirKindByName(string spec, string kind, string path)
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse(spec, registry.Registry);
 
@@ -62,7 +62,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task ARandomSpecKeepsItsOptionTextsInOrder()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse("random:count=10,seed=7,mode=udp4", registry.Registry);
 
@@ -84,7 +84,7 @@ internal sealed class SourceConfigTests
     [Arguments("udp4", "udp4")]
     public async Task LegacyRandomModesMapToTheNamesOfTheOption(string legacy, string expected)
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse("random:mode=" + legacy, registry.Registry);
 
@@ -94,7 +94,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task OptionProblemsAppearWhenTheSourceIsCreated()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         PluginError count = _CreateFailure(SourceConfig.Parse("random:count=-1", registry.Registry));
         PluginError mode = _CreateFailure(SourceConfig.Parse("random:mode=notamode", registry.Registry));
@@ -111,7 +111,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task BlankPairsBetweenCommasAreIgnored()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse("random:count=5,, seed=7,", registry.Registry);
 
@@ -125,7 +125,7 @@ internal sealed class SourceConfigTests
     [Arguments("random:count=5,=7", "=7")]
     public async Task APairWithoutANameOrAnEqualsSignIsRefusedAndNamed(string spec, string pair)
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse(spec, registry.Registry));
 
@@ -137,7 +137,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task WithDefaultOptionAddsAnOptionOnlyWhenTheSpecDoesNotSetIt()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         SourceConfig plain = SourceConfig.Parse("data.blf", registry.Registry);
         SourceConfig own = SourceConfig.Parse("blf:path=data.blf,cacheBudgetBytes=1000", registry.Registry);
 
@@ -164,7 +164,7 @@ internal sealed class SourceConfigTests
     [Arguments("asc:foo=bar")]
     public async Task BadSpecsFailWithAnArgumentException(string spec)
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         await Assert.That(() => SourceConfig.Parse(spec, registry.Registry)).Throws<ArgumentException>();
     }
@@ -172,7 +172,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task AnUnknownKindListsTheKnownKinds()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse("foo:path=bar", registry.Registry));
 
@@ -182,7 +182,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task AFileKindWithoutAPathNamesTheParameter()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse("blf:", registry.Registry));
 
@@ -192,7 +192,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task AWindowsDrivePathIsABarePath()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
 
         SourceConfig config = SourceConfig.Parse(@"C:\data\trace.blf", registry.Registry);
 
@@ -203,7 +203,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task AMissingFileIsAFileNotFoundErrorOfTheRegistration()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         SourceConfig config = SourceConfig.Parse("definitely-missing-file-xyz.pcapng", registry.Registry);
 
         PluginError error = _CreateFailure(config);
@@ -218,7 +218,7 @@ internal sealed class SourceConfigTests
     [Test]
     public async Task ARandomSpecCreatesTheCoreSourceWithTheGivenOptions()
     {
-        using BuiltInRegistry registry = new();
+        using BuiltInRegistry registry = await BuiltInRegistry.CreateAsync();
         SourceConfig config = SourceConfig.Parse("random:count=3,seed=7,mode=udp4", registry.Registry);
         using SettingsManager session = new();
 

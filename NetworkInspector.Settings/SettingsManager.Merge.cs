@@ -23,6 +23,9 @@ public sealed partial class SettingsManager
 
     #endregion
 
+    /// <summary>An immutable key edit. A present orphan may contain JSON null, distinct from removing its key.</summary>
+    private readonly record struct GroupEdit(string Stem, string Name, SettingValue? Stored, JsonNode? Orphan, bool Remove);
+
     #region Merge saving
 
     /// <summary>
@@ -47,7 +50,7 @@ public sealed partial class SettingsManager
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public void SaveChanged(IReadOnlyCollection<string> names)
     {
-        List<(string Stem, string Name, JsonNode? Node)> edits = _SnapshotEdits(names);
+        List<GroupEdit> edits = _SnapshotEdits(names);
         _MergeIntoFolder(edits);
     }
 
@@ -72,7 +75,7 @@ public sealed partial class SettingsManager
     /// </remarks>
     public async ValueTask SaveChangedAsync(IReadOnlyCollection<string> names, CancellationToken cancellationToken = default)
     {
-        List<(string Stem, string Name, JsonNode? Node)> edits = _SnapshotEdits(names);
+        List<GroupEdit> edits = _SnapshotEdits(names);
         await _MergeIntoFolderAsync(edits, cancellationToken).ConfigureAwait(false);
     }
 
@@ -89,6 +92,9 @@ public sealed partial class SettingsManager
     /// merge reads cannot be used (too large, nested too deep, repeats a key, or not valid JSON), or an I/O or access error
     /// occurred.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
+    /// <exception cref="InvalidOperationException">A <see cref="Load"/> is in progress when the call starts; nothing was written or
+    /// changed. A load that starts after this check and before the memory reset makes the reset throw after the file changed;
+    /// the next <see cref="Load"/> then reads the file without the key.</exception>
     public bool Unset(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -97,10 +103,12 @@ public sealed partial class SettingsManager
             throw PersistenceSettingsException.ForNoStoragePath();
         }
 
+        // The load check comes before the file is written: a running load would refuse the memory reset afterwards.
         string stem;
         _ThrowIfDisposed();
         lock (_Lock)
         {
+            _ThrowIfLoading();
             if (_SettingsByName.TryGetValue(name, out Setting? registered))
             {
                 stem = _StemOf(registered.GroupName);
@@ -115,11 +123,11 @@ public sealed partial class SettingsManager
             }
         }
 
-        _MergeIntoFolder([(stem, name, null)]);
+        _MergeIntoFolder([new GroupEdit(stem, name, null, null, Remove: true)]);
 
         // The file no longer holds the key; now bring the memory in line. The setting may have vanished or become an orphan
         // in the meantime only by a registration, which is harmless: both paths below look the name up again.
-        // valueChanged is computed before the reset: only a current value that differs from the default changes by the reset.
+        // valueChanged is computed before the reset: resetting removes an override, including an explicitly applied inherited default.
         // The events are raised after the lock is released (and SettingsApplied before PendingChanged), like the bulk members.
         bool valueChanged = false;
         bool pendingChanged = false;
@@ -127,7 +135,7 @@ public sealed partial class SettingsManager
         {
             if (_SettingsByName.TryGetValue(name, out Setting? setting))
             {
-                valueChanged = setting.Value != setting.DefaultValue;
+                valueChanged = setting.StoredOverride.HasValue;
                 pendingChanged = setting.ResetToDefaultWithoutEvent();
             }
             else
@@ -164,7 +172,7 @@ public sealed partial class SettingsManager
     /// this moment; a change made while the folder lock is awaited is not part of the call. An unknown name fails the whole call
     /// before any file is touched.
     /// </remarks>
-    private List<(string Stem, string Name, JsonNode? Node)> _SnapshotEdits(IReadOnlyCollection<string> names)
+    private List<GroupEdit> _SnapshotEdits(IReadOnlyCollection<string> names)
     {
         ArgumentNullException.ThrowIfNull(names);
         if (StoragePath is null)
@@ -172,12 +180,13 @@ public sealed partial class SettingsManager
             throw PersistenceSettingsException.ForNoStoragePath();
         }
 
-        List<(string Stem, string Name, JsonNode? Node)> edits = [];
+        List<GroupEdit> edits = [];
+        string[] requested = names.ToArray();
         HashSet<string> seen = new(StringComparer.Ordinal);
         _ThrowIfDisposed();
         lock (_Lock)
         {
-            foreach (string name in names)
+            foreach (string name in requested)
             {
                 ArgumentNullException.ThrowIfNull(name);
                 if (!seen.Add(name))
@@ -187,15 +196,13 @@ public sealed partial class SettingsManager
 
                 if (_SettingsByName.TryGetValue(name, out Setting? setting))
                 {
-                    // Sparse: a value equal to its default is removed, not stored.
-                    edits.Add((_StemOf(setting.GroupName), name, setting.Value == setting.DefaultValue
-                        ? null
-                        : SettingValueJson.ToNode(setting.Value)));
+                    // Keep meaningful overrides, including an explicitly applied inherited default.
+                    SettingValue? stored = setting.StoredOverride;
+                    edits.Add(new GroupEdit(_StemOf(setting.GroupName), name, stored, null, Remove: !stored.HasValue));
                 }
                 else if (_TryFindOrphanLocked(name, out string? groupName, out JsonNode? orphan))
                 {
-                    // Clone: a JsonNode can have only one parent, and the orphan table keeps its own node.
-                    edits.Add((_StemOf(groupName), name, orphan.DeepClone()));
+                    edits.Add(new GroupEdit(_StemOf(groupName), name, null, orphan, Remove: false));
                 }
                 else
                 {
@@ -223,16 +230,15 @@ public sealed partial class SettingsManager
     {
         get
         {
-            List<(string Group, string Name, JsonNode Node)> copied = [];
+            List<(string Group, string Name, JsonNode? Node)> copied = [];
             _ThrowIfDisposed();
             lock (_Lock)
             {
-                foreach (KeyValuePair<string, Dictionary<string, JsonNode>> group in _OrphanedValues)
+                foreach (KeyValuePair<string, Dictionary<string, JsonNode?>> group in _OrphanedValues)
                 {
-                    foreach (KeyValuePair<string, JsonNode> orphan in group.Value)
+                    foreach (KeyValuePair<string, JsonNode?> orphan in group.Value)
                     {
-                        // Clone: a node has one parent and the orphan table keeps its own.
-                        copied.Add((group.Key, orphan.Key, orphan.Value.DeepClone()));
+                        copied.Add((group.Key, orphan.Key, orphan.Value));
                     }
                 }
             }
@@ -246,10 +252,23 @@ public sealed partial class SettingsManager
             });
 
             List<OrphanedSettingValue> result = new(copied.Count);
-            foreach ((string group, string name, JsonNode node) in copied)
+            foreach ((string group, string name, JsonNode? node) in copied)
             {
                 // Parse the node text into a document and clone the root, so the result owns its memory.
-                using JsonDocument document = JsonDocument.Parse(node.ToJsonString());
+                using MemoryStream bytes = new();
+                using (Utf8JsonWriter writer = new(bytes, new JsonWriterOptions { MaxDepth = int.MaxValue }))
+                {
+                    if (node is null)
+                    {
+                        writer.WriteNullValue();
+                    }
+                    else
+                    {
+                        node.WriteTo(writer);
+                    }
+                }
+                bytes.Position = 0;
+                using JsonDocument document = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = int.MaxValue });
                 result.Add(new OrphanedSettingValue(group, name, document.RootElement.Clone()));
             }
 
@@ -262,27 +281,26 @@ public sealed partial class SettingsManager
     /// </summary>
     /// <param name="name">Name of the orphaned value.</param>
     /// <param name="value">The new JSON value.</param>
-    /// <returns><see langword="false"/> for a registered name, an unknown name, or a JSON null; the orphan is then unchanged.</returns>
+    /// <returns><see langword="false"/> for a registered name, an unknown name, or an invalid or excessively nested value.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <see langword="null"/>.</exception>
     /// <exception cref="ObjectDisposedException">The manager was disposed.</exception>
     public bool TrySetOrphanValue(string name, JsonElement value)
     {
         ArgumentNullException.ThrowIfNull(name);
 
-        // A JSON null has no node form and is not a setting value, so it is refused like an undefined element.
+        // Null is a stored JSON value. An undefined element is missing input.
         JsonNode? node;
         try
         {
-            node = value.ValueKind == JsonValueKind.Undefined
-                ? null
-                : JsonNode.Parse(value.GetRawText());
+            if (value.ValueKind == JsonValueKind.Undefined)
+            {
+                return false;
+            }
+            // The enclosing group object consumes one level of the file's depth allowance.
+            int valueDepth = EffectiveJsonMaxDepth(_LiveMaxJsonDepth.Value) - 1;
+            node = JsonNode.Parse(value.GetRawText(), documentOptions: new JsonDocumentOptions { MaxDepth = valueDepth });
         }
         catch (Exception exception) when (exception is JsonException or InvalidOperationException)
-        {
-            node = null;
-        }
-
-        if (node is null)
         {
             return false;
         }
@@ -305,9 +323,9 @@ public sealed partial class SettingsManager
     /// <param name="groupName">The group that holds the orphan when the method returns <see langword="true"/>.</param>
     /// <param name="node">The stored JSON node (not a clone) when the method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> when an orphan of this name exists.</returns>
-    private bool _TryFindOrphanLocked(string name, [NotNullWhen(true)] out string? groupName, [NotNullWhen(true)] out JsonNode? node)
+    private bool _TryFindOrphanLocked(string name, [NotNullWhen(true)] out string? groupName, out JsonNode? node)
     {
-        foreach (KeyValuePair<string, Dictionary<string, JsonNode>> group in _OrphanedValues)
+        foreach (KeyValuePair<string, Dictionary<string, JsonNode?>> group in _OrphanedValues)
         {
             if (group.Value.TryGetValue(name, out node))
             {
@@ -330,7 +348,16 @@ public sealed partial class SettingsManager
             return;
         }
 
-        Dictionary<string, JsonNode> group = _OrphanedValues[groupName];
+        _RemoveGroupOrphanLocked(groupName, name);
+    }
+
+    /// <summary>Removes only the named group's copy, pruning an empty group. Caller holds the registry lock.</summary>
+    private void _RemoveGroupOrphanLocked(string groupName, string name)
+    {
+        if (!_OrphanedValues.TryGetValue(groupName, out Dictionary<string, JsonNode?>? group))
+        {
+            return;
+        }
         group.Remove(name);
         if (group.Count == 0)
         {
@@ -394,12 +421,12 @@ public sealed partial class SettingsManager
     /// <remarks>
     /// Perf: the writer streams into the file, so no string or byte array of the whole file exists besides the object itself.
     /// Rejected: <c>ToJsonString</c> and <c>File.WriteAllText</c>, which hold the whole file twice. The encoder is the default
-    /// one, as before: non-ASCII characters are written as escapes.
+    /// one: non-ASCII characters are written as escapes.
     /// </remarks>
     private static void _WriteGroupFile(string path, JsonObject group)
     {
         using FileStream stream = new(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true });
+        using Utf8JsonWriter writer = new(stream, new JsonWriterOptions { Indented = true, MaxDepth = int.MaxValue });
         group.WriteTo(writer);
     }
 
@@ -408,13 +435,13 @@ public sealed partial class SettingsManager
     #region Merge into the group files
 
     /// <summary>
-    /// Applies edits to the group files under the folder lock: a node sets the key, <see langword="null"/> removes it. A file
+    /// Applies edits to the group files under the folder lock: a removal edit deletes the key, and a stored JSON null keeps the key. A file
     /// that ends up empty is deleted. The owned-group manifest follows the written and deleted files, so a later
     /// <see cref="Save"/> can clean up what this call created.
     /// </summary>
     /// <param name="edits">The snapshot of <see cref="_SnapshotEdits"/>.</param>
     /// <exception cref="PersistenceSettingsException">No storage path, no lock in time, an unusable file, or an I/O or access error.</exception>
-    private void _MergeIntoFolder(IReadOnlyList<(string Stem, string Name, JsonNode? Node)> edits)
+    private void _MergeIntoFolder(IReadOnlyList<GroupEdit> edits)
     {
         if (StoragePath is null)
         {
@@ -452,7 +479,7 @@ public sealed partial class SettingsManager
     /// <param name="cancellationToken">Cancels the wait for the lock.</param>
     /// <exception cref="OperationCanceledException">The wait was canceled; nothing was written.</exception>
     /// <exception cref="PersistenceSettingsException">As <see cref="_MergeIntoFolder"/>.</exception>
-    private async ValueTask _MergeIntoFolderAsync(IReadOnlyList<(string Stem, string Name, JsonNode? Node)> edits, CancellationToken cancellationToken)
+    private async ValueTask _MergeIntoFolderAsync(IReadOnlyList<GroupEdit> edits, CancellationToken cancellationToken)
     {
         if (StoragePath is null)
         {
@@ -492,30 +519,32 @@ public sealed partial class SettingsManager
     /// <exception cref="JsonException">A group file cannot be used; it stays as it is.</exception>
     /// <exception cref="IOException">A file cannot be read or written.</exception>
     /// <exception cref="UnauthorizedAccessException">The folder refuses an access.</exception>
-    private void _MergeUnderLock(string storagePath, IReadOnlyList<(string Stem, string Name, JsonNode? Node)> edits)
+    private void _MergeUnderLock(string storagePath, IReadOnlyList<GroupEdit> edits)
     {
         HashSet<string> written = new(StringComparer.OrdinalIgnoreCase);
         HashSet<string> deleted = new(StringComparer.OrdinalIgnoreCase);
+        string manifestPath = Path.Combine(storagePath, _PersistLayout.OwnedManifestFileName);
+        HashSet<string> owned = _ReadOwnedGroupFiles(manifestPath);
         bool completed = false;
         try
         {
-            foreach (IGrouping<string, (string Stem, string Name, JsonNode? Node)> group in edits.GroupBy(static edit => edit.Stem, StringComparer.Ordinal))
+            foreach (IGrouping<string, GroupEdit> group in edits.GroupBy(static edit => edit.Stem, StringComparer.Ordinal))
             {
                 // Per group file: read the current content (other managers may have changed it), apply this call's keys, and
                 // write back. Reading the file again under the lock is what makes this a merge instead of an overwrite.
                 string fileName = group.Key + ".json";
                 string filePath = Path.Combine(storagePath, fileName);
                 JsonObject obj = _ReadGroupObject(filePath);
-                foreach ((string _, string name, JsonNode? node) in group)
+                foreach (GroupEdit edit in group)
                 {
-                    if (node is null)
+                    if (edit.Remove)
                     {
-                        obj.Remove(name);
+                        obj.Remove(edit.Name);
                     }
                     else
                     {
                         // Clone: the edit's node may only have one parent, and the caller's edits stay untouched.
-                        obj[name] = node.DeepClone();
+                        obj[edit.Name] = edit.Stored is { } stored ? SettingValueJson.ToNode(stored) : edit.Orphan?.DeepClone();
                     }
                 }
 
@@ -557,7 +586,7 @@ public sealed partial class SettingsManager
         finally
         {
             // The files are changed one by one; whatever was changed before an error is recorded, so a later Save can clean up.
-            _RecordOwnership(written, deleted, completed);
+            _RecordOwnership(manifestPath, owned, written, deleted, completed);
         }
     }
 
@@ -568,7 +597,9 @@ public sealed partial class SettingsManager
     /// <param name="written">The file names the merge wrote.</param>
     /// <param name="deleted">The file names the merge deleted.</param>
     /// <param name="mergeCompleted">Whether the merge finished without an error.</param>
-    private void _RecordOwnership(HashSet<string> written, HashSet<string> deleted, bool mergeCompleted)
+    /// <param name="manifestPath">The locked folder's manifest.</param>
+    /// <param name="owned">Ownership read before any group mutation.</param>
+    private void _RecordOwnership(string manifestPath, HashSet<string> owned, HashSet<string> written, HashSet<string> deleted, bool mergeCompleted)
     {
         if (StoragePath is null || (written.Count == 0 && deleted.Count == 0))
         {
@@ -577,8 +608,6 @@ public sealed partial class SettingsManager
 
         try
         {
-            string manifestPath = Path.Combine(StoragePath, _PersistLayout.OwnedManifestFileName);
-            HashSet<string> owned = _ReadOwnedGroupFiles(manifestPath);
             owned.UnionWith(written);
             owned.ExceptWith(deleted);
             _WriteOwnedGroupFiles(manifestPath, owned);
@@ -664,11 +693,11 @@ public sealed partial class SettingsManager
     /// </summary>
     /// <param name="edits">The snapshot of <see cref="_SnapshotEdits"/>.</param>
     /// <returns><see langword="true"/> when the merge would write and delete nothing.</returns>
-    private bool _AllEditsAreNoOps(IReadOnlyList<(string Stem, string Name, JsonNode? Node)> edits)
+    private bool _AllEditsAreNoOps(IReadOnlyList<GroupEdit> edits)
     {
-        foreach (IGrouping<string, (string Stem, string Name, JsonNode? Node)> group in edits.GroupBy(static edit => edit.Stem, StringComparer.Ordinal))
+        foreach (IGrouping<string, GroupEdit> group in edits.GroupBy(static edit => edit.Stem, StringComparer.Ordinal))
         {
-            if (group.Any(static edit => edit.Node is not null))
+            if (group.Any(static edit => !edit.Remove))
             {
                 return false;
             }
@@ -785,7 +814,7 @@ public sealed partial class SettingsManager
     /// The cross-process lock of a settings folder: an exclusive handle on the lock file of the layout. The file stays in the
     /// folder (deleting it would race with a process that is about to open it). Disposing releases the lock.
     /// </summary>
-    private sealed class FolderLock : IDisposable
+    internal sealed class FolderLock : IDisposable
     {
         /// <summary>The exclusive handle on the lock file; the lock is held while it is open.</summary>
         private readonly FileStream _Stream;

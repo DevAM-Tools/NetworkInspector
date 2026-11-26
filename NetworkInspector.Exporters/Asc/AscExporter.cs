@@ -119,7 +119,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
     /// Channel per interface. Interfaces are immutable once registered, so the registry and property bag are consulted
     /// once per interface instead of once per frame.
     /// </summary>
-    private readonly Dictionary<FrameInterfaceId, int> _InterfaceChannels = [];
+    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId), int> _InterfaceChannels = [];
 
     /// <summary>Output target. Cleared to <c>null</c> after disposal to prevent double-dispose.</summary>
     private ExportOutput? _Output;
@@ -136,6 +136,8 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
     /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns <c>false</c>.</summary>
     private bool _HasError;
+
+    private int _InputIndex = -1;
 
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
     private bool _Started;
@@ -427,7 +429,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         // currentIndex counts written plus skipped frames, i.e. the position of this frame among the frames offered.
         ReadOnlySpan<byte> data = frame.Data.Span;
         long timestampNs = frame.Timestamp.AsNanos;
-        int currentIndex = FrameCount + SkippedCount;
+        int currentIndex = ++_InputIndex;
 
         // Dispatch on the link type; each handler validates its own binary layout before writing a line.
         switch (frame.LinkType)
@@ -1153,7 +1155,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
 
         // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter is
         // single-threaded (see the class remarks).
-        if (_InterfaceChannels.TryGetValue(frame.InterfaceId, out int cached))
+        if (_InterfaceChannels.TryGetValue((frame.Registry, frame.InterfaceId), out int cached))
         {
             channel = cached;
             return cached >= 0;
@@ -1170,7 +1172,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
             channel = resolved;
         }
 
-        _InterfaceChannels[frame.InterfaceId] = channel;
+        _InterfaceChannels[(frame.Registry, frame.InterfaceId)] = channel;
         return channel >= 0;
     }
 

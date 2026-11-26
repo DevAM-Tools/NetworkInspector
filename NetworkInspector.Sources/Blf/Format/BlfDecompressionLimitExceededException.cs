@@ -46,10 +46,8 @@ public sealed class BlfDecompressionLimitExceededException : Exception
     /// <param name="configuredLimit">Configured limit in bytes.</param>
     /// <param name="requestedSize">Requested uncompressed size in bytes.</param>
     public BlfDecompressionLimitExceededException(long configuredLimit, long requestedSize)
-        : base(
-            Invariant($"BLF container decompression limit exceeded: requested ")
-            + Invariant($"{requestedSize.ToString("N0", CultureInfo.InvariantCulture)} bytes, configured limit is ")
-            + Invariant($"{configuredLimit.ToString("N0", CultureInfo.InvariantCulture)} bytes."))
+        : base(BlfSource.MaxContainerSizeLimit.HitMessage(
+            Invariant($"BLF container decompression requested {requestedSize:N0} bytes"), LimitValue.Of(configuredLimit)))
     {
         ConfiguredLimit = configuredLimit;
         RequestedSize = requestedSize;

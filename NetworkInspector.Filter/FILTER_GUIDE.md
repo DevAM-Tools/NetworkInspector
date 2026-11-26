@@ -47,7 +47,7 @@ flowchart TD
 | TryParse (optional) | Syntax/UI spans **without** a stack — does **not** produce a matchable filter |
 | Empty filter | Valid; `AlwaysMatch`; stack optional/ignored |
 | Index first | Presence bitmaps avoid FieldTree work when possible |
-| One tree walk | If values are needed, gather them in a single pass within the active domain |
+| Field lookup | Each reached leaf looks up its fields in the active domain. A matching occurrence ends that test. |
 | Scope `$Name[i?] { F }` | BFS-find anchor `Name`, evaluate full filter `F` only under that **subtree**; optional **`[i]`** for the i-th BFS hit |
 | `flank` | Stateful edge detect: pairwise arrival/departure/`changed`/`by:`, plus **armed** `from:`+`to:`/`by:` (oldest in-window Arm + Next); O(1) two-slot state |
 | Field names in scope | Always **qualified** (`udp.port`); no relative short names; search limited to current subtree |
@@ -125,7 +125,7 @@ Non-empty expressions use `Filter.Compile(expr, stack[, options])`.
 
 ---
 
-## 3. Classic filters (Wireshark-like core)
+## 3. Classic filters (the common display-filter core)
 
 ### 3.1 Protocol presence
 
@@ -151,7 +151,7 @@ ip.ttl >= 64
 
 Integer / hex / binary / octal literals allow `_` digit separators (`1_000`, `0xFF_00`). A trailing or doubled `_` ends the number token; the underscore is not absorbed into the literal.
 
-**Cost:** index group prune (candidates) → one FieldTree gather for required fields → compare. Materialize lazy fields only on miss.
+Use `TryIsPresenceCandidate` to reject packets before evaluation. Built-in indexes report uncovered IDs as undecided. Use bulk candidate bitmaps only over a stable set of fully indexed packets. Each reached value predicate queries its fields separately. Scope selection traverses anchors in breadth-first order, opening lazy children as needed to find later anchors.
 
 ### 3.3 Boolean composition
 
@@ -160,6 +160,8 @@ ip.src == 10.0.0.1 && tcp.dstport == 443
 (udp.srcport >= 50000 && udp.dstport <= 80) || eth.src == 66:77:88:99:aa:bb
 tcp && tcp.port == 80
 ```
+
+Both evaluators advance a `flank` only when evaluation reaches it and its `when:` gate passes. Within an unindexed scope, the first qualifying anchor supplies the packet’s sample. A later anchor in the same packet cannot create an edge. An incomplete observation discards the staged sample. A reached text-formatting failure or regex timeout is reported by `TryReadMatch`.
 
 `A && B`: if `A` is false, `B` is not evaluated (short-circuit). Index dependencies use AND intersection when both sides are prunable.
 
@@ -177,7 +179,7 @@ http.host contains "foo"
 http.host matches ".*\\.example\\.com"
 ```
 
-`contains` is an ordinal substring test. `matches` takes a .NET regular expression (`RegexOptions.CultureInvariant`); an invalid pattern is an `InvalidValue` compile error at the pattern's position. Each pattern is compiled **once** at parse time and runs on the linear-time `NonBacktracking` engine whenever that engine supports it — such patterns can never time out, however adversarial (`^(a+)+$` is safe). Only patterns that need backtracking (lookaround `(?=…)`, backreferences `\1`, atomic groups, conditionals) use the backtracking engine, bounded by `FilterCompileOptions.RegexTimeout` (default 1 s); a timeout poisons the filter with `RuntimeError` (§8.3). A derived filter (§8.4) keeps the patterns and their timeout.
+`contains` is an ordinal substring test. `matches` takes a .NET regular expression (`RegexOptions.CultureInvariant`); an invalid pattern is an `InvalidValue` compile error at the pattern's position. Each pattern is compiled **once** at parse time and runs on the linear-time `NonBacktracking` engine whenever that engine supports it — such patterns can never time out, however adversarial (`^(a+)+$` is safe). Only patterns that need backtracking (lookaround `(?=…)`, backreferences `\1`, atomic groups, conditionals) use the backtracking engine, bounded by the `filter.regexTimeout` profile setting (default 1 s) or an explicit `FilterCompileOptions.RegexTimeout`; a timeout poisons the filter with `RuntimeError` (§8.3). A derived filter (§8.4) keeps the patterns and their timeout. The CLI also registers `filter.nesting` and `filter.terms` to control the compiler. The default limits are 64 nested constructs and 1,024 terms. A library host can register them using `FilterLimits.Register(settings)` before building its stack. Stackless parsing uses the defaults.
 
 ### 3.6 Slice and length
 
@@ -205,7 +207,7 @@ A slice past the end of the value, or on a type without bytes, is not an error: 
 
 ### 3.7 Multi-occurrence fields (same `FieldId`)
 
-When the **same** `FieldId` appears more than once in one packet (QinQ `vlan.id`, repeated options, …), classic equality uses **any-occurrence** match semantics (Wireshark-like): the packet matches if **any** occurrence equals the right-hand side.
+When the **same** `FieldId` appears more than once in one packet (QinQ `vlan.id`, repeated options, …), classic equality uses **any-occurrence** match semantics, as display filters commonly do: the packet matches if **any** occurrence equals the right-hand side.
 
 ```text
 vlan.id == 100
@@ -264,17 +266,21 @@ tcp.port == 80 || tcp.port == 443
 $tcp { tcp.port == 80 || tcp.port == 443 }
 ```
 
-**Size limits.** Filter text is untrusted input (CLI, UI editors). Two constants bound every expression; beyond them `Compile` / `TryParse` fail with a `SyntaxError` at the first offending token instead of risking a stack overflow:
+**Size limits.** Compilation, stackless parsing and editor completion check the length of the entire source before reading its content.
+Whitespace and literal values count towards the limit. Oversized input produces `InvalidValue` with the span beyond the limit.
+Completion returns that diagnostic in `Error`, an empty list, an empty prefix and a zero-width replacement range at the caret.
+Nesting and term count are checked during parsing. Exceeding either produces a positioned `SyntaxError`. Stackless calls use the catalog defaults.
 
-| Limit | Value | Counts |
+| Setting | Default | Counts |
 |-------|-------|--------|
-| Nesting depth | 64 | nested `(`, `!` / `not`, scope bodies `$x { … }`, `when:` gates |
-| Terms | 1024 | comparisons, presence tests, `true` / `false`, `flank(…)`, scopes in one expression |
+| `filter.maxExpressionLength` | 65,536 | UTF-16 code units in the complete expression |
+| `filter.nesting` | 64 | nested `(`, `!` / `not`, scope bodies `$x { … }`, `when:` gates |
+| `filter.terms` | 1024 | comparisons, presence tests, `true` / `false`, `flank(…)`, scopes in one expression |
 
 ```text
 ((((… 65 levels … udp …))))       → SyntaxError: Expression nests deeper than 64 levels …
-udp || udp || … (1025 terms)       → SyntaxError: Expression has more than 1024 terms; use 'in { … }' for long value lists
-ip.src in {10.0.0.1, 10.0.0.2, …}  # one term, any number of values
+udp || udp || … (1025 terms)       → SyntaxError: Expression has more than 1024 terms (term 1025) …
+ip.src in {10.0.0.1, 10.0.0.2, …}  # one term, all values contribute to source length
 ```
 
 A `within:` window must stay below about 292 years (`long.MaxValue` nanoseconds); larger windows are an `InvalidValue` error.
@@ -1389,7 +1395,7 @@ The evaluation scenarios have a `-nomatch` twin that measures the miss path on t
 | Alias support | **Required**: `FieldAliasGroup` any-member match |
 | Completion via `CaretPosition` option (never read) | **`Filter.GetCompletions(expr, caret, stack?)`**; `CaretPosition` removed |
 | `FilterErrorKind.UnknownProtocol` (reserved, never produced) | Removed; unknown protocols report `UnknownField` (+ `Suggestion`); value 5 stays unused, other values unchanged |
-| Unbounded expression depth | Nesting ≤ 64, terms ≤ 1024 (§4) |
+| Unbounded expression depth | Configurable nesting and term limits (§4) |
 | `len(string)` in UTF-16 units | `len()` is a byte length for every type (UTF-8 for strings, §3.6) |
 | `matches` on the backtracking interpreter | Linear `NonBacktracking` engine first; backtracking + timeout only where needed (§3.5) |
 | MCP filter tools | Deferred |

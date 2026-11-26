@@ -1,0 +1,8 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<section class="ni-card" aria-labelledby="@(Title is null ? null : _HeadingId)" @attributes="Extra">
+    @if (Title is not null)
+    {
+        <h2 class="ni-card-title" id="@_HeadingId">@Title</h2>
+    }
+    @ChildContent
+</section>

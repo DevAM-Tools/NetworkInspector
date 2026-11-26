@@ -29,17 +29,17 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-throws");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.A", calls),
             new LifePlugin("Life.StartThrows", calls, StartBehavior.Throw, sourceKind: "LifeStartThrows"),
             new LifePlugin("Life.C", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        PluginRecord failed = started.Plugins.Single(static record => record.Name == "Life.StartThrows");
-        await Assert.That(failed.State).IsEqualTo(PluginLoadState.Failed);
+        PluginRecord failed = started.Plugins.Single(static record => record.Identity.Name == "Life.StartThrows");
+        await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(failed.Reason).IsEqualTo("StartAsync failed: InvalidOperationException: start boom");
         await Assert.That(failed.Instance).IsNull();
         IReadOnlyList<LogEntry> log = contexts.LogOf("Life.StartThrows");
@@ -51,11 +51,11 @@ internal sealed class PluginLifecycleTests
         await Assert.That(contexts.LogOf("Life.C").Single().Text).IsEqualTo("started");
 
         // The input report is unchanged; the result is a new instance.
-        await Assert.That(loaded.Plugins.Single(static record => record.Name == "Life.StartThrows").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(loaded.Plugins.Single(static record => record.Identity.Name == "Life.StartThrows").State).IsEqualTo(PluginState.Loaded);
         await Assert.That(started).IsNotSameReferenceAs(loaded);
 
         // A failed plugin is not stopped later.
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5));
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
         await Assert.That(calls.Contains("Life.StartThrows.Stop")).IsFalse();
     }
 
@@ -66,28 +66,27 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-timeout");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.StartHangs", calls, StartBehavior.WaitForToken, sourceKind: "LifeStartHangs"),
             new LifePlugin("Life.StartIgnoresToken", calls, StartBehavior.NeverComplete),
             new LifePlugin("Life.After", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
-            TimeSpan.FromMilliseconds(200), CancellationToken.None);
+            TimeSpan.FromMilliseconds(200), LoaderHarness.Texts, CancellationToken.None);
 
         foreach (string name in (string[])["Life.StartHangs", "Life.StartIgnoresToken"])
         {
-            string expected = Invariant($"Plugin '{name}' did not start within 0.2 s. Limit: 0.2 (setting plugins.startTimeoutSeconds). ")
-                + "Change it in Settings ▸ Plugins ▸ Start timeout (s) or with ni settings set plugins.startTimeoutSeconds <value>.";
-            await Assert.That(started.Plugins.Single(record => record.Name == name).State).IsEqualTo(PluginLoadState.Failed);
-            await Assert.That(started.Plugins.Single(record => record.Name == name).Reason).IsEqualTo(expected);
+            string expected = LoaderHarness.Texts.StartTimeout(name, TimeSpan.FromMilliseconds(200));
+            await Assert.That(started.Plugins.Single(record => record.Identity.Name == name).State).IsEqualTo(PluginState.Failed);
+            await Assert.That(started.Plugins.Single(record => record.Identity.Name == name).Reason).IsEqualTo(expected);
             IReadOnlyList<LogEntry> log = contexts.LogOf(name);
             await Assert.That(log.Count).IsEqualTo(1);
             await Assert.That(log[0].Text).IsEqualTo(expected);
         }
 
         await Assert.That(harness.Registry.TryGetSource("LifeStartHangs", out _, out _)).IsFalse();
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
         await Assert.That(contexts.LogOf("Life.After").Single().Text).IsEqualTo("started");
     }
 
@@ -96,12 +95,12 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-start-cancel");
         using LifecycleContexts contexts = new();
-        PluginLoadReport loaded = harness.Load([], [new LifePlugin("Life.A", [])]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [new LifePlugin("Life.A", [])]);
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
 
         await Assert.That(async () => await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            cancelled.Token)).Throws<OperationCanceledException>();
+            LoaderHarness.Texts, cancelled.Token)).Throws<OperationCanceledException>();
     }
 
     [Test]
@@ -109,13 +108,29 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-start-args");
         using LifecycleContexts contexts = new();
-        PluginLoadReport loaded = harness.Load([]);
+        PluginLoadReport loaded = await harness.LoadAsync([]);
 
         await Assert.That(async () => await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.Zero,
-            CancellationToken.None)).Throws<ArgumentOutOfRangeException>();
+            LoaderHarness.Texts, CancellationToken.None)).Throws<ArgumentOutOfRangeException>();
         // deliberate null: proves the guard
         await Assert.That(async () => await PluginLifecycle.StartAsync(null!, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(1),
-            CancellationToken.None)).Throws<ArgumentNullException>();
+            LoaderHarness.Texts, CancellationToken.None)).Throws<ArgumentNullException>();
+    }
+
+    [Test]
+    public async Task InfiniteStartAndStopTimeoutsAreAccepted()
+    {
+        using LoaderHarness harness = new("lifecycle-infinite");
+        using LifecycleContexts contexts = new();
+        List<string> calls = [];
+        PluginLoadReport loaded = await harness.LoadAsync([], [new LifePlugin("Life.Infinite", calls)]);
+
+        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, Timeout.InfiniteTimeSpan,
+            LoaderHarness.Texts, CancellationToken.None);
+        await PluginLifecycle.StopAsync(started, contexts.For, Timeout.InfiniteTimeSpan, LoaderHarness.Texts);
+
+        await Assert.That(started.Plugins.Single().State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(calls).Contains("Life.Infinite.Stop");
     }
 
     #endregion
@@ -129,21 +144,23 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-stop");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.A", calls),
             new LifePlugin("Life.StopThrows", calls, stop: StopBehavior.Throw),
             new LifePlugin("Life.StopHangs", calls, stop: StopBehavior.WaitForToken),
             new LifePlugin("Life.C", calls),
         ]);
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromMilliseconds(200));
+        // Two seconds, not less: under a full run at below-normal priority the throwing plugin's stop was once scheduled after a
+        // 200 ms limit and logged a timeout instead of its error. The hanging plugin costs this wait once.
+        TimeSpan stopLimit = TimeSpan.FromSeconds(2);
+        await PluginLifecycle.StopAsync(started, contexts.For, stopLimit, LoaderHarness.Texts);
 
         LogEntry thrown = contexts.LogOf("Life.StopThrows").Single(static entry => entry.Level == "Error");
         await Assert.That(thrown.Text).IsEqualTo("StopAsync failed: InvalidOperationException: stop boom");
-        string expectedTimeout = "Plugin 'Life.StopHangs' did not stop within 0.2 s. Limit: 0.2 (setting plugins.stopTimeoutSeconds). "
-            + "Change it in Settings ▸ Plugins ▸ Stop timeout (s) or with ni settings set plugins.stopTimeoutSeconds <value>.";
+        string expectedTimeout = LoaderHarness.Texts.StopTimeout("Life.StopHangs", stopLimit);
         await Assert.That(contexts.LogOf("Life.StopHangs").Single(static entry => entry.Level == "Error").Text).IsEqualTo(expectedTimeout);
 
         // Reverse load order, every plugin visited: C, StopHangs, StopThrows, A.
@@ -242,13 +259,13 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-start-own-timeout");
         using LifecycleContexts contexts = new();
-        PluginLoadReport loaded = harness.Load([], [new LifePlugin("Life.OwnTimeout", [], StartBehavior.ThrowTimeoutException)]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [new LifePlugin("Life.OwnTimeout", [], StartBehavior.ThrowTimeoutException)]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
         PluginRecord failed = started.Plugins.Single();
-        await Assert.That(failed.State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(failed.Reason).IsEqualTo("StartAsync failed: TimeoutException: start gave up");
         await Assert.That(contexts.LogOf("Life.OwnTimeout").Single().Text).IsEqualTo("StartAsync failed: TimeoutException: start gave up");
     }
@@ -258,11 +275,11 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-stop-own-timeout");
         using LifecycleContexts contexts = new();
-        PluginLoadReport loaded = harness.Load([], [new LifePlugin("Life.OwnTimeout", [], stop: StopBehavior.ThrowTimeoutException)]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [new LifePlugin("Life.OwnTimeout", [], stop: StopBehavior.ThrowTimeoutException)]);
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5));
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
 
         LogEntry error = contexts.LogOf("Life.OwnTimeout").Single(static entry => entry.Level == "Error");
         await Assert.That(error.Text).IsEqualTo("StopAsync failed: TimeoutException: stop gave up");
@@ -274,17 +291,35 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-start-late");
         LifePlugin late = new("Life.Late", [], StartBehavior.WaitForReleaseThenThrow);
-        PluginLoadReport loaded = harness.Load([], [late]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [late]);
         AbandonedCallContext context = new();
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, _ => context,
-            TimeSpan.FromMilliseconds(50), CancellationToken.None);
+            TimeSpan.FromMilliseconds(50), LoaderHarness.Texts, CancellationToken.None);
         late.ReleaseWithFailure();
         string entry = await context.Abandoned.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
-        await Assert.That(started.Plugins.Single().State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(started.Plugins.Single().State).IsEqualTo(PluginState.Failed);
         await Assert.That(entry).IsEqualTo("StartAsync failed after its call was abandoned: InvalidOperationException: late boom");
         await Assert.That(context.Entries.Count(static item => item.Level == "Error")).IsEqualTo(2);
+    }
+
+    [Test]
+    [Category("Slow")]
+    public async Task AnAbandonedStartCanStillUseItsTokenAfterTheTimeout()
+    {
+        using LoaderHarness harness = new("life-start-token");
+        LifePlugin late = new("Life.LateToken", [], StartBehavior.WaitForReleaseThenUseToken);
+        PluginLoadReport loaded = await harness.LoadAsync([], [late]);
+        AbandonedCallContext context = new();
+
+        PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, _ => context,
+            TimeSpan.FromMilliseconds(50), LoaderHarness.Texts, CancellationToken.None);
+        late.Release();
+        string state = await late.TokenUse.Task.WaitAsync(TimeSpan.FromSeconds(30));
+
+        await Assert.That(started.Plugins.Single().State).IsEqualTo(PluginState.Failed);
+        await Assert.That(state).IsEqualTo("usable");
     }
 
     [Test]
@@ -293,12 +328,12 @@ internal sealed class PluginLifecycleTests
     {
         using LoaderHarness harness = new("life-stop-late");
         LifePlugin late = new("Life.Late", [], stop: StopBehavior.WaitForReleaseThenThrow);
-        PluginLoadReport loaded = harness.Load([], [late]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [late]);
         AbandonedCallContext context = new();
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, _ => context, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        await PluginLifecycle.StopAsync(started, _ => context, TimeSpan.FromMilliseconds(50));
+        await PluginLifecycle.StopAsync(started, _ => context, TimeSpan.FromMilliseconds(50), LoaderHarness.Texts);
         late.ReleaseWithFailure();
         string entry = await context.Abandoned.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
@@ -313,20 +348,20 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-blocks");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.Before", calls),
             new LifePlugin("Life.BlocksThread", calls, StartBehavior.BlockThread),
             new LifePlugin("Life.After", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
-            TimeSpan.FromMilliseconds(200), CancellationToken.None);
+            TimeSpan.FromMilliseconds(200), LoaderHarness.Texts, CancellationToken.None);
 
-        PluginRecord blocked = started.Plugins.Single(static record => record.Name == "Life.BlocksThread");
-        await Assert.That(blocked.State).IsEqualTo(PluginLoadState.Failed);
-        await Assert.That(Expect.NotNull(blocked.Reason)).Contains("did not start within 0.2 s");
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.Before").State).IsEqualTo(PluginLoadState.Loaded);
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        PluginRecord blocked = started.Plugins.Single(static record => record.Identity.Name == "Life.BlocksThread");
+        await Assert.That(blocked.State).IsEqualTo(PluginState.Failed);
+        await Assert.That(Expect.NotNull(blocked.Reason)).Contains("did not start within 200 ms");
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.Before").State).IsEqualTo(PluginState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
         await Assert.That(contexts.LogOf("Life.After").Single().Text).IsEqualTo("started");
     }
 
@@ -337,19 +372,19 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-callback");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.CallbackThrows", calls, StartBehavior.ThrowingCallbackThenWait),
             new LifePlugin("Life.After", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For,
-            TimeSpan.FromMilliseconds(200), CancellationToken.None);
+            TimeSpan.FromMilliseconds(200), LoaderHarness.Texts, CancellationToken.None);
 
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.CallbackThrows").State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.CallbackThrows").State).IsEqualTo(PluginState.Failed);
         string[] errors = [.. contexts.LogOf("Life.CallbackThrows").Where(static entry => entry.Level == "Error").Select(static entry => entry.Text)];
         await Assert.That(errors.Length).IsEqualTo(2);
         await Assert.That(errors).Contains("A cancellation callback failed: InvalidOperationException: callback boom");
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -358,23 +393,23 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-context");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.NoContext", calls, sourceKind: "LifeNoContext"),
             new LifePlugin("Life.After", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable,
-            record => record.Name == "Life.NoContext"
+            record => record.Identity.Name == "Life.NoContext"
                 ? throw new IOException("disk gone")
                 : contexts.For(record),
-            TimeSpan.FromSeconds(5), CancellationToken.None);
+            TimeSpan.FromSeconds(5), LoaderHarness.Texts, CancellationToken.None);
 
-        PluginRecord failed = started.Plugins.Single(static record => record.Name == "Life.NoContext");
-        await Assert.That(failed.State).IsEqualTo(PluginLoadState.Failed);
+        PluginRecord failed = started.Plugins.Single(static record => record.Identity.Name == "Life.NoContext");
+        await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(failed.Reason).IsEqualTo("context could not be created: IOException: disk gone");
         await Assert.That(calls.Contains("Life.NoContext.Start")).IsFalse();
         await Assert.That(harness.Registry.TryGetSource("LifeNoContext", out _, out _)).IsFalse();
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -383,20 +418,20 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-start-log");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.LogThrows", calls, StartBehavior.Throw, sourceKind: "LifeLogThrows"),
             new LifePlugin("Life.After", calls),
         ]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable,
-            record => record.Name == "Life.LogThrows"
+            record => record.Identity.Name == "Life.LogThrows"
                 ? new ThrowingLogContext()
                 : contexts.For(record),
-            TimeSpan.FromSeconds(5), CancellationToken.None);
+            TimeSpan.FromSeconds(5), LoaderHarness.Texts, CancellationToken.None);
 
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.LogThrows").State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.LogThrows").State).IsEqualTo(PluginState.Failed);
         await Assert.That(harness.Registry.TryGetSource("LifeLogThrows", out _, out _)).IsFalse();
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -406,20 +441,20 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-stop-blocks");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.A", calls),
             new LifePlugin("Life.BlocksThread", calls, stop: StopBehavior.BlockThread),
             new LifePlugin("Life.C", calls),
         ]);
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromMilliseconds(200));
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromMilliseconds(200), LoaderHarness.Texts);
 
         string[] stops = [.. calls.Where(static call => call.EndsWith(".Stop", StringComparison.Ordinal))];
         await Assert.That(stops).IsEquivalentTo(["Life.C.Stop", "Life.BlocksThread.Stop", "Life.A.Stop"], CollectionOrdering.Matching);
         await Assert.That(contexts.LogOf("Life.BlocksThread").Single(static entry => entry.Level == "Error").Text)
-            .Contains("did not stop within 0.2 s");
+            .Contains("did not stop within 200 ms");
         await Assert.That(contexts.LogOf("Life.A").Any(static entry => entry.Text == "stopped")).IsTrue();
     }
 
@@ -429,18 +464,18 @@ internal sealed class PluginLifecycleTests
         using LoaderHarness harness = new("life-stop-callback");
         using LifecycleContexts contexts = new();
         List<string> calls = [];
-        PluginLoadReport loaded = harness.Load([], [
+        PluginLoadReport loaded = await harness.LoadAsync([], [
             new LifePlugin("Life.A", calls),
             new LifePlugin("Life.CallbackThrows", calls),
             new LifePlugin("Life.C", calls),
         ]);
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
-        PluginRecord thrower = started.Plugins.Single(static record => record.Name == "Life.CallbackThrows");
+            LoaderHarness.Texts, CancellationToken.None);
+        PluginRecord thrower = started.Plugins.Single(static record => record.Identity.Name == "Life.CallbackThrows");
         using CancellationTokenRegistration registration = contexts.For(thrower).Stopping.Register(
             static () => throw new InvalidOperationException("callback boom"));
 
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5));
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
 
         string[] stops = [.. calls.Where(static call => call.EndsWith(".Stop", StringComparison.Ordinal))];
         await Assert.That(stops).IsEquivalentTo(["Life.C.Stop", "Life.CallbackThrows.Stop", "Life.A.Stop"], CollectionOrdering.Matching);
@@ -459,11 +494,11 @@ internal sealed class PluginLifecycleTests
         using LifecycleContexts contexts = new();
         List<string> calls = [];
         LifePlugin[] plugins = [new("A", calls), new("B", calls), new("C", calls)];
-        PluginLoadReport loaded = harness.Load([], plugins);
+        PluginLoadReport loaded = await harness.LoadAsync([], plugins);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5));
+            LoaderHarness.Texts, CancellationToken.None);
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
 
         await Assert.That(calls).IsEquivalentTo(_OrderedCalls, CollectionOrdering.Matching);
 
@@ -478,18 +513,18 @@ internal sealed class PluginLifecycleTests
         using LifecycleContexts contexts = new();
         List<string> calls = [];
         string missing = harness.Folder.FilePath("missing");
-        PluginLoadReport loaded = harness.Load([missing], [new LifePlugin("A", calls)]);
+        PluginLoadReport loaded = await harness.LoadAsync([missing], [new LifePlugin("A", calls)]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
-        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5));
-        PluginLoadReport empty = harness.Load([]);
-        await PluginLifecycle.StartAsync(empty, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5), CancellationToken.None);
-        await PluginLifecycle.StopAsync(empty, contexts.For, TimeSpan.FromSeconds(5));
+            LoaderHarness.Texts, CancellationToken.None);
+        await PluginLifecycle.StopAsync(started, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
+        PluginLoadReport empty = await harness.LoadAsync([]);
+        await PluginLifecycle.StartAsync(empty, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts, CancellationToken.None);
+        await PluginLifecycle.StopAsync(empty, contexts.For, TimeSpan.FromSeconds(5), LoaderHarness.Texts);
 
         string[] aCalls = [.. calls.Where(static call => call.StartsWith("A.", StringComparison.Ordinal))];
         await Assert.That(aCalls).IsEquivalentTo(_SingleCalls, CollectionOrdering.Matching);
-        await Assert.That(started.Plugins.Count(static record => record.State == PluginLoadState.Failed)).IsEqualTo(1);
+        await Assert.That(started.Plugins.Count(static record => record.State == PluginState.Failed)).IsEqualTo(1);
     }
 
     #endregion

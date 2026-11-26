@@ -40,7 +40,7 @@ internal struct FieldBody
     private LazyString _CustomText;
 
     /// <summary>Identifier of the field definition; set once at construction and never changed.</summary>
-    internal readonly FieldId FieldId { get; }
+    internal FieldId FieldId { readonly get; private set; }
 
     // The six link fields below are plain ushort fields accessed only through the Volatile properties in the
     // "Tree links" region, so a reader that sees a link also sees the slot it points to.
@@ -64,11 +64,26 @@ internal struct FieldBody
     private ushort _ChildCount;
 
     /// <summary>
-    /// Lazy field state: 1-based slot in the packet's lazy populator table (Packet._LazyTable); 0 = not lazy (or already
-    /// materialized). Bit 15 (<see cref="LazyIndexMaterializingBit"/>) set = materialization in progress, so a populator index
-    /// uses the low 15 bits only. Stored as int so Interlocked.CompareExchange works on the volatile field without Unsafe.As.
+    /// Bits 0–14 store a 1-based slot in the packet's lazy registry. Bit 15 marks the active claim.
+    /// After completion the high half holds NullIndex. A post-seal eager child stores its immutable owner slot there.
+    /// A plain eager field has a zero word.
     /// </summary>
     private volatile int _LazyIndex;
+
+    // Only the low 16 bits participate in slot lookup. Keep provenance after expansion so a parser that
+    // navigates back to this container still creates eager descendants, without enlarging FieldBody.
+    private const int _CompletedLazyContainer = unchecked((int)0xFFFF0000);
+
+    internal readonly bool IsLazyContainer
+    {
+        get
+        {
+            int state = _LazyIndex;
+            return (ushort)state != 0 || state == _CompletedLazyContainer;
+        }
+    }
+
+    internal readonly ushort WriterContainer => (ushort)((uint)_LazyIndex >> 16);
 
     /// <summary>Bit set on <see cref="_LazyIndex"/> while a lazy field is being materialized.</summary>
     internal const ushort LazyIndexMaterializingBit = 0x8000;
@@ -95,7 +110,7 @@ internal struct FieldBody
     }
 
     /// <summary>
-    /// Creates a detached child node for the shared insert path: value, optional custom text (default = none), and
+    /// Initializes the reserved slot directly, including recycled slots, before any link exposes it. Stores value, optional custom text, and
     /// parent; all sibling and child links <see cref="NullIndex"/>, child count 0, not lazy. Plain stores: the node is
     /// published to other threads only through the packet's field-count release store.
     /// </summary>
@@ -103,8 +118,9 @@ internal struct FieldBody
     /// <param name="value">The field value.</param>
     /// <param name="customText">Custom display text, or <c>default</c> for none.</param>
     /// <param name="parentIndex">Storage index of the parent, or <see cref="NullIndex"/>.</param>
+    /// <param name="writerContainer">The claimed outer container for a post-seal descendant, otherwise zero.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal FieldBody(FieldId fieldId, FieldValue value, LazyString customText, ushort parentIndex)
+    internal void InitializeChild(FieldId fieldId, in FieldValue value, LazyString customText, ushort parentIndex, ushort writerContainer = 0)
     {
         _Value = value;
         _CustomText = customText;
@@ -115,7 +131,7 @@ internal struct FieldBody
         _NextIndex = NullIndex;
         _PrevIndex = NullIndex;
         _ChildCount = 0;
-        _LazyIndex = 0;
+        _LazyIndex = writerContainer << 16;
     }
 
     /// <summary>Creates a field body node with no value (container).</summary>
@@ -270,10 +286,9 @@ internal struct FieldBody
     }
 
     /// <summary>
-    /// Increments <see cref="ChildCount"/> unless it is already <see cref="ushort.MaxValue"/>.
-    /// Saturation is silent: the reserved slot is still published as a flat tombstone if the
-    /// caller wraps the insert in try/finally. One writer owns a parent at a time (the claiming
-    /// materializer), so a volatile load/store is enough.
+    /// Increments <see cref="ChildCount"/> unless it is already <see cref="ushort.MaxValue"/>. The count cannot reach that value
+    /// today (a parent has at most 65 533 children under the field limit); the guard keeps the counter from wrapping if that
+    /// limit ever grows. One writer owns a parent at a time (the claiming materializer), so a volatile load/store is enough.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void IncrementChildCount()
@@ -292,7 +307,7 @@ internal struct FieldBody
     #region Lazy field support
 
     /// <summary>
-    /// The 1-based slot in the packet's lazy populator table (Packet._LazyTable).
+    /// The 1-based slot in the packet's lazy populator registry.
     /// 0 means this field is not lazy or has already been materialized.
     /// The getter includes <see cref="LazyIndexMaterializingBit"/> while a materialization is in progress. Reads and
     /// writes go through the volatile field, so they are ordered with <see cref="TryClaimLazyMaterialization"/>.
@@ -355,7 +370,7 @@ internal struct FieldBody
     {
         // Not lazy (0), already being materialized, or already finished: nothing to claim.
         int current = _LazyIndex;
-        if (current == 0 || (current & LazyIndexMaterializingBit) != 0)
+        if ((ushort)current == 0 || (current & LazyIndexMaterializingBit) != 0)
         {
             lazyPopulatorIndex = 0;
             return false;
@@ -376,10 +391,10 @@ internal struct FieldBody
 
     /// <summary>
     /// Marks lazy materialization complete (populator index cleared). The volatile write publishes the children linked
-    /// by the populator to threads that then observe the cleared word.
+    /// by the populator to threads that then observe the completed state.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void FinishLazyMaterialization() => _LazyIndex = 0;
+    internal void FinishLazyMaterialization() => _LazyIndex = _CompletedLazyContainer;
 
     #endregion
 }

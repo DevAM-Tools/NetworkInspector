@@ -1,0 +1,7 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The app-menu button below the tablet band (744 layout px): the only global button on phones; it opens the drawer with the menu and the pages.
+   The wrapper class is the drawer trap's return target (shell.js trapFocus). Sync: Styles/shell.css (.ni-drawer-button). *@
+<span class="ni-drawer-button">
+    <IconButton Icon="@Icons.Menu" Label="@_T.AppMenu" OnClick="_OpenDrawer" data-test="app-menu"
+                aria-expanded="@(_Session.DrawerOpen ? "true" : "false")" />
+</span>

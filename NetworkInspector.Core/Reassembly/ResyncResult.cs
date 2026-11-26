@@ -41,6 +41,12 @@ public readonly record struct ResyncResult
 /// </summary>
 public interface IResyncHeuristic
 {
+    /// <summary>Returns the heuristic for a stream direction's resolved message budget.</summary>
+    /// <param name="maximum">Effective maximum complete PDU size, including framing.</param>
+    /// <returns>This instance for size-independent heuristics. A size-sensitive heuristic can return an immutable snapshot.</returns>
+    /// <remarks>Called once when a stream direction opens, before processing its bytes.</remarks>
+    IResyncHeuristic WithMaximumPdu(int maximum) => this;
+
     /// <summary>Attempts to find a valid sync point in the data.</summary>
     /// <param name="data">The contiguous buffered bytes, starting at the position where detection failed.</param>
     /// <returns>

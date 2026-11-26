@@ -29,20 +29,54 @@ internal interface IValuePredicate
 
 #region Predicates
 
+/// <summary>A colon literal can denote bytes or an address. Prepare both readings once for aliases of mixed field types.</summary>
+internal readonly struct BoundLiteral
+{
+    private readonly FieldValueData _Value;
+    private readonly FieldValueData _Alternate;
+
+    public BoundLiteral(FieldValueData value)
+    {
+        _Value = value;
+        if (value.TryGetAsMacAddress(out MacAddress mac))
+        {
+            _Alternate = FieldValueData.NewBytes(mac.ToBytesArray());
+        }
+        else if (value.TryGetAsBytes(out ReadOnlyMemory<byte> bytes) && bytes.Length == 8)
+        {
+            // Eight two-digit groups are also eight IPv6 hextets, with an implicit leading zero byte in each.
+            ReadOnlySpan<byte> groups = bytes.Span;
+            ulong high = 0;
+            ulong low = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                high = (high << 16) | groups[i];
+                low = (low << 16) | groups[i + 4];
+            }
+            _Alternate = FieldValueData.NewIPv6(new IPv6Address(high, low));
+        }
+    }
+
+    /// <summary>Selects the reading that matches the actual transformed operand.</summary>
+    public FieldValueData For(FieldType type) => _Alternate.Type != FieldType.None && _Alternate.Type == type
+        ? _Alternate
+        : _Value;
+}
+
 /// <summary>Relational or equality comparison against a literal.</summary>
 internal readonly struct ComparePredicate(CompareOp op, FieldValueData literal) : IValuePredicate
 {
     private readonly CompareOp _Op = op;
-    private readonly FieldValueData _Literal = literal;
+    private readonly BoundLiteral _Literal = new(literal);
 
     /// <inheritdoc />
-    public bool Test(in FieldValueData value) => FilterCompare.Apply(value, _Op, _Literal);
+    public bool Test(in FieldValueData value) => FilterCompare.Apply(value, _Op, _Literal.For(value.Type));
 }
 
 /// <summary>Membership in an explicit value set.</summary>
 internal readonly struct SetPredicate(FieldValueData[] values) : IValuePredicate
 {
-    private readonly FieldValueData[] _Values = values;
+    private readonly BoundLiteral[] _Values = Array.ConvertAll(values, static value => new BoundLiteral(value));
 
     /// <inheritdoc />
     public bool Test(in FieldValueData value)
@@ -50,9 +84,9 @@ internal readonly struct SetPredicate(FieldValueData[] values) : IValuePredicate
         // Linear scan through FilterCompare, so membership follows exactly the coercion rules of "==" (cross-type numbers,
         // booleans against 0/1). A hash set would need a hash consistent with that cross-type equality; literal sets in
         // filter expressions are short, so the scan is the simple and correct choice.
-        foreach (FieldValueData candidate in _Values)
+        foreach (BoundLiteral candidate in _Values)
         {
-            if (FilterCompare.Compare(value, candidate) == 0)
+            if (FilterCompare.Compare(value, candidate.For(value.Type)) == 0)
             {
                 return true;
             }
@@ -64,12 +98,12 @@ internal readonly struct SetPredicate(FieldValueData[] values) : IValuePredicate
 /// <summary>Membership in an inclusive range.</summary>
 internal readonly struct RangePredicate(FieldValueData low, FieldValueData high) : IValuePredicate
 {
-    private readonly FieldValueData _Low = low;
-    private readonly FieldValueData _High = high;
+    private readonly BoundLiteral _Low = new(low);
+    private readonly BoundLiteral _High = new(high);
 
     /// <inheritdoc />
     public bool Test(in FieldValueData value) =>
-        FilterCompare.Compare(value, _Low) >= 0 && FilterCompare.Compare(value, _High) <= 0;
+        FilterCompare.Compare(value, _Low.For(value.Type)) >= 0 && FilterCompare.Compare(value, _High.For(value.Type)) <= 0;
 }
 
 /// <summary>Ordinal substring test on string values.</summary>

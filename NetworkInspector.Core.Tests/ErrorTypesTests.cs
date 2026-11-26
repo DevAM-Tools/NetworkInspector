@@ -128,22 +128,11 @@ internal sealed class ErrorTypesTests
             FrameInterfaceId.Invalid,
             stack.FrameInterfaceRegistry).Value;
 
-        Packet packet;
-        {
-            ParseOptions options = new(firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                frame,
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
+        // An unsealed packet: after Seal an append under the root is refused before the limit is checked (only the thread that
+        // claimed a container appends under it), so the limit is reached through the pre-Seal path.
+        _ = protoId;
+        Packet packet = new(0, stack, frame, FieldTreeMode.Build);
 
-            packet = parsed;
-        }
         // Slot reservation throws on _AllocatedFieldCount, not the reader-visible _FieldCount.
         // Poking _FieldCount leaves reservation below the cap and _PublishFieldCount spins forever.
         System.Reflection.FieldInfo allocatedField = typeof(Packet).GetField(

@@ -1,0 +1,101 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!-- blazor.web.js reaches the endpoints manifest through the referenced sample, which sets RequiresAspNetWebAssets; setting it here too
+       adds the asset twice and fails the static web assets build. -->
+  <!-- No Hot Reload browser tools: tests never run under dotnet watch. In Debug the SDK adds a browser tools JS module to each web
+       project; the module this project inherits from the referenced sample has no endpoint here and fails the static web assets build.
+       Release builds never add the module, so Debug and Release now build the same assets. -->
+  <PropertyGroup>
+    <EnableHotReloadInRuntimeConfigDevFile>false</EnableHotReloadInRuntimeConfigDevFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- License fixtures are separate projects; their sources are not part of this assembly. They are in the solution: a solution
+         build gives a project outside it the Debug configuration, where the in-repository license tool is missing. -->
+    <Compile Remove="Fixtures/**" />
+    <Content Remove="Fixtures/**" />
+    <None Remove="Fixtures/**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+    <ProjectReference Include="..\samples\Sample.Application\Sample.Application.csproj" />
+    <ProjectReference Include="..\samples\Sample.Application.Contract\Sample.Application.Contract.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Plugins.Registry\NetworkInspector.Plugins.Registry.csproj" />
+    <ProjectReference Include="..\samples\Sample.Application.Plugin\Sample.Application.Plugin.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins\Sample.Application.TestPlugins.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.GuardedCalls\Sample.Application.TestPlugins.GuardedCalls.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.GuardedBystander\Sample.Application.TestPlugins.GuardedBystander.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NetworkInspector.Plugins.Tests.TestPlugins\NetworkInspector.Plugins.Tests.TestPlugins.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="Fixtures\LicenseVariant\A\LicenseVariantA.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="Fixtures\LicenseVariant\B\LicenseVariantB.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="Fixtures\LicenseVariant\NoInventory\LicenseVariantNoInventory.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="Fixtures\AppFolder\NewerVariant\AppFolderNewerVariant.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.Marker\Sample.Application.TestPlugins.Marker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.PluginsPage\Sample.Application.TestPlugins.PluginsPage.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- Plugin folders the tests point plugins.paths at: one folder per plugin project, the whole output flat, so a private dependency
+       travels with its plugin. -->
+  <Target Name="_CopyTestPluginFolders" AfterTargets="Build">
+    <ItemGroup>
+      <_PluginSamplePlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.Plugin\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginSamplePlugin)" DestinationFolder="$(OutDir)TestPlugins\SamplePlugin\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginAgentTestPlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginAgentTestPlugin)" DestinationFolder="$(OutDir)TestPlugins\AgentTestPlugin\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginGuardedCallsPlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.GuardedCalls\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginGuardedCallsPlugin)" DestinationFolder="$(OutDir)TestPlugins\GuardedCallsPlugin\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginGuardedBystanderPlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.GuardedBystander\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginGuardedBystanderPlugin)" DestinationFolder="$(OutDir)TestPlugins\GuardedBystanderPlugin\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginPluginsPage Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.PluginsPage\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginPluginsPage)" DestinationFolder="$(OutDir)TestPlugins\PluginsPage\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginNiTestPlugins Include="$(MSBuildProjectDirectory)\..\NetworkInspector.Plugins.Tests.TestPlugins\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginNiTestPlugins)" DestinationFolder="$(OutDir)TestPlugins\NiTestPlugins\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginLicenseVariantA Include="$(MSBuildProjectDirectory)\Fixtures\LicenseVariant\A\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginLicenseVariantA)" DestinationFolder="$(OutDir)TestPlugins\LicenseVariantA\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginLicenseVariantB Include="$(MSBuildProjectDirectory)\Fixtures\LicenseVariant\B\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginLicenseVariantB)" DestinationFolder="$(OutDir)TestPlugins\LicenseVariantB\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginLicenseVariantNoInventory Include="$(MSBuildProjectDirectory)\Fixtures\LicenseVariant\NoInventory\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginLicenseVariantNoInventory)" DestinationFolder="$(OutDir)TestPlugins\LicenseVariantNoInventory\" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_PluginAppFolderNewerVariant Include="$(MSBuildProjectDirectory)\Fixtures\AppFolder\NewerVariant\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginAppFolderNewerVariant)" DestinationFolder="$(OutDir)TestPlugins\AppFolderNewerVariant\" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- The application plugin folders of the in-process applications: an application folder must lie inside the base directory, so the
+       build lays them out next to this assembly. plugins/sample is the sample's own folder (SampleApplication.Configure declares it;
+       Sync: the target _CopySamplePluginFolder of samples/Sample.Application/Sample.Application.csproj). AppFolderRules is the folder of
+       ApplicationFolderRulesTests: the newer-host plugin and a license variant at its top, one more plugin in a subfolder. -->
+  <Target Name="_CopyApplicationFolderFixtures" AfterTargets="Build">
+    <ItemGroup>
+      <_AppFolderSample Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.Plugin\bin\$(Configuration)\net10.0\*.*" />
+      <_AppFolderRulesTop Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.Marker\bin\$(Configuration)\net10.0\Sample.Application.TestPlugins.Marker.*" />
+      <_AppFolderRulesTop Include="$(MSBuildProjectDirectory)\Fixtures\LicenseVariant\A\bin\$(Configuration)\net10.0\LicenseVariant.*" />
+      <_AppFolderRulesNested Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.GuardedBystander\bin\$(Configuration)\net10.0\Sample.Application.TestPlugins.GuardedBystander.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_AppFolderSample)" DestinationFolder="$(OutDir)plugins\sample\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_AppFolderRulesTop)" DestinationFolder="$(OutDir)AppFolderRules\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_AppFolderRulesNested)" DestinationFolder="$(OutDir)AppFolderRules\nested\" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <!-- The process tests start the sample's apphost; its path is build output, recorded once as assembly metadata. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SampleApplicationPath</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)\..\samples\Sample.Application\bin\$(Configuration)\net10.0\sample.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

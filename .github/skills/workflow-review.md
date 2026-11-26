@@ -49,6 +49,8 @@ A provided scope argument is confirmed. Otherwise ask in-scope items, exclusions
 - Read in-scope files, related tests, direct dependencies, call sites, and definitions of involved types.
 - Map composition: callers, callees, shared state, sequencing, error paths that exist only when pieces combine.
 - Name in-scope **hot paths** before Stage 4.
+- Check the [line-length settings](tech-solution.md#c-line-length) for C# changes. In full review, verify and build.
+  Record results in **Test Execution**. Report remaining width violations as Errors.
 - Full review: run build and scoped tests. Consider a collision (Section 4.14) before calling a failure a defect.
 
 ## Stage 4 — Review
@@ -75,7 +77,7 @@ Record finding IDs or `none` on the Summary **Checks** row.
 | Agent access | `tech-agent-access.md`: surface or waiver exists; parity; contract properties; security |
 | Orphans | Unused types, APIs, files; dead code; stale docs; deprecated patterns; leaked internals; least visibility |
 | Repo | Section 4.7: Windows, Linux, macOS on x64 and ARM64; UTF-8 console set once at start; Debug = Release; line length; no dates in code; copyright header; mandatory lint ran clean; no unapproved dependency, vendored file, or script; license MIT, Apache-2.0, or BSD-like |
-| UI | `tech-web.md`: phone-first, breakpoints, tables, overflow, icons and tooltips, dark mode, a11y; Playwright journeys. Full: run them, failures = Error. Static: specs exist and can fail. Illustrations: only `workflow-illustrate.md` |
+| UI | `tech-web.md`: phone-first, breakpoints, density scale and target sizes per pointer class, chrome under a quarter of the phone height, entries vs tables, designed cards of at most three rows, overflow, icon actions, declared header tools, tooltips on shortened text that open on hover and focus and close when pointer or focus leaves and on `Escape`, dark theme on a dark gray base with desaturated color tokens within bounds and the test that walks them, a light theme only on request and then with the agreed switch, a11y; Playwright journeys. Full: run them, failures = Error. Static: specs exist and can fail. **Mockup parity:** a mockup or reference design exists → compare each built page with its mockup page at the phone and the notebook viewport for information, entry form, state colors, actions, and expanders; record `parity: {page} — match` or the finding IDs on **Checks**. A pattern replaced without a decision record = Error. Illustrations: only `workflow-illustrate.md` |
 | Debug | Smallest native command, filterable tests, observable errors, traces; core logic needs no human-only debugger |
 
 ### Trace
@@ -93,7 +95,8 @@ Judge **content**, not file names. Is what the suite proves complete for the imp
 - A test that cannot fail is a gap, also when it passes.
 - A plan in scope: walk every requirement and card **Content** against code and tests. Unmet on the page = Error. Missing Content = gap. An applicable class with no card, no code test, and no Out = gap. A code test without a card is not a gap.
 - **Code tests** (`tech-test.md` § Code tests): walk each new or changed member yourself; never trust the ledger line. Branch, error path, parameter guard, loop 0/1/2, overflow guard, state transition, limit, thread-safety or allocation claim: one with no test, no covering card test, and no `n/a` reason = gap. A ledger line that names a missing test, or a code test without an exact assertion = Error.
-- Full: run executable Done-when checks. Static: judge from source.
+- **Host safety** (`tech-test.md` § Host safety): a test without an approved card that opens a window or dialog, runs a headed browser, writes the clipboard, registry, settings, or files outside its temp directory, sets an environment variable of its own process, or exceeds the resource budget (more than half the logical cores in started processes, a browser or app start per test, a process without timeout or tree kill) = Error. A product branch on an environment variable or global flag that exists for tests = Error. An approved one without the opt-in marker = Error.
+- Full: run executable Done-when checks. Static: judge from source. A Done-when or test that would open a window or change global state runs only when approved; else say so in **Test Execution**.
 
 ### Design decisions
 
@@ -104,7 +107,7 @@ Hunt encoded choices without a why: algorithm, data layout, lock or atomic, erro
 Run the Sync check over the scope plus Impact hits. Walk `tech-docs.md` § Review severity. Do not sample.
 
 - **Docs code:** each type and member has a contract doc comment with Related by meaning or dependency. Each non-trivial body passes the comment-only read. Optimizations, invariants, security decisions, traps, and couplings carry their tag. No history, commented-out code, stale parameter, or repeating file header.
-- **Docs project:** each claim in README, architecture, concepts, domain, guides, decision records, and package docs matches the code. The code keeps every documented boundary, dependency, flow, and invariant, or the architecture and a decision record changed with it; a silent break is an Error even when the code works. Concepts and domain facts the change relies on are in their homes. New or moved components are in the Overview; a new non-compiler coupling of more than two parties is on the component’s **Easy to miss** line. Non-temporary documents are English (Section 4.6). Each fact sits in its home. Each non-compiler coupling has `Sync:` at both ends. Links, paths, symbols, and commands resolve.
+- **Docs project:** each claim in README, architecture, concepts, domain, guides, decision records, and package docs matches the code. The code keeps every documented boundary, dependency, flow, and invariant, or the architecture and a decision record changed with it; a silent break is an Error even when the code works. Concepts and domain facts the change relies on are in their homes. New or moved components are in the Overview. `README.md` and `docs/architecture.md` exist. With 2 or more components, the component diagram exists as SVG and has exactly the **May depend on** arrows; a touched component section whose **Flow** has more than 3 steps or crosses a component has its flow diagram. A new non-compiler coupling of more than two parties is on the component’s **Easy to miss** line. Non-temporary documents are English (Section 4.6). Each fact sits in its home. Each non-compiler coupling has `Sync:` at both ends. Links, paths, symbols, and commands resolve.
 
 File a defect once and cite both hunts when it is also a Consistency finding.
 

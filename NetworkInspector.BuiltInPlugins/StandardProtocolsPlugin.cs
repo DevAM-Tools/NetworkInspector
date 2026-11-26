@@ -11,6 +11,7 @@ namespace NetworkInspector.BuiltInPlugins;
 /// reference needs no lock (one word, no invariant spanning several fields).
 /// </para>
 /// </summary>
+[PluginEntry("NetworkInspector.StandardProtocols", "Standard protocols", "Standard protocol dissectors of NetworkInspector.Protocols (Ethernet, IP, TCP, UDP, DNS, TLS, HTTP, CAN, and more).")]
 public sealed class StandardProtocolsPlugin : IPlugin
 {
     #region Fields
@@ -21,10 +22,6 @@ public sealed class StandardProtocolsPlugin : IPlugin
     #endregion
 
     #region IPlugin
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = BuiltInPluginInfo.Create("NetworkInspector.StandardProtocols",
-        "Standard protocol dissectors of NetworkInspector.Protocols (Ethernet, IP, TCP, UDP, DNS, TLS, HTTP, CAN, and more).");
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

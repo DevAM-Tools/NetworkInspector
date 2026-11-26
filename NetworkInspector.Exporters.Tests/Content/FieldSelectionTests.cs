@@ -44,7 +44,8 @@ internal sealed class FieldSelectionTests
         Stack stack = TestHarness.GetStack();
 
         bool created = FieldSelection.TryCreate(
-            stack, [new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest("ip.src")], Occurrences.All, out _, out FieldSelectionError error);
+            stack, [new FieldRequest("ip.src"), new FieldRequest("udp.dstport"), new FieldRequest("ip.src")],
+            Occurrences.All, out _, out FieldSelectionError error);
 
         await Assert.That(created).IsFalse();
         await Assert.That(error.Code).IsEqualTo(FieldSelectionErrorCode.Duplicate);

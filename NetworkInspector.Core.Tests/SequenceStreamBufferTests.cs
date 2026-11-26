@@ -14,6 +14,17 @@ internal sealed class SequenceStreamBufferTests
     private static byte[] _OneByte(int index) => [unchecked((byte)index)];
 
     [Test]
+    public async Task ConsumingZeroPreservesTheUnconfirmedLeftEdge()
+    {
+        SequenceStreamBuffer buffer = _Buffer();
+        _ = buffer.TryAppend(10, new byte[4], packetId: 2);
+        buffer.Consume(0);
+        _ = buffer.TryAppend(6, new byte[4], packetId: 1);
+        await Assert.That(buffer.RebaseCount).IsEqualTo(1);
+        await Assert.That(buffer.ContiguousLength).IsEqualTo(8);
+    }
+
+    [Test]
     public async Task InOrderHalves_FormOnePrefix()
     {
         SequenceStreamBuffer buffer = _Buffer();

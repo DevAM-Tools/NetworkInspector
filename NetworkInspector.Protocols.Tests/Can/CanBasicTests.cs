@@ -24,7 +24,7 @@ internal sealed class CanBasicTests
     [Test]
     public async Task RegisterFields_NullMessageEntry_IsSkippedWithWarning()
     {
-        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(directory);
         try
         {
@@ -149,4 +149,23 @@ internal sealed class CanBasicTests
     }
 
     #endregion
+    [Test]
+    public async Task ClassicSocketCanKeepsTheBusDlcAndOmitsDataOnRemoteRequests()
+    {
+        byte[] classic = Convert.FromHexString("000002220800000F0102030405060708");
+        (Stack stack, Packet data) = ProtocolTestHelper.BuildAndParse(classic, LinkType.CanSocketcan);
+        using (stack)
+        {
+            await ProtocolTestHelper.AssertU64Field(stack, data, "can.len", 8);
+            await ProtocolTestHelper.AssertU64Field(stack, data, "can.dlc", 15);
+            await ProtocolTestHelper.AssertBytesField(stack, data, "can.data", classic[8..]);
+        }
+        byte[] remote = Convert.FromHexString("40000100080000000000000000000000");
+        (Stack remoteStack, Packet request) = ProtocolTestHelper.BuildAndParse(remote, LinkType.CanSocketcan);
+        using (remoteStack)
+        {
+            await ProtocolTestHelper.AssertU64Field(remoteStack, request, "can.len", 8);
+            await ProtocolTestHelper.AssertFieldNotPresent(remoteStack, request, "can.data");
+        }
+    }
 }

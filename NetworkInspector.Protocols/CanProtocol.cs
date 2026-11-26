@@ -172,7 +172,10 @@ public sealed partial class CanProtocol : IProtocol
     [BoolField("can.flags.err", "Error Frame", IndexGroup = _CanIndexGroup)]
     private FieldId _FlagsErrFieldId;
 
-    [U64Field("can.len", "Data Length Code", IndexGroup = _CanIndexGroup)]
+    [U64Field("can.dlc", "Data Length Code", IndexGroup = "can.classic")]
+    private FieldId _DlcFieldId;
+
+    [U64Field("can.len", "Length", IndexGroup = _CanIndexGroup)]
     private FieldId _LenFieldId;
 
     #endregion
@@ -446,7 +449,7 @@ public sealed partial class CanProtocol : IProtocol
         int dataLen = isFd ? Math.Min(dlc, (byte)64) : Math.Min(dlc, (byte)8);
 
         // Verify we have enough data (header plus the clamped payload). Bytes after the frame, if any, are not consumed.
-        int totalLen = _MinHeaderSize + dataLen;
+        int totalLen = _MinHeaderSize + (isRtr ? 0 : dataLen);
         if (data.Length < totalLen)
         {
             return ParseError.InsufficientDataWithInfo(ProtocolName, (ulong)totalLen, (ulong)data.Length);
@@ -511,8 +514,15 @@ public sealed partial class CanProtocol : IProtocol
         // Length byte as sent (unclamped)
         canField.Append(_LenFieldId, FieldValue.NewU64(dlc));
 
-        // Data
-        if (dataLen > 0)
+        if (!isFd)
+        {
+            byte busDlc = dlc == 8 && span[7] is >= 9 and <= 15 ? span[7] : dlc;
+            context.RecordGroupPresence(_CanClassicGroupId);
+            canField.Append(_DlcFieldId, FieldValue.NewU64(busDlc));
+        }
+
+        // Remote requests convey only the requested length.
+        if (!isRtr && dataLen > 0)
         {
             context.RecordGroupPresence(_CanDataGroupId);
             canField.Append(_DataFieldId, FieldValue.NewBytes(data.Slice(_MinHeaderSize, dataLen)));

@@ -162,6 +162,18 @@ internal sealed class LimitDefinitionTests
     }
 
     [Test]
+    public async Task APreexistingByteKeyCanBeMigratedWithoutRelaxingValidationForNewSettings()
+    {
+        LimitDefinition original = LimitTestDefinitions.Bytes();
+        LimitDefinition migrated = LimitDefinition.FromLegacyKey("demo.stored_bytes", original.Unit, original.Default,
+            original.Minimum, original.Maximum, original.Texts);
+        await Assert.That(migrated.Key).IsEqualTo("demo.stored_bytes");
+        await Assert.That(migrated.Unit).IsSameReferenceAs(LimitUnits.Bytes);
+        await Assert.That(() => LimitTestDefinitions.Bytes(key: migrated.Key)).Throws<ArgumentException>();
+        await Assert.That(() => LimitDefinition.FromLegacyKey("broken key", original.Unit, 1, 1, 10, original.Texts)).Throws<ArgumentException>();
+    }
+
+    [Test]
     public async Task TheForbiddenEndingsBelongToTheUnitOfTheLimit()
     {
         // Ms is a duration word: a byte limit of that name is not a lie, a duration limit of that name is.
@@ -218,6 +230,21 @@ internal sealed class LimitDefinitionTests
 
         await Assert.That(exception.Message).Contains(field);
         await Assert.That(exception.Message).Contains("demo.maxSize");
+    }
+
+    /// <summary>A refused text names the constructor parameter <c>texts</c> as <see cref="ArgumentException.ParamName"/>: an empty
+    /// text, a sentence without its period, and a control character. Catches a type name in place of the parameter.</summary>
+    [Test]
+    [Arguments("")]
+    [Arguments("No period at the end")]
+    [Arguments("Has a\ttab inside.")]
+    public async Task ARefusedTextNamesTheTextsParameter(string text)
+    {
+        LimitTexts broken = LimitTestDefinitions.Texts() with { Description = text };
+
+        ArgumentException exception = Assert.Throws<ArgumentException>(() => LimitTestDefinitions.Bytes(texts: broken));
+
+        await Assert.That(exception.ParamName).IsEqualTo("texts");
     }
 
     [Test]
@@ -419,6 +446,23 @@ internal sealed class LimitDefinitionTests
         await Assert.That(unit.LastMaximum).IsEqualTo(100L);
         await Assert.That(definition.Format(value)).IsEqualTo("seven");
         await Assert.That(definition.FormatRange()).IsEqualTo("other 1 – other 100, or off");
+    }
+
+    [Test]
+    public async Task TheDefinitionTrimsTabCarriageReturnAndLineFeedButNotANoBreakSpace()
+    {
+        FakeUnit unit = new();
+        LimitDefinition definition = new("fake.maxThings", unit, 7, 1, 100, LimitTestDefinitions.Texts());
+
+        bool trimmed = definition.TryParseShape("\tseven\r\n", out LimitValue value, out _);
+        string trimmedText = unit.LastText!; // Invariant: the unit was asked, because the trimmed text is neither empty nor off.
+        bool noBreakSpace = definition.TryParseShape("\u00A0seven", out _, out _);
+
+        await Assert.That(trimmed).IsTrue();
+        await Assert.That(value).IsEqualTo(LimitValue.Of(7));
+        await Assert.That(trimmedText).IsEqualTo("seven");
+        await Assert.That(noBreakSpace).IsFalse();
+        await Assert.That(unit.LastText).IsEqualTo("\u00A0seven");
     }
 
     [Test]

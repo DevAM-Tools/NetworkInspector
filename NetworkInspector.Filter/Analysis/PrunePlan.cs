@@ -17,8 +17,8 @@ namespace NetworkInspector.Filter.Analysis;
 /// <b>Caching.</b> A packet index creates its bitmap objects once in its constructor and grows them in place, so a
 /// resolution stays valid and live for that index instance; packets indexed later are visible to the next
 /// <c>Contains</c>. The plan holds indexes and resolutions only weakly (the index owns its resolution), so a long-lived
-/// filter never keeps the index of an ended session in memory. Other reader types (test doubles, foreign implementations) are resolved on every call because
-/// their answers may change between calls.
+/// filter never keeps the index of an ended session in memory.
+/// Other readers are queried directly as the dependency tree is walked, so each call sees the current bitmaps.
 /// </para>
 /// <para><b>Thread-safety:</b> not thread-safe; owned by one single-threaded <see cref="Filter"/>.</para>
 /// </summary>
@@ -140,33 +140,90 @@ internal sealed class PrunePlan
             concrete = view.Source;
         }
 
-        // Resolve (or reuse the cached resolution). The cache is written without synchronization, which is why the plan
-        // is single-threaded. An unresolvable result is cached too (null), so an index that cannot prune is probed once.
-        Resolution? resolution;
-        if (concrete is not null)
+        if (concrete is null)
         {
-            resolution = _ResolutionFor(concrete);
-            if (resolution.Root < 0)
-            {
-                resolution = null;
-            }
-        }
-        else
-        {
-            // Test doubles and foreign readers may answer differently between calls, so nothing is cached. This path
-            // allocates per call and is not a production path: production indexes are always PacketIndex or its view.
-            resolution = _Resolve(index);
+            // A custom reader can change its bitmap answers between calls. Query its current views in place.
+            bool? verdict = _EvaluateCurrent(_Root, index, packetId);
+            isCandidate = verdict ?? true;
+            return verdict.HasValue;
         }
 
-        // "Cannot prune": isCandidate stays true so a caller that ignores the return value still evaluates the packet.
-        if (resolution is null)
+        if (!concrete.HasCompleteEntry(packetId))
         {
             isCandidate = true;
             return false;
         }
-
+        Resolution resolution = _ResolutionFor(concrete);
+        if (resolution.Root < 0)
+        {
+            isCandidate = true;
+            return false;
+        }
         isCandidate = _Evaluate(resolution, resolution.Root, packetId);
         return true;
+    }
+
+    /// <summary>Queries a changing reader without retaining views or allocating a resolution. Null means unresolved.</summary>
+    private static bool? _EvaluateCurrent<TIndex>(DependencyNode node, TIndex index, uint id) where TIndex : IPacketIndexReader
+    {
+        if (node is DependencyLeaf leaf)
+        {
+            FilterSymbol symbol = leaf.Symbol;
+            if (symbol.Kind == FilterSymbolKind.Protocol)
+            {
+                return index.TryGetProtocolBitmap(symbol.ProtocolId, out ReadOnlyRoaringBitmap protocol)
+                    ? protocol.Contains(id)
+                    : null;
+            }
+            if (symbol.Kind == FilterSymbolKind.Field && symbol.IndexGroup.IsValid
+                && index.TryGetGroupBitmap(symbol.IndexGroup, out ReadOnlyRoaringBitmap group))
+            {
+                return group.Contains(id);
+            }
+            bool hit = false;
+            foreach (FieldId member in symbol.Fields)
+            {
+                if (!index.TryGetFieldBitmap(member, out ReadOnlyRoaringBitmap bitmap))
+                {
+                    return null;
+                }
+                hit |= bitmap.Contains(id);
+            }
+            return symbol.Fields.Length == 0
+                ? null
+                : hit;
+        }
+
+        if (node is DependencyAll all)
+        {
+            bool? resolved = null;
+            foreach (DependencyNode child in all.Children)
+            {
+                bool? verdict = _EvaluateCurrent(child, index, id);
+                if (verdict == false)
+                {
+                    return false;
+                }
+                resolved ??= verdict;
+            }
+            return resolved;
+        }
+
+        if (node is DependencyAny any && any.Children.Length > 0)
+        {
+            bool hit = false;
+            foreach (DependencyNode child in any.Children)
+            {
+                bool? verdict = _EvaluateCurrent(child, index, id);
+                if (!verdict.HasValue)
+                {
+                    return null;
+                }
+                hit |= verdict.Value;
+            }
+            return hit;
+        }
+        return null;
     }
 
     /// <summary>

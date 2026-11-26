@@ -111,8 +111,44 @@ public readonly struct FragmentOutcome
     /// <summary>Additional facts about the call.</summary>
     public FragmentOutcomeFlags Flags { get; }
 
+    /// <summary>The first evicted datagram's key, formatted only when an eviction actually occurs.</summary>
+    public string? FirstEvictedKey { get; internal init; }
+
     /// <summary>Number of other datagrams this call evicted (count limit and byte budget together).</summary>
     public int EvictedCount { get; }
+
+    /// <summary>Describes the resource decisions made during this fragment's admission. No text is built for ordinary traffic.</summary>
+    /// <param name="options">The same resolved options the reassembler used for this admission.</param>
+    /// <returns>A diagnostic suitable for replay, or null when no configurable limit was hit.</returns>
+    public string? DescribeLimitHit(in FragmentReassemblyOptions options)
+    {
+        string? message = null;
+        if ((Flags & FragmentOutcomeFlags.EvictedForCount) != 0)
+        {
+            message = CoreLimits.MaxPendingDatagrams.HitMessage(
+                "Open datagram capacity reached while admitting a fragment",
+                LimitValue.Of(options.MaxPending));
+        }
+        if ((Flags & FragmentOutcomeFlags.EvictedForBudget) != 0 || DiscardReason == FragmentDiscardReason.BufferLimit)
+        {
+            string budget = CoreLimits.MaxFragmentStorage.HitMessage(
+                Invariant($"Fragment payload exceeded storage capacity; {EvictedCount} earlier datagrams evicted; outcome {Kind}"),
+                LimitValue.Of(options.MaxBufferedBytes));
+            message = message is null ? budget : string.Concat(message, " ", budget);
+        }
+        if (DiscardReason == FragmentDiscardReason.FragmentLimit)
+        {
+            string count = CoreLimits.MaxFragmentsPerDatagram.HitMessage(
+                "The datagram needed another fragment entry", LimitValue.Of(options.MaxFragments));
+            message = message is null ? count : string.Concat(message, " ", count);
+        }
+
+        if (message is not null && FirstEvictedKey is { } victim)
+        {
+            message = Invariant($"{message} First evicted datagram: {victim}.");
+        }
+        return message;
+    }
 
     /// <summary>
     /// <see cref="FragmentOutcomeKind.Complete"/>: the datagram. <see cref="FragmentOutcomeKind.PartialPrefix"/>: the

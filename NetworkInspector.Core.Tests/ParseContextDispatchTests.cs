@@ -107,14 +107,13 @@ internal sealed class ParseContextDispatchTests
     [Test]
     public async Task SelfProtocolId_DefaultContext_HasNoStack()
     {
-        // default(ParseContext) bypasses all constructors, so _SelfProtocolId is default(ProtocolId)
-        // (Value=0, IsValid=true). The reliable signal for an empty context is HasStack==false.
+        // The empty context has no current parser or calling table. Id zero is a real protocol.
         ParseContext ctx = default;
         // Extract before await — ParseContext is a ref struct and cannot be held across awaits
         bool hasStack = ctx.HasStack;
         ProtocolId selfId = ctx.SelfProtocolId;
         await Assert.That(hasStack).IsFalse();
-        await Assert.That(selfId).IsEqualTo(default(ProtocolId));
+        await Assert.That(selfId).IsEqualTo(ProtocolId.Invalid);
     }
 
     [Test]
@@ -220,6 +219,66 @@ internal sealed class ParseContextDispatchTests
     #region CallerProtocolId tests
 
     [Test]
+    [Arguments("direct")]
+    [Arguments("resolved")]
+    [Arguments("heuristic")]
+    [Arguments("cachedId")]
+    [Arguments("denseDelegate")]
+    [Arguments("sparseDelegate")]
+    public async Task ASecondHopReportsOnlyItsOwnDispatch(string mode)
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        SpyProtocol outer = new("outer", "Outer");
+        SpyProtocol middle = new("middle", "Middle");
+        SpyProtocol leaf = new("leaf", "Leaf");
+        ProtocolId outerId = builder.RegisterProtocol(outer);
+        ProtocolId middleId = builder.RegisterProtocol(middle);
+        ProtocolId leafId = builder.RegisterProtocol(leaf);
+        outer.RegisterFields(builder, outerId);
+        middle.RegisterFields(builder, middleId);
+        leaf.RegisterFields(builder, leafId);
+        ProtocolTableId first = builder.RegisterProtocolTable("outer.next", "Outer next", ProtocolTableKeyType.U64);
+        ProtocolTableId second = builder.RegisterProtocolTable("middle.next", "Middle next", ProtocolTableKeyType.U64);
+        builder.RegisterParserInU64Table(first, 1, middleId);
+        builder.RegisterParserInU64Table(second, 2, leafId);
+        HeuristicProtocolTableId heuristic = builder.RegisterHeuristicProtocolTable(middleId, "middle.guess", "Middle guess");
+        builder.RegisterHeuristicParser(heuristic, new AlwaysMatch(leafId));
+        outer.SetDispatchTable(first, 1);
+        using Stack stack = builder.Build();
+        middle.Forward = mode switch
+        {
+            "direct" => (in MutField field, ReadOnlyMemory<byte> data, in ParseContext ctx) =>
+                field.CallProtocol(leafId, data, in ctx),
+            "heuristic" => (in MutField field, ReadOnlyMemory<byte> data, in ParseContext ctx) =>
+                field.TryCallHeuristicProtocol(heuristic, data, in ctx),
+            "cachedId" => (in MutField field, ReadOnlyMemory<byte> data, in ParseContext ctx) =>
+                field.CallCachedProtocolU64(leafId, second, 2, data, in ctx),
+            "denseDelegate" => stack.BuildU64DelegateCache(second, 3)[2],
+            "sparseDelegate" => stack.BuildU64SparseDelegateCache(second)[0].Parse,
+            "resolved" => stack.ResolveParseDelegate(leafId),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode)),
+        };
+
+        _ = _ParseFrame(stack, outerId);
+        bool cachedTable = mode is "cachedId" or "denseDelegate" or "sparseDelegate";
+        await Assert.That(leaf.ReceivedSelfProtocolId).IsEqualTo(leafId);
+        await Assert.That(leaf.ReceivedHasDispatch).IsEqualTo(cachedTable);
+        await Assert.That(leaf.ReceivedCallerProtocolId).IsEqualTo(cachedTable ? middleId : ProtocolId.Invalid);
+        await Assert.That(leaf.ReceivedTable).IsEqualTo(cachedTable ? second : ProtocolTableId.Invalid);
+        await Assert.That(leaf.ReceivedKey).IsEqualTo(cachedTable ? 2UL : 0UL);
+    }
+
+    /// <summary>Matches any payload so the test can distinguish heuristic provenance from a keyed hop.</summary>
+    private sealed class AlwaysMatch(ProtocolId target) : IHeuristicParser
+    {
+        public ProtocolId ProtocolId => target;
+        public string Name => "always";
+        public string UiName => "Always";
+        public bool Test(ReadOnlyMemory<byte> data) => true;
+    }
+
+    [Test]
     public async Task CallerProtocolId_IsParentId_WhenDispatchedViaTable()
     {
         (Stack stack, _, SpyProtocol child, ProtocolId parentId, _) = _BuildDispatchStack();
@@ -242,6 +301,7 @@ internal sealed class ParseContextDispatchTests
         {
             _ = _ParseFrame(stack, parentId);
             await Assert.That(parent.ReceivedHasDispatch).IsFalse();
+            await Assert.That(parent.ReceivedCallerProtocolId).IsEqualTo(ProtocolId.Invalid);
         }
     }
 
@@ -341,6 +401,9 @@ internal sealed class ParseContextDispatchTests
     /// </summary>
     private sealed class SpyProtocol(string name, string uiName) : IProtocol
     {
+        internal ParseDelegate? Forward { get; set; }
+        internal ProtocolTableId ReceivedTable { get; private set; }
+        internal ulong ReceivedKey { get; private set; }
         private FieldId _ContainerFieldId;
         private ProtocolTableId _TableId;
         private ulong _DispatchKey;
@@ -382,9 +445,17 @@ internal sealed class ParseContextDispatchTests
             ReceivedSelfProtocolId = context.SelfProtocolId;
             ReceivedCallerProtocolId = context.Dispatch.CallerProtocolId;
             ReceivedHasDispatch = context.Dispatch.HasDispatch;
+            ReceivedTable = context.Dispatch.TableId;
+            ReceivedKey = context.Dispatch.TryGetU64(out ulong key)
+                ? key
+                : 0;
 
             MutField container = parentField.Append(_ContainerFieldId, FieldValue.None);
 
+            if (Forward is { } forward)
+            {
+                return forward(in container, data, in context);
+            }
             if (_HasDispatchTable && data.Length >= 1)
             {
                 container.TryCallNextProtocolU64(_TableId, _DispatchKey, data[1..], in context);

@@ -28,7 +28,17 @@ public sealed partial class TcpProtocol
         internal ProtocolId HeuristicProtocolId;
 
         /// <summary>A reassembly limit dropped buffered bytes while this segment was processed.</summary>
-        internal bool LimitHit;
+        internal string? LimitMessage;
+
+        /// <summary>Accumulates actual admission messages only on the rare loss path. A segment can hit two policies.</summary>
+        internal void CollectLoss(TcpStreamState stream, bool forward)
+        {
+            if (TcpReassemblyEngine.TakeLimitHit(stream, forward, out int dropped) is { } reason)
+            {
+                LimitMessage = LimitMessage is null ? reason : string.Concat(LimitMessage, " ", reason);
+                LimitDiscardedBytes += dropped;
+            }
+        }
 
         /// <summary>Number of buffered bytes the limit event dropped.</summary>
         internal int LimitDiscardedBytes;
@@ -145,7 +155,8 @@ public sealed partial class TcpProtocol
         // ways TCP reaches a protocol (framed messages of a stream, the single-owner port cache, the heuristic table) carry no
         // dispatch key, and a protocol that decides by port reads them here. The finally withdraws them, so a protocol reached
         // later without TCP never sees the ports of an earlier segment that happened to carry the same packet id on this thread.
-        TcpPortCache.Publish(parentField.Packet.Id, srcPort, dstPort);
+        TransportPorts enclosingPorts = TransportPorts.Current;
+        TransportPorts.Current = new(parentField.Packet, parentField.Packet.Id, 6, srcPort, dstPort);
         try
         {
             return _DispatchTcpPayloadPublished(
@@ -153,7 +164,7 @@ public sealed partial class TcpProtocol
         }
         finally
         {
-            TcpPortCache.Clear();
+            TransportPorts.Current = enclosingPorts;
         }
     }
 
@@ -201,6 +212,12 @@ public sealed partial class TcpProtocol
             // packets, so a replay could not read it from there and must not (it would race with the ingest thread).
             bool hasPreferred = analysis.ConnectionState is { ServerPortSet: true };
             ushort preferred = hasPreferred ? analysis.ConnectionState!.ServerPort : (ushort)0;
+            if (outcome.LimitMessage is { } loss)
+            {
+                // Freeze stream identity and direction in the recorded text. Replay can outlive the connection state.
+                outcome.LimitMessage = Invariant($"TCP stream {analysis.StreamIndex} (forward={forward}). {loss}");
+                _AppendReassemblyLimitField(in parentField, outcome.LimitMessage, in context);
+            }
             _RecordEffect(parentField.Packet.Id, layerKey, in analysis, in outcome, forward, preferred, hasPreferred);
             return result;
         }
@@ -232,6 +249,11 @@ public sealed partial class TcpProtocol
 
         // Fast exit: a pure ACK has nothing to dispatch and nothing to close. This is the most common segment of a transfer,
         // so it must cost nothing here.
+        if (closing && analysis.ConnectionState is { } ending)
+        {
+            ending.ForwardPreface = null;
+            ending.ReversePreface = null;
+        }
         if (!hasPayload && !closing)
         {
             return totalConsumed;
@@ -279,7 +301,24 @@ public sealed partial class TcpProtocol
 
         // Step 1b: a protocol already detected by content on this connection owns it from then on, like a port owner. This is
         // what makes reassembly independent of the port number: HTTP on port 8000 is framed the same way as on port 80.
-        if (!singleOwner && analysis.ConnectionState?.HeuristicProtocolId is ProtocolId cachedOwner)
+        bool alternateHttps = singleOwner && (serverPortKnown ? serverPort == Http2Protocol.TcpPortKey
+            : lowPort == Http2Protocol.TcpPortKey || highPort == Http2Protocol.TcpPortKey)
+            && targetProtocol == context.Stack?.GetProtocolId(Http2Protocol.ProtocolName);
+        if (alternateHttps && analysis.ConnectionState?.HeuristicProtocolId is null && hasPayload)
+        {
+            ReadOnlySpan<byte> prefix = payload.Span;
+            bool tls = prefix[0] is >= 20 and <= 24 && (prefix.Length < 2 || prefix[1] == 3)
+                && (prefix.Length < 3 || prefix[2] <= 4);
+            if (tls && context.Stack?.GetProtocolId(TlsProtocol.ProtocolName) is ProtocolId tlsOwner)
+            {
+                targetProtocol = tlsOwner;
+            }
+            if (analysis.ConnectionState is { } alternate)
+            {
+                alternate.HeuristicProtocolId = targetProtocol;
+            }
+        }
+        if ((!singleOwner || alternateHttps) && analysis.ConnectionState?.HeuristicProtocolId is ProtocolId cachedOwner)
         {
             singleOwner = true;
             targetProtocol = cachedOwner;
@@ -324,6 +363,15 @@ public sealed partial class TcpProtocol
 
         // With a learned server port only that port is tried; otherwise the lower port first, then the higher one if the
         // lower port consumed nothing.
+        if (alternateHttps && targetProtocol == context.Stack?.GetProtocolId(TlsProtocol.ProtocolName))
+        {
+            outcome.Mode = PayloadDispatchMode.Heuristic;
+            outcome.HeuristicProtocolId = targetProtocol;
+            ParseResult tlsResult = parentField.CallProtocol(targetProtocol, payload, in context);
+            return tlsResult.TryPropagateError(out ParseResult tlsError)
+                ? tlsError
+                : totalConsumed;
+        }
         outcome.Mode = PayloadDispatchMode.RawPort;
         ParseResult result;
         if (serverPortKnown)
@@ -367,7 +415,13 @@ public sealed partial class TcpProtocol
             }
             else if (context.Stack is { } contentStack)
             {
-                matched = contentStack.TryMatchHeuristic(_HeuristicTableId, payload, out heuristicOwner);
+                matched = analysis.ConnectionState is { } candidate && _ReassemblyEngine is not null && !closing
+                    && _MatchSplitPreface(contentStack, candidate, in analysis, srcPort, sequence, payload,
+                        parentField.Packet.Id.Value, out heuristicOwner);
+                if (!matched)
+                {
+                    matched = contentStack.TryMatchHeuristic(_HeuristicTableId, payload, out heuristicOwner);
+                }
             }
 
             if (matched)
@@ -375,6 +429,8 @@ public sealed partial class TcpProtocol
                 if (analysis.ConnectionState is not null)
                 {
                     analysis.ConnectionState.HeuristicProtocolId = heuristicOwner;
+                    analysis.ConnectionState.ForwardPreface = null;
+                    analysis.ConnectionState.ReversePreface = null;
                 }
 
                 outcome.Mode = PayloadDispatchMode.Heuristic;
@@ -410,6 +466,60 @@ public sealed partial class TcpProtocol
     }
 
     #endregion
+
+    /// <summary>Retains only a matching prefix (at most 23 bytes) and preserves its packet contributors on confirmation.</summary>
+    private bool _MatchSplitPreface(Stack stack, TcpConnectionState connection, in TcpAnalysisResult analysis, ushort port,
+        uint sequence, ReadOnlyMemory<byte> payload, int packetId, out ProtocolId owner)
+    {
+        owner = ProtocolId.Invalid;
+        bool forward = analysis.ConnectionKey.IsForward(analysis.SrcAddr, port);
+        ref List<PrefaceSegment>? pending = ref (forward ? ref connection.ForwardPreface : ref connection.ReversePreface);
+        ReadOnlySpan<byte> preface = Http2Protocol.ConnectionPreface;
+        if (pending is null)
+        {
+            if (!payload.IsEmpty && payload.Length < preface.Length && preface.StartsWith(payload.Span))
+            {
+                pending = [new(sequence, payload.ToArray(), packetId)];
+            }
+            return false;
+        }
+
+        List<PrefaceSegment> parts = pending;
+        PrefaceSegment last = parts[^1];
+        pending = null;
+        if (sequence != unchecked(last.Sequence + (uint)last.Bytes.Length))
+        {
+            return false;
+        }
+        int retained = unchecked((int)(sequence - parts[0].Sequence));
+        int take = Math.Min(preface.Length - retained, payload.Length);
+        if (preface.Slice(retained, take).SequenceEqual(payload.Span[..take]) && retained + take < preface.Length)
+        {
+            parts.Add(new(sequence, payload.ToArray(), packetId));
+            pending = parts;
+            return false;
+        }
+
+        // On a mismatch the retained bytes may instead start an ordinary HTTP request, for example P followed by OST.
+        int previewLength = Math.Min(512, payload.Length);
+        byte[] preview = new byte[retained + previewLength];
+        preface[..retained].CopyTo(preview);
+        payload.Span[..previewLength].CopyTo(preview.AsSpan(retained));
+        if (!stack.TryMatchHeuristic(_HeuristicTableId, preview, out owner))
+        {
+            return false;
+        }
+        TcpStreamState? stream = _ReassemblyEngine!.GetOrCreateStream(analysis.ConnectionKey, owner, analysis.SrcAddr, port, out bool direction);
+        if (stream is null)
+        {
+            return false;
+        }
+        foreach (PrefaceSegment part in parts)
+        {
+            TcpReassemblyEngine.FeedSegment(stream, direction, part.Sequence, part.Bytes, part.PacketId);
+        }
+        return true;
+    }
 
     #region Reassembly dispatch
 
@@ -486,10 +596,9 @@ public sealed partial class TcpProtocol
         // where swallowing it would hide the bytes without any sign.
         int packetId = parentField.Packet.Id.Value;
         bool accepted = !hasPayload || TcpReassemblyEngine.FeedSegment(stream, forward, sequence, payload, packetId);
-        if (hasPayload && TcpReassemblyEngine.TakeLimitHit(stream, forward, out int discardedByFeed))
+        if (hasPayload)
         {
-            outcome.LimitHit = true;
-            outcome.LimitDiscardedBytes += discardedByFeed;
+            outcome.CollectLoss(stream, forward);
         }
 
         if (!accepted)
@@ -503,6 +612,7 @@ public sealed partial class TcpProtocol
         // the stream ended, such as a response body that runs until the connection closes.
         ParseResult extractResult = _ExtractAndDispatch(
             in parentField, stream, forward, owner, closing: isFin && !isRst, in context, ref outcome, out bool emitted);
+        outcome.CollectLoss(stream, forward);
         if (extractResult.TryPropagateError(out ParseResult extractError))
         {
             // An error can only come from a PDU that was dispatched, so the mode is the one of the success path below. The effect
@@ -528,11 +638,7 @@ public sealed partial class TcpProtocol
                 }
             }
 
-            if (TcpReassemblyEngine.TakeLimitHit(stream, forward, out int discardedByClose))
-            {
-                outcome.LimitHit = true;
-                outcome.LimitDiscardedBytes += discardedByClose;
-            }
+            outcome.CollectLoss(stream, forward);
         }
 
         outcome.Mode = emitted
@@ -552,10 +658,6 @@ public sealed partial class TcpProtocol
 
         // The limit event and the resynchronization are reported last, after the PDUs, so a replay (which reports them at the
         // same place, in the same order) and the first parse produce the fields in the same order.
-        if (outcome.LimitHit)
-        {
-            _AppendReassemblyLimitField(in parentField, outcome.LimitDiscardedBytes, in context);
-        }
 
         if (outcome.ResyncSkippedBytes > 0)
         {
@@ -674,8 +776,13 @@ public sealed partial class TcpProtocol
 
         try
         {
-            return _ReplayRecordedDispatch(
+            ParseResult result = _ReplayRecordedDispatch(
                 in parentField, srcPort, dstPort, payload, totalConsumed, in context, in dispatch, analysisEffect.Flags);
+            if (dispatch.LimitMessage is { } loss)
+            {
+                _AppendReassemblyLimitField(in parentField, loss, in context);
+            }
+            return result;
         }
         finally
         {
@@ -721,7 +828,7 @@ public sealed partial class TcpProtocol
                     }
                 }
 
-                _ReplayLimit(in parentField, in dispatch, in context);
+                _ReplayResync(in parentField, in dispatch, in context);
                 return totalConsumed;
 
             case PayloadDispatchMode.ReassemblyNoEmit:
@@ -732,7 +839,7 @@ public sealed partial class TcpProtocol
                     _AppendSegmentData(in parentField, payload, (TcpAnalysisFlags)analysisFlags, in context);
                 }
 
-                _ReplayLimit(in parentField, in dispatch, in context);
+                _ReplayResync(in parentField, in dispatch, in context);
                 return totalConsumed;
 
             case PayloadDispatchMode.SegmentData:
@@ -800,14 +907,9 @@ public sealed partial class TcpProtocol
         return totalConsumed;
     }
 
-    /// <summary>Re-reports a reassembly limit event that the first parse recorded.</summary>
-    private void _ReplayLimit(in MutField parentField, in PayloadDispatchEffect dispatch, in ParseContext context)
+    /// <summary>Replays the original framing resynchronization after reproducing the payload fields.</summary>
+    private void _ReplayResync(in MutField parentField, in PayloadDispatchEffect dispatch, in ParseContext context)
     {
-        if (dispatch.ReassemblyLimitHit)
-        {
-            _AppendReassemblyLimitField(in parentField, dispatch.ReassemblyLimitDiscardedBytes, in context);
-        }
-
         if (dispatch.ResyncSkippedBytes > 0)
         {
             _AppendResyncField(in parentField, dispatch.ResyncSkippedBytes, in context);
@@ -882,11 +984,9 @@ public sealed partial class TcpProtocol
     /// Reports that a reassembly limit dropped the message in progress, naming the limit and the number of dropped bytes.
     /// An expected failure that is named instead of truncating silently.
     /// </summary>
-    private void _AppendReassemblyLimitField(in MutField parentField, int discardedBytes, in ParseContext context)
+    private void _AppendReassemblyLimitField(in MutField parentField, string message, in ParseContext context)
     {
-        parentField.Append(_ReassemblyLimitFieldId, FieldValue.NewString(string.Create(
-            CultureInfo.InvariantCulture,
-            $"TCP reassembly limit reached (settings reassembly.maxStreamBufferSize, reassembly.maxStreamPduSize, reassembly.maxStreamRebases): {discardedBytes} buffered bytes of the message in progress were dropped")));
+        parentField.Append(_ReassemblyLimitFieldId, FieldValue.NewString(message));
         context.RecordGroupPresence(_TcpErrorGroupId);
     }
 

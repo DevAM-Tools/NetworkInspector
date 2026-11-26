@@ -101,6 +101,9 @@ public sealed partial class Http2Protocol : IProtocol
     [U64Field("http2.frame.stream_id", "Stream Identifier", IndexGroup = _Http2IndexGroup)]
     private FieldId _FrameStreamIdFieldId;
 
+    [U64Field("http2.push_promise.promised_stream_id", "Promised Stream Identifier", IndexGroup = "http2.push_promise")]
+    private FieldId _PromisedStreamIdFieldId;
+
     [BytesField("http2.frame.payload", "Payload", IndexGroup = _Http2PayloadIndexGroup)]
     private FieldId _FramePayloadFieldId;
 
@@ -188,7 +191,18 @@ public sealed partial class Http2Protocol : IProtocol
     // to every packet instead of allocating one per parsed segment.
     private LazyPopulator _Populator = null!;
 
-    partial void _OnStartCustom(Stack stack) => _Populator = _PopulateHttp2Fields;
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
+    partial void _OnStartCustom(Stack stack)
+    {
+        _Populator = _PopulateHttp2Fields;
+        _MaxPendingHeaderBlockBytes = (ulong)(stack.Settings.GetLimit(StreamProtocolLimits.Http2Headers.Key)?.Ceiling
+            ?? StreamProtocolLimits.Http2Headers.Default);
+    }
 
     /// <summary>
     /// Parses HTTP/2 frames from the TCP segment payload. Uses lazy population.
@@ -238,44 +252,58 @@ public sealed partial class Http2Protocol : IProtocol
         // The header blocks are decoded here, once, against the connection's HPACK state (first parse) or read back from the
         // record (replay). Both the index detection below and the lazy populator use this one result, so they always agree
         // and a replay never touches the decoders.
-        HpackDecoder.Header[]?[]? blocks = _ResolveHeaderBlocks(in parentField, data, prefaceLength);
+        HpackDecoder.Header[]?[]? blocks = _ResolveHeaderBlocks(in parentField, data, prefaceLength, out bool limitHit);
+        if (limitHit)
+        {
+            context.RecordGroupPresence(_Http2LimitGroupId);
+            parentField.Append(_HeaderBlockLimitFieldId, FieldValue.NewString(
+                StreamProtocolLimits.Http2Headers.HitMessage("HPACK block dropped", LimitValue.Of((long)_MaxPendingHeaderBlockBytes))));
+        }
 
-        _DetectFrameGroups(
-            data.Span[prefaceLength..], blocks,
-            out bool hasFlags, out bool hasPayload, out bool hasSettings, out bool hasGoaway,
-            out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader);
+        // This discovery walk only serves the presence index. An unopened, unindexed parse can skip it.
+        if (context.HasIndex)
+        {
+            _DetectFrameGroups(
+                data.Span[prefaceLength..], blocks,
+                out bool hasFlags, out bool hasPayload, out bool hasSettings, out bool hasGoaway,
+                out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader, out bool hasPromise);
 
-        if (hasFlags)
-        {
-            context.RecordGroupPresence(_Http2FlagsGroupId);
-        }
-        if (hasPayload)
-        {
-            context.RecordGroupPresence(_Http2PayloadGroupId);
-        }
-        if (hasSettings)
-        {
-            context.RecordGroupPresence(_Http2SettingsGroupId);
-        }
-        if (hasGoaway)
-        {
-            context.RecordGroupPresence(_Http2GoawayGroupId);
-        }
-        if (hasPing)
-        {
-            context.RecordGroupPresence(_Http2PingGroupId);
-        }
-        if (hasWindowUpdate)
-        {
-            context.RecordGroupPresence(_Http2Window_updateGroupId);
-        }
-        if (hasRstStream)
-        {
-            context.RecordGroupPresence(_Http2Rst_streamGroupId);
-        }
-        if (hasHeader)
-        {
-            context.RecordGroupPresence(_Http2HeaderGroupId);
+            if (hasPromise)
+            {
+                context.RecordGroupPresence(_Http2Push_promiseGroupId);
+            }
+            if (hasFlags)
+            {
+                context.RecordGroupPresence(_Http2FlagsGroupId);
+            }
+            if (hasPayload)
+            {
+                context.RecordGroupPresence(_Http2PayloadGroupId);
+            }
+            if (hasSettings)
+            {
+                context.RecordGroupPresence(_Http2SettingsGroupId);
+            }
+            if (hasGoaway)
+            {
+                context.RecordGroupPresence(_Http2GoawayGroupId);
+            }
+            if (hasPing)
+            {
+                context.RecordGroupPresence(_Http2PingGroupId);
+            }
+            if (hasWindowUpdate)
+            {
+                context.RecordGroupPresence(_Http2Window_updateGroupId);
+            }
+            if (hasRstStream)
+            {
+                context.RecordGroupPresence(_Http2Rst_streamGroupId);
+            }
+            if (hasHeader)
+            {
+                context.RecordGroupPresence(_Http2HeaderGroupId);
+            }
         }
 
         // The container stores the segment bytes and the shared populator; the frame fields are built only when the
@@ -320,12 +348,14 @@ public sealed partial class Http2Protocol : IProtocol
     /// <param name="hasWindowUpdate">A WINDOW_UPDATE frame with its increment is present.</param>
     /// <param name="hasRstStream">An RST_STREAM frame with its error code is present.</param>
     /// <param name="hasHeader">A HEADERS or CONTINUATION frame that shows at least one decoded header is present.</param>
+    /// <param name="hasPromise">A valid PUSH_PROMISE carries a promised stream identifier.</param>
     private static void _DetectFrameGroups(
         ReadOnlySpan<byte> span,
         HpackDecoder.Header[]?[]? blocks,
         out bool hasFlags, out bool hasPayload, out bool hasSettings, out bool hasGoaway,
-        out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader)
+        out bool hasPing, out bool hasWindowUpdate, out bool hasRstStream, out bool hasHeader, out bool hasPromise)
     {
+        hasPromise = false;
         hasFlags = false;
         hasPayload = false;
         hasSettings = false;
@@ -387,8 +417,10 @@ public sealed partial class Http2Protocol : IProtocol
                         structured = true;
                         break;
                     case 1: // HEADERS
+                    case 5: // PUSH_PROMISE
                     case 9: // CONTINUATION
                         structured = _DetectHpackHeaders(frame.Type, frame.Flags, payload, blocks, ordinal, ref hasHeader);
+                        hasPromise |= structured && frame.Type == 5;
                         break;
                     default:
                         structured = false;
@@ -661,6 +693,7 @@ public sealed partial class Http2Protocol : IProtocol
                     return true;
                 }
 
+            case 5: // PUSH_PROMISE shares the encoder's dynamic table.
             case 1: // HEADERS — decode HPACK header block
             case 9: // CONTINUATION — contains HPACK header block fragment
                 {
@@ -671,6 +704,12 @@ public sealed partial class Http2Protocol : IProtocol
                         return false;
                     }
 
+                    if (frameType == 5)
+                    {
+                        int start = (flags & 8) == 0 ? 0 : 1;
+                        uint promised = BinaryPrimitives.ReadUInt32BigEndian(payload[start..]) & 0x7fffffffu;
+                        frameContainer.Append(_PromisedStreamIdFieldId, FieldValue.NewU64(promised));
+                    }
                     if (blocks is not null)
                     {
                         // Headers decoded once against the connection state; this frame shows none when the entry is empty

@@ -32,12 +32,9 @@ namespace NetworkInspector.Filter.Parser;
 /// <para>
 /// <b>Trust-boundary limits.</b> Expressions come from users, the CLI and UI editors. The parser and every
 /// later phase (code generation, dependency analysis, observer compile and evaluation) recurse over the tree,
-/// and a stack overflow cannot be caught, so the tree is bounded here: at most <see cref="MaxNestingDepth"/>
-/// nested <c>(</c>, <c>!</c>, scope bodies and <c>when:</c> gates, and at most <see cref="MaxTermCount"/> terms
-/// in one expression. Both are constants; no caller needs deeper or larger trees, and long value lists belong
-/// in <c>in { … }</c>. Posture: secure by default and not configurable, because the input is untrusted; an expression
-/// that exceeds a limit fails with a positioned syntax error that names the limit. Accepted residual risk: the bounds
-/// are fixed numbers and are not derived from the stack size of the calling thread.
+/// and a stack overflow cannot be caught. The compiler supplies the effective nesting and term limits at construction.
+/// An expression exceeding either produces a positioned syntax error. The catalog defaults are finite. Increasing
+/// or disabling these settings can exhaust the calling thread's stack.
 /// </para>
 /// <para>
 /// Parsing is a single forward pass over the token list with one token of lookahead; there is no backtracking, so
@@ -51,14 +48,14 @@ internal sealed class FilterParser
     #region Fields
 
     /// <summary>Maximum nesting of <c>(</c>, <c>!</c> / <c>not</c>, <c>$x { … }</c> bodies and <c>when:</c> gates.</summary>
-    internal const int MaxNestingDepth = 64;
+    internal static int MaxNestingDepth => (int)FilterLimits.Nesting.DefaultValue.Value;
 
     /// <summary>
     /// Maximum number of terms (comparisons, presence tests, <c>true</c> / <c>false</c>, <c>flank(…)</c> and scopes)
     /// in one expression. Bounds the length of <c>&amp;&amp;</c> / <c>||</c> chains, which build trees as deep as
     /// they are long.
     /// </summary>
-    internal const int MaxTermCount = 1024;
+    internal static int MaxTermCount => (int)FilterLimits.Terms.DefaultValue.Value;
 
     /// <summary>Constructs removed in v1 that used to be call expressions.</summary>
     private static readonly HashSet<string> _RemovedCalls =
@@ -72,6 +69,8 @@ internal sealed class FilterParser
     private readonly string _Source;
     private readonly FilterFieldNameSpanCallback? _OnFieldNameSpan;
     private readonly TimeSpan _RegexTimeout;
+    private readonly LimitValue _NestingLimit;
+    private readonly LimitValue _TermLimit;
 
     /// <summary>Index of the current token in <see cref="_Tokens"/>; never beyond the final Eof token.</summary>
     private int _Index;
@@ -107,16 +106,22 @@ internal sealed class FilterParser
     /// Match timeout for <c>matches</c> patterns that need the backtracking engine; the pattern is compiled once
     /// here and shared by every back end and derived filter.
     /// </param>
+    /// <param name="nestingLimit">Effective nesting limit for this parse.</param>
+    /// <param name="termLimit">Effective term count limit for this parse.</param>
     public FilterParser(
         List<Token> tokens,
         string source,
         FilterFieldNameSpanCallback? onFieldNameSpan,
-        TimeSpan regexTimeout)
+        TimeSpan regexTimeout,
+        LimitValue nestingLimit,
+        LimitValue termLimit)
     {
         _Tokens = tokens;
         _Source = source;
         _OnFieldNameSpan = onFieldNameSpan;
         _RegexTimeout = regexTimeout;
+        _NestingLimit = nestingLimit;
+        _TermLimit = termLimit;
         _Index = 0;
         _Features = FilterFeature.Classic;
     }
@@ -151,7 +156,7 @@ internal sealed class FilterParser
             return _Failure(FilterError.Syntax(
                 Invariant($"Unexpected '{current.Text}' after a complete expression"),
                 current.Position,
-                Math.Max(current.Length, 1)));
+                current.Length));
         }
 
         return new FilterProgram(_Source, node, _Features);
@@ -317,7 +322,7 @@ internal sealed class FilterParser
                         ? "Unexpected end of expression"
                         : Invariant($"Unexpected '{token.Text}'"),
                     token.Position,
-                    Math.Max(token.Length, 1));
+                    token.Length);
         }
     }
 
@@ -636,7 +641,7 @@ internal sealed class FilterParser
 
         _Features |= FilterFeature.Scope;
         return FilterResult.Ok<FilterNode>(
-            new ScopeNode(nameToken.Text, occurrence, bodyNode, dollar.Position, close.End - dollar.Position));
+            new ScopeNode(nameToken.Text, occurrence, bodyNode, dollar.Position, close.End - dollar.Position, nameToken.Position));
     }
 
     #endregion
@@ -868,7 +873,7 @@ internal sealed class FilterParser
             return FilterError.InvalidValue(
                 "'by:' expects an integer literal",
                 literalToken.Position,
-                Math.Max(literalToken.Length, 1));
+                literalToken.Length);
         }
 
         return FilterResult.Ok<FlankDelta>(new FlankDelta(op, value));
@@ -892,7 +897,7 @@ internal sealed class FilterParser
                     ? "Unexpected end of expression — a literal value is required here"
                     : Invariant($"Expected a literal value but found '{token.Text}'"),
                 token.Position,
-                Math.Max(token.Length, 1));
+                token.Length);
         }
 
         FilterResult<FieldValueData> parsed = LiteralParser.Parse(token);
@@ -916,7 +921,7 @@ internal sealed class FilterParser
             return FilterError.Syntax(
                 Invariant($"Expected a non-negative integer but found '{token.Text}'"),
                 token.Position,
-                Math.Max(token.Length, 1));
+                token.Length);
         }
 
         FilterResult<FieldValueData> parsed = LiteralParser.Parse(token);
@@ -959,13 +964,13 @@ internal sealed class FilterParser
     /// <summary>Counts one nesting level; fails with a positioned syntax error beyond <see cref="MaxNestingDepth"/>.</summary>
     private bool _TryEnter(Token at, [NotNullWhen(false)] out FilterError? failure)
     {
-        if (_Depth >= MaxNestingDepth)
+        if (_Depth >= _NestingLimit.Ceiling)
         {
             failure = FilterError.Syntax(
-                Invariant($"Expression nests deeper than {MaxNestingDepth.ToString(CultureInfo.InvariantCulture)} levels ") +
-                "of '(', '!', scope bodies or 'when:' gates",
+                FilterLimits.Nesting.HitMessage(
+                    Invariant($"Expression nests deeper than {_NestingLimit.Value} levels (level {_Depth + 1})"), _NestingLimit),
                 at.Position,
-                Math.Max(at.Length, 1));
+                at.Length);
             return false;
         }
 
@@ -977,13 +982,13 @@ internal sealed class FilterParser
     /// <summary>Counts one term; fails with a positioned syntax error beyond <see cref="MaxTermCount"/>.</summary>
     private bool _TryCountTerm(Token at, [NotNullWhen(false)] out FilterError? failure)
     {
-        if (_TermCount >= MaxTermCount)
+        if (_TermCount >= _TermLimit.Ceiling)
         {
             failure = FilterError.Syntax(
-                Invariant($"Expression has more than {MaxTermCount.ToString(CultureInfo.InvariantCulture)} terms; ") +
-                "use 'in { … }' for long value lists",
+                FilterLimits.Terms.HitMessage(
+                    Invariant($"Expression has more than {_TermLimit.Value} terms (term {_TermCount + 1}). Use a set for long value lists"), _TermLimit),
                 at.Position,
-                Math.Max(at.Length, 1));
+                at.Length);
             return false;
         }
 
@@ -1029,7 +1034,7 @@ internal sealed class FilterParser
                 ? Invariant($"Unexpected end of expression — expected {what}")
                 : Invariant($"Expected {what} but found '{token.Text}'"),
             token.Position,
-            Math.Max(token.Length, 1));
+            token.Length);
     }
 
     #endregion

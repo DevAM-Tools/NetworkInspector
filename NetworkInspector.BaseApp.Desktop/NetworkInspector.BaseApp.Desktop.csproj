@@ -1,0 +1,20 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>NetworkInspector.BaseApp.Desktop</PackageId>
+    <Description>Desktop window for applications on NetworkInspector.BaseApp: the same UI in an Avalonia window with the operating system's WebView (WebView2, WKWebView, WebKitGTK).</Description>
+    <PackageTags>blazor;desktop;avalonia;webview;local-tool;networkinspector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.Desktop.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Controls.WebView" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+  </ItemGroup>
+</Project>

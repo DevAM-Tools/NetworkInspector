@@ -107,6 +107,11 @@ public sealed class RandomSourceOptions
     /// <exception cref="ArgumentOutOfRangeException">A value is out of the valid range.</exception>
     internal void Validate()
     {
+        if (!Enum.IsDefined(Mode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(Mode), Mode, "Unknown frame generation mode.");
+        }
+
         if (FrameCount < 0)
         {
             throw new ArgumentOutOfRangeException(nameof(FrameCount), FrameCount,
@@ -176,6 +181,7 @@ public sealed class RandomSourceOptions
 
         if (Mode is RandomFrameMode.TcpStreamIPv4 or RandomFrameMode.TcpStreamIPv6)
         {
+            ArgumentNullException.ThrowIfNull(TcpStreamOptions);
             TcpStreamOptions.Validate();
 
             // Upper bound of the payload (a fact of the IP header, so a constant, not a setting): the 16-bit IPv4 total

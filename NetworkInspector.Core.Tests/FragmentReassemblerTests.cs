@@ -34,6 +34,46 @@ internal sealed class FragmentReassemblerTests
     private static FragmentOutcome _Add(FragmentReassembler<IntKey> reassembler, int key, long offset, bool more, byte[] data, int contributor = 0) =>
         reassembler.Add(new IntKey(key), offset, more, data, contributor);
 
+    [Test]
+    public async Task ReplacementAtCapacityChargesOnlyNewBytes()
+    {
+        FragmentReassembler<IntKey> owner = new(FragmentReassemblyOptions.IPv4 with { MaxBufferedBytes = 16 });
+        _ = _Add(owner, 1, 0, true, new byte[8]);
+        _ = _Add(owner, 2, 0, true, new byte[8]);
+
+        FragmentOutcome duplicate = _Add(owner, 1, 0, true, new byte[8]);
+        await Assert.That(duplicate.EvictedCount).IsEqualTo(0);
+        await Assert.That(owner.PendingCount).IsEqualTo(2);
+        FragmentOutcome replacement = _Add(owner, 1, 0, true, new byte[16]);
+        await Assert.That(replacement.EvictedCount).IsEqualTo(1);
+        await Assert.That(replacement.FirstEvictedKey).IsNotNull();
+        await Assert.That(owner.BufferedBytes).IsEqualTo(16L);
+    }
+
+    [Test]
+    public async Task KeepFirstAdmitsOnlyUncoveredBytes()
+    {
+        FragmentReassembler<IntKey> owner = new(_KeepFirstOptions with { MaxBufferedBytes = 12 });
+        _ = _Add(owner, 1, 0, true, new byte[8]);
+        FragmentOutcome overlap = _Add(owner, 1, 4, true, new byte[8]);
+        FragmentOutcome repeat = _Add(owner, 1, 4, true, new byte[8]);
+        await Assert.That(overlap.Kind).IsEqualTo(FragmentOutcomeKind.Pending);
+        await Assert.That(repeat.Kind).IsEqualTo(FragmentOutcomeKind.Pending);
+        await Assert.That(owner.BufferedBytes).IsEqualTo(12L);
+    }
+
+    [Test]
+    public async Task StrictReplacementCannotGrowIntoAnExistingNeighbor()
+    {
+        FragmentReassembler<IntKey> owner = new(FragmentReassemblyOptions.IPv6);
+        _ = _Add(owner, 1, 0, true, new byte[8]);
+        _ = _Add(owner, 1, 16, true, new byte[8]);
+        await Assert.That(_Add(owner, 1, 0, true, new byte[16]).Kind).IsEqualTo(FragmentOutcomeKind.Pending);
+        FragmentOutcome rejected = _Add(owner, 1, 0, true, new byte[24]);
+        await Assert.That(rejected.DiscardReason).IsEqualTo(FragmentDiscardReason.Overlap);
+        await Assert.That(owner.PendingCount).IsEqualTo(0);
+    }
+
     private static FragmentReassembler<IntKey> _Ipv4(int maxPending = 1024) =>
         new(FragmentReassemblyOptions.IPv4 with { MaxPending = maxPending });
 
@@ -291,13 +331,12 @@ internal sealed class FragmentReassemblerTests
     public async Task EvictingWithoutOpenDatagramsEvictsNothing()
     {
         FragmentReassembler<IntKey> d = _Ipv4(maxPending: 1);
-        _ = _Add(d, 1, 0, false, [0x01]);
+        FragmentOutcome completed = _Add(d, 1, 0, false, [0x01]);
+        FragmentOutcome subsequent = _Add(d, 2, 0, false, [0x02]);
 
-        MethodInfo? evict = typeof(FragmentReassembler<IntKey>).GetMethod("_EvictOne", BindingFlags.NonPublic | BindingFlags.Instance);
-        await Assert.That(evict).IsNotNull();
-        object? evicted = evict!.Invoke(d, [null]);
-
-        await Assert.That((bool)evicted!).IsFalse();
+        await Assert.That(completed.DeliversPayload).IsTrue();
+        await Assert.That(subsequent.EvictedCount).IsEqualTo(0);
+        await Assert.That(subsequent.FirstEvictedKey).IsNull();
         await Assert.That(d.EvictedCount).IsEqualTo(0);
     }
 
@@ -868,9 +907,9 @@ internal sealed class FragmentReassemblerTests
         FragmentOutcome outcome = _Add(d, 2, 0, true, new byte[5000]);
 
         await Assert.That(outcome.DiscardReason).IsEqualTo(FragmentDiscardReason.BufferLimit);
-        await Assert.That(outcome.Flags.HasFlag(FragmentOutcomeFlags.EvictedForBudget)).IsTrue();
-        await Assert.That(d.PendingCount).IsEqualTo(0);
-        await Assert.That(d.BufferedBytes).IsEqualTo(0);
+        await Assert.That(outcome.Flags.HasFlag(FragmentOutcomeFlags.EvictedForBudget)).IsFalse();
+        await Assert.That(d.PendingCount).IsEqualTo(1);
+        await Assert.That(d.BufferedBytes).IsEqualTo(2048L);
     }
 
     [Test]

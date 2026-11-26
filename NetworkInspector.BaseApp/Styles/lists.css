@@ -1,0 +1,1284 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The virtual list: the list owns its scrolling, so nothing here grows with the row count. The window of rendered rows is
+   shifted by --ni-y, which the module sets (VirtualList.razor.js); the thumb is placed by the module too.
+   Served inside @layer ni-base: any unlayered rule of the application wins. */
+
+.ni-list-frame {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  /* Named, so the entry cards' query (@container ni-list) never binds to the window container on body. A list with columns
+     replaces the name with its own id (VirtualList.razor, style container-name) for its generated table rule; it shows no entries. */
+  container: ni-list / inline-size;
+}
+
+/* The root is a grid: the header (columns only) above the view, the scroll bar track beside the view. */
+.ni-list {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: var(--list-min);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  background: var(--panel);
+}
+
+.ni-list:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.ni-list-viewport {
+  position: relative;
+  grid-row: 2;
+  grid-column: 1;
+  overflow: hidden;
+}
+
+.ni-list-window {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  transform: translateY(var(--ni-y, 0px));
+}
+
+.ni-list-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: var(--space-8);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  border-bottom: var(--border) solid var(--line);
+}
+
+.ni-list[data-heights="fixed"] .ni-list-row {
+  height: var(--ni-row-fixed, var(--list-row));
+}
+
+.ni-list-row[data-state="loading"],
+.ni-list-row[data-state="missing"],
+.ni-list-row[data-state="failed"] {
+  min-height: var(--ni-row-h, var(--list-row));
+}
+
+.ni-list-row[aria-selected="true"] {
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+}
+
+/* Focus ring on a pseudo-element so owner rules on rows (outline: none, backgrounds, borders) cannot remove it. */
+.ni-list:focus-visible .ni-list-row[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 var(--focus-width) var(--focus-ring);
+  pointer-events: none;
+}
+
+.ni-list-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ni-list-placeholder {
+  display: block;
+  width: 40%;
+  height: var(--space-8);
+  border-radius: var(--radius-3);
+  background: var(--panel3);
+}
+
+.ni-list-failed {
+  color: var(--bad-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ni-list-retry {
+  min-height: 0;
+  padding-block: 0;
+}
+
+.ni-list-empty {
+  margin: 0;
+  padding: var(--space-12);
+  color: var(--muted);
+}
+
+.ni-list-track {
+  position: relative;
+  grid-row: 2;
+  grid-column: 2;
+  width: var(--list-track);
+  background: var(--panel2);
+  touch-action: none;
+}
+
+.ni-list[data-range="0"] .ni-list-track {
+  display: none;
+}
+
+.ni-list-thumb {
+  position: absolute;
+  inset-inline: var(--space-2);
+  top: 0;
+  min-height: var(--list-thumb);
+  border-radius: var(--radius-3);
+  background: var(--muted);
+  cursor: grab;
+}
+
+@media (pointer: coarse) {
+  .ni-list-track {
+    width: var(--list-track-coarse);
+  }
+}
+
+.ni-list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-list-goto {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.ni-list-goto input {
+  width: var(--list-goto);
+  max-width: 100%;
+}
+
+.ni-list-goto-help {
+  color: var(--bad-text);
+}
+
+.ni-list-goto-help:empty {
+  display: none;
+}
+
+.ni-list-count {
+  color: var(--muted);
+}
+
+/* The paste button of the clipboard. */
+.ni-paste {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.ni-paste-problem {
+  color: var(--bad-text);
+}
+
+/* Columns. Cards are the default form; the generated container rule of each list (VirtualList.ContainerRule) raises the list to a
+   table where the sum of its column minimums fits, with grid-template-columns: var(--ni-cols). Sync: data-label, --ni-cols ↔
+   VirtualList.razor and VirtualList.razor.cs. */
+.ni-list-span {
+  grid-column: 1 / -1;
+}
+
+.ni-list-head {
+  position: absolute;
+  grid-row: 1;
+  grid-column: 1;
+  width: var(--border);
+  height: var(--border);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-bottom: var(--border) solid var(--line);
+  background: var(--panel2);
+}
+
+/* The header row is as high as a one-line row (--list-row: 24 px with a mouse); with touch its headers grow to the touch floor,
+   because each header is a target (sort, resize). */
+.ni-list-headrow {
+  min-height: var(--list-row);
+  padding-inline: var(--space-8);
+}
+
+.ni-list-colhead {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: max(var(--list-row), var(--target));
+  /* The grip lies inside this header at its end; the end padding of one target keeps the title out from under it, so the grip
+     never covers the next column's title. */
+  padding-inline: 0 var(--target-fine);
+  overflow: visible;
+}
+
+.ni-list-colhead[data-align="end"] {
+  justify-content: flex-end;
+}
+
+.ni-list-coltitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-strong);
+}
+
+/* The sort button fills its header's height, so its hit area is the header's (the touch floor with touch), and is at least one
+   target wide where the header has the room. */
+.ni-list-sort {
+  align-self: stretch;
+  min-width: min(100%, var(--target));
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* In an end-aligned header the title ends at the sort button's end, as the column's values end there: a short title in a button
+   one target wide would otherwise end before the values (5 px for "Size" with touch). */
+.ni-list-colhead[data-align="end"] .ni-list-sort {
+  text-align: end;
+}
+
+.ni-list-colresize {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+  width: var(--target-fine);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+/* The visible line marks the column edge. */
+.ni-list-colresize::after {
+  content: "";
+  position: absolute;
+  inset-block: var(--space-4);
+  inset-inline-end: 0;
+  width: var(--focus-width);
+  background: var(--line);
+}
+
+@media (pointer: coarse) {
+  .ni-list-colhead {
+    padding-inline-end: var(--target-coarse);
+  }
+
+  .ni-list-colresize {
+    width: var(--target-coarse);
+  }
+}
+
+.ni-list-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ni-list-cell[data-align="end"] > .ni-list-text {
+  margin-inline-start: auto;
+}
+
+/* In the table form an end-aligned value ends where its header title ends: the header keeps one target of end padding for its grip
+   (.ni-list-colhead), so the cell keeps the same. */
+.ni-list-frame[data-columns] .ni-list-cell[data-align="end"] {
+  padding-inline-end: var(--target-fine);
+}
+
+@media (pointer: coarse) {
+  .ni-list-frame[data-columns] .ni-list-cell[data-align="end"] {
+    padding-inline-end: var(--target-coarse);
+  }
+}
+
+/* The vertical padding fits a one-line text into a table row of --list-row (24 px with a mouse at every UI scale); a card row
+   has its natural height with the same padding. */
+.ni-list-frame[data-columns] .ni-list-row {
+  display: block;
+  padding-block: var(--space-2);
+}
+
+.ni-list-frame[data-columns] .ni-list[data-heights="fixed"] .ni-list-row[data-state="ready"] {
+  height: auto;
+}
+
+.ni-list-frame[data-columns] .ni-list-cell {
+  display: flex;
+  gap: var(--space-8);
+  padding-inline-end: var(--space-8);
+}
+
+.ni-list-frame[data-columns] .ni-list-cell::before {
+  content: attr(data-label);
+  flex: none;
+  width: 40%;
+  color: var(--muted);
+}
+
+/* The first cell of the owner's columns, after a row number where the list shows one (a span, so of-type skips it). */
+.ni-list-frame[data-columns] .ni-list-row > .ni-list-cell:first-of-type {
+  font-weight: var(--weight-strong);
+}
+
+.ni-list-frame[data-columns] .ni-list-span::before {
+  content: none;
+}
+
+/* Row numbers (VirtualList.ShowRowNumbers): a leading cell per row and the header cell #, as wide as the widest number of the list
+   (--list-number-width: the characters of that number in ch, which the list sets on its root from its count) plus the gap after
+   it, so no number is ever cut and the column widens as the list grows. Tabular figures keep the digits of every row in line;
+   muted, because the number locates a row and the owner's cells carry its content. In the card form of a list with columns the number is the card's first line, at its
+   start; the table form ends it at the column's end (VirtualList.ColumnRule). Sync:
+   VirtualList.razor (ni-list-number), VirtualList.razor.cs (_RootStyle, ColumnRule). */
+.ni-list-number {
+  flex: none;
+  box-sizing: border-box;
+  width: calc(var(--list-number-width) + var(--space-8));
+  padding-inline-end: var(--space-8);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  white-space: nowrap;
+}
+
+.ni-list-frame[data-columns] .ni-list-row > .ni-list-number {
+  display: block;
+  text-align: start;
+}
+
+.ni-list-headrow > .ni-list-number {
+  align-self: center;
+}
+
+/* On a selected row the number takes the selection's text color: --muted is not made for --sel-bg (about 1.05:1 in light). */
+.ni-list-row[aria-selected="true"] > .ni-list-number {
+  color: inherit;
+}
+
+/* The More button of a card: at the card's top end, over the first line; the table form hides it (VirtualList.ContainerRule), where
+   a right click, Shift+F10, and the menu key open the same menu. Sync: VirtualList.razor (ni-list-morecell, data-list-more). */
+.ni-list-frame[data-columns] .ni-list-morecell {
+  position: absolute;
+  top: var(--space-2);
+  inset-inline-end: var(--space-4);
+  padding: 0;
+}
+
+
+.ni-list-more {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+}
+
+.ni-list-sortbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+/* Entry list (EntryList.razor): entries of things with a state on the virtual list. The default form is the card of at most three
+   lines (state word, main line, Details, and More; the second line; the named facts and the progress), plus the note's line for an entry with one;
+   a container query on the list's own width (the
+   frame is the inline-size container) raises it to one line with the progress, facts, and tools at its end where 36rem fit. A list
+   with a table (EntryList.Table) skips the one-line form: it raises its cards to the table where all its columns fit (the table form
+   below). Never the window width.
+   Every entry is a card of its own (a frame, rounded, the stripe as its left edge) set var(--space-4) apart from the next one.
+   A one-line card and its gap take one --list-row (the entry's icon buttons keep the target floor of the pointer instead of the
+   control height, and may make it higher); with a second line the card and its gap take --list-entry, so the look costs a list
+   no rows.
+   An entry that opens in place (EntryList.Expanded) shows its expand control first in its line, right after the stripe, in both
+   forms (the rules with :has(> .ni-entry-expand)); an entry without one keeps the templates whose expand cell after the tools stays
+   empty, so the entries of the base pages, which never open in place, keep their places and get no empty column at their start.
+   Sync: the class names and data-* hooks of Lists/EntryList.razor, the data-tone values of EntryTone, and the UI tests
+   (EntryListTests, ExpandStartTests). */
+.ni-entry-list {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-entry-list > * {
+  grid-area: 1 / 1;
+}
+
+/* The owner's empty text lies over the list's view in place of the rows, only while the list renders its own empty text, which
+   then hides. */
+.ni-entry-empty {
+  display: none;
+  z-index: 1;
+  align-self: start;
+  margin: var(--border);
+  padding: var(--space-12);
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.ni-entry-list[data-own-empty]:has(.ni-list-empty) .ni-entry-empty {
+  display: block;
+}
+
+.ni-entry-list[data-own-empty] .ni-list-empty {
+  display: none;
+}
+
+/* Each entry is a card of its own: the row holds it with half the gap above and below, so two cards stand var(--space-4) apart
+   inside the rows' measured heights (a margin between rows would shift every row the list places below). The row itself draws
+   nothing; a selected row marks its card (.ni-entry below), not the gap. */
+.ni-entry-list .ni-list-row {
+  padding-block: calc(var(--space-4) / 2);
+  padding-inline: var(--space-4);
+  border-bottom: 0;
+}
+
+.ni-entry-list .ni-list-row[aria-selected="true"] {
+  background: none;
+}
+
+.ni-entry-list .ni-list-row[aria-selected="true"] .ni-entry {
+  background: var(--sel-bg);
+}
+
+.ni-entry-list .ni-list-span {
+  flex: 1 1 auto;
+  align-self: stretch;
+}
+
+/* The tone colors: the stripe never carries the state alone, the state word beside it names it. The entry is a set-apart card on
+   the list's panel: a frame in the line color, rounded, whose left edge is the stripe in the state's color (the mockup's item). */
+.ni-entry {
+  --ni-entry-tone: var(--accent-text);
+  --ni-entry-pad: var(--space-4);
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: var(--stripe) auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "stripe state title tools"
+    "stripe detail detail detail"
+    "stripe note note note"
+    "stripe facts facts facts"
+    "stripe more more more";
+  column-gap: var(--space-8);
+  align-items: center;
+  align-content: center;
+  min-width: 0;
+  /* The card and its gap (the row's padding) together keep the density of a list row, so the look costs the list no rows. */
+  min-height: calc(var(--list-row) - var(--space-4));
+  padding-block: var(--ni-entry-pad);
+  padding-inline-end: var(--space-4);
+  border: var(--border) solid var(--line);
+  border-inline-start: 0;
+  border-radius: var(--radius-5);
+  background: var(--panel);
+}
+
+.ni-entry[data-tone="idle"] {
+  --ni-entry-tone: var(--muted);
+}
+
+.ni-entry[data-tone="running"],
+.ni-entry[data-tone="warning"] {
+  --ni-entry-tone: var(--busy);
+}
+
+.ni-entry[data-tone="done"] {
+  --ni-entry-tone: var(--ok-line);
+}
+
+.ni-entry[data-tone="failed"] {
+  --ni-entry-tone: var(--bad-line);
+}
+
+.ni-entry-stripe {
+  grid-area: stripe;
+  align-self: stretch;
+  /* The stripe is the card's left edge: it reaches over the entry's padding and frame, top to bottom, with the card's corners. */
+  margin-block: calc((var(--ni-entry-pad) + var(--border)) * -1);
+  border-left: var(--stripe) solid var(--ni-entry-tone);
+  border-start-start-radius: var(--radius-5);
+  border-end-start-radius: var(--radius-5);
+}
+
+/* The state word takes the tone's color as the stripe does (the word still names the state without color). Each tone color
+   reaches 4.5:1 on the list's --panel in both themes; on a selected row the word, the mark, the muted second line, and every
+   enabled entry tool (destructive or not) take the selection's text color, because neither the tone colors nor --muted,
+   --bad-text, or the icon buttons' text color are made for --sel-bg (in light, muted on --sel-bg is about 1.05:1 and a plain
+   icon about 2.7:1). A disabled tool keeps its muted color (it is inactive and its color says so); a pressed tool and a hovered
+   tool keep their own colors, because both paint an opaque fill of their own (--accent, --hover) that the selection's text
+   color does not reach 4.5:1 on. */
+.ni-entry-state {
+  grid-area: state;
+  color: var(--ni-entry-tone);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+}
+
+.ni-list-row[aria-selected="true"] .ni-entry-state,
+.ni-list-row[aria-selected="true"] .ni-entry-mark,
+.ni-list-row[aria-selected="true"] .ni-entry-detail,
+.ni-list-row[aria-selected="true"] .ni-entry-note,
+.ni-list-row[aria-selected="true"] .ni-entry .ni-icon-button:not([aria-disabled="true"], [aria-pressed="true"], :hover) {
+  color: inherit;
+}
+
+.ni-entry-title,
+.ni-entry-detail,
+.ni-entry-note,
+.ni-entry-fact {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The main line with the instance badge and the mark after it, in one grid cell. The title shrinks and cuts first (its shrink
+   factor outweighs the badge's by far); only in a very narrow card does the badge cut too (its name ends in an ellipsis and the
+   badge's tooltip holds it whole). The mark keeps its width. */
+.ni-entry-head {
+  display: flex;
+  grid-area: title;
+  gap: var(--space-6);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-entry-head > .ni-entry-title {
+  flex: 0 1000 auto;
+}
+
+.ni-entry-head > .ni-badge-instance {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The mark chip (a word such as "new"): on one line at its own width; its tooltip is its data-tip. A toned mark (an outcome such as
+   failed) takes its tone's color for its text and frame, from the same tokens as the stripe, so it reaches the same 4.5:1 on the
+   list's --panel in both themes; its word names the outcome, so the color never carries it alone. Sync: EntryList.MarkToneName. */
+.ni-entry-mark {
+  flex: none;
+  white-space: nowrap;
+}
+
+.ni-entry-mark[data-tone] {
+  --ni-mark-tone: var(--accent-text);
+  border-color: var(--ni-mark-tone);
+  color: var(--ni-mark-tone);
+}
+
+.ni-entry-mark[data-tone="idle"] {
+  --ni-mark-tone: var(--muted);
+}
+
+.ni-entry-mark[data-tone="running"],
+.ni-entry-mark[data-tone="warning"] {
+  --ni-mark-tone: var(--busy);
+}
+
+.ni-entry-mark[data-tone="done"] {
+  --ni-mark-tone: var(--ok-line);
+}
+
+.ni-entry-mark[data-tone="failed"] {
+  --ni-mark-tone: var(--bad-line);
+}
+
+.ni-entry-detail {
+  grid-area: detail;
+  color: var(--muted);
+}
+
+/* The note: a line of its own below the second line (EntryNote, such as a failed plugin's reason), muted like it. In the card it
+   stands between the second line and the facts; the grid row stays empty and takes no height for an entry without a note (the
+   grid has no row gap). */
+.ni-entry-note {
+  grid-area: note;
+  color: var(--muted);
+}
+
+.ni-entry-facts {
+  display: flex;
+  grid-area: facts;
+  gap: var(--space-8);
+  min-width: 0;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The name of a fact (EntryList.FactNames) leads its value in the card, so a number on a phone says what it counts (Count 4); the
+   one-line form below hides it, where the name is the fact's tooltip. Sync: EntryList.razor (ni-entry-fact-name). */
+.ni-entry-fact-name {
+  margin-inline-end: var(--space-4);
+  color: var(--muted);
+}
+
+/* A colored fact and a colored filter chip (data-color n: EntryView.FactColors, NarrowChoice.Color) draw their text in the data
+   palette color --data-n; the fact's name stays muted. Each palette color reaches 4.5:1 on the list's --panel in both themes; on a
+   selected row the fact takes the selection's text color, as the state word does, because the palette is not made for --sel-bg.
+   The value's word names it, so the color never carries it alone. Sync: EntryView.PaletteValue (the values 1 to 10),
+   DataPalette.Count, the tokens data-1 to data-10 (StyleValues). */
+.ni-entry-fact[data-color="1"], .ni-narrow-chip[data-color="1"] { --ni-palette-color: var(--data-1); }
+.ni-entry-fact[data-color="2"], .ni-narrow-chip[data-color="2"] { --ni-palette-color: var(--data-2); }
+.ni-entry-fact[data-color="3"], .ni-narrow-chip[data-color="3"] { --ni-palette-color: var(--data-3); }
+.ni-entry-fact[data-color="4"], .ni-narrow-chip[data-color="4"] { --ni-palette-color: var(--data-4); }
+.ni-entry-fact[data-color="5"], .ni-narrow-chip[data-color="5"] { --ni-palette-color: var(--data-5); }
+.ni-entry-fact[data-color="6"], .ni-narrow-chip[data-color="6"] { --ni-palette-color: var(--data-6); }
+.ni-entry-fact[data-color="7"], .ni-narrow-chip[data-color="7"] { --ni-palette-color: var(--data-7); }
+.ni-entry-fact[data-color="8"], .ni-narrow-chip[data-color="8"] { --ni-palette-color: var(--data-8); }
+.ni-entry-fact[data-color="9"], .ni-narrow-chip[data-color="9"] { --ni-palette-color: var(--data-9); }
+.ni-entry-fact[data-color="10"], .ni-narrow-chip[data-color="10"] { --ni-palette-color: var(--data-10); }
+
+.ni-entry-fact[data-color] {
+  color: var(--ni-palette-color);
+}
+
+.ni-list-row[aria-selected="true"] .ni-entry-fact[data-color] {
+  color: inherit;
+}
+
+/* The card's first line holds the state word, the main line, and More: every entry tool hides in the card, and the owner's row menu,
+   which More opens, holds its action. The tool row hides as a whole, its own fold button included; where the one-line form shows it
+   again, its size changes and ToolRow.razor.js measures it anew. Sync: EntryList.razor (ni-entry-tools, ni-entry-menu),
+   ToolRow.razor.js (measure). */
+.ni-entry-tools .ni-tool-row {
+  display: none;
+}
+
+/* The progress: a bar with its percent, or the pulse with its text when the work knows no total. In the card it ends the facts'
+   line, in the one-line form it stands between the main line and the facts. The bar shrinks first; the text keeps its whole width
+   (100 % is never cut). The pulse is BusyPulse's, whose dots stand still with reduced motion (Styles/listpages.css). */
+.ni-entry-progress {
+  display: flex;
+  grid-area: progress;
+  justify-self: end;
+  gap: var(--space-6);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-entry-progress progress {
+  flex: 0 1 var(--progress-bar);
+  min-width: var(--progress-bar-min);
+  height: var(--space-6);
+  accent-color: var(--accent);
+}
+
+.ni-entry-progress-text {
+  flex: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* An entry with progress has one more column, which the main line spans in the card; the progress spans it and the tools column on
+   the facts' line, so it takes the room under More and the facts keep the rest. Only such an entry gets the column: an empty one
+   would add a gap and narrow the facts of every other entry. */
+.ni-entry[data-progress] {
+  grid-template-columns: var(--stripe) auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "stripe state title title tools"
+    "stripe detail detail detail detail"
+    "stripe note note note note"
+    "stripe facts facts progress progress"
+    "stripe more more more more";
+}
+
+/* An entry that opens in place: its expand control first in the main line, the other lines start under it. */
+.ni-entry:has(> .ni-entry-expand) {
+  grid-template-columns: var(--stripe) auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "stripe expand state title tools"
+    "stripe detail detail detail detail"
+    "stripe note note note note"
+    "stripe facts facts facts facts"
+    "stripe more more more more";
+}
+
+.ni-entry[data-progress]:has(> .ni-entry-expand) {
+  grid-template-columns: var(--stripe) auto auto minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "stripe expand state title title tools"
+    "stripe detail detail detail detail detail"
+    "stripe note note note note note"
+    "stripe facts facts facts progress progress"
+    "stripe more more more more more";
+}
+
+/* The tools cell ends the main line in both forms: the owner's tools (one-line form only), then More. It always holds More, so no
+   entry has an empty column whose gap would narrow its main text. */
+.ni-entry-tools {
+  display: flex;
+  grid-area: tools;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-entry-expand {
+  display: flex;
+  grid-area: expand;
+}
+
+/* More, the last control of every entry at every width: it opens the same menu as a right click, a long press, Shift+F10, and the
+   menu key, so a pointer finds the entry's actions without knowing those. Sync: EntryList.razor (ni-entry-menu, data-list-more). */
+.ni-entry-menu {
+  display: flex;
+  flex: none;
+}
+
+/* In a row the icon buttons keep the pointer's target floor (24 px with a mouse, 40 px with touch), so a one-line entry with tools
+   stays one row high with a mouse. */
+.ni-entry .ni-icon-button {
+  min-width: var(--target);
+  min-height: var(--target);
+  padding: 0;
+}
+
+.ni-entry .ni-tool-row {
+  min-width: var(--target);
+}
+
+/* The table form (EntryList.Table): the list root is the container of its own threshold (EntryList.TableRuleOf, a generated rule
+   per list), so the heading row and the entries switch together; the root's --ni-entry-cols is the one track list of every entry
+   and of the heading row, so each column starts at one x in every row. The heading row lies in the virtual list's head slot
+   (VirtualList.Head: the grid's first rowgroup, above the scrolling view, in the view's column), so it never scrolls and its column
+   headers reach assistive technology with the rows. Below the threshold the heading row stays hidden and the entries are the cards
+   above; a table list never takes the one-line form. Sync: EntryList.razor (data-table, ni-entry-headrow, ni-entry-headcell,
+   data-column), EntryList.razor.cs (TableColumnsOf, TableRuleOf, _ChromeRem, _ChromePx), VirtualList.razor (ni-list-headslot). */
+.ni-entry-list[data-table] {
+  container: ni-entry-table / inline-size;
+}
+
+/* The head slot shows what its owner draws: none of the hidden column header's clip, line, or fill. It shares the view's column,
+   so the scroll track beside the view never shifts the headings against the rows. */
+.ni-list-headslot {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  border-bottom: 0;
+  background: none;
+}
+
+/* The heading row: as high as a list header (--list-row, the touch floor's row with a finger), muted secondary text. Its padding puts
+   its columns where the entries' columns are: at the start the row's padding, at the end also the entry's frame and end padding. */
+.ni-entry-list[data-table] .ni-entry-headrow {
+  display: none;
+  grid-template-columns: var(--ni-entry-cols);
+  column-gap: var(--space-8);
+  align-items: center;
+  min-height: var(--list-row);
+  padding-inline: var(--space-4) calc(var(--border) + var(--space-4) * 2);
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: var(--weight-strong);
+}
+
+/* A heading longer than its column ends in an ellipsis; its tooltip (data-tip-overflow) holds it whole. */
+.ni-entry-headcell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The expanded part: below the entry's lines inside the same row, so the next row moves down; its text wraps and can be selected. */
+.ni-entry-more {
+  grid-area: more;
+  min-width: 0;
+  padding-block: var(--space-4);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* The parameters field of a command's details (CommandsPage.razor): the shortened mark above, then the structure (JsonTree) beside
+   its Copy tool, which stands beside it from the first line on, as the details' Copy tool of a long field does. Sync: the class names
+   of CommandsPage.razor. */
+.ni-command-parameters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "mark mark"
+    "tree tools";
+  align-items: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-command-shortened {
+  grid-area: mark;
+  margin: 0;
+}
+
+.ni-command-parameters > .ni-json,
+.ni-command-parameters > .ni-details-pre {
+  grid-area: tree;
+  min-width: 0;
+}
+
+.ni-command-parameters > .ni-details-pre {
+  max-height: calc(var(--list-row) * 12);
+}
+
+.ni-command-parameters > .ni-tool-row {
+  grid-area: tools;
+}
+
+/* JSON structure (Components/Shared/JsonTree.razor): one line per property, the children of an object or array indented by one step
+   below its line, the fold button first in the line. Names take the accent text color, string values the text color, numbers,
+   booleans, null, indexes, counts, and punctuation the muted color, so the eye finds the names down the left edge. Every text wraps
+   anywhere, so a long value never scrolls sideways; a long string has a scroll area of its own, at most twelve lines, up and down
+   only, as the details' long fields have. Sync: the class names of JsonTree.razor. */
+.ni-json {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ni-json-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-4);
+  min-width: 0;
+  min-height: var(--target);
+}
+
+.ni-json-children {
+  padding-inline-start: var(--space-12);
+  min-width: 0;
+}
+
+/* The fold button keeps the pointer's target size and sits on the text's line, so the name beside it starts at the same place on
+   every line of one level. */
+.ni-json-fold {
+  flex: none;
+  align-self: center;
+}
+
+.ni-json-name {
+  color: var(--accent-text);
+}
+
+.ni-json-string {
+  min-width: 0;
+  color: var(--text);
+}
+
+.ni-json-scalar,
+.ni-json-index,
+.ni-json-punct,
+.ni-json-summary,
+.ni-json-more {
+  color: var(--muted);
+}
+
+.ni-json-long {
+  flex: 1 1 100%;
+  min-width: 0;
+  max-height: calc(var(--list-row) * 12);
+  margin: 0;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* Plugin details (Components/Pages/PluginDetails.razor): one group per contribution kind, each set apart from the one before by a
+   line and space and headed by its open and close button first in the line (`Commands · 4`); each contribution is its name (strong)
+   over its full description, both wrapped, never cut; then the remaining fields (DetailsFields, Styles/listpages.css). Sync: the
+   class names of PluginDetails.razor. */
+.ni-plugin-details {
+  display: grid;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ni-plugin-kind-group {
+  min-width: 0;
+  padding-top: var(--space-8);
+  border-top: var(--border) solid var(--line);
+}
+
+.ni-plugin-kind-group:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+/* The head is a button over the whole line: chevron first, then the kind and count; a press anywhere on it opens or closes the
+   group. */
+.ni-plugin-kind-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  min-height: var(--target);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-plugin-kind-head:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+.ni-plugin-kind {
+  margin: 0;
+  font-size: inherit;
+}
+
+.ni-plugin-items {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 0 var(--space-12);
+  list-style: none;
+}
+
+.ni-plugin-item {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-plugin-item-name {
+  font-weight: var(--weight-strong);
+}
+
+.ni-plugin-item-description {
+  color: var(--muted);
+}
+
+@container ni-list (min-width: 36rem) {
+  /* The one-line form, for an entry list without a table only (a table list is cards up to its own threshold, then the table): the
+     names give way to the values (the name is the tooltip), and the tool row shows again before More (a fold of the tool row, hidden,
+     still hides its tool). */
+  .ni-entry-list:not([data-table]) .ni-entry-fact-name {
+    display: none;
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry-tools .ni-tool-row {
+    display: flex;
+  }
+
+  /* An entry without the expand control has no column for it: the tools cell, More included, is its last column. */
+  .ni-entry-list:not([data-table]) .ni-entry {
+    --ni-entry-pad: 0;
+    grid-template-columns: var(--stripe) auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "stripe state title facts tools"
+      "stripe more more more more";
+  }
+
+  /* With a second line the state word and the tools stand centered beside both lines. Only then do they span two rows: a span
+     over an empty row would hand the grid's spare height to that row and make a one-line entry higher than one row. */
+  .ni-entry-list:not([data-table]) .ni-entry[data-detail] {
+    grid-template-areas:
+      "stripe state title facts tools"
+      "stripe state detail detail tools"
+      "stripe more more more more";
+    min-height: calc(var(--list-entry) - var(--space-4));
+  }
+
+  /* With progress: the bar and its text between the main line and the facts, as the facts on the main line only. */
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress] {
+    grid-template-columns: var(--stripe) auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "stripe state title progress facts tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-detail] {
+    grid-template-areas:
+      "stripe state title progress facts tools"
+      "stripe state detail detail detail tools"
+      "stripe more more more more more";
+  }
+
+  /* With a note: one more line below the second line (or below the main line without one); the state word and the tools stand
+     centered beside all lines. Only such an entry gets the row, for the reason the second line gives above. */
+  .ni-entry-list:not([data-table]) .ni-entry[data-note] {
+    grid-template-areas:
+      "stripe state title facts tools"
+      "stripe state note note tools"
+      "stripe more more more more";
+    min-height: calc(var(--list-entry) - var(--space-4));
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-detail][data-note] {
+    grid-template-areas:
+      "stripe state title facts tools"
+      "stripe state detail detail tools"
+      "stripe state note note tools"
+      "stripe more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-note] {
+    grid-template-areas:
+      "stripe state title progress facts tools"
+      "stripe state note note note tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-detail][data-note] {
+    grid-template-areas:
+      "stripe state title progress facts tools"
+      "stripe state detail detail detail tools"
+      "stripe state note note note tools"
+      "stripe more more more more more";
+  }
+
+  /* An entry that opens in place: its expand control first, right after the stripe, centered beside all its lines as the state word
+     is; one rule per form above, each one class stronger, so the form's lines stay as above. */
+  .ni-entry-list:not([data-table]) .ni-entry:has(> .ni-entry-expand) {
+    grid-template-columns: var(--stripe) auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "stripe expand state title facts tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-detail]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title facts tools"
+      "stripe expand state detail detail tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress]:has(> .ni-entry-expand) {
+    grid-template-columns: var(--stripe) auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas:
+      "stripe expand state title progress facts tools"
+      "stripe more more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-detail]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title progress facts tools"
+      "stripe expand state detail detail detail tools"
+      "stripe more more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-note]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title facts tools"
+      "stripe expand state note note tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-detail][data-note]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title facts tools"
+      "stripe expand state detail detail tools"
+      "stripe expand state note note tools"
+      "stripe more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-note]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title progress facts tools"
+      "stripe expand state note note note tools"
+      "stripe more more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry[data-progress][data-detail][data-note]:has(> .ni-entry-expand) {
+    grid-template-areas:
+      "stripe expand state title progress facts tools"
+      "stripe expand state detail detail detail tools"
+      "stripe expand state note note note tools"
+      "stripe more more more more more more";
+  }
+
+  .ni-entry-list:not([data-table]) .ni-entry-facts {
+    justify-content: flex-end;
+  }
+}
+
+/* The state words of Jobs and the types of Messages take one width in the card, so the main texts of all entries start in line as in
+   the mockup; a longer word (a translation) takes its room instead of being cut. The table form aligns them by its state column
+   (EntryTable.StateWidthRem), and the Jobs bar by its progress column (JobsPage, the mockup's 9.5rem). Sync: --entry-state-jobs,
+   --entry-state-messages of Styling/StyleValues.cs. Page hooks: Components/Pages/JobsPage.razor (jobs-page), MessagesPage.razor
+   (messages-page). */
+[data-test="jobs-page"] .ni-entry-state {
+  min-inline-size: var(--entry-state-jobs);
+}
+
+[data-test="messages-page"] .ni-entry-state {
+  min-inline-size: var(--entry-state-messages);
+}
+
+/* Narrow bar (Components/Shared/NarrowBar.razor): the filter field with its mode button (and the problem line under them), one chip
+   group per facet, the hidden count, and the clear tool on one
+   line that wraps. The default is the phone: the filter field and the chips fold behind the Filter tool (data-open shows them on a line
+   of their own below it), while the hidden count and the clear tool stay, so a narrowed list says so even folded. From 744 layout px the
+   Filter tool hides and everything shows. A chip is a button with aria-pressed; a pressed chip takes the pressed tool's fill; a
+   group over the chip cap ends with the more line.
+   Sync: the class names, data-open, and data-test hooks of NarrowBar.razor. */
+.ni-narrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-narrow-body {
+  display: none;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  order: 1;
+  gap: var(--space-4) var(--space-8);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-narrow[data-open] .ni-narrow-body {
+  display: flex;
+}
+
+/* The filter: the field and its mode button on one line, and under them the sentence of a text that cannot match. The block takes
+   the field's share of the line; the sentence wraps inside it, so a long hit sentence never widens the bar. */
+.ni-filter {
+  display: flex;
+  flex: 1 1 var(--narrow-text-basis);
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: var(--narrow-text-max);
+}
+
+.ni-filter-field {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-narrow-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ni-filter-problem {
+  margin: 0;
+  font-size: var(--font-small);
+}
+
+.ni-filter-modes {
+  display: flex;
+  flex-direction: column;
+}
+
+.ni-narrow-facet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.ni-narrow-facet-label,
+.ni-narrow-hidden {
+  color: var(--muted);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+/* A chip keeps the pointer's target floor in both directions (24 px with a mouse, 40 px with touch): a short chip such as `ui 2`
+   would otherwise be narrower than a finger's target. Its label wraps anywhere rather than widen the line, and its count stays
+   whole. */
+.ni-narrow-chip {
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target);
+  min-height: var(--target);
+  background: transparent;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.ni-narrow-chip:hover {
+  background: var(--hover);
+}
+
+.ni-narrow-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+/* A colored chip (data-color, its palette color set in § Entry list) shows the color its entries show, so the chips read as the
+   list's legend. Pressed it keeps the pressed fill's --on-fill, hovered the plain chip color: in the light theme some palette colors
+   stay below 4.5:1 on --hover (green and orange about 4.0 to 4.3:1), and none is made for --accent. */
+.ni-narrow-chip[data-color]:not([aria-pressed="true"], :hover) {
+  color: var(--ni-palette-color);
+}
+
+.ni-narrow-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-narrow-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line after a group the chip cap shortened (NarrowBar.MaxChoicesShown): muted like the group label, but a sentence, so it
+   wraps on a phone instead of widening the line. */
+.ni-narrow-more {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+@container ni-window (min-width: 46.5rem) {
+  .ni-narrow-toggle {
+    display: none;
+  }
+
+  .ni-narrow-body {
+    display: flex;
+    flex: 1 1 0;
+    order: 0;
+  }
+}

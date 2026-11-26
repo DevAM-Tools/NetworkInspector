@@ -38,9 +38,10 @@ internal sealed class LegacyPcapInfo
     }
 
     /// <summary>
-    /// Snapshot length — maximum captured octets per packet. A header value of 0 becomes
-    /// <see cref="PcapConstants.DefaultSnapLength"/>. Record validation starts from <see cref="DeclaredSnapLength"/> and applies the same
-    /// default itself (<see cref="PcapngBlockLayout.TryValidateLegacyInclLen"/>).
+    /// Snapshot length shown in the interface properties — maximum captured octets per packet. A header value of 0 is shown
+    /// as <see cref="PcapConstants.DefaultSnapLength"/>, the default of <c>pcap.maxRecordSizeWithoutSnapLength</c>. Record
+    /// validation does not use it: it starts from <see cref="DeclaredSnapLength"/> and applies the configured bound
+    /// (<c>PcapngReadLimits.TryAcceptLegacyRecord</c>).
     /// </summary>
     internal uint SnapLength
     {

@@ -17,10 +17,15 @@ their own.
   (`IEquatable<T>`, `IComparable<T>`, `<`, `>`, `<=`, `>=`).
 - **Allocation-free formatting and parsing.** `ISpanFormattable`, `IUtf8SpanFormattable`, and `ISpanParsable<T>`
   let you format into and parse from spans without strings.
-- **Stable text forms** for logs and exports: RFC 5952 IPv6, colon-separated MAC, ISO-8601 timestamps with
-  nanoseconds.
-- **Address classification:** broadcast, multicast, private, loopback, link-local, IPv4-mapped, and more.
-- **Nanosecond timestamps** with `TimeSpan` arithmetic.
+- **Stable text forms** for logs and exports: IPv6 compressed as in RFC 5952 § 4.2 (upper case by default, lower case on
+  request; no dotted IPv4 tail), colon-separated MAC, ISO-8601 timestamps with nanoseconds.
+- **Address classification:** broadcast, multicast, private, loopback, link-local, IPv4-mapped, and more; the group and local
+  bits (`IsMulticast`, `IsLocal`) on both `MacAddress` and `Eui64`.
+- **One family.** Every type has `IsZero`, `TryFromBytes` and `FromBytes`, `TryWrite` for its big-endian byte form, and one
+  integer of its full width (`RawValue`, `AsNanos` for `Timestamp`; `UInt128` for `IPv6Address` and `Uuid`). All types except
+  `Timestamp` also have `ToBytes` and `ToBytesArray`.
+- **Nanosecond timestamps** with `TimeSpan` arithmetic and the exact difference in nanoseconds (`Timestamp.SubtractNanos`); a
+  `TimeSpan` counts 100 ns ticks, so `a - b` cuts below 100 ns.
 - **Standalone.** No dependency on the rest of NetworkInspector.
 
 ## Install
@@ -53,16 +58,18 @@ Console.WriteLine(ts);  // 2023-11-14T22:13:20.000000000Z
 
 | Type | Text form | Create from |
 | --- | --- | --- |
-| `MacAddress` | `00:1A:2B:3C:4D:5E` | `FromBytes`, `new(ulong)` (lower 48 bits), `TryParse` |
+| `MacAddress` | `00:1A:2B:3C:4D:5E` | `FromBytes`, `new(ulong)` (48-bit value; a wider one throws), `TryParse` |
 | `IPv4Address` | `192.168.1.10` | `FromBytes`, `new(uint)` (big-endian value), `TryParse` |
-| `IPv6Address` | `2001:DB8::1` (RFC 5952) | `FromBytes`, `new(ulong high, ulong low)`, `TryParse` |
-| `Eui64` | `00:11:22:33:44:55:66:77` | `FromBytes`, `TryParse` |
-| `Uuid` | `01020304-0506-0708-090A-0B0C0D0E0F10` | `FromBytes`, `TryParse` |
-| `Timestamp` | `2023-11-14T22:13:20.000000000Z` | `FromNanos`, `FromMicros`, `FromMillis`, `FromSecs`, `Now` |
+| `IPv6Address` | `2001:DB8::1` (compressed, RFC 5952 § 4.2) | `FromBytes`, `new(ulong high, ulong low)`, `new(UInt128)`, `TryParse` |
+| `Eui64` | `00:11:22:33:44:55:66:77` | `FromBytes`, `new(ulong)`, `TryParse` |
+| `Uuid` | `01020304-0506-0708-090A-0B0C0D0E0F10` | `FromBytes`, `new(ulong high, ulong low)`, `new(UInt128)`, `TryParse` |
+| `Timestamp` | `2023-11-14T22:13:20.000000000Z` | `FromNanos`, `FromMicros`, `FromMillis`, `FromSecs`, `FromBytes`, `Now`, `TryParse` |
 
-Text output of `MacAddress`, `Eui64`, `Uuid`, and `IPv6Address` uses uppercase hex by default; `TryParse` accepts either case.
+Text output of `MacAddress`, `Eui64`, `Uuid`, and `IPv6Address` uses uppercase hex by default; `TryParse` accepts either case,
+also for the `T` and `Z` of a timestamp, and ignores space, tab, CR, and LF around the text.
 Lower case is a per-call choice (see "Choose The Letter Case"). `Parse` is available through the generic `IParsable<T>` /
-`ISpanParsable<T>` interfaces; call `TryParse` directly for untrusted text.
+`ISpanParsable<T>` interfaces; call `TryParse` directly for untrusted text. `IPv4Address.TryParse` refuses an octet with a
+leading zero (`010.0.0.1`), because other tools read it as octal.
 
 ## Common Tasks
 
@@ -90,6 +97,7 @@ if (ip6.TryFormat(buffer, out int written, default, null))
 Upper case is the default, so existing exports and filters keep matching. Lower case (the spelling RFC 5952 recommends for
 IPv6) is selected per call, with the `HexCase` enumeration or with the format specifier `x`; `X` and the empty format give
 upper case. Any other specifier throws `FormatException`, so a specifier that would have no effect is never ignored silently.
+`IPv4Address` and `Timestamp` have no text options: every specifier other than the empty one throws `FormatException`.
 
 ```csharp
 string upper = mac.Format();                 // "AB:CD:EF:01:23:45"

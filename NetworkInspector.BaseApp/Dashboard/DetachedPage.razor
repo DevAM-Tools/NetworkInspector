@@ -1,0 +1,31 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@page "/detached/{WidgetId:long}"
+@* Sync: the class names and data-* hooks are the contract of the detach journey. AppearanceHost gives this window the shell's
+   window services (appearance, toast, context menu) without the shell frame. A detached window shows no page, so it renders only
+   the window-wide popups (the close question), not the page popups. *@
+<AppearanceHost>
+    <main class="ni-detached-layout">
+        <div class="ni-detached" data-interactive="@(RendererInfo.IsInteractive ? "true" : "false")" data-widget-id="@WidgetId"
+             data-mode="@_Mode.ToString().ToLowerInvariant()">
+            @switch (_Mode)
+            {
+                case DetachedMode.Gate:
+                    <p class="ni-detached-notice" role="status">@_T.AcceptLicensesFirst</p>
+                    break;
+                case DetachedMode.Gone:
+                    <p class="ni-detached-notice" role="status">@_T.WidgetGone</p>
+                    break;
+                case DetachedMode.Docked:
+                    <div class="ni-detached-notice" role="status">
+                        <p>@_T.WidgetBackOnDashboard(_Title)</p>
+                        <button type="button" class="ni-button" data-test="widget-detach-again" @onclick="_DetachAgainAsync">@_T.DetachAgain</button>
+                    </div>
+                    break;
+                default:
+                    <WidgetFrame Column="_Column!" Index="0" Count="1" InDetachedWindow="true" />
+                    break;
+            }
+        </div>
+    </main>
+    <div class="ni-window-popups"><PopupLayer Kind="PopupLayerKind.Window" /></div>
+</AppearanceHost>

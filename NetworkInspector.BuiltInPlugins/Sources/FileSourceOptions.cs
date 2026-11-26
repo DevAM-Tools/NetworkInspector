@@ -9,6 +9,32 @@ namespace NetworkInspector.BuiltInPlugins;
 /// </summary>
 internal static class FileSourceOptions
 {
+    /// <summary>Legacy numeric request options take precedence when set. The typed option provides its live holder otherwise.</summary>
+    internal static Limit? GetLiveLimit(SourceRequest request, LimitDefinition definition)
+    {
+        ReadOnlySettingsManagerView values = request.Options;
+        string? legacy = definition.LocalName switch
+        {
+            "maxPreloadSize" => PreloadBudgetOption,
+            "containerCacheSize" => "cacheBudgetBytes",
+            "maxContainerSize" => "maxContainerBytes",
+            "maxParallelDecompressions" => "maxDecompressionConcurrency",
+            _ => null,
+        };
+        if (legacy is not null && values.GetSetting(legacy) is { } alias && alias.HasExplicitValue)
+        {
+            return null;
+        }
+        ReadOnlySettingView? option = values.GetSetting(definition.LocalName);
+        Limit? profile = request.SessionSettings.GetLiveLimit(definition.Key);
+        if (option is { HasExplicitValue: true })
+        {
+            return values.GetLiveLimit(definition.LocalName);
+        }
+        return profile
+            ?? values.GetLiveLimit(definition.LocalName);
+    }
+
     #region Constants
 
     /// <summary>Option name: display name of the source.</summary>
@@ -69,11 +95,11 @@ internal static class FileSourceOptions
 
     /// <summary>Registers <c>preloadBudgetBytes</c> with the default of the Core source of the registering kind.</summary>
     /// <param name="options">The registrar over the fresh option manager of one request.</param>
-    /// <param name="defaultBytes">Default of the kind's option class (256 MiB, 64 MiB in a 32-bit process).</param>
+    /// <param name="defaultBytes">Default of the kind's option class (256 MiB).</param>
     internal static void RegisterPreloadBudget(SettingsRegistrar options, long defaultBytes) =>
         // The budget is the resident memory a source may take for the file, not a trust limit: a larger file is memory-mapped,
         // never rejected. So there is no upper bound; the default comes from the Core options class of each kind.
-        options.RegisterI64Setting(PreloadBudgetOption, "Preload budget", "", defaultBytes, min: 0,
+        options.RegisterI64Alias(PreloadBudgetOption, "Preload budget", "", defaultBytes, min: 0,
             description: "Largest file in bytes that is read into memory; larger files are memory-mapped. 0 always maps.");
 
     /// <summary>Registers <c>frameSlabBytes</c> (0 = one array per frame).</summary>

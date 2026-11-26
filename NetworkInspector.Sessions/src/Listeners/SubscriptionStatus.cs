@@ -4,7 +4,7 @@ namespace NetworkInspector.Sessions.Listeners;
 
 /// <summary>
 /// Subscription state of a listener or value-cache subscription. A subscription starts <see cref="Active"/> and moves
-/// at most once to one of the two final states; the session sets the final state before it cancels the listener, so
+/// at most once to a final state; the session sets the final state before it cancels the listener, so
 /// the listener's <c>OnUnsubscribed</c> callback already sees the reason.
 /// </summary>
 public enum SubscriptionStatus
@@ -19,6 +19,9 @@ public enum SubscriptionStatus
 
     /// <summary>Session ended while the listener was still active.</summary>
     SessionEnded,
+
+    /// <summary>The worker failed. Its job retains the exception.</summary>
+    Failed,
 
     #endregion
 }

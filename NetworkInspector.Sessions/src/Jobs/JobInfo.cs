@@ -4,7 +4,7 @@ namespace NetworkInspector.Sessions.Jobs;
 
 /// <summary>
 /// Public read-only view of a running or completed session job.
-/// Thin wrapper around <see cref="Job"/> — all reads are lock-free.
+/// Thin wrapper around <see cref="Job"/> — all reads are lock-free; the state comes from the session's job manager.
 /// <para>
 /// Why a wrapper: <see cref="Job"/> is internal and also exposes lifecycle members (<c>Start</c>, <c>Dispose</c>) that
 /// only the session may call. This view hands out just the observable state plus cancel and join, so a caller cannot
@@ -77,6 +77,12 @@ public sealed class JobInfo
     /// details; do not forward it to untrusted parties.
     /// </summary>
     public Exception? FailureException => _Job.FailureException;
+
+    /// <summary>
+    /// The progress the job's work reported through <see cref="JobContext.Progress"/>: status, fraction, count, total, and rate.
+    /// Before the start: count 0, total -1, no fraction. Thread-safe; allocates one snapshot per read.
+    /// </summary>
+    public JobProgressSnapshot Progress => _Job.Progress;
 
     #endregion
 

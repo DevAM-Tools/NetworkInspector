@@ -19,9 +19,8 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>
 /// In the structured mode the layer renders each <see cref="SignalSpec"/>
 /// according to its bit position, byte order, type and linear scaling. The
-/// algorithm is the inverse of the parser's <c>SignalDecoder</c>; the same
-/// in-memory <see cref="SignalMessageLayout"/> drives both sides via the test
-/// bridge so a wire-format drift is structurally impossible.
+/// test bridge uses the same <see cref="SignalMessageLayout"/> to configure
+/// the parser for round-trip tests.
 /// </para>
 /// <para>
 /// In the raw-bytes mode the layer just emits a caller-supplied byte blob,
@@ -32,22 +31,14 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent
 {
-    private readonly SignalMessageLayout? _Layout;
-    private readonly SignalMessageValueSet? _Values;
-    private readonly ReadOnlyMemory<byte> _RawBytes;
+    /// <summary>Privately owned wire bytes through the last signal. Trailing payload padding is emitted as zeroes.</summary>
+    private readonly ReadOnlyMemory<byte> _WireBytes;
 
-    /// <summary>
-    /// Creates a Signal Message layer that renders the given <paramref name="layout"/>
-    /// using the values in <paramref name="values"/>.
-    /// </summary>
-    /// <param name="layout">PDU layout (bit-fields, mux groups, scaling).</param>
-    /// <param name="values">Concrete signal values to encode; must be bound to <paramref name="layout"/>.</param>
-    /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="values"/> was built for a different layout
-    /// instance (catches the most common test-wiring mistake at construction
-    /// time rather than producing silent garbage on the wire).
-    /// </exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    /// <summary>Validates the finished layout and snapshots its encoded values for reuse across frames and threads.</summary>
+    /// <param name="layout">PDU layout including static signals, selector and every possible mux group.</param>
+    /// <param name="values">Values bound to this layout. The caller may change them after construction completes.</param>
+    /// <exception cref="ArgumentException">The layout and values differ, or the layout cannot fit its declared payload.</exception>
+    /// <exception cref="InvalidOperationException">Invalid mux selection or unrepresentable constant signal value.</exception>
     public SignalMessageLayer(SignalMessageLayout layout, SignalMessageValueSet values)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -56,60 +47,46 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
         {
             throw new ArgumentException("SignalMessageValueSet was built for a different SignalMessageLayout instance.", nameof(values));
         }
-        _Layout = layout;
-        _Values = values;
-        _RawBytes = default;
+
+        // Read mutable input only during construction. Publish the private buffer after the entire encoding succeeds.
+        byte[] encoded = new byte[layout.GetRequiredBytes()];
+        _EncodeLayout(encoded, layout, values);
+        _WireBytes = encoded;
+        HeaderSize = layout.ByteLength;
     }
 
-    private SignalMessageLayer(ReadOnlyMemory<byte> rawBytes)
+    /// <summary>Owns a copy of an already encoded payload so the source buffer can be reused immediately.</summary>
+    private SignalMessageLayer(ReadOnlyMemory<byte> bytes)
     {
-        _Layout = null;
-        _Values = null;
-        _RawBytes = rawBytes;
+        _WireBytes = bytes.ToArray();
+        HeaderSize = bytes.Length;
     }
 
-    /// <summary>
-    /// Builds a Signal Message layer that emits <paramref name="bytes"/> verbatim
-    /// without any bitfield encoding, for cases where the wire image is computed
-    /// externally.  Prefer the
-    /// <see cref="SignalMessageLayer(SignalMessageLayout, SignalMessageValueSet)"/> constructor
-    /// for production code.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    /// <summary>Copies an encoded payload into a reusable Signal Message layer.</summary>
+    /// <param name="bytes">Wire bytes to snapshot.</param>
+    /// <returns>A layer that writes those bytes verbatim.</returns>
     public static SignalMessageLayer FromRawBytes(ReadOnlyMemory<byte> bytes) => new(bytes);
 
     /// <inheritdoc />
-    public int HeaderSize
-    {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get
-        {
-            if (_Layout is null)
-            {
-                return _RawBytes.Length;
-            }
-
-            return _Layout.ByteLength;
-        }
-    }
+    public int HeaderSize { get; }
 
     /// <inheritdoc />
     public void WriteHeader(scoped Span<byte> dst)
     {
-        if (_Layout is null)
-        {
-            _RawBytes.Span.CopyTo(dst);
-            return;
-        }
+        // Validate the complete destination before touching it, including padding beyond the last signal.
+        Span<byte> header = dst[..HeaderSize];
+        _WireBytes.Span.CopyTo(header);
+        header[_WireBytes.Length..].Clear();
+    }
 
-        // Zero the destination first so unwritten bit positions are deterministic.
-        dst.Clear();
-
-        SignalMessageLayout layout = _Layout;
-        SignalMessageValueSet values = _Values!;
-
+    /// <summary>Writes the selected signals into the zeroed, geometry-checked prefix of the private snapshot.</summary>
+    /// <param name="dst">Zero-initialized wire image.</param>
+    /// <param name="layout">Validated layout.</param>
+    /// <param name="values">Physical and raw values to capture.</param>
+    private static void _EncodeLayout(scoped Span<byte> dst, SignalMessageLayout layout, SignalMessageValueSet values)
+    {
         // Static signals are always rendered.
-        foreach (SignalSpec sig in layout.Signals)
+        foreach (ref readonly SignalSpec sig in layout.Signals.AsSpan())
         {
             _EncodeSignal(dst, sig, values);
         }
@@ -124,11 +101,11 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
             _WriteRawBits(dst, mux.StartBit, mux.BitLength, muxRaw, mux.Endian);
 
             bool matched = false;
-            foreach (MuxGroupSpec group in layout.MuxGroups)
+            foreach (MuxGroupSpec group in layout.MuxGroups.AsSpan())
             {
                 if (group.MuxValue == muxRaw)
                 {
-                    foreach (SignalSpec sig in group.Signals)
+                    foreach (ref readonly SignalSpec sig in group.Signals.AsSpan())
                     {
                         _EncodeSignal(dst, sig, values);
                     }
@@ -194,8 +171,7 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
         }
         else
         {
-            // Unset signal => zero bits. Matches the WriteHeader pre-clear and
-            // is the convention parsers expect for absent values in static slots.
+            // An unset signal contributes zero bits, including when it overlaps a previous signal.
             raw = 0;
         }
 
@@ -203,33 +179,56 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
     }
 
     /// <summary>
-    /// Converts a physical (post-scaled) signal value into unsigned raw bits:
-    /// <c>raw = round((physical - offset) / factor)</c>, then masked to
-    /// <see cref="SignalSpec.BitLength"/>.
+    /// Converts a physical (post-scaled) signal value into raw bits: <c>value = (physical - offset) / factor</c>,
+    /// written as <see cref="SignalSpec.ValueEncoding"/>. Integers are rounded half away from zero and cut to
+    /// <see cref="SignalSpec.BitLength"/> as two's complement (a negative unsigned value wraps); a float is written as
+    /// its IEEE 754 single (32 bits) or double (64 bits) pattern.
     /// </summary>
+    /// <param name="sig">The signal. A zero factor represents the constant physical value Offset.</param>
+    /// <param name="physical">Physical value to encode.</param>
+    /// <returns>The raw bit pattern in the low <see cref="SignalSpec.BitLength"/> bits.</returns>
     private static ulong _ToRawBits(SignalSpec sig, double physical)
     {
+        if (sig.Factor == 0.0)
+        {
+            if (physical != sig.Offset)
+            {
+                throw new InvalidOperationException(
+                    Invariant($"Signal '{sig.Name}' has factor zero and can only encode its offset {sig.Offset}, received {physical}."));
+            }
+
+            return 0;
+        }
+
+        double scaled = (physical - sig.Offset) / sig.Factor;
+
+        // IEEE 754 stores the fractional value directly after reversing the physical scaling.
+        if (sig.ValueEncoding == SignalValueEncoding.Float)
+        {
+            if (sig.BitLength == 32)
+            {
+                return BitConverter.SingleToUInt32Bits((float)scaled);
+            }
+
+            return BitConverter.DoubleToUInt64Bits(scaled);
+        }
+
+        double rounded = Math.Round(scaled, MidpointRounding.AwayFromZero);
+        // Nonnegative unsigned values include the upper half of UInt64. Negative inputs retain two's-complement masking.
+        ulong raw = sig.ValueEncoding == SignalValueEncoding.Unsigned && rounded >= 0
+            ? unchecked((ulong)rounded)
+            : unchecked((ulong)(long)rounded);
         ulong mask = sig.BitLength == 64 ? ulong.MaxValue : (1UL << sig.BitLength) - 1;
-        double factor = sig.Factor == 0.0 ? 1.0 : sig.Factor;
-        double scaled = (physical - sig.Offset) / factor;
-        long rounded = (long)Math.Round(scaled, MidpointRounding.AwayFromZero);
-        return (ulong)rounded & mask;
+        return raw & mask;
     }
 
     /// <summary>
     /// Writes the lowest <paramref name="bitLength"/> bits of <paramref name="raw"/>
     /// at <paramref name="startBit"/> in <paramref name="dst"/> with the given
-    /// endianness. The big-endian path is the inverse of the parser's
-    /// <c>SignalDecoder.ExtractBigEndian</c>; the little-endian path is the
-    /// inverse of <c>SignalDecoder.ExtractLittleEndian</c>.
+    /// endianness. The bit order matches extraction in the parser's <c>SignalMessageBits</c>.
     /// </summary>
     private static void _WriteRawBits(scoped Span<byte> dst, int startBit, int bitLength, ulong raw, SignalEndian endian)
     {
-        if (bitLength <= 0 || bitLength > 64)
-        {
-            return;
-        }
-
         if (endian == SignalEndian.Big)
         {
             _WriteBigEndianBits(dst, startBit, bitLength, raw);
@@ -251,7 +250,7 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
         int bitPos = startBit % 8;
         int bitsRemaining = bitLength;
 
-        while (bitsRemaining > 0 && (uint)bytePos < (uint)dst.Length)
+        while (bitsRemaining > 0)
         {
             int available = bitPos + 1;
             int bitsToWrite = Math.Min(available, bitsRemaining);
@@ -278,25 +277,21 @@ public readonly struct SignalMessageLayer : IStatelessLayer, IPayloadLayer, IPse
     /// </summary>
     private static void _WriteLittleEndianBits(scoped Span<byte> dst, int startBit, int bitLength, ulong raw)
     {
-        int currentBit = startBit;
+        int firstByte = startBit / 8;
+        int firstBit = startBit % 8;
         for (int i = 0; i < bitLength; i++)
         {
-            int byteIndex = currentBit / 8;
-            int bitIndex = currentBit % 8;
+            int byteIndex = firstByte + (firstBit + i) / 8;
+            int bitIndex = (firstBit + i) % 8;
 
-            if ((uint)byteIndex < (uint)dst.Length)
+            if ((raw & (1UL << i)) != 0)
             {
-                if ((raw & (1UL << i)) != 0)
-                {
-                    dst[byteIndex] |= (byte)(1 << bitIndex);
-                }
-                else
-                {
-                    dst[byteIndex] &= (byte)~(1 << bitIndex);
-                }
+                dst[byteIndex] |= (byte)(1 << bitIndex);
             }
-
-            currentBit++;
+            else
+            {
+                dst[byteIndex] &= (byte)~(1 << bitIndex);
+            }
         }
     }
 

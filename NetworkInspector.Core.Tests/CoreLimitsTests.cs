@@ -20,6 +20,58 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
+    public async Task RecordAllAtOneRowRecordsOnlyTheRootWhenPresenceIsSelected()
+    {
+        using SettingsManager manager = new();
+        (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
+        using (stack)
+        {
+            _SetLimit(manager, CoreLimits.MaxValueCacheRows, LimitValue.Of(1));
+            protocol.Appends = 2;
+            int packetId = 0;
+            foreach (FieldTreeMode mode in new[] { FieldTreeMode.Build, FieldTreeMode.Skip })
+            {
+                ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true, RecordContainerPresence = true });
+                ParseOptions options = new(mode, cache, firstProtocol: id);
+                bool parsed = Packet.TryParse(packetId, stack, _Frame(stack, packetId), in options, out _, out ParseFailure _);
+                await Assert.That(parsed).IsTrue();
+                await Assert.That(cache.GetSeries<byte>(stack.RootFieldId).Count).IsEqualTo(1);
+                await Assert.That(cache.GetSeries<byte>(stack.RootFieldId)[0].PacketId).IsEqualTo(packetId);
+                await Assert.That(cache.IsRecordingIncomplete).IsTrue();
+                packetId++;
+            }
+        }
+    }
+
+    [Test]
+    public async Task DuplicateFirstOccurrencesLeaveRoomForNextPacketsAndTheReaderRetainsTheFirstRefusal()
+    {
+        using SettingsManager manager = new();
+        (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
+        using (stack)
+        {
+            _SetLimit(manager, CoreLimits.MaxValueCacheRows, LimitValue.Of(2));
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, ValueCaptureMode.FirstOccurrence)]);
+            ReadOnlyValueCache view = cache.AsReadOnlyView();
+            protocol.Appends = 2;
+            ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
+            for (int i = 0; i < 3; i++)
+            {
+                await Assert.That(Packet.TryParse(i, stack, _Frame(stack, i), in options, out _, out ParseFailure _)).IsTrue();
+            }
+
+            await Assert.That(view.IsRecordingIncomplete).IsTrue();
+            string? firstHit = view.RecordingLimitMessage;
+            await Assert.That(firstHit).IsNotNull();
+            await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(2);
+            _SetLimit(manager, CoreLimits.MaxValueCacheRows, LimitValue.Off);
+            await Assert.That(Packet.TryParse(3, stack, _Frame(stack, 3), in options, out _, out ParseFailure _)).IsTrue();
+            await Assert.That(view.RecordingLimitMessage).IsEqualTo(firstHit);
+            await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(3);
+        }
+    }
+
+    [Test]
     public async Task CatalogHasNoDuplicateKeys()
     {
         IReadOnlyList<LimitCatalogProblem> problems = LimitCatalog.Check(CoreLimits.All);
@@ -28,10 +80,10 @@ internal sealed class CoreLimitsTests
     }
 
     [Test]
-    public async Task TheCatalogListsTheNineLimitsOfCore()
+    public async Task TheCatalogListsTheElevenLimitsOfCore()
     {
-        await Assert.That(CoreLimits.All.Count).IsEqualTo(9);
-        await Assert.That(CoreLimits.All.Select(static definition => definition.Key).Distinct().Count()).IsEqualTo(9);
+        await Assert.That(CoreLimits.All.Count).IsEqualTo(11);
+        await Assert.That(CoreLimits.All.Select(static definition => definition.Key).Distinct().Count()).IsEqualTo(11);
     }
 
     [Test]
@@ -41,8 +93,10 @@ internal sealed class CoreLimitsTests
     [Arguments("reassembly.maxPendingDatagrams", 1_024L)]
     [Arguments("reassembly.maxFragmentStorage", 64 * _MiB)]
     [Arguments("reassembly.maxFragmentsPerDatagram", 8_192L)]
+    [Arguments("packet.maxProtocolDepth", 64L)]
     [Arguments("packet.maxLazyDepth", 128L)]
     [Arguments("valuecache.maxRows", 100_000_000L)]
+    [Arguments("frames.maxCachedPayload", 4L << 30)]
     [Arguments("frames.maxInterfaces", 1_048_576L)]
     public async Task EveryLimitHasTheAgreedDefaultAndAllowsOff(string key, long expectedDefault)
     {
@@ -175,7 +229,7 @@ internal sealed class CoreLimitsTests
             await Assert.That(parsed).IsTrue();
             await Assert.That(packet?.ErrorCount ?? -1).IsEqualTo(0);
             await Assert.That(cache.IsRecordingIncomplete).IsTrue();
-            await Assert.That(item.Count).IsLessThanOrEqualTo(3);
+            await Assert.That(item.Count).IsEqualTo(3);
             await Assert.That(cache.RecordingLimitMessage).IsNotNull();
             await Assert.That(cache.RecordingLimitMessage!).Contains("valuecache.maxRows");
         }
@@ -232,7 +286,7 @@ internal sealed class CoreLimitsTests
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out ParseFailure _);
             Packet found = packet ?? throw new InvalidOperationException("The parse failed.");
 
-            // The item sits at the tenth level, so the lookup needs ten expansion rounds; the limit allows four.
+            // The item sits at the tenth level, so reaching it would require ten simultaneous callbacks; the limit allows four.
             FieldLookupCookie first = FieldLookupCookie.Start;
             bool foundFirst = found.TryGetNextField(protocol.Item, ref first, out _, materialize: true);
             FieldLookupCookie second = FieldLookupCookie.Start;
@@ -243,6 +297,25 @@ internal sealed class CoreLimitsTests
             await Assert.That(foundFirst).IsFalse();
             await Assert.That(foundSecond).IsFalse();
             await Assert.That(found.ErrorCount).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task IndependentSiblingsDoNotConsumeCallbackDepth()
+    {
+        using SettingsManager manager = new();
+        (Stack stack, LimitTestProtocol protocol, ProtocolId id) = _BuildLimitStack(manager);
+        using (stack)
+        {
+            _SetLimit(manager, CoreLimits.MaxLazyDepth, LimitValue.Of(4));
+            protocol.EmptySiblings = 9;
+            protocol.NestedLazyLevels = 1;
+            ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
+            _ = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
+
+            bool found = packet!.TryGetFieldValue(protocol.Item, out _, materialize: true);
+            await Assert.That(found).IsTrue();
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
         }
     }
 
@@ -265,6 +338,101 @@ internal sealed class CoreLimitsTests
 
             await Assert.That(foundItem).IsTrue();
             await Assert.That(found.ErrorCount).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task RefusedPreloadedLimitSurvivesRegistrationAsBuildDiagnostic()
+    {
+        using SettingsManager settings = new();
+        settings.PreloadValue(CoreLimits.MaxInterfaces.Key, SettingValue.String("invalid"));
+        using Stack stack = _PlainStack(settings);
+        BuildSettingWarning warning = stack.BuildDiagnostics.ToArray().OfType<BuildSettingWarning>().Single();
+
+        await Assert.That(warning.Key).IsEqualTo("frames.maxInterfaces");
+        await Assert.That(warning.Reason).IsEqualTo(SettingLoadResult.TypeMismatch);
+        await Assert.That(stack.Limits.MaxInterfaces.Ceiling).IsEqualTo(CoreLimits.MaxInterfaces.Default);
+    }
+
+    [Test]
+    public async Task AnUnbuiltBuilderDoesNotRebindARegistryInUse()
+    {
+        FrameInterfaceRegistry registry = new();
+        using SettingsManager current = new();
+        using Stack running = new StackBuilder(current, registry).Build();
+        _SetLimit(current, CoreLimits.MaxInterfaces, LimitValue.Of(1));
+        using SettingsManager other = new();
+        StackBuilder replacement = new(other, registry);
+        using LimitTestSource source = new();
+        FrameSourceId id = registry.RegisterSource(source);
+        _ = registry.Register(id, "one");
+        _ = Assert.Throws<InvalidOperationException>(() => registry.Register(id, "two"));
+        using Stack active = replacement.Build();
+        await Assert.That(registry.Register(id, "two").Value).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task RegistryGrowthSaturatesAtTheArrayLimit()
+    {
+        await Assert.That(FrameInterfaceRegistry.NextTableCapacity(0)).IsEqualTo(4);
+        await Assert.That(FrameInterfaceRegistry.NextTableCapacity(8)).IsEqualTo(16);
+        await Assert.That(FrameInterfaceRegistry.NextTableCapacity(Array.MaxLength / 2 + 1)).IsEqualTo(Array.MaxLength);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RecursiveDispatchChecksTheBoundaryAndRestoresDepth(bool cached)
+    {
+        using SettingsManager manager = new();
+        StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+        RecursiveProtocol protocol = new();
+        ProtocolId id = builder.RegisterProtocol(protocol);
+        using Stack stack = builder.Build();
+        ParseDelegate entry = stack.ResolveParseDelegate(id)!;
+        protocol.Invoke = cached
+            ? entry
+            : (in MutField field, ReadOnlyMemory<byte> data, in ParseContext context) => stack.CallProtocol(id, in field, data, in context);
+
+        // Use a bounded sequence of fixture calls. Passing a fresh context to each hop also covers external dispatch caches.
+        _SetLimit(manager, CoreLimits.MaxProtocolDepth, LimitValue.Of(4));
+        ParseResult result = entry(default, new byte[5], default);
+        bool refused = result.TryGetError(out ParseError error);
+        int admitted = protocol.Calls;
+        bool exact = entry(default, new byte[4], default).IsSuccess;
+        protocol.ThrowOnLeaf = true;
+        _ = Assert.Throws<InvalidOperationException>(() => entry(default, new byte[4], default));
+        protocol.ThrowOnLeaf = false;
+        bool recovered = entry(default, new byte[4], default).IsSuccess;
+        _SetLimit(manager, CoreLimits.MaxProtocolDepth, LimitValue.Off);
+        bool unrestricted = entry(default, new byte[8], default).IsSuccess;
+
+        await Assert.That(admitted).IsEqualTo(4);
+        await Assert.That(refused).IsTrue();
+        await Assert.That(error.Message).Contains(CoreLimits.MaxProtocolDepth.Key);
+        await Assert.That(exact && recovered && unrestricted).IsTrue();
+    }
+
+    private sealed class RecursiveProtocol : IProtocol
+    {
+        public string Name => "limit.recursive";
+        public string UiName => "Bounded recursive test";
+        public ParseDelegate Invoke { get; set; } = null!;
+        public int Calls { get; private set; }
+        public bool ThrowOnLeaf { get; set; }
+
+        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
+        {
+            Calls++;
+            if (data.Length > 1)
+            {
+                return Invoke(in parentField, data[1..], default);
+            }
+            if (ThrowOnLeaf)
+            {
+                throw new InvalidOperationException("Test parser failed");
+            }
+            return 1;
         }
     }
 
@@ -302,6 +470,8 @@ internal sealed class CoreLimitsTests
 
         public int Appends { get; set; }
 
+        public int EmptySiblings { get; set; }
+
         public int NestedLazyLevels { get; set; }
 
         public string Name => "limit.test";
@@ -319,6 +489,11 @@ internal sealed class CoreLimitsTests
             for (int index = 0; index < Appends; index++)
             {
                 _ = parentField.Append(Item, FieldValue.NewU64((ulong)index));
+            }
+
+            for (int i = 0; i < EmptySiblings; i++)
+            {
+                _ = parentField.AppendLazy(Container, FieldValue.None, static (in MutField _) => 0);
             }
 
             if (NestedLazyLevels > 0)

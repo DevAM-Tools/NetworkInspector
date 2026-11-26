@@ -53,6 +53,27 @@ internal sealed class IPv4AddressTests
     }
 
     [Test]
+    [Arguments("010.0.0.1")]
+    [Arguments("00.0.0.0")]
+    [Arguments("192.168.001.010")]
+    [Arguments("0000000255.0.0.1")]
+    [Arguments("1.2.3.04")]
+    public async Task TryParseRefusesLeadingZeros(string input) =>
+        await Assert.That(IPv4Address.TryParse(input, out _)).IsFalse();
+
+    [Test]
+    [Arguments("0.0.0.0", 0u)]
+    [Arguments("10.0.0.1", 0x0A000001u)]
+    [Arguments("100.200.0.9", 0x64C80009u)]
+    public async Task TryParseAcceptsZeroOctetsAndOctetsWithInnerZeros(string input, uint expected)
+    {
+        bool ok = IPv4Address.TryParse(input, out IPv4Address addr);
+
+        await Assert.That(ok).IsTrue();
+        await Assert.That(addr.RawValue).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task FromBytes_BigEndian()
     {
         byte[] bytes = [192, 168, 1, 1];

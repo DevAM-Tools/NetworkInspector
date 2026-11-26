@@ -69,6 +69,29 @@ internal sealed class SomeIpLayerTests
     #region Field layout
 
     [Test]
+    [Arguments(0u)]
+    [Arguments(1u)]
+    [Arguments(0x0FFF_FFFFu)]
+    public async Task SomeIpTpManualOffsetsRoundTripWithBothFlagValues(uint offset)
+    {
+        foreach (bool more in new[] { false, true })
+        {
+            SomeIpTpLayer layer = new(1, 2, tpOffsetIn16Bytes: offset, moreSegments: more);
+            byte[] header = new byte[layer.HeaderSize];
+            layer.WriteHeader(header);
+            uint word = BinaryPrimitives.ReadUInt32BigEndian(header.AsSpan(SomeIpHeader.Size));
+            await Assert.That(word >> 4).IsEqualTo(offset);
+            await Assert.That((word & 1) != 0).IsEqualTo(more);
+        }
+    }
+
+    [Test]
+    public async Task SomeIpTpRejectsAnUnrepresentableManualOffset()
+    {
+        await Assert.That(() => new SomeIpTpLayer(1, 2, tpOffsetIn16Bytes: 0x1000_0000)).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task SomeIpLayer_ServiceId_WrittenAtOffset0()
     {
         SomeIpLayer someIp = new(serviceId: 0xABCD, methodId: 0x0001);

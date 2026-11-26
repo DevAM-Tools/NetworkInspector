@@ -8,7 +8,7 @@ namespace NetworkInspector.Protocols.Tests;
 /// deliberately omit. We therefore force the dissector via <c>-d tcp.port==8443,http2</c>
 /// (passed through <see cref="TsharkVerifier"/>) so tshark decodes the actual HTTP/2
 /// frame bytes. tshark must be available on PATH or the developer must opt into the
-/// <c>NETWORKINSPECTOR_ALLOW_MISSING_TSHARK</c> escape hatch.
+/// <c>allow-missing-tshark</c> test parameter.
 /// </summary>
 internal sealed class Http2TsharkTests
 {

@@ -29,7 +29,8 @@ internal static class SettingsTestHelpers
         _SetAutoProperty(setting, nameof(Setting.EnumMetadata), enumMetadata);
 
         Type snapshotType = typeof(Setting).GetNestedType("SettingSnapshot", System.Reflection.BindingFlags.NonPublic)!;
-        object snapshot = Activator.CreateInstance(snapshotType, defaultValue, defaultValue)!;
+        // Simulate a freshly registered setting: neither current nor pending value was explicitly supplied.
+        object snapshot = Activator.CreateInstance(snapshotType, defaultValue, defaultValue, false, false)!;
         _SetField(setting, "_Snapshot", snapshot);
 
         return setting;

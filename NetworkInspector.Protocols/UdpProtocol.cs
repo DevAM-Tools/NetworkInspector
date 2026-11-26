@@ -283,10 +283,6 @@ public sealed partial class UdpProtocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, UdpHeader.HeaderSize, (ulong)data.Length);
         }
 
-        // Record presence in index (no-op when no index attached)
-        context.RecordProtocolPresence(_ProtocolId);
-        context.RecordGroupPresence(_UdpGroupId);
-
         ReadOnlySpan<byte> span = data.Span;
 
         if (!UdpHeader.TryParse(span, out UdpHeader header))
@@ -294,6 +290,8 @@ public sealed partial class UdpProtocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, UdpHeader.HeaderSize, (ulong)data.Length);
         }
 
+        context.RecordProtocolPresence(_ProtocolId);
+        context.RecordGroupPresence(_UdpGroupId);
         ushort srcPort = header.SrcPort;
         ushort dstPort = header.DstPort;
         ushort length = header.Length;
@@ -302,7 +300,14 @@ public sealed partial class UdpProtocol : IProtocol
         // Compute payload bounds (guard against negative). The payload ends at the smaller of the UDP length field and the
         // available data: the length field is attacker-controlled and may claim more than was captured, or (invalid) less
         // than the header, and trailing bytes beyond it are not payload.
-        int payloadLen = Math.Max(0, Math.Min(length - UdpHeader.HeaderSize, data.Length - UdpHeader.HeaderSize));
+        uint effectiveLength = length;
+        if (length == 0 && context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId
+            && IPv6Protocol.UdpTransportLength >= UdpHeader.HeaderSize)
+        {
+            effectiveLength = IPv6Protocol.UdpTransportLength;
+        }
+        int capturedLength = (int)Math.Min(effectiveLength, (uint)data.Length);
+        int payloadLen = Math.Max(0, capturedLength - UdpHeader.HeaderSize);
         ReadOnlyMemory<byte> payloadData = data.Slice(UdpHeader.HeaderSize, payloadLen);
 
         // Record optional payload group if payload exists
@@ -323,14 +328,14 @@ public sealed partial class UdpProtocol : IProtocol
         // caches its own. Without this guard, checking IPv4 first would return the outer
         // tunnel endpoints instead of the inner IPv6 endpoints, producing a wrong
         // pseudo-header and an incorrect stream key.
-        PacketId packetId = parentField.Packet.Id;
+        Packet packet = parentField.Packet;
         bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
         bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
 
         // Whether the enclosing layer is IPv6, set by the branches below. It decides how a zero checksum is read.
         bool enclosedByIpv6 = false;
 
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packetId, out IPv4Address src4, out IPv4Address dst4))
+        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
         {
             // IPv4: build connection key
             UdpConnectionKey connKey = UdpConnectionKey.FromIPv4(src4.RawValue, dst4.RawValue, srcPort, dstPort);
@@ -339,7 +344,7 @@ public sealed partial class UdpProtocol : IProtocol
                 return _MissingStreamEffectError;
             }
         }
-        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packetId, out IPv6Address src6, out IPv6Address dst6))
+        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
         {
             // IPv6: build connection key
             enclosedByIpv6 = true;
@@ -392,7 +397,7 @@ public sealed partial class UdpProtocol : IProtocol
 
         // A length below the 8-byte header cannot be right (RFC 768). It is reported by name instead of being accepted as
         // "no payload" without a sign.
-        bool lengthBelowHeader = length < UdpHeader.HeaderSize;
+        bool lengthBelowHeader = effectiveLength < UdpHeader.HeaderSize;
         if (lengthBelowHeader)
         {
             context.RecordGroupPresence(_UdpErrorGroupId);
@@ -406,46 +411,51 @@ public sealed partial class UdpProtocol : IProtocol
             (srcPort, dstPort),
             static s => string.Create(CultureInfo.InvariantCulture, $"Src Port: {s.srcPort}, Dst Port: {s.dstPort}")));
 
-        // Store the full UDP datagram (header + payload) in the field value (a slice, no copy).
-        // The CustomRepresentation still shows "8 bytes" (the header size) to the user; it is a constant string, so
-        // creating the LazyString allocates nothing.
-        FieldValue containerValue = FieldValue.NewBytes(data)
-            .WithCustomRepresentation(new LazyString("8 bytes"));
-        MutField udpContainer = parentField.AppendWithCustomText(_ProtocolFieldId, containerValue, "User Datagram Protocol, Src Port: ", srcPort, ", Dst Port: ", dstPort);
-
-        // UDP is fully eager: every descriptive field is appended during Parse() so that
-        // index group recording and downstream filtering never depend on materialisation.
-        // The any-match name "udp.port" is exposed via the alias group registered in
-        // _RegisterFieldsCustom; no duplicate udp.port field node is appended.
-        udpContainer.Append(_SrcPortFieldId, FieldValue.NewU64(srcPort));
-        udpContainer.Append(_DstPortFieldId, FieldValue.NewU64(dstPort));
-
-        string csumText = DisplayTables.FormatHexU16(checksum);
-        udpContainer.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(checksum), csumText);
-
-        if (checksumVerified)
+        // The stream index, packet summary and presence groups have already been recorded. Header fields and checksum
+        // calculation are only consumed by a field tree, a value cache or a field observer.
+        if (parentField.HasFieldConsumers)
         {
-            bool? checksumValid = _ValidateChecksum(in udpContainer, data.Span, length, in context);
-            string statusText = checksumValid switch
-            {
-                true => "[Good]",
-                false => "[Bad]",
-                null => "[Unverified]",
-            };
-            udpContainer.Append(_ChecksumStatusFieldId, FieldValue.NewString(statusText));
-        }
+            // Store the full UDP datagram (header + payload) in the field value (a slice, no copy).
+            // The CustomRepresentation still shows "8 bytes" (the header size) to the user; it is a constant string, so
+            // creating the LazyString allocates nothing.
+            FieldValue containerValue = FieldValue.NewBytes(data)
+                .WithCustomRepresentation(new LazyString("8 bytes"));
+            MutField udpContainer = parentField.AppendWithCustomText(_ProtocolFieldId, containerValue, "User Datagram Protocol, Src Port: ", srcPort, ", Dst Port: ", dstPort);
 
-        udpContainer.Append(_LengthFieldId, FieldValue.NewU64(length));
+            // UDP is fully eager: every descriptive field is appended during Parse() so that
+            // index group recording and downstream filtering never depend on materialisation.
+            // The any-match name "udp.port" is exposed via the alias group registered in
+            // _RegisterFieldsCustom; no duplicate udp.port field node is appended.
+            udpContainer.Append(_SrcPortFieldId, FieldValue.NewU64(srcPort));
+            udpContainer.Append(_DstPortFieldId, FieldValue.NewU64(dstPort));
+
+            string csumText = DisplayTables.FormatHexU16(checksum);
+            udpContainer.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(checksum), csumText);
+
+            if (checksumVerified)
+            {
+                bool? checksumValid = _ValidateChecksum(in udpContainer, data.Span, effectiveLength, in context);
+                string statusText = checksumValid switch
+                {
+                    true => "[Good]",
+                    false => "[Bad]",
+                    null => "[Unverified]",
+                };
+                udpContainer.Append(_ChecksumStatusFieldId, FieldValue.NewString(statusText));
+            }
+
+            udpContainer.Append(_LengthFieldId, FieldValue.NewU64(length));
+
+            if (payloadLen > 0)
+            {
+                udpContainer.Append(_PayloadFieldId, FieldValue.NewBytes(payloadData));
+            }
+        }
 
         if (lengthBelowHeader)
         {
             parentField.Append(_BadLengthFieldId,
                 FieldValue.NewString("UDP length is smaller than the 8-byte UDP header"));
-        }
-
-        if (payloadLen > 0)
-        {
-            udpContainer.Append(_PayloadFieldId, FieldValue.NewBytes(payloadData));
         }
 
         // Dispatch by port on parentField (sibling dispatch — reuse payloadData, no copy). The lower port is tried first
@@ -459,7 +469,8 @@ public sealed partial class UdpProtocol : IProtocol
 
             // Publish the ports for a parser reached through the heuristic table (it gets no dispatch key). Same thread, same
             // packet; withdrawn in the finally below so no later parser can mistake it for its own packet's ports.
-            UdpPortCache.Publish(parentField.Packet.Id, srcPort, dstPort);
+            TransportPorts enclosingPorts = TransportPorts.Current;
+            TransportPorts.Current = new(parentField.Packet, parentField.Packet.Id, 17, srcPort, dstPort);
             try
             {
                 ParseResult result = parentField.TryCallNextProtocolU64(_PortTableId, lowPort, payloadData, in context);
@@ -494,13 +505,13 @@ public sealed partial class UdpProtocol : IProtocol
             }
             finally
             {
-                UdpPortCache.Clear();
+                TransportPorts.Current = enclosingPorts;
             }
         }
 
         // Consumed bytes: the declared UDP length, capped to what was captured, but never less than the header that was read:
         // a bogus length below 8 must not be reported as fewer consumed bytes than the header itself occupies.
-        return Math.Min(Math.Max((int)length, UdpHeader.HeaderSize), data.Length);
+        return Math.Max(capturedLength, UdpHeader.HeaderSize);
     }
 
     /// <summary>
@@ -521,23 +532,23 @@ public sealed partial class UdpProtocol : IProtocol
     /// therefore sums fewer bytes than the pseudo-header announces and is reported as bad, not as unverified.
     /// </remarks>
     private bool? _ValidateChecksum(
-        in MutField container, ReadOnlySpan<byte> udpSpan, ushort udpLength, in ParseContext context)
+        in MutField container, ReadOnlySpan<byte> udpSpan, uint udpLength, in ParseContext context)
     {
-        int segmentLen = Math.Min(udpLength, udpSpan.Length);
+        int segmentLen = (int)Math.Min(udpLength, (uint)udpSpan.Length);
 
         // Same cache selection rule as in _ParseBody: the calling IP layer decides which cache is consulted first, so the
         // inner addresses of a tunnel are used instead of the outer ones.
-        PacketId packetId = container.Packet.Id;
+        Packet packet = container.Packet;
         bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
         bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
 
         (IPv4Address Src, IPv4Address Dst)? ipv4 = null;
         (IPv6Address Src, IPv6Address Dst)? ipv6 = null;
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packetId, out IPv4Address src4, out IPv4Address dst4))
+        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
         {
             ipv4 = (src4, dst4);
         }
-        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packetId, out IPv6Address src6, out IPv6Address dst6))
+        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
         {
             ipv6 = (src6, dst6);
         }
@@ -564,7 +575,7 @@ public sealed partial class UdpProtocol : IProtocol
         if (ipv4.HasValue)
         {
             pseudoSum = InternetChecksum.ComputeIPv4PseudoHeaderSum(
-                ipv4.Value.Src.RawValue, ipv4.Value.Dst.RawValue, _UdpProtocolNumber, udpLength);
+                ipv4.Value.Src.RawValue, ipv4.Value.Dst.RawValue, _UdpProtocolNumber, (ushort)udpLength);
         }
         else
         {

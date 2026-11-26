@@ -21,55 +21,11 @@ namespace NetworkInspector.Protocols.Udp;
 /// </summary>
 internal static class UdpPortCache
 {
-    /// <summary>Packet id of the published ports; -1 when nothing is published (a packet id is never negative).</summary>
-    [ThreadStatic]
-    private static int _PacketId;
+    internal static void Publish(PacketId id, ushort source, ushort destination) =>
+        TransportPorts.Current = new(null, id, 17, source, destination);
 
-    [ThreadStatic]
-    private static ushort _Source;
+    internal static void Clear() => TransportPorts.Current = default;
 
-    [ThreadStatic]
-    private static ushort _Destination;
-
-    /// <summary>Whether this thread published anything; the default of a thread-static is 0, which is a valid packet id.</summary>
-    [ThreadStatic]
-    private static bool _Published;
-
-    /// <summary>Publishes the ports of the datagram of <paramref name="packetId"/> for the parsers called from it.</summary>
-    /// <param name="packetId">The packet being parsed.</param>
-    /// <param name="source">The UDP source port.</param>
-    /// <param name="destination">The UDP destination port.</param>
-    internal static void Publish(PacketId packetId, ushort source, ushort destination)
-    {
-        _PacketId = packetId.Value;
-        _Source = source;
-        _Destination = destination;
-        _Published = true;
-    }
-
-    /// <summary>
-    /// Withdraws the published ports. UDP calls it when the dispatch of the datagram ends, so a parser that is reached later
-    /// without UDP (for example through the TCP heuristic table) can never find the ports of an earlier datagram that happened
-    /// to carry the same packet id on this thread.
-    /// </summary>
-    internal static void Clear() => _Published = false;
-
-    /// <summary>Reads the ports published for <paramref name="packetId"/> on this thread.</summary>
-    /// <param name="packetId">The packet being parsed.</param>
-    /// <param name="source">The UDP source port on success.</param>
-    /// <param name="destination">The UDP destination port on success.</param>
-    /// <returns>False when nothing was published for this packet id on this thread.</returns>
-    internal static bool TryGet(PacketId packetId, out ushort source, out ushort destination)
-    {
-        if (_Published && _PacketId == packetId.Value)
-        {
-            source = _Source;
-            destination = _Destination;
-            return true;
-        }
-
-        source = 0;
-        destination = 0;
-        return false;
-    }
+    internal static bool TryGet(PacketId id, out ushort source, out ushort destination) =>
+        TransportPorts.TryGet(id, 17, out source, out destination);
 }

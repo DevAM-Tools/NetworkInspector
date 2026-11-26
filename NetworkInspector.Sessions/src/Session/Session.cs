@@ -120,14 +120,16 @@ public sealed class Session : ISession, ISessionReader
 
         // The caller keeps ownership of the initial stack: the session never disposes it, but it still counts the leases.
         // Generation 0: the number every consumer compares against (see ISessionReader.Generation).
+        _InstalledStacks.Add(stack, _SessionIdentity);
         _Holder = new RetirableStack(stack, generation: 0, ownedBySession: false, _OnStackDisposed);
+        _InitialHolder = new WeakReference<RetirableStack>(_Holder);
 
         // The registry outlives every stack of this session (Restart hands it to the stack factory), so source and
         // interface ids stay valid across a stack swap.
         _FrameInterfaceRegistry = stack.FrameInterfaceRegistry;
         SessionOptions resolved = options ?? SessionOptions.Default;
         IndexPackets = resolved.IndexPackets;
-        _IngestRequest = resolved.ValueCache;
+        _IngestRequest = resolved.ValueCache?.Snapshot();
         _IngestListener = resolved.ValueCacheListener;
 
         // Must run after the fields above: it reads the ingest request and listener, and it throws a SessionException
@@ -148,6 +150,10 @@ public sealed class Session : ISession, ISessionReader
     // parses on it, and the session does not want to keep it until Shutdown either. The holder counts the reads that use the
     // stack and disposes it when the last one ends (see the "Stack lifetime" remarks on the class).
     private volatile RetirableStack _Holder;
+    // A pending parse retains its holder. The session only needs to find it while draining source-backed bytes.
+    private readonly WeakReference<RetirableStack> _InitialHolder;
+    private readonly object _SessionIdentity = new();
+    private readonly ConditionalWeakTable<Stack, object> _InstalledStacks = new();
 
     // The current stack. Ingest and Restart read it under _ParseMutex (the swap happens under the same lock); a lock-free
     // read must NOT use it for a parse but take a lease (_TryLeaseStackForRead), otherwise the stack can be disposed under it.
@@ -282,6 +288,10 @@ public sealed class Session : ISession, ISessionReader
 
     // -- Unified job list --
 
+    // The one job manager of this session: it runs every job of every kind (sources, listeners, value caches, restart events,
+    // user jobs) on its own thread. Its list mirrors _AllJobs (no trimming); the session's registries stay the truth.
+    private readonly GenericJobManager _Jobs = Job.CreateManager();
+
     // All jobs: source, listener, and user jobs are all registered here.
     // Lock-free: reads return the current snapshot, writes use CAS retry loop.
     private readonly SnapshotList<JobInfo> _AllJobs = new();
@@ -323,6 +333,32 @@ public sealed class Session : ISession, ISessionReader
     // When true, TryGetPacket and ReadPackets return immediately without data.
     // Set during shutdown after source jobs finish, cleared on restart.
     private volatile bool _QueriesDisabled;
+    // The sign bit closes admission. Existing readers release the last count to exactly int.MinValue.
+    private int _SourceReaders;
+    private readonly ManualResetEventSlim _SourceReadsDrained = new(false);
+
+    private bool _TryEnterSourceRead()
+    {
+        int count = Volatile.Read(ref _SourceReaders);
+        while (count >= 0)
+        {
+            int observed = Interlocked.CompareExchange(ref _SourceReaders, count + 1, count);
+            if (observed == count)
+            {
+                return true;
+            }
+            count = observed;
+        }
+        return false;
+    }
+
+    private void _LeaveSourceRead()
+    {
+        if (Interlocked.Decrement(ref _SourceReaders) == int.MinValue)
+        {
+            _SourceReadsDrained.Set();
+        }
+    }
 
     // The failure that left the session Faulted (a restart failed after the swap), or null. Written by the restarting thread
     // before it publishes the Faulted phase and cleared by the restart that recovers; read by every refusal that names the
@@ -404,7 +440,7 @@ public sealed class Session : ISession, ISessionReader
             // One volatile load: stack and generation come from the same holder, so they can never disagree even when a
             // restart swaps the holder between two property reads of the caller. A readonly record struct: no allocation.
             RetirableStack holder = _Holder;
-            return new StackView(holder.Stack, holder.Generation);
+            return new StackView(holder.Stack, holder.Generation, _SessionIdentity);
         }
     }
 
@@ -555,6 +591,7 @@ public sealed class Session : ISession, ISessionReader
         // Same order as the listener path: publish the terminal status first so OnUnsubscribed, which runs on the
         // slot thread when the loop exits, observes Unsubscribed.
         info.SetStatus(SubscriptionStatus.Unsubscribed);
+        info.UnsubscribeCallback = null;
         slot.Cancel(JobEndReason.UserCancelled);
 
         // A never-started slot has no thread that could observe the cancellation; start it so the loop exits at once,
@@ -580,7 +617,6 @@ public sealed class Session : ISession, ISessionReader
         else
         {
             _ValueCacheSlots.Remove(slot);
-            info.UnsubscribeCallback = null;
         }
 
         slot.Dispose();
@@ -646,7 +682,7 @@ public sealed class Session : ISession, ISessionReader
         foreach (Job job in jobs)
         {
             TimeSpan remaining = _RemainingBudget(timeout.Value, startTimestamp);
-            if (remaining == TimeSpan.Zero || !job.Join(remaining))
+            if (!job.Join(remaining))
             {
                 return false;
             }
@@ -749,8 +785,14 @@ public sealed class Session : ISession, ISessionReader
             // cancelled job never sees a half-built stack" is no argument, because the built stack is not installed before
             // the swap). Residual risk: once the jobs are ended they stay ended when a later step refuses or faults the
             // restart (documented on ISession.TryRestart); the owner re-creates them from JobEndReason.StackReplaced.
-            built = stackFactory(_FrameInterfaceRegistry)
+            Stack candidate = stackFactory(_FrameInterfaceRegistry)
                 ?? throw new InvalidOperationException("The stack factory returned null.");
+
+            if (_InstalledStacks.TryGetValue(candidate, out _))
+            {
+                throw new ArgumentException("The factory must return a fresh stack for this session.", nameof(stackFactory));
+            }
+            built = candidate;
 
             // A different registry would invalidate the source and interface ids of every captured frame.
             if (!ReferenceEquals(built.FrameInterfaceRegistry, _FrameInterfaceRegistry))
@@ -1160,6 +1202,7 @@ public sealed class Session : ISession, ISessionReader
                 RetirableStack current = _Holder;
                 int nextGeneration = checked(current.Generation + 1);
                 replaced = current;
+                _InstalledStacks.Add(newStack, _SessionIdentity);
                 _Holder = new RetirableStack(newStack, nextGeneration, ownedBySession: true, _OnStackDisposed);
                 built = null;
 
@@ -1252,14 +1295,15 @@ public sealed class Session : ISession, ISessionReader
                 _RetireStack(replaced);
             }
 
-            bool sourcesStillActive = _ActiveSourceCount > 0;
             if (reparseCompleted)
             {
                 // Leave Restarting for the phase that matches the sources: Running while any source still ingests, Stopped
                 // when they all ended during the restart (their completion could not set the phase while Restarting).
-                _State.SetPhase(sourcesStillActive
-                    ? SessionPhase.Running
-                    : SessionPhase.Stopped);
+                _State.SetPhase(SessionPhase.Running);
+                if (_ActiveSourceCount == 0)
+                {
+                    _State.TryTransition(SessionPhase.Running, SessionPhase.Stopped);
+                }
                 _SetFault(null); // A recovery from Faulted clears the kept failure.
 
                 // Re-bind every listener filter to the new stack while pull queries are still disabled. A filter carries
@@ -1269,7 +1313,7 @@ public sealed class Session : ISession, ISessionReader
                 _QueriesDisabled = false;
 
                 NotifyFlags flags = NotifyFlags.StackChanged | NotifyFlags.NewPackets | NotifyFlags.PhaseChanged;
-                if (!sourcesStillActive)
+                if (_ActiveSourceCount == 0)
                 {
                     flags |= NotifyFlags.AllSourcesCompleted;
                 }
@@ -1313,7 +1357,7 @@ public sealed class Session : ISession, ISessionReader
                 _State.SetPhase(SessionPhase.Faulted);
 
                 NotifyFlags flags = NotifyFlags.PhaseChanged;
-                if (!sourcesStillActive)
+                if (_ActiveSourceCount == 0)
                 {
                     flags |= NotifyFlags.AllSourcesCompleted;
                 }
@@ -1354,7 +1398,7 @@ public sealed class Session : ISession, ISessionReader
                     throw new SessionException(SessionErrorCode.InvalidPhase, "Restarted cannot be subscribed once shutdown has started.");
                 }
 
-                slot = new RestartEventSlot(_State.AllocateJobId(), value, _OnJobStatusChanged);
+                slot = new RestartEventSlot(_State.AllocateJobId(), value, _OnJobStatusChanged, _Jobs);
                 _RestartEventSlots.Add(slot);
                 _AllJobs.Add(slot.Info);
             }
@@ -1485,9 +1529,9 @@ public sealed class Session : ISession, ISessionReader
         // reasoning as the ingest loop: the packet is private to this thread, never published, and a rejected recycle just
         // falls back to a fresh packet inside the parse.
         Packet? recycle = null;
-        for (int start = 0; start < count; start += _FrameBatchSize)
+        for (int start = 0, length; start < count; start += length)
         {
-            int length = Math.Min(_FrameBatchSize, count - start);
+            length = WindowLength(start, count, _FrameBatchSize);
             Span<Frame?> chunk = frames;
             chunk = chunk[..length];
             _ReadFrameBatch(ref sources, start, chunk, misses[..length]);
@@ -1669,7 +1713,6 @@ public sealed class Session : ISession, ISessionReader
     {
         // Registered before the retirement, because the disposal removes the entry and may run inside Retire (no lease held) or
         // on a reader thread at any moment after it: the removal must never come first, or the entry would stay forever.
-        // A stack the caller owns is not registered: the session never disposes it, so nothing is waiting for it.
         if (retiring.OwnedBySession)
         {
             _RetiredStacks.Add(retiring);
@@ -1684,9 +1727,9 @@ public sealed class Session : ISession, ISessionReader
     /// </summary>
     private void _OnStackDisposed(RetirableStack disposed, Exception[] errors)
     {
-        _ = _RetiredStacks.Remove(disposed);
         if (errors.Length == 0)
         {
+            _ = _RetiredStacks.Remove(disposed);
             return;
         }
 
@@ -1702,6 +1745,7 @@ public sealed class Session : ISession, ISessionReader
             errors.CopyTo(updated, current.Length);
         }
         while (Interlocked.CompareExchange(ref _StackDisposeErrors, updated, current) != current);
+        _ = _RetiredStacks.Remove(disposed);
     }
 
     /// <summary>
@@ -1722,6 +1766,11 @@ public sealed class Session : ISession, ISessionReader
     {
         // The current stack is retired like a replaced one; afterwards no lease can be taken (reads are disabled anyway).
         _RetireStack(_Holder);
+        if (_InitialHolder.TryGetTarget(out RetirableStack? initial))
+        {
+            TimeSpan remaining = timeout is TimeSpan budget ? _RemainingBudget(budget, startTimestamp) : Timeout.InfiniteTimeSpan;
+            _ = initial.WaitUntilDisposed(remaining);
+        }
 
         // The snapshot array is complete: a restart cannot run (Shutdown waited for it), so nothing is added to the list from
         // here on; entries only leave it, as their disposal runs.
@@ -1783,11 +1832,13 @@ public sealed class Session : ISession, ISessionReader
             // Do not hold _LifecycleLock while waiting. Restart sets the event in its own lock block after
             // it released the swap, so this wait cannot deadlock with it. A restart that has not begun yet
             // sees _ShutdownStarted under the lock and refuses.
-            _RestartIdle.Wait();
+            Job[] startedSources;
             lock (_LifecycleLock)
             {
-                _ShutdownUnderLock(timeout);
+                startedSources = _SourceJobs;
             }
+            _RestartIdle.Wait();
+            _ShutdownCore(timeout, startedSources);
         }
         finally
         {
@@ -1797,14 +1848,22 @@ public sealed class Session : ISession, ISessionReader
     }
 
     /// <summary>
-    /// Tears the session down. Caller holds <see cref="_LifecycleLock"/> and has waited
+    /// Tears the session down outside lifecycle locks after the caller has waited
     /// until no restart is in progress.
     /// </summary>
-    private void _ShutdownUnderLock(TimeSpan? timeout)
+    private void _ShutdownCore(TimeSpan? timeout, Job[] sourceJobs)
     {
         // One time budget for everything shutdown waits for under a timeout: the source jobs and the user jobs share it.
         long startTimestamp = Stopwatch.GetTimestamp();
-        Job[] sourceJobs = _SourceJobs;
+        foreach (FrameSourceEntry entry in _SourceEntries.Current)
+        {
+            entry.Info.ClearStopCallback();
+            if (sourceJobs.Length == 0)
+            {
+                entry.Job.EndBeforeStart(JobEndReason.SessionShutdown);
+                entry.Job.Dispose();
+            }
+        }
 
         // The snapshots of the user jobs and the slots are complete: the shutdown flag was published under _RegistryLock
         // before this method started, every registration re-checks it under that lock before it publishes, and a
@@ -1897,6 +1956,7 @@ public sealed class Session : ISession, ISessionReader
         {
             if (listenerInfo.Status == SubscriptionStatus.Active)
             {
+                listenerInfo.UnsubscribeCallback = null;
                 listenerInfo.SetStatus(SubscriptionStatus.SessionEnded);
             }
         }
@@ -1905,6 +1965,7 @@ public sealed class Session : ISession, ISessionReader
         {
             if (valueCacheInfo.Status == SubscriptionStatus.Active)
             {
+                valueCacheInfo.UnsubscribeCallback = null;
                 valueCacheInfo.SetStatus(SubscriptionStatus.SessionEnded);
             }
         }
@@ -2014,6 +2075,15 @@ public sealed class Session : ISession, ISessionReader
             catch (Exception ex) { (cleanupErrors ??= []).Add(ex); }
         }
 
+        if (Interlocked.Or(ref _SourceReaders, int.MinValue) != 0)
+        {
+            TimeSpan remaining = timeout is TimeSpan budget ? _RemainingBudget(budget, startTimestamp) : Timeout.InfiniteTimeSpan;
+            _ = _SourceReadsDrained.Wait(remaining);
+        }
+
+        // A parser can still be using memory supplied by a source after the physical I/O returned.
+        _RetireStacksForShutdown(timeout, startTimestamp);
+
         // Dispose all frame sources. The session owns every source added
         // via TryAddFrameSource. Source disposal is deferred entirely to this point
         // so that sources remain available for random access (FrameById) and reparse
@@ -2029,11 +2099,6 @@ public sealed class Session : ISession, ISessionReader
                 (cleanupErrors ??= []).Add(ex);
             }
         }
-
-        // Dispose the current stack if the session owns it (factory-created via Restart), and every replaced stack whose last
-        // read has not ended yet: wait for those reads within the remaining budget, then dispose anyway. A stack the caller
-        // owns (the initial one) is only marked retired.
-        _RetireStacksForShutdown(timeout, startTimestamp);
 
         // Everything the disposals reported, from this shutdown and from the restarts before it (taken once, so a later
         // shutdown call, which does not run the teardown again, never repeats it). Each disposal appended before it signalled
@@ -2089,12 +2154,30 @@ public sealed class Session : ISession, ISessionReader
     }
 
     /// <summary>
-    /// Returns cleanup exceptions that occurred during <see cref="Dispose"/>.
-    /// <see langword="null" /> if no errors occurred or <see cref="Dispose"/> has not been called.
+    /// Returns cleanup exceptions captured by <see cref="Dispose"/> and late stack disposal errors, or null when none are available.
     /// When <see cref="Shutdown"/> is called directly (not via Dispose), cleanup failures
-    /// are thrown as an <see cref="AggregateException"/> instead.
+    /// are thrown as an <see cref="AggregateException"/> instead. Errors from a stack disposal that finishes after a timed
+    /// shutdown returns become observable here once that disposal completes.
     /// </summary>
-    public AggregateException? ShutdownErrors => _ShutdownErrors;
+    public AggregateException? ShutdownErrors
+    {
+        get
+        {
+            AggregateException? immediate = _ShutdownErrors;
+            if (!_ShutdownDone.IsSet)
+            {
+                return immediate;
+            }
+            Exception[] late = _StackDisposeErrors;
+            if (late.Length == 0)
+            {
+                return immediate;
+            }
+            return immediate is null
+                ? new AggregateException(late)
+                : new AggregateException([.. immediate.InnerExceptions, .. late]);
+        }
+    }
 
     #endregion
 
@@ -2142,8 +2225,9 @@ public sealed class Session : ISession, ISessionReader
                 Invariant($"Source: {uiName}"),
                 JobStackBinding.Independent,
                 generation: -1,
-                ct => _RunSourceLoop(source, sourceInfo, ct),
-                _OnJobStatusChanged);
+                context => _RunSourceLoop(source, sourceInfo, context.Cancellation),
+                _OnJobStatusChanged,
+                _Jobs);
 
             // Hold the entry reference so we can also register its JobInfo in the
             // unified job list without creating a second JobInfo wrapper.
@@ -2254,17 +2338,8 @@ public sealed class Session : ISession, ISessionReader
                 // thread never ran, so the source loop's finally block will not run. Account for the source here, exactly
                 // as that finally block would, so MorePacketsExpected and the Stopped transition do not wait for a source
                 // that will never run. The start failure itself is not rethrown.
-                int remaining = Interlocked.Decrement(ref _ActiveSourceCount);
-                if (remaining == 0)
-                {
-                    _NotifyAllListeners(NotifyFlags.AllSourcesCompleted);
-
-                    // Conditional, like the source loop: a Shutdown or Restart that published its own phase meanwhile keeps it.
-                    if (_State.TryTransition(SessionPhase.Running, SessionPhase.Stopped))
-                    {
-                        _NotifyAllListeners(NotifyFlags.PhaseChanged);
-                    }
-                }
+                _FindSourceInfoForJob(jobs[i])?.ClearStopCallback();
+                _SourceEnded();
             }
         }
 
@@ -2377,7 +2452,7 @@ public sealed class Session : ISession, ISessionReader
                 // park here (kernel wait — no CPU burn) until the reparse finishes.
                 // CancellationToken ensures Shutdown can still interrupt.
                 // Throws OperationCanceledException on cancellation → caught by Job.RunCore
-                // which recognises it via token comparison and transitions to Cancelled.
+                // which recognises a requested cancellation and transitions to Cancelled.
                 // The gate may close between Wait and the parse lock (Restart resets it before it takes
                 // the lock). The ingest then refuses without allocating an id, and this thread parks on
                 // the gate again; the same frame is parsed with the new stack once the gate reopens.
@@ -2403,23 +2478,35 @@ public sealed class Session : ISession, ISessionReader
             // Source disposal is deferred to Shutdown() so sources remain available
             // for random access (IRandomAccessFrameSource.FrameById) and reparse
             // after their read loop finishes.
-            int remaining = Interlocked.Decrement(ref _ActiveSourceCount);
+            sourceInfo.ClearStopCallback();
+            _SourceEnded();
+        }
+    }
 
-            if (remaining == 0)
+    private FrameSourceInfo? _FindSourceInfoForJob(Job job)
+    {
+        foreach (FrameSourceEntry entry in _SourceEntries.Current)
+        {
+            if (ReferenceEquals(entry.Job, job))
             {
-                // AllSourcesCompleted: this is the last source thread.
-                _NotifyAllListeners(NotifyFlags.AllSourcesCompleted);
-
-                // Transition to Stopped only if the phase is still Running (Shutdown or Restart may have changed the phase;
-                // they own it from then on). One compare-exchange instead of a check followed by a store: with the two
-                // steps apart, a ShuttingDown or Restarting published in between would be overwritten by Stopped, and
-                // listeners and TryAdd* members would see a phase that is wrong while that lifecycle step still runs.
-                if (_State.TryTransition(SessionPhase.Running, SessionPhase.Stopped))
-                {
-                    _NotifyAllListeners(NotifyFlags.PhaseChanged);
-                }
+                return entry.Info;
             }
         }
+        return null;
+    }
+
+    private void _SourceEnded()
+    {
+        if (Interlocked.Decrement(ref _ActiveSourceCount) != 0)
+        {
+            return;
+        }
+        NotifyFlags flags = NotifyFlags.NewPackets | NotifyFlags.AllSourcesCompleted;
+        if (_State.TryTransition(SessionPhase.Running, SessionPhase.Stopped))
+        {
+            flags |= NotifyFlags.PhaseChanged;
+        }
+        _NotifyAllListeners(flags);
     }
 
     /// <summary>
@@ -2461,7 +2548,8 @@ public sealed class Session : ISession, ISessionReader
             stack => _BuildValueCache(stack, request),
             () => _IngestValueCache,
             _TryLeaseStackForRead,
-            _OnJobStatusChanged);
+            _OnJobStatusChanged,
+            _Jobs);
         Action unsubscribe = () =>
         {
             _ = TryUnsubscribe(slot.Info, out _);
@@ -2723,7 +2811,7 @@ public sealed class Session : ISession, ISessionReader
 
     /// <summary>
     /// Cancels and joins all value-cache slots. Same cancel-all-then-join-each procedure as the listener slots in
-    /// <see cref="_ShutdownUnderLock"/>; one snapshot is enough because the shutdown flag was published under
+    /// <see cref="_ShutdownCore"/>; one snapshot is enough because the shutdown flag was published under
     /// <see cref="_RegistryLock"/>, which every slot registration re-checks before it publishes.
     /// </summary>
     private void _TearDownValueCacheSlots()
@@ -3065,7 +3153,41 @@ public sealed class Session : ISession, ISessionReader
     /// Sets <see cref="NotifyFlags.JobStatusChanged"/> on all listener slots.
     /// </summary>
     private void _OnJobStatusChanged(Job job, JobStatus status)
-        => _NotifyAllListeners(NotifyFlags.JobStatusChanged);
+    {
+        if (status == JobStatus.Failed)
+        {
+            foreach (ListenerSlot slot in _ListenerSlots.Current)
+            {
+                if (ReferenceEquals(slot.Info.Job, job) && slot.ListenerInfo is ListenerInfo info)
+                {
+                    info.SetStatus(SubscriptionStatus.Failed);
+                    info.UnsubscribeCallback = null;
+                    _ListenerSlots.Remove(slot);
+                    _ListenerInfos.Remove(info);
+                    slot.Dispose();
+                    break;
+                }
+            }
+
+            foreach (ValueCacheSlot slot in _ValueCacheSlots.Current)
+            {
+                if (ReferenceEquals(slot.Info.Job, job) && slot.ValueCacheInfo is ValueCacheInfo info)
+                {
+                    info.SetStatus(SubscriptionStatus.Failed);
+                    info.UnsubscribeCallback = null;
+                    _ValueCacheSlots.Remove(slot);
+                    if (slot.FillMode == ValueCacheFillMode.PullFill)
+                    {
+                        slot.AbandonWriter();
+                        _ValueCacheInfos.Remove(info);
+                    }
+                    slot.Dispose();
+                    break;
+                }
+            }
+        }
+        _NotifyAllListeners(NotifyFlags.JobStatusChanged);
+    }
 
     #endregion
 
@@ -3200,7 +3322,7 @@ public sealed class Session : ISession, ISessionReader
         // slot to its ListenerInfo (TryUnsubscribe finds the listener through it), and the Unsubscribe convenience API.
         // Why: the job list is lock-free and readable at once, and a TryUnsubscribe that found the slot's job while the link
         // was still missing would take it for a user job and cancel it without releasing the subscription.
-        ListenerSlot slot = new(jobId, listener, this, _OnJobStatusChanged);
+        ListenerSlot slot = new(jobId, listener, this, _OnJobStatusChanged, _Jobs);
         slot.SetFilter(bound);
         ListenerInfo listenerInfo = new()
         {
@@ -3398,6 +3520,7 @@ public sealed class Session : ISession, ISessionReader
         // The stack is read once: the cache is built on exactly this one, and the check after the registration compares
         // against it.
         Stack builtOn = _Stack;
+        request = request.Snapshot();
         ValueCache writer = _BuildValueCache(builtOn, request);
         if (!_TryRegisterValueCacheSlot(
                 listener,
@@ -3512,7 +3635,7 @@ public sealed class Session : ISession, ISessionReader
             // caller that builds the options on one view and passes another view of the same generation (a copy of the same
             // pair) is correct by construction; one that passes a view it did not build the ids on is a caller bug the check
             // cannot see.
-            if (builtFor.Generation != lease.Generation || !ReferenceEquals(builtFor.Stack, lease.Stack))
+            if (builtFor != new StackView(lease.Stack, lease.Generation, _SessionIdentity))
             {
                 packet = null;
                 failure = _OptionsMismatchFailure(builtFor.Generation, lease.Generation);
@@ -3659,7 +3782,21 @@ public sealed class Session : ISession, ISessionReader
             return false;
         }
 
-        Frame? raFrame = raSource.FrameById(frameId);
+        if (!_TryEnterSourceRead())
+        {
+            failure = _RefusedReadFailure();
+            return false;
+        }
+
+        Frame? raFrame;
+        try
+        {
+            raFrame = raSource.FrameById(frameId);
+        }
+        finally
+        {
+            _LeaveSourceRead();
+        }
         if (raFrame is null)
         {
             failure = new SessionFailure(SessionErrorCode.FrameUnavailable, "The captured frame could not be re-read.");
@@ -3709,46 +3846,8 @@ public sealed class Session : ISession, ISessionReader
     /// <inheritdoc/>
     public bool TryGetFrame(PacketId id, out Frame frame, [NotNullWhen(false)] out SessionFailure? failure)
     {
-        if (_QueriesDisabled)
-        {
-            frame = default;
-            failure = _RefusedReadFailure();
-            return false;
-        }
-
-        if (!id.IsValid)
-        {
-            frame = default;
-            failure = new SessionFailure(SessionErrorCode.PacketNotFound, "Packet id is not valid.");
-            return false;
-        }
-
-        if (!_TryGetPacketFrame(id, out FrameId frameId, out FrameSourceId sourceId))
-        {
-            frame = default;
-            failure = new SessionFailure(
-                SessionErrorCode.PacketNotFound,
-                string.Format(CultureInfo.InvariantCulture, "Packet id {0} is not in the announced range.", id.Value));
-            return false;
-        }
-
-        // A missing source is reported through the null check below as FrameUnavailable, like an unreadable frame.
-        _ = _RandomAccessSources.TryGet(sourceId, out IRandomAccessFrameSource? raSource);
-
-        if (raSource is not null)
-        {
-            Frame? raFrame = raSource.FrameById(frameId);
-            if (raFrame is not null)
-            {
-                frame = raFrame.Value;
-                failure = null;
-                return true;
-            }
-        }
-
-        frame = default;
-        failure = new SessionFailure(SessionErrorCode.FrameUnavailable, "The captured frame could not be re-read.");
-        return false;
+        RandomAccessLookup sources = new(_RandomAccessSources);
+        return _TryReadCapturedFrame(ref sources, id, out frame, out failure);
     }
 
     /// <inheritdoc/>
@@ -3773,15 +3872,8 @@ public sealed class Session : ISession, ISessionReader
         // nothing beyond the packets the caller did not supply for recycling.
         int total = Math.Min(buffer.Length, limit - fromIndex);
 
-        // One lease for the whole call (was: one per 64-packet chunk; the matching read even leased per packet). Why: a call
-        // is the unit a consumer reasons about, so a call must parse on exactly one stack generation; with a lease per chunk
-        // a restart that ended between two chunks produced packets of two stacks in one buffer. Cost: the old stack stays
-        // alive until this call returns, bounded by the caller's buffer (a replaced stack is disposed by the last lease, see
-        // RetirableStack); gain: two interlocked operations per call instead of per chunk. The per-packet _QueriesDisabled
-        // check inside the chunk stays: it ends a call early when a restart starts, so the retired stack is released as soon
-        // as the call notices. Rejected: a generation compare per packet (a second load on the hot path for no gain, the
-        // lease already pins one holder). Residual risk: a source whose FrameById blocks keeps a retired stack alive for as
-        // long as it blocks; Shutdown's time budget covers that case.
+        // The lease pins one stack for the entire buffer. A per-packet identity check also detects a restart that
+        // finished while a frame read was blocked. Remaining slots are cleared when the captured stack is stale.
         if (!_TryLeaseStackForRead(out StackLease lease))
         {
             return 0;
@@ -3790,9 +3882,9 @@ public sealed class Session : ISession, ISessionReader
         using (lease)
         {
             RandomAccessLookup sources = new(_RandomAccessSources);
-            for (int done = 0; done < total; done += _FrameBatchSize)
+            for (int done = 0, length; done < total; done += length)
             {
-                int length = Math.Min(_FrameBatchSize, total - done);
+                length = WindowLength(done, total, _FrameBatchSize);
                 _ReadPacketChunk(ref sources, lease.Stack, fromIndex + done, buffer.Slice(done, length));
             }
 
@@ -3830,9 +3922,9 @@ public sealed class Session : ISession, ISessionReader
         {
             RandomAccessLookup sources = new(_RandomAccessSources);
             PacketBatch batch = default;
-            for (int done = 0; done < total; done += _FrameBatchSize)
+            for (int done = 0, length; done < total; done += length)
             {
-                int length = Math.Min(_FrameBatchSize, total - done);
+                length = WindowLength(done, total, _FrameBatchSize);
                 Span<Packet?> chunk = batch;
                 chunk = chunk[..length];
 
@@ -3910,7 +4002,7 @@ public sealed class Session : ISession, ISessionReader
         using (lease)
         {
             // The options are checked against the LEASED holder before the first parse (see the options overload of TryGetPacket).
-            if (builtFor.Generation != lease.Generation || !ReferenceEquals(builtFor.Stack, lease.Stack))
+            if (builtFor != new StackView(lease.Stack, lease.Generation, _SessionIdentity))
             {
                 failure = _OptionsMismatchFailure(builtFor.Generation, lease.Generation);
                 return false;
@@ -3943,11 +4035,17 @@ public sealed class Session : ISession, ISessionReader
         Packet? recycle = null;
         visitedCount = 0;
 
-        for (int start = fromId; start < toIdExclusive; start += _FrameBatchSize)
+        for (int start = fromId, length; start < toIdExclusive; start += length)
         {
+            if (_QueriesDisabled || !ReferenceEquals(stack, _Stack))
+            {
+                failure = _RefusedReadFailure();
+                return false;
+            }
+
             // Frames of the whole chunk first (batched per source), parse and visit afterwards: the visitor may take time, and the
             // sources are not touched while it runs.
-            int length = Math.Min(_FrameBatchSize, toIdExclusive - start);
+            length = WindowLength(start, toIdExclusive, _FrameBatchSize);
             Span<Frame?> chunk = frames;
             chunk = chunk[..length];
             _ReadFrameBatch(ref sources, start, chunk, misses[..length]);
@@ -3955,7 +4053,7 @@ public sealed class Session : ISession, ISessionReader
             for (int i = 0; i < length; i++)
             {
                 // A restart that has started ends the call at the next packet; nothing is parsed on a stack that is being replaced.
-                if (_QueriesDisabled)
+                if (_QueriesDisabled || !ReferenceEquals(stack, _Stack))
                 {
                     failure = _RefusedReadFailure();
                     return false;
@@ -4010,6 +4108,9 @@ public sealed class Session : ISession, ISessionReader
     /// </summary>
     private const int _FrameBatchSize = 64;
 
+    /// <summary>Length of the next window inside a validated range, including a short tail at the largest id.</summary>
+    internal static int WindowLength(int start, int end, int capacity) => Math.Min(capacity, end - start);
+
     /// <summary>
     /// Frames of up to 64 packets on the stack (no allocation per chunk). A <see cref="Frame"/> holds a reference to its
     /// bytes, so <c>stackalloc</c> cannot hold it; an inline array gives a stack-allocated <see cref="Span{T}"/> of
@@ -4055,6 +4156,24 @@ public sealed class Session : ISession, ISessionReader
     /// null.
     /// </summary>
     private void _ReadFrameBatch(ref RandomAccessLookup sources, int startId, Span<Frame?> frames, Span<FrameBatchMiss> misses)
+    {
+        if (!_TryEnterSourceRead())
+        {
+            frames.Clear();
+            misses.Fill(FrameBatchMiss.Unreadable);
+            return;
+        }
+        try
+        {
+            _ReadSourceBatch(ref sources, startId, frames, misses);
+        }
+        finally
+        {
+            _LeaveSourceRead();
+        }
+    }
+
+    private void _ReadSourceBatch(ref RandomAccessLookup sources, int startId, Span<Frame?> frames, Span<FrameBatchMiss> misses)
     {
         // All scratch lives on the stack (value-type ids only, so stackalloc is allowed) and `pending` is a bitmask with
         // one bit per lane, which is why a chunk holds at most 64 packets (_FrameBatchSize). The whole routine allocates
@@ -4154,6 +4273,12 @@ public sealed class Session : ISession, ISessionReader
     /// </summary>
     private void _ReadPacketChunk(ref RandomAccessLookup sources, Stack stack, int startId, Span<Packet?> packets)
     {
+        if (_QueriesDisabled || !ReferenceEquals(stack, _Stack))
+        {
+            packets.Clear();
+            return;
+        }
+
         // Read the whole chunk's frames first (batched per source), then re-parse them one by one on this thread.
         FrameBatch frames = default;
         Span<Frame?> chunk = frames;
@@ -4163,7 +4288,7 @@ public sealed class Session : ISession, ISessionReader
 
         for (int i = 0; i < packets.Length; i++)
         {
-            if (_QueriesDisabled || chunk[i] is not Frame frame)
+            if (_QueriesDisabled || !ReferenceEquals(stack, _Stack) || chunk[i] is not Frame frame)
             {
                 packets[i] = null;
                 continue;
@@ -4190,6 +4315,11 @@ public sealed class Session : ISession, ISessionReader
         idLayout = PacketIdLayout.Contiguous;
         failure = null;
         sessionFailure = null;
+
+        if (!Enum.IsDefined(mode))
+        {
+            throw new ArgumentOutOfRangeException(nameof(mode), mode, "Unknown packet read mode.");
+        }
 
         ListenerSlot? slot = _FindListenerSlot(listenerId);
         if (slot is null)
@@ -4339,6 +4469,11 @@ public sealed class Session : ISession, ISessionReader
         // an id returned to the caller has always passed TryIsMatch.
         for (int id = first; id < limit && filled < destination.Length; id++)
         {
+            if (_QueriesDisabled || !ReferenceEquals(stack, _Stack))
+            {
+                break;
+            }
+
             if (indexView is not null
                 && filter.TryIsPresenceCandidate(indexView.Value, (uint)id, out bool isCandidate)
                 && !isCandidate)
@@ -4408,7 +4543,7 @@ public sealed class Session : ISession, ISessionReader
                 continue;
             }
 
-            if (_QueriesDisabled || !_ReparseOnStack(stack, frame, packetId, recycle, out Packet? packet))
+            if (_QueriesDisabled || !ReferenceEquals(stack, _Stack) || !_ReparseOnStack(stack, frame, packetId, recycle, out Packet? packet))
             {
                 skipped = true;
                 continue;
@@ -4448,7 +4583,7 @@ public sealed class Session : ISession, ISessionReader
         if (!ReferenceEquals(slot.PrecheckOwner, filter))
         {
             FilterObserver? observer = filter.CreatePrecheckObserver();
-            slot.Precheck = observer is null ? null : new MatchingPrecheck(filter, observer);
+            slot.Precheck = observer is null ? null : new MatchingPrecheck(observer);
             slot.PrecheckOwner = filter;
         }
 
@@ -4550,6 +4685,7 @@ public sealed class Session : ISession, ISessionReader
         [NotNullWhen(false)] out SessionFailure? failure)
     {
         ArgumentNullException.ThrowIfNull(work);
+        ArgumentNullException.ThrowIfNull(description);
         if (!Enum.IsDefined(binding))
         {
             throw new ArgumentOutOfRangeException(nameof(binding), binding, "Unknown job stack binding.");
@@ -4608,8 +4744,9 @@ public sealed class Session : ISession, ISessionReader
                 description,
                 binding,
                 generation,
-                token => work(new JobContext(CurrentStack, this, token)),
-                _OnJobStatusChanged);
+                context => work(new JobContext(CurrentStack, this, context.Progress, context.Cancellation)),
+                _OnJobStatusChanged,
+                _Jobs);
             jobInfo = new JobInfo(job);
             _AllJobs.Add(jobInfo);
             _UserJobs.Add(jobInfo);
@@ -4695,6 +4832,9 @@ public sealed class Session : ISession, ISessionReader
         // A user job also leaves the shutdown list: it is finished, so shutdown has nothing left to cancel or join.
         // (A source, listener or value-cache job is not in that list; the removal is then a no-op.)
         _ = _UserJobs.Remove(job);
+
+        // The ended job also leaves the manager's list, so a session that adds and removes jobs for hours does not grow.
+        job.Job.Forget();
         _NotifyAllListeners(NotifyFlags.JobRemoved);
         return true;
     }
@@ -4706,7 +4846,7 @@ public sealed class Session : ISession, ISessionReader
         _ThrowIfDisposed();
         failure = null;
 
-        if (_State.Phase == SessionPhase.ShuttingDown)
+        if (_ShutdownStarted != 0)
         {
             failure = new SessionFailure(
                 SessionErrorCode.InvalidPhase,
@@ -4724,6 +4864,30 @@ public sealed class Session : ISession, ISessionReader
         {
             failure = new SessionFailure(SessionErrorCode.JobTerminal, "The job is already in a terminal state.");
             return false;
+        }
+
+        lock (_RegistryLock)
+        {
+            if (_ShutdownStarted != 0)
+            {
+                failure = new SessionFailure(SessionErrorCode.InvalidPhase, "Shutdown has started.");
+                return false;
+            }
+            if (!_ContainsJob(job))
+            {
+                failure = new SessionFailure(SessionErrorCode.JobNotFound, "The job is not registered in this session.");
+                return false;
+            }
+            if (job.Job.IsCurrentThread)
+            {
+                failure = new SessionFailure(SessionErrorCode.InvalidPhase, "A job cannot unsubscribe itself from inside its own callback.");
+                return false;
+            }
+            if (!job.Job.TryClaimUnsubscribe())
+            {
+                failure = new SessionFailure(SessionErrorCode.JobTerminal, "The job already has an unsubscribe request.");
+                return false;
+            }
         }
 
         // Determine job type by searching registries.
@@ -4752,23 +4916,8 @@ public sealed class Session : ISession, ISessionReader
         RestartEventSlot? eventSlot = _FindRestartEventSlot(job);
         if (eventSlot is not null)
         {
-            if (eventSlot.IsHandlerThread)
-            {
-                failure = new SessionFailure(
-                    SessionErrorCode.InvalidPhase,
-                    "A Restarted handler cannot be unsubscribed from inside its own callback.");
-                return false;
-            }
-
             _EndRestartEventSlot(eventSlot, JobEndReason.UserCancelled);
             return true;
-        }
-
-        // Must be a user job — cancel only if owned by this session.
-        if (!_ContainsJob(job))
-        {
-            failure = new SessionFailure(SessionErrorCode.JobNotFound, "The job is not registered in this session.");
-            return false;
         }
 
         return _TryUnsubscribeUserJob(job);
@@ -4858,6 +5007,11 @@ public sealed class Session : ISession, ISessionReader
         bool removeNow = false;
         lock (_RegistryLock)
         {
+            if (_ShutdownStarted != 0)
+            {
+                failure = new SessionFailure(SessionErrorCode.InvalidPhase, "Shutdown has started.");
+                return false;
+            }
             if (entry.Job.Status == JobStatus.Pending && Array.IndexOf(_SourceJobs, entry.Job) < 0)
             {
                 // Removing the entry from the list is the claim: of several concurrent unsubscribes of the same source only
@@ -4880,8 +5034,9 @@ public sealed class Session : ISession, ISessionReader
         if (removeNow)
         {
             // Out of every registry, so nothing can reach the source or its job any more; dispose them outside the lock.
-            entry.Source.Dispose();
+            entry.Job.EndBeforeStart(JobEndReason.UserCancelled);
             entry.Job.Dispose();
+            entry.Source.Dispose();
             _NotifyAllListeners(NotifyFlags.JobRemoved);
             return true;
         }
@@ -4909,9 +5064,9 @@ public sealed class Session : ISession, ISessionReader
     /// </summary>
     private bool _TryUnsubscribeListener(ListenerSlot slot, ListenerInfo info)
     {
-        // Set status BEFORE cancel so that OnUnsubscribed (called in RunLoop's
-        // finally block) reads the correct status.
+        // Publish the outcome before the slot invokes OnUnsubscribed.
         info.SetStatus(SubscriptionStatus.Unsubscribed);
+        info.UnsubscribeCallback = null;
 
         // Cancel the slot — sets the CancellationToken observed by RunLoop.
         slot.Cancel(JobEndReason.UserCancelled);

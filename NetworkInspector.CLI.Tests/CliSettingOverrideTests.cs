@@ -173,7 +173,8 @@ internal sealed class CliSettingOverrideTests
 
         await Assert.That(set.Exit).IsEqualTo(1);
         await Assert.That(reset.Exit).IsEqualTo(1);
-        await Assert.That(set.ErrorMessages).IsEquivalentTo(["Error: --set applies to one run; store values with ni settings set."], CollectionOrdering.Matching);
+        await Assert.That(set.ErrorMessages)
+            .IsEquivalentTo(["Error: --set applies to one run; store values with ni settings set."], CollectionOrdering.Matching);
         await Assert.That(reset.ErrorMessages).IsEquivalentTo(set.ErrorMessages, CollectionOrdering.Matching);
         await Assert.That(File.Exists(Path.Combine(sandbox.Base, "default", "tcp.json"))).IsFalse();
     }

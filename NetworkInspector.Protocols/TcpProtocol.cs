@@ -457,8 +457,8 @@ public sealed partial class TcpProtocol : IProtocol
     [StringField("tcp.error.stream_limit", "Stream table full", IndexGroup = "tcp.error")]
     private FieldId _StreamLimitFieldId;
 
-    // The reassembly buffer of the application protocol hit a limit (MaxBufferSize, or MaxPduSize for the last bytes of a
-    // closed stream) and dropped the message in progress. Reported on the segment that caused it, never silent.
+    // Stream admission, detector output and close-delimited framing can each lose buffered bytes. The owner captures
+    // the responsible setting, direction and stream on the triggering segment and preserves its text for replay.
     [StringField("tcp.error.reassembly_limit", "Reassembly limit reached", IndexGroup = "tcp.error")]
     private FieldId _ReassemblyLimitFieldId;
 
@@ -830,6 +830,8 @@ public sealed partial class TcpProtocol : IProtocol
     /// </summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+        builder.DeclareProtocolLocalLazyContainer(_CompletenessFieldId);
         _PortAliasGroupId = builder.RegisterFieldAliasGroup(
             protocolId,
             "tcp.port",
@@ -969,7 +971,7 @@ public sealed partial class TcpProtocol : IProtocol
         // The IPv6 pseudo-header carries a 32-bit upper-layer length (jumbograms, reassembled payloads); IPv4 payloads
         // never exceed 16 bits.
         int tcpLength = tcpData.Length;
-        PacketId packetId = container.Packet.Id;
+        Packet packet = container.Packet;
 
         // Find the enclosing IP addresses. In an IPv4/IPv6 tunnel the packet holds an outer and an inner IP layer, and the
         // pseudo-header must use the one that directly encloses TCP. The field tree answers that: walking back through the
@@ -986,18 +988,15 @@ public sealed partial class TcpProtocol : IProtocol
 
         if (!found)
         {
-            // Without a tree (skip mode) the per-thread address caches of the IP protocols are the only source. They are keyed
-            // by packet id, so a stale entry of an earlier packet is never used. Known limitation: each cache holds one pair per
-            // IP version, and the lazy populator has no dispatch context to tell which IP layer called TCP (the IP protocols
-            // dispatch to TCP through a direct call that carries none), so in an IPv4/IPv6 tunnel without a field tree the
-            // IPv4 pair wins here.
+            // A Skip populator runs on the parser thread. Use the nearest active IP scope for a tunnel;
+            // the lazy Build path above determines the enclosing addresses from the packet's permanent tree.
             ipv4 = null;
             ipv6 = null;
-            if (IPv4Protocol.TryGetCachedAddresses(packetId, out IPv4Address src4, out IPv4Address dst4))
+            if (!ActiveIpLayer.IsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
             {
                 ipv4 = (src4, dst4);
             }
-            else if (IPv6Protocol.TryGetCachedAddresses(packetId, out IPv6Address src6, out IPv6Address dst6))
+            else if (IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
             {
                 ipv6 = (src6, dst6);
             }
@@ -1100,16 +1099,6 @@ public sealed partial class TcpProtocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, TcpHeader.MinSize, (ulong)data.Length);
         }
 
-        // Index presence is recorded for the packet index (filters/lookups) regardless of whether the lazy tree is ever built.
-        context.RecordProtocolPresence(_ProtocolId);
-        context.RecordGroupPresence(_TcpGroupId);
-
-        // tcp.seq_raw / tcp.ack_raw are unconditionally emitted by the lazy populator,
-        // so their index groups must be recorded eagerly here for the index to mirror
-        // the materialized field tree without forcing materialization.
-        context.RecordGroupPresence(_TcpSeqrawGroupId);
-        context.RecordGroupPresence(_TcpAckrawGroupId);
-
         ReadOnlySpan<byte> span = data.Span;
         if (!TcpHeader.TryParse(span, out TcpHeader header))
         {
@@ -1128,6 +1117,16 @@ public sealed partial class TcpProtocol : IProtocol
         {
             return ParseError.InsufficientDataWithInfo(ProtocolName, (ulong)headerLen, (ulong)data.Length);
         }
+
+        // Index presence is recorded for the packet index (filters/lookups) regardless of whether the lazy tree is ever built.
+        context.RecordProtocolPresence(_ProtocolId);
+        context.RecordGroupPresence(_TcpGroupId);
+
+        // tcp.seq_raw / tcp.ack_raw are unconditionally emitted by the lazy populator,
+        // so their index groups must be recorded eagerly here for the index to mirror
+        // the materialized field tree without forcing materialization.
+        context.RecordGroupPresence(_TcpSeqrawGroupId);
+        context.RecordGroupPresence(_TcpAckrawGroupId);
 
         ushort srcPort = header.SrcPort;
         ushort dstPort = header.DstPort;
@@ -1386,7 +1385,7 @@ public sealed partial class TcpProtocol : IProtocol
         out TcpConnectionKey key,
         out UInt128 srcAddr, in ParseContext context)
     {
-        PacketId packetId = parentField.Packet.Id;
+        Packet packet = parentField.Packet;
 
         // CallerProtocolId selects which cache to check first. In tunnel scenarios
         // (e.g., IPv6-over-IPv4 / 6in4), both caches may hold valid entries for the same
@@ -1401,7 +1400,7 @@ public sealed partial class TcpProtocol : IProtocol
         ushort lastVlan = 0;
         if (_StreamKeyLastVlan)
         {
-            _ = VlanProtocol.TryGetLastVlan(packetId, out lastVlan);
+            _ = VlanProtocol.TryGetLastVlan(packet, out lastVlan);
         }
 
         int frameIdentity = 0;
@@ -1413,13 +1412,13 @@ public sealed partial class TcpProtocol : IProtocol
         // Fast path: read from per-protocol thread-local caches (no field-tree walk, works in skip mode where no tree exists).
         // IPv4 addresses are stored as IPv4-mapped IPv6 (::ffff:a.b.c.d: upper 64 bits zero, bits 47..32 of the lower half
         // set) so one UInt128 address type serves both IP versions in the key and in the direction check.
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packetId, out IPv4Address src4, out IPv4Address dst4))
+        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
         {
             key = TcpConnectionKey.FromIPv4(src4.RawValue, dst4.RawValue, srcPort, dstPort, lastVlan, frameIdentity);
             srcAddr = new UInt128(0, 0x0000_FFFF_0000_0000UL | src4.RawValue);
             return true;
         }
-        if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packetId, out IPv6Address cachedSrc6, out IPv6Address cachedDst6))
+        if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address cachedSrc6, out IPv6Address cachedDst6))
         {
             srcAddr = new UInt128(cachedSrc6.High, cachedSrc6.Low);
             key = new TcpConnectionKey(srcAddr, new UInt128(cachedDst6.High, cachedDst6.Low), srcPort, dstPort, lastVlan, frameIdentity);
@@ -1494,7 +1493,7 @@ public sealed partial class TcpProtocol : IProtocol
         {
             if (key == port)
             {
-                return parentField.CallProtocol(id, payload, in context);
+                return parentField.CallCachedProtocolU64(id, _PortTableId, port, payload, in context);
             }
         }
 

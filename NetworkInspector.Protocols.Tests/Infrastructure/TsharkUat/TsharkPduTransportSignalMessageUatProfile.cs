@@ -128,8 +128,13 @@ internal static class TsharkPduTransportSignalMessageUatProfile
         {
             SignalSpec s = sigs[pos];
             string filter = ProtoFilterSanitizer.FilterToken(s.Name);
-            // NetworkInspector always treats raw signal bits as unsigned; Tshark UAT uses "uint".
-            const string dataType = "uint";
+            // The dissector names the three value encodings uint, int, and float (IEEE 754 for 32 and 64 bits).
+            string dataType = s.ValueEncoding switch
+            {
+                SignalValueEncoding.Signed => "int",
+                SignalValueEncoding.Float => "float",
+                _ => "uint",
+            };
 
             int bitLen = s.BitLength;
             // 17-column UAT row layout (must match packet-signal-pdu.c spdu_signal_list_uat_fields):
@@ -138,7 +143,7 @@ internal static class TsharkPduTransportSignalMessageUatProfile
             //  3: pos (0-based position dec)
             //  4: name (signal name string)
             //  5: filter_string (lower-case filter token)
-            //  6: data_type (always "uint" — NetworkInspector unsigned-only model)
+            //  6: data_type (uint | int | float, from SignalSpec.ValueEncoding)
             //  7: big_endian (true | false)
             //  8: bitlength_base_type (original type width dec)
             //  9: bitlength_encoded_type (wire width dec)

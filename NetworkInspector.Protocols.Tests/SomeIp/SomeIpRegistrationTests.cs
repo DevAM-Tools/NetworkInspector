@@ -138,7 +138,8 @@ internal sealed class SomeIpRegistrationTests
         using SomeIpTestStack s = SomeIpTestStack.Create();
         ReadOnlySettingsManagerView settings = s.Stack.Settings;
 
-        await Assert.That(settings.GetSettingsInGroup("someip").Count).IsEqualTo(23);
+        await Assert.That(settings.GetSettingsInGroup("someip").Count).IsEqualTo(24);
+        await Assert.That(settings.GetLimit("someip.maxLearnedEndpoints")!.Value.Ceiling).IsEqualTo(65536L);
         await Assert.That(settings.GetStringSetting(SomeIpRegistration.ConfigFileSetting)).IsEqualTo(string.Empty);
         await Assert.That(settings.GetStringSetting(SomeIpRegistration.FieldPrefixSetting)).IsEqualTo(string.Empty);
         await Assert.That(settings.GetBoolSetting(SomeIpRegistration.DecodePayloadSetting)).IsTrue();
@@ -156,10 +157,17 @@ internal sealed class SomeIpRegistrationTests
     [Test]
     public async Task EveryLimitIsASettingWithTheRangeAndTheSevenTextsOfItsDefinition()
     {
-        await Assert.That(SomeIpLimits.All.Count).IsEqualTo(11);
+        await Assert.That(SomeIpLimits.MigratedLimits.Count).IsEqualTo(11);
 
         using SomeIpTestStack s = SomeIpTestStack.Create();
-        foreach (SomeIpLimitDefinition limit in SomeIpLimits.All)
+        ReadOnlySettingView tcp = s.Stack.Settings.GetSetting(SomeIpLimits.TcpMaxMessageSize.Key)!.Value;
+        await Assert.That(ReferenceEquals(tcp.LimitDefinition, SomeIpLimits.TcpMaxMessageSize)).IsTrue();
+        await Assert.That(tcp.TryGetAsLimit(out LimitValue tcpValue)).IsTrue();
+        await Assert.That(tcpValue.Ceiling).IsEqualTo(SomeIpLimits.TcpMaxMessageSize.Default);
+        using SomeIpTestStack uncappedLearning = SomeIpTestStack.Create(null,
+            (SomeIpLimits.LearnedEndpoints.Key, SettingValue.Limit(LimitValue.Off)));
+        await Assert.That(uncappedLearning.Stack.Settings.GetLimit(SomeIpLimits.LearnedEndpoints.Key)!.Value.IsOff).IsTrue();
+        foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
         {
             await Assert.That(limit.Key.StartsWith("someip.", StringComparison.Ordinal)).IsTrue();
             string[] texts =
@@ -179,12 +187,44 @@ internal sealed class SomeIpRegistrationTests
             ReadOnlySettingView? setting = s.Stack.Settings.GetSetting(limit.Key);
             await Assert.That(setting).IsNotNull().Because(Invariant($"{limit.Key} must be registered"));
             ReadOnlySettingView view = setting!.Value;
-            await Assert.That(view.MinValue!.Value.TryGetAsU64(out ulong min)).IsTrue();
-            await Assert.That(view.MaxValue!.Value.TryGetAsU64(out ulong max)).IsTrue();
-            await Assert.That(min).IsEqualTo(limit.Minimum);
-            await Assert.That(max).IsEqualTo(limit.Maximum);
-            await Assert.That(view.Description).Contains(limit.Texts.Reason);
+            await Assert.That(view.LimitDefinition).IsSameReferenceAs(limit);
+            await Assert.That(view.TryGetAsLimit(out LimitValue value)).IsTrue();
+            await Assert.That(value.Ceiling).IsEqualTo(limit.Default);
+            await Assert.That(limit.AllowOff).IsTrue();
         }
+    }
+
+    [Test]
+    public async Task EveryMigratedLimitAcceptsItsLegacyNumericMaximumAndRejectsTheNextValue()
+    {
+        using SomeIpTestStack atMaximum = SomeIpTestStack.Create(null,
+            [.. SomeIpLimits.MigratedLimits.Select(limit => (limit.Key, SettingValue.U64((ulong)limit.Maximum)))]);
+        using SomeIpTestStack overMaximum = SomeIpTestStack.Create(null,
+            [.. SomeIpLimits.MigratedLimits.Select(limit => (limit.Key, SettingValue.U64((ulong)limit.Maximum + 1)))]);
+        await Assert.That(atMaximum.Warnings.Count).IsEqualTo(0);
+        await Assert.That(overMaximum.Warnings.Count).IsEqualTo(SomeIpLimits.MigratedLimits.Count);
+        foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
+        {
+            await Assert.That(atMaximum.Stack.Settings.GetLimit(limit.Key)!.Value.Ceiling).IsEqualTo(limit.Maximum);
+            await Assert.That(overMaximum.Stack.Settings.GetLimit(limit.Key)!.Value.Ceiling).IsEqualTo(limit.Default);
+            await Assert.That(overMaximum.Warnings.Any(warning => warning.SettingName == limit.Key
+                && warning.Kind == SettingsLoadWarningKind.OutOfRange)).IsTrue();
+        }
+    }
+
+    [Test]
+    public async Task EveryMigratedLimitAcceptsOffAndAnUncappedStackCanParse()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create(null,
+            [.. SomeIpLimits.MigratedLimits.Select(limit => (limit.Key, SettingValue.Limit(LimitValue.Off)))]);
+        await Assert.That(s.Warnings.Count).IsEqualTo(0);
+        foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
+        {
+            await Assert.That(s.Stack.Settings.GetLimit(limit.Key)!.Value.IsOff).IsTrue();
+        }
+
+        Packet packet = s.Parse(SomeIpFrames.TpFrame(0, [1], more: false));
+        await Assert.That(s.Count(packet, "someip.tp.reassembled_length")).IsEqualTo(1);
     }
 
     [Test]
@@ -198,7 +238,7 @@ internal sealed class SomeIpRegistrationTests
         await Assert.That(s.Warnings[0].Kind).IsEqualTo(SettingsLoadWarningKind.OutOfRange);
         await Assert.That(s.Warnings[0].SettingName).IsEqualTo("someip.tp_max_message_size");
         await Assert.That(s.Warnings[0].Message).Contains("1024 to 1073741824");
-        await Assert.That(s.Stack.Settings.GetU64Setting("someip.tp_max_message_size")).IsEqualTo(10UL * 1024 * 1024);
+        await Assert.That(s.Stack.Settings.GetLimit("someip.tp_max_message_size")!.Value.Ceiling).IsEqualTo(10L * 1024 * 1024);
     }
 
     [Test]
@@ -213,7 +253,7 @@ internal sealed class SomeIpRegistrationTests
             SomeIpBytes.Concat(SomeIpBytes.Message(1, 1), SomeIpBytes.Message(1, 2), SomeIpBytes.Message(1, 3)), 40000, 30490));
 
         await Assert.That(s.Warnings.Count).IsEqualTo(0);
-        await Assert.That(s.Stack.Settings.GetU64Setting("someip.tp_max_buffered_bytes")).IsEqualTo(8UL * 1024 * 1024 * 1024);
+        await Assert.That(s.Stack.Settings.GetLimit("someip.tp_max_buffered_bytes")!.Value.Ceiling).IsEqualTo(8L * 1024 * 1024 * 1024);
         await Assert.That(s.Count(packet, "someip")).IsEqualTo(2);
         await Assert.That(s.Count(packet, "someip.error.unit_limit")).IsEqualTo(1);
     }

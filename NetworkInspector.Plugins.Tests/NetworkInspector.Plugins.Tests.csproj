@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.Plugins\NetworkInspector.Plugins.csproj" />
     <ProjectReference Include="..\NetworkInspector.Plugins.Loader\NetworkInspector.Plugins.Loader.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Plugins.Registry\NetworkInspector.Plugins.Registry.csproj" />
     <ProjectReference Include="..\NetworkInspector.BuiltInPlugins\NetworkInspector.BuiltInPlugins.csproj" />
     <ProjectReference Include="..\NetworkInspector.Protocols\NetworkInspector.Protocols.csproj" />
     <ProjectReference Include="..\samples\Sample.Protocol\Sample.Protocol.csproj" />

@@ -251,28 +251,27 @@ internal static class SomeIpTables
 
     /// <summary>
     /// The packet-info text of a service discovery message: "SOME/IP-SD [Find][Offer] (multicast)". The kinds are the union of the
-    /// entries' kinds in a fixed order, so the same set always reads the same. Precomputed for all 128 kind sets and both
-    /// directions (256 short strings), because a message is summarized on every parse and the text must not be formatted then.
+    /// entries' kinds in a fixed order, so the same set always reads the same. Precomputed for all 128 kind sets and three
+    /// destination labels, because a message is summarized on every parse and the text must not be formatted then.
     /// </summary>
     /// <param name="kinds">The union of <see cref="SdKind"/> bits.</param>
-    /// <param name="unicast">Whether the unicast flag of the message is set.</param>
+    /// <param name="multicast">Whether the IP destination is multicast, or null when it is unavailable.</param>
     /// <returns>The precomputed text.</returns>
-    internal static string SdSummary(byte kinds, bool unicast)
+    internal static string SdSummary(byte kinds, bool? multicast)
     {
-        // The table holds the multicast text at the even index and the unicast text at the odd one.
-        int index = (kinds & 0x7F) << 1;
-        if (unicast)
+        int label = multicast switch
         {
-            index |= 1;
-        }
-
-        return _SdSummaryTable[index];
+            true => 1,
+            false => 2,
+            null => 0,
+        };
+        return _SdSummaryTable[(kinds & 0x7F) * 3 + label];
     }
 
     private static string[] _BuildSdSummaryTable()
     {
         string[] names = ["[Find]", "[Offer]", "[StopOffer]", "[Subscribe]", "[StopSubscribe]", "[SubscribeAck]", "[SubscribeNack]"];
-        string[] table = new string[256];
+        string[] table = new string[128 * 3];
         for (int mask = 0; mask < 128; mask++)
         {
             StringBuilder text = new("SOME/IP-SD");
@@ -284,8 +283,10 @@ internal static class SomeIpTables
                 }
             }
 
-            table[mask << 1] = text.Append(" (multicast)").ToString();
-            table[(mask << 1) | 1] = text.Replace("(multicast)", "(unicast)").ToString();
+            string summary = text.ToString();
+            table[mask * 3] = summary;
+            table[mask * 3 + 1] = summary + " (multicast)";
+            table[mask * 3 + 2] = summary + " (unicast)";
         }
 
         return table;

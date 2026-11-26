@@ -136,7 +136,7 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
     private void _Add(byte[] frame) => _Frames.Add(frame);
 
     private static byte[] _Udp(byte[] message, ushort source = 40000, ushort destination = 30490) =>
-        FrameBuilderTestExtensions.WrapRawUdp(message, source, destination);
+        FrameBuilderTestExtensions.WrapRawUdp(message, source, destination, reverse: message.Length >= 16 && (message[14] & 0x80) != 0);
 
     private void _Discovery()
     {
@@ -221,7 +221,7 @@ internal sealed class SomeIpMixedCapture : SomeIpPayloadKit
                     value = [value[0], 0x01];
                 }
 
-                byte[] union = new SomeIpBytes().U32(4 + (uint)value.Length).U32(selector).Bytes(value).U8((byte)_Random.Next(256)).ToArray();
+                byte[] union = new SomeIpBytes().U32((uint)value.Length).U32(selector).Bytes(value).U8((byte)_Random.Next(256)).ToArray();
                 _Add(_Udp(SomeIpBytes.Message(ServiceId, 3, [], 7, session)));
                 _Add(_Udp(SomeIpBytes.Message(ServiceId, 3, union, 7, session, 0x80)));
                 break;

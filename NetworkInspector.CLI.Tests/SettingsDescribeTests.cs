@@ -114,12 +114,22 @@ internal sealed class SettingsDescribeTests
 
     #region Every limit
 
-    /// <summary>The key of every limit that <c>ni</c> offers, sorted as the listing sorts them: the settings library and Core.</summary>
+    /// <summary>Public keys contributed by Settings, Core, Filter, Plugins and the standard protocol registrations.</summary>
     private static string[] _AllLimitKeys() =>
     [
         .. NetworkInspector.Settings.SettingsLimits.All
             .Concat(NetworkInspector.Core.Limits.CoreLimits.All)
+            .Concat(FilterLimits.All)
+            .Concat(PluginLimits.All)
+            .Concat(NetworkInspector.Exporters.ExporterLimits.All)
+            .Concat(NetworkInspector.Sources.SourcesLimits.Asc)
+            .Concat(NetworkInspector.Sources.SourcesLimits.Blf)
+            .Concat(NetworkInspector.Sources.SourcesLimits.Pcapng)
             .Select(static definition => definition.Key)
+            .Concat(["http.maxStreamPduSize", "http.maxStreamBufferSize", "http2.maxStreamBufferSize", "http2.maxPendingHeaderBlock",
+                "tls.maxStreamPduSize", "tls.maxStreamBufferSize", "someip.tcp_max_message_size", "someip.maxLearnedEndpoints",
+                "someip.config_max_services", "someip.config_max_types", "someip.max_messages_per_unit", "someip.max_payload_nodes", "someip.max_type_depth",
+                "someip.timing_max_pending", "someip.tp_max_buffered_bytes", "someip.tp_max_derived_bytes_per_packet", "someip.tp_max_message_size", "someip.tp_max_sessions"])
             .Order(StringComparer.Ordinal),
     ];
 

@@ -35,6 +35,27 @@ internal sealed class PacketIndexQueryTests
         return (stack, id1, id2, g1, g2, f1, f2);
     }
 
+    [Test]
+    public async Task FieldsInOneGroupSharePositiveAndNegativeCandidates()
+    {
+        using SettingsManager manager = new();
+        StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+        ProtocolId protocol = builder.RegisterProtocol(new StubProto("shared", "Shared"));
+        FieldId a = builder.RegisterFieldInGroup(protocol, "shared.a", "A", FieldType.U64, "shared.group");
+        FieldId b = builder.RegisterFieldInGroup(protocol, "shared.b", "B", FieldType.U64, "shared.group");
+        using Stack stack = builder.Build();
+        PacketIndex index = new(stack);
+        index.BeginPacket(0);
+        index.RecordProtocolPresence(protocol);
+        index.RecordGroupPresence(stack.GetFieldIndexGroup(b));
+        index.EndPacket();
+
+        bool included = index.Query().SelectField(a).Contains(0);
+        bool excluded = index.Query().SelectProtocol(protocol).AndNotField(a).Contains(0);
+        await Assert.That(included).IsTrue();
+        await Assert.That(excluded).IsFalse();
+    }
+
     private static Stack _BuildLargeGroupStack(out FieldId fieldId, out IndexGroupId groupId)
     {
         using SettingsManager settingsManager = new();
@@ -1400,29 +1421,36 @@ internal sealed class PacketIndexQueryTests
 
             await Assert.That(index.TryBeginPacket(0)).IsTrue();
             index.EndPacket();
-            await Assert.That(index.TryBeginPacket(1)).IsTrue();
-
+            bool began = index.TryBeginPacket(1);
             bool replayResult = false;
-            Exception? replayEx = null;
-            Thread replay = new(() =>
+            using ManualResetEventSlim replayDone = new(false);
+            Task replay = DedicatedTestWorker.Start("TryBeginPacket-replay", () =>
             {
                 try
                 {
                     replayResult = index.TryBeginPacket(0);
                 }
-                catch (Exception ex)
+                finally
                 {
-                    replayEx = ex;
+                    replayDone.Set();
                 }
             });
-            replay.Name = "TryBeginPacket-replay";
-            replay.Start();
-            replay.Join();
+            try
+            {
+                // The live writer must end its session on the same physical thread that began it.
+                replayDone.Wait();
+            }
+            finally
+            {
+                if (began)
+                {
+                    index.EndPacket();
+                }
+            }
 
-            await Assert.That(replayEx).IsNull();
+            await replay;
+            await Assert.That(began).IsTrue();
             await Assert.That(replayResult).IsFalse();
-
-            index.EndPacket();
             await Assert.That(index.TryBeginPacket(1)).IsFalse();
         }
     }

@@ -94,7 +94,7 @@ internal sealed class NotifyFlagsTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
         CountingListener listener = new();
-        using ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+        using ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
 
         _RunProducers(8, 1_000, producer => slot.Notify(kinds[producer % kinds.Length]));
         int pending = slot.Flags;
@@ -122,7 +122,7 @@ internal sealed class NotifyFlagsTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
         CountingListener listener = new();
-        using ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+        using ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
         slot.Start();
 
         _RunProducers(8, 2_000, _ => slot.Notify(NotifyFlags.JobStatusChanged));

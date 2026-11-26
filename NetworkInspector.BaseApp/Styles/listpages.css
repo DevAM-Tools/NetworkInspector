@@ -1,0 +1,281 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The base list pages (Messages, Jobs, Commands, Plugins), the busy pulse, and the agents popover. The busy pulse is the only
+   animation of the base sheet; reduced motion stops it. Served inside @layer ni-base. */
+/* A list page is a column: optional note, then the list slot; its tools live in the page's top row (PageTopRow). The list slot
+   takes the height the others leave (flex 1 1 0), never less than the list floor; the others keep their natural height,
+   whichever of them are present. The details of the selected entry live inside the list slot, in a panel at its bottom, below the
+   list at every width (DetailsPanel). */
+.ni-list-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-list-page-list {
+  flex: 1 1 0;
+  min-height: var(--list-min);
+  min-width: 0;
+}
+
+.ni-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+/* A details template: one field below the other, its name over its value, so the panel scrolls only up and down at every width.
+   Values wrap anywhere (paths, ids, JSON, one word of thousands of characters); long texts keep their lines. The rejected form, name
+   beside value in two columns, cut long values on a phone. */
+.ni-details-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-8);
+  margin: 0;
+}
+
+/* A page that adds a field of its own form after DetailsFields (the parameters of Commands) keeps the gap of one list. */
+.ni-details-fields + .ni-details-fields {
+  margin-top: var(--space-8);
+}
+
+.ni-details-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+/* DetailsFields: one wrapper per field holds its name (dt, muted, small) over its value (dd) and carries the key; a long value is a
+   scroll area of its own, at most twelve lines high, that scrolls only up and down, beside its Copy tool. Sync: DetailsFields.razor. */
+.ni-details-field {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ni-details-field dt {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+.ni-details-field dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ni-details-long {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.ni-details-long > .ni-details-pre {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: calc(var(--list-row) * 12);
+}
+
+/* DetailsPanel, one form at every width: closed, the list fills the split; open, the panel sits below the list, which stays visible
+   and usable above it, also on a phone. The list keeps at least its floor (--details-list-floor) and the panel at least --details-min
+   (its header and one line); between them the panel takes its share (--details-share, half at first) of the room both share, never so
+   much that the list drops below its floor. The rejected phone form, a panel that covers the list, left a person on a phone with
+   neither the list nor a way back to it but the close tool. The divider's track is --divider; its hit area is the touch floor
+   (--target), centered on the track, as the dashboard's divider. Explicit rows: the divider and the panel keep their rows.
+   Maximized (data-maximized while open) the panel takes the whole split: the list keeps its place in the document with no room
+   and is hidden, the divider goes (there is no share to drag), and the stored share is untouched for Restore.
+   The list's floor is --list-min (three rows) for any list; a list that can show a heading row (an entry list with a table,
+   data-table) holds its heading row plus three table entries inside the list's frame (two borders, and the frame's gap of
+   --space-4 above its footer row), so the rows the floor promises are not lost to the heading. The pitch of a table entry is the sum of the rules of Styles/lists.css § Entry list: the
+   row's padding (half the gap above and below: --space-4), the card's two borders, its first line (as high as the More button's
+   --target, or a text line when that is higher), and its second line (one text line, --font-base × --line-height) when any entry
+   of the list has one (data-detail, data-note); the table form has no card padding (--ni-entry-pad 0). The heading row is a list
+   header (--list-row, at least --target). The heading shows only where the table fits, a container query on the list that this
+   rule cannot see, so DetailsPanel.razor.js names the form on the root (data-heading); the cards keep --list-min.
+   DetailsPanel.razor.js clamps the share only by its MIN and MAX, never by pixels, so the floor lives here alone.
+   Sync: Styles/lists.css (.ni-entry-list .ni-list-row padding, .ni-entry border and padding, .ni-entry .ni-icon-button, the
+   heading row .ni-entry-headrow, the gap of .ni-list-frame).
+   Sync: DetailsPanel.razor (classes, data-open, data-maximized), DetailsPanel.razor.js (data-heading, --details-share, --divider;
+   its DEFAULT ↔ the fallback below), StyleValues (details-min). */
+.ni-details-split {
+  --details-list-floor: var(--list-min);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-details-split[data-heading="true"] {
+  --details-text-line: calc(var(--font-base) * var(--line-height));
+  --details-entry-pitch: calc(var(--space-4) + var(--border) * 2 + max(var(--target), var(--details-text-line)));
+  --details-list-floor: max(var(--list-min),
+    calc(max(var(--list-row), var(--target)) + var(--details-entry-pitch) * 3 + var(--border) * 2 + var(--space-4)));
+}
+
+.ni-details-split[data-heading="true"]:has(> .ni-details-list :is(.ni-entry[data-detail], .ni-entry[data-note])) {
+  --details-entry-pitch: calc(var(--space-4) + var(--border) * 2 + max(var(--target), var(--details-text-line))
+    + var(--details-text-line));
+}
+
+.ni-details-split[data-open="true"] {
+  grid-template-rows: minmax(var(--details-list-floor), 1fr) auto
+    minmax(var(--details-min), min(calc(var(--details-share, 0.5) * (100% - var(--divider))),
+      calc(100% - var(--divider) - var(--details-list-floor))));
+}
+
+.ni-details-split[data-open="true"][data-maximized="true"] {
+  grid-template-rows: 0 0 minmax(var(--details-min), 1fr);
+}
+
+.ni-details-list {
+  grid-row: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-details-split[data-open="true"][data-maximized="true"] > .ni-details-list {
+  overflow: hidden;
+  visibility: hidden;
+}
+
+.ni-details-split[data-open="true"][data-maximized="true"] > .ni-details-divider {
+  display: none;
+}
+
+.ni-details-divider {
+  grid-row: 2;
+  display: block;
+  position: relative;
+  z-index: 1;
+  block-size: var(--target);
+  margin-block: calc((var(--divider) - var(--target)) / 2);
+  cursor: row-resize;
+  touch-action: none;
+}
+
+/* The grip: a short bar in the middle of the divider, drawn at every width and pointer, so a finger finds the edge without hover
+   (touch has none). Muted gray is the quietest existing token that a non-text control may use (at least 3:1 on the panel and the
+   page); hover and keyboard focus turn it to the accent. */
+.ni-details-divider::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  inline-size: calc(var(--space-8) * 5);
+  block-size: var(--space-4);
+  margin-inline: auto;
+  translate: 0 -50%;
+  border-radius: var(--space-2);
+  background: var(--muted);
+}
+
+.ni-details-divider:focus-visible::after, .ni-details-divider:hover::after {
+  background: var(--accent);
+}
+
+.ni-details-panel {
+  grid-row: 3;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-top: var(--border) solid var(--line);
+  background: var(--panel);
+}
+
+.ni-details-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-8);
+}
+
+.ni-details-title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--weight-strong);
+}
+
+.ni-details-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--space-8) var(--space-8);
+}
+
+.ni-pulse {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ni-pulse span {
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: 50%;
+  background: var(--busy);
+  animation: ni-pulse var(--pulse-time) infinite;
+}
+
+.ni-pulse span:nth-child(2) {
+  animation-delay: calc(var(--pulse-time) / 3);
+}
+
+.ni-pulse span:nth-child(3) {
+  animation-delay: calc(var(--pulse-time) * 2 / 3);
+}
+
+@keyframes ni-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ni-pulse span {
+    animation: none;
+  }
+}
+
+/* The connected agent clients on the Welcome agent card: one row per client that wraps its facts on a narrow card; the untrusted
+   name is one line with an ellipsis and its whole text as tooltip. Sync: Components/Pages/WelcomePage.razor. */
+.ni-agents {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-agents-title {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.ni-agent-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-4) var(--space-8);
+  min-width: 0;
+}
+
+.ni-agent-name {
+  flex: 1 1 var(--agent-name-min);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-agent-label {
+  color: var(--muted);
+}

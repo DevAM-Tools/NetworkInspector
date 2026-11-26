@@ -53,6 +53,22 @@ internal sealed class DerivedBytesLimitConsistencyTests
 
     private static Setting _Setting(SettingsManager? manager, string key) => manager!.GetSetting(key)!;
 
+    private static ulong _Bytes(SettingValue value)
+    {
+        if (value.TryGetAsLimit(out LimitValue limit))
+        {
+            return checked((ulong)limit.Ceiling);
+        }
+
+        return value.TryGetAsU64(out ulong number)
+            ? number
+            : throw new InvalidOperationException("Expected a byte count.");
+    }
+
+    private static SettingValue _TypedBytes(Setting setting, ulong value) => setting.LimitDefinition is null
+        ? SettingValue.U64(value)
+        : SettingValue.Limit(LimitValue.Of(checked((long)value)));
+
     /// <summary>Parses the frames in order as packets 0, 1, ... and returns the packet of the last frame (the one that binds).</summary>
     private static Packet _ParseFrames(Stack stack, byte[][] frames)
     {
@@ -97,14 +113,14 @@ internal sealed class DerivedBytesLimitConsistencyTests
 
     /// <summary>
     /// Every total is registered with a relaxed default: at least four times the per-item default (the per-item limit alone
-    /// would let one packet hold 255 items), and the range starts at 1 KiB like the per-item limits.
+    /// would let one packet hold 255 items), and the range starts at 2 KiB.
     /// </summary>
     /// <param name="protocol">The protocol under test.</param>
     [Test]
     [Arguments("http")]
     [Arguments("ws")]
     [Arguments("someip")]
-    public async Task TheDefaultIsRelaxedAndTheRangeStartsAtOneKiB(string protocol)
+    public async Task TheDefaultIsRelaxedAndTheRangeStartsAtTwoKiB(string protocol)
     {
         _Case scenario = _CaseOf(protocol);
         SettingsManager? captured = null;
@@ -113,12 +129,14 @@ internal sealed class DerivedBytesLimitConsistencyTests
         Setting total = _Setting(captured, scenario.TotalSetting);
         Setting perItem = _Setting(captured, scenario.PerItemSetting);
 
-        await Assert.That(total.Value.TryGetAsU64(out ulong defaultTotal)).IsTrue();
-        await Assert.That(perItem.Value.TryGetAsU64(out ulong defaultPerItem)).IsTrue();
+        ulong defaultTotal = _Bytes(total.Value);
+        ulong defaultPerItem = _Bytes(perItem.Value);
         await Assert.That(defaultTotal).IsEqualTo(scenario.DefaultTotal);
         await Assert.That(defaultTotal).IsGreaterThanOrEqualTo(defaultPerItem * 4).Because("a relaxed total allows several items");
-        await Assert.That(total.MinValue!.Value.TryGetAsU64(out ulong min) && min == _Minimum).IsTrue();
-        await Assert.That(total.MaxValue!.Value.TryGetAsU64(out ulong max) && max == scenario.Maximum).IsTrue();
+        ulong minimum = total.LimitDefinition is { } lower ? (ulong)lower.Minimum : _Bytes(total.MinValue!.Value);
+        ulong maximum = total.LimitDefinition is { } upper ? (ulong)upper.Maximum : _Bytes(total.MaxValue!.Value);
+        await Assert.That(minimum).IsEqualTo(_Minimum);
+        await Assert.That(maximum).IsEqualTo(scenario.Maximum);
     }
 
     /// <summary>
@@ -162,11 +180,18 @@ internal sealed class DerivedBytesLimitConsistencyTests
 
         foreach (ulong value in rejected)
         {
-            bool valid = total.TryValidate(SettingValue.U64(value), out SettingProblem? problem);
+            bool valid = total.TryValidate(_TypedBytes(total, value), out SettingProblem? problem);
 
             await Assert.That(valid).IsFalse().Because(Invariant($"{value} is outside the range"));
-            await Assert.That(problem!.ToString()).Contains(_Minimum.ToString(CultureInfo.InvariantCulture))
-                .And.Contains(scenario.Maximum.ToString(CultureInfo.InvariantCulture));
+            if (total.LimitDefinition is { } limit)
+            {
+                await Assert.That(problem!.ToString()).Contains(limit.FormatRange());
+            }
+            else
+            {
+                await Assert.That(problem!.ToString()).Contains(_Minimum.ToString(CultureInfo.InvariantCulture))
+                    .And.Contains(scenario.Maximum.ToString(CultureInfo.InvariantCulture));
+            }
         }
     }
 
@@ -183,8 +208,8 @@ internal sealed class DerivedBytesLimitConsistencyTests
         using Stack stack = ProtocolTestHelper.BuildStack(settings => captured = settings);
         Setting total = _Setting(captured, scenario.TotalSetting);
 
-        bool atMinimum = total.TryValidate(SettingValue.U64(_Minimum), out _);
-        bool atMaximum = total.TryValidate(SettingValue.U64(scenario.Maximum), out _);
+        bool atMinimum = total.TryValidate(_TypedBytes(total, _Minimum), out _);
+        bool atMaximum = total.TryValidate(_TypedBytes(total, scenario.Maximum), out _);
 
         await Assert.That(atMinimum).IsTrue();
         await Assert.That(atMaximum).IsTrue();
@@ -205,7 +230,7 @@ internal sealed class DerivedBytesLimitConsistencyTests
 
         using Stack stack = ProtocolTestHelper.BuildStackWithSettings((scenario.TotalSetting, SettingValue.U64(_Minimum - 1)));
 
-        await Assert.That(stack.Settings.GetU64Setting(scenario.TotalSetting)).IsEqualTo(scenario.DefaultTotal);
+        await Assert.That(_Bytes(stack.Settings.GetSetting(scenario.TotalSetting)!.Value.Value)).IsEqualTo(scenario.DefaultTotal);
     }
 
     #endregion

@@ -1,0 +1,79 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project>
+  <PropertyGroup>
+    <NiLicenseFactsImported>true</NiLicenseFactsImported>
+  </PropertyGroup>
+
+  <!--
+    The license facts of this project as one item: Name (PackageId), Version (PackageVersion), License
+    (PackageLicenseExpression), LicenseFile (PackageLicenseFile as a full path), Holder (see below), Link
+    (PackageProjectUrl). Sync: FactsFiles.cs (column order).
+    Holder: Copyright; when that is empty, Company, then Authors, but only a value the project states itself. The SDK fills
+    Authors and Company with the assembly name when the project states nothing, and an assembly name is no holder, so a value
+    equal to AssemblyName counts as not stated. A project that states none of the three has an unknown holder, and the build
+    fails with NILIC001 naming Copyright (see Facts per entry).
+  -->
+  <Target Name="NiGetLicenseFacts" Returns="@(_NiOwnLicenseFact)">
+    <ItemGroup Condition="'$(PackageLicenseFile)' != ''">
+      <_NiPackFile Include="@(None)" Condition="'%(None.Pack)' == 'true'" />
+      <_NiPackFile Include="@(Content)" Condition="'%(Content.Pack)' != 'false' and ('%(Content.Pack)' == 'true' or '%(Content.PackagePath)' != '')" />
+      <_NiPackFile Update="@(_NiPackFile)">
+        <Destination>%(PackagePath)</Destination>
+        <Destination Condition="'%(PackagePath)' == '' or $([System.String]::Copy('%(PackagePath)').EndsWith('/')) or $([System.String]::Copy('%(PackagePath)').EndsWith('\'))">%(PackagePath)%(Filename)%(Extension)</Destination>
+      </_NiPackFile>
+      <_NiPackedLicense Include="@(_NiPackFile)" Condition="$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '%(_NiPackFile.Destination)')) == $([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageLicenseFile)'))" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_NiOwnLicenseFile Condition="'$(PackageLicenseFile)' != ''">$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(PackageLicenseFile)'))</_NiOwnLicenseFile>
+      <_NiOwnLicenseFile Condition="'@(_NiPackedLicense)' != ''">@(_NiPackedLicense->'%(FullPath)')</_NiOwnLicenseFile>
+      <_NiOwnHolder>$(Copyright)</_NiOwnHolder>
+      <_NiOwnHolder Condition="'$(_NiOwnHolder)' == '' and '$(Company)' != '' and '$(Company)' != '$(AssemblyName)'">$(Company)</_NiOwnHolder>
+      <_NiOwnHolder Condition="'$(_NiOwnHolder)' == '' and '$(Authors)' != '' and '$(Authors)' != '$(AssemblyName)'">$(Authors)</_NiOwnHolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <_NiOwnLicenseFact Include="$(MSBuildProjectFullPath)" Name="$(PackageId)" Version="$(PackageVersion)"
+                         License="$(PackageLicenseExpression)" LicenseFile="$(_NiOwnLicenseFile)" Holder="$(_NiOwnHolder)"
+                         Link="$(PackageProjectUrl)" />
+    </ItemGroup>
+  </Target>
+
+  <!--
+    This project's facts plus those of every project it references, transitively. A reference without
+    ReferenceOutputAssembly or marked NiLicenseIgnore ships nothing and is skipped. A referenced project that does not define
+    the target (it neither references the package nor lives in this repository) yields nothing; the tool then reports it with
+    NILIC001.
+  -->
+  <Target Name="_NiGetLicenseFactsClosure" DependsOnTargets="NiGetLicenseFacts" Returns="@(_NiLicenseFactClosure)">
+    <ItemGroup>
+      <_NiFactReference Include="@(ProjectReference)"
+                        Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false' and '%(ProjectReference.NiLicenseIgnore)' != 'true'" />
+    </ItemGroup>
+    <MSBuild Projects="@(_NiFactReference)" Targets="_NiGetLicenseFactsClosure" Properties="Configuration=$(Configuration)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier" SkipNonexistentTargets="true" BuildInParallel="$(BuildInParallel)"
+             Condition="'@(_NiFactReference)' != ''">
+      <Output TaskParameter="TargetOutputs" ItemName="_NiLicenseFactClosure" />
+    </MSBuild>
+    <ItemGroup>
+      <_NiLicenseFactClosure Include="@(_NiOwnLicenseFact)" />
+    </ItemGroup>
+  </Target>
+  <!--
+    The license assets (fonts, icon sets, other bundled files: NiLicenseAsset items) of this project and of every project it
+    references, transitively, with their full paths as identity, so an application lists the assets of the in-repository
+    libraries it ships (for example the font and icons of NetworkInspector.BaseApp). The same references as the facts closure.
+  -->
+  <Target Name="_NiGetLicenseAssetsClosure" Returns="@(_NiLicenseAssetClosure)">
+    <ItemGroup>
+      <_NiAssetReference Include="@(ProjectReference)"
+                         Condition="'%(ProjectReference.Private)' != 'false' and '%(ProjectReference.ReferenceOutputAssembly)' != 'false' and '%(ProjectReference.NiLicenseIgnore)' != 'true'" />
+    </ItemGroup>
+    <MSBuild Projects="@(_NiAssetReference)" Targets="_NiGetLicenseAssetsClosure" Properties="Configuration=$(Configuration)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier" SkipNonexistentTargets="true" BuildInParallel="$(BuildInParallel)"
+             Condition="'@(_NiAssetReference)' != ''">
+      <Output TaskParameter="TargetOutputs" ItemName="_NiLicenseAssetClosure" />
+    </MSBuild>
+    <ItemGroup>
+      <_NiLicenseAssetClosure Include="@(NiLicenseAsset->'%(FullPath)')" />
+    </ItemGroup>
+  </Target>
+</Project>

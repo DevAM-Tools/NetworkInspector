@@ -46,11 +46,12 @@
 | `test_*.py`, `*_test.py`, `pytest` | `tech-python.md`, `tech-test.md`, `tech-pytest.md` |
 | `*.spec.ts`, Playwright, `illustrations/**` | `tech-playwright.md` (plus `tech-test.md` for specs) |
 | `README.md`, `docs/**`, `CHANGELOG.md`, doc comments | `tech-docs.md` |
-| New or changed project doc | `tech-docs-templates.md` |
+| New or changed project doc, a diagram | `tech-docs-templates.md` |
 | `spec/**`, `docs/domain/**` | `tech-spec.md` |
 | `spec/trace.lock`, `spec/trace.ignore`, `.config/dotnet-tools.json`, a `reqtrace` call | `tech-reqtrace.md` |
 | UI features, CLI, REST, MCP, or library API of an application | `tech-agent-access.md` |
-| `.github/**` instructions, `.cursor/**`, `.claude/skills/**`, `AGENTS.md`, `CLAUDE.md`, `custom_instructions.md` | `tech-instructions.md` |
+| `.github/**` instructions, `.cursor/**`, `.claude/skills/**`, `.agents/skills/**` | `tech-instructions.md` |
+| `AGENTS.md`, `CLAUDE.md`, `custom_instructions.md` | `tech-instructions.md` |
 | A trust-boundary limit | `tech-limits.md` |
 | Blocker, decision card, Spec delta, briefing, progress note, run report | `tech-reporting.md` |
 | Measurement in C# / Rust / Python | `tech-csharp-profiling.md` / `tech-rust-profiling.md` / `tech-python-profiling.md` |
@@ -105,6 +106,7 @@ Performance is a feature. Design for it from the first plan step.
 - Cover happy path, errors, boundaries, concurrency, security: behavior classes, not every value.
 - Each unit test finishes in ≤ 100 ms. Slower tests carry the slow or integration marker. No sleeps. No network in unit tests.
 - ❗ Minimize test run time. When a full run is not required, run only the tests that cover the change. .NET: `dotnet test`.
+- ❗ Keep the machine usable and unchanged during a test run: no window; no clipboard, setting, or environment change; no process or memory flood; no product switch for tests through environment variables. Ask before a test that needs one (Decision class); no automated test is a valid answer (`tech-test.md` § Host safety).
 - ❗ Never delete or weaken a test to get green.
 - ❗ Cards (`tech-spec.md`) hold the minimum from the requirements; each step adds code tests for what it wrote (`tech-test.md` § Two layers).
 
@@ -124,17 +126,39 @@ Docs and code say the same thing for the life of the project. Doc set, checks, e
 - ❗ Related references link only items bound in meaning or dependency, never usages. A coupling the compiler cannot check gets `Sync:` at both ends.
 - ❗ Comments state why and the flow: intent, design decisions, optimizations, invariants, security trade-offs. Split non-trivial bodies into blocks led by a comment. Never restate syntax.
 - ❗ Comments and docs describe the present: no history, no commented-out code, no file header that describes the file.
-- Markdown tables: 3–4 narrow columns. Diagrams: Mermaid `TD`, no wide `LR`, no ASCII art.
+- Markdown tables: 3–4 narrow columns. Diagrams: SVG by default; Mermaid `TD` only for a small straight chain; SVG may animate where the motion carries meaning (`tech-docs-templates.md` § Diagrams). Never ASCII art.
 - ❗ File references are clickable Markdown links relative to the containing file, with forward slashes. Fenced commands may keep raw paths. In chat, link from the repo root.
 
 ### 4.7 Repository
 
 - Support Windows/Linux/macOS on x64/ARM64. Keep Debug and Release behavior identical.
 - ❗ Console executables set UTF-8 once at process start.
-- Line length ≤ 130. No dates in code; copyright year is allowed. Add per-file copyright from `COPYRIGHT` to new source files.
+- Limit lines to 120 characters by default. Apply any [explicit C# project width](skills/tech-csharp.md#language).
+- Add copyright from `COPYRIGHT` to new source files. Use dates in code only for the copyright year.
 - ❗ Run the language’s mandatory style or lint tool.
 - ❗ **New Dependency Protocol.** Never add a package, crate, npm module, vendored file, browser, or tool without user approval. Ask in Grill Me, or before the edit when no plan exists; under `/evolve`, in the Spec delta. Present: id and exact version, what it does, why, license (MIT, Apache-2.0, or BSD-like only), alternatives including none.
-- ❗ Use native toolchain commands. Do not write script files or multi-statement shell programs. Allowed: single commands, environment prefixes, plain pipes into a filter. A vendor-shipped install tool named in a tech skill counts as toolchain. Anything else: ask first.
+- ❗ Use native toolchain commands. Use single commands, environment prefixes, or plain pipes into a filter.
+  A vendor-shipped install tool named in a tech skill counts as toolchain. Ask before writing other script files,
+  using multi-statement shell programs, or using commands outside these allowances.
+- For a one-off task, use a file-based C# app when it makes the logic clearer. With the .NET 10 SDK or later,
+  put the code in one `.cs` file outside existing `.csproj` directory trees. Run it with `dotnet run --file <path>`.
+
+Save these top-level statements as `list-markdown.cs` to list Markdown files in the working directory.
+
+```csharp
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+foreach (string path in Directory.EnumerateFiles(".", "*.md"))
+{
+    Console.WriteLine(Path.GetFileName(path));
+}
+```
+
+```sh
+dotnet run --file list-markdown.cs
+```
+
+See [File-based apps](https://learn.microsoft.com/dotnet/core/sdk/file-based-apps).
 
 ### 4.8 UI
 
@@ -142,9 +166,10 @@ Applies to product web UIs, not `/illustrate` HTML. Rules: `tech-web.md`.
 
 - ❗ Phone-first and responsive from a 320 px floor, no page-level horizontal scroll, unless the user waives it.
 - Every interactive control has an accessible name and state.
-- One visual language. Dark mode ships; other themes are out of scope unless asked.
+- One visual language. Dark mode ships. A light theme only on request, then with a way to switch; ask how the theme is chosen when the user did not say.
+- Data UIs are compact. The dark theme lies on a very dark gray with desaturated, low-glare colors from tokens: scale, target sizes, and color bounds in `tech-web.md` § Density and § Visual language.
 - Plan Playwright journeys from the first plan.
-- ❗ Use the integrated browser on the running UI while implementing, verifying, and debugging. Per-tool mapping: `tech-playwright.md`. No browser tool: say so once and use headed Playwright or a trace.
+- ❗ Use the integrated browser on the running UI while implementing, verifying, and debugging. Per-tool mapping: `tech-playwright.md`. No browser tool: say so once and use a headless trace; headed only when the person asks to watch.
 
 ### 4.9 Structure
 
@@ -271,6 +296,7 @@ Tick every status surface of an item together. Plan: Step Overview, Shared Block
 | Context Anchor | The plan’s summary block: loaded skills, Sweep, topics, coverage tables, decision count |
 | Sweep | Short multi-view pass inside `/plan` or `/review` (`tech-sweep.md`) |
 | Exam | Council teardown of a built result, on request. **Holds** or **Does not hold** |
+| Spec council | Council check of every draft Spec delta for gaps before approval. **Complete** or **Gaps found** |
 | Kill shot | A flaw that fails a requirement or a ❗ rule; forces **Does not hold** |
 | Briefing | `reviews/briefing_<slug>.md`: the human packet of what shipped |
 | Spec delta | The human packet of requirement changes (`reviews/delta_<slug>.md`) |
@@ -279,6 +305,7 @@ Tick every status surface of an item together. Plan: Step Overview, Shared Block
 | Gate A / E / B | Human stops of `/evolve`: Spec · Escalation · Release |
 | Lead | The `/evolve` session: plans, writes cards, checks, reviews, holds the gates |
 | Builder | A subagent on a cheaper model that builds one plan step under `/evolve` (`workflow-evolve.md` § Builder) |
+| Host effect | What a test does to the machine it runs on: Contained · Visible · Global · Heavy (`tech-test.md` § Host safety) |
 | Card test · Code test | Proves a test card · derived from the written code; no card |
 | Hot path | A per-item or per-byte loop after setup |
 | Limit definition | The one declaration of a trust-boundary limit (`tech-limits.md`) |

@@ -109,6 +109,7 @@ internal static class SomeIpPayloadFieldRegistry
                 // The method node is registered first: its group is exact (every message of the member), unlike the value groups.
                 member.Group = builder.GetOrCreateIndexGroup(member.GroupName);
                 member.FieldId = builder.RegisterFieldInGroup(protocolId, member.Path, member.UiName, FieldType.Bytes, member.GroupName);
+                builder.DeclareProtocolLocalLazyContainer(member.FieldId);
                 member.InGroup = builder.GetOrCreateIndexGroup(inGroup);
                 member.OutGroup = twoDirections
                     ? builder.GetOrCreateIndexGroup(outGroup)

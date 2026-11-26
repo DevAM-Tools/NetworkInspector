@@ -159,6 +159,14 @@ listeners ([Sessions](NetworkInspector.Sessions/README.md)).
 | [NetworkInspector.Plugins](NetworkInspector.Plugins/README.md) | [![v][plug-v]][plug] | [![d][plug-d]][plug] | Plugin contract for sources, exporters, protocols |
 | [NetworkInspector.Plugins.Loader](NetworkInspector.Plugins.Loader/README.md) | [![v][load-v]][load] | [![d][load-d]][load] | Find, load, start, and stop plugins |
 | [NetworkInspector.BuiltInPlugins](NetworkInspector.BuiltInPlugins/README.md) | [![v][bip-v]][bip] | [![d][bip-d]][bip] | Standard protocols, sources, and formats as plugins |
+| [NetworkInspector.Jobs](NetworkInspector.Jobs/README.md) | [![v][jobs-v]][jobs] | [![d][jobs-d]][jobs] | Background jobs with progress, cancel, and retention |
+| [NetworkInspector.Licensing](NetworkInspector.Licensing/README.md) | [![v][lic-v]][lic] | [![d][lic-d]][lic] | License inventory model, JSON form, hash |
+| [NetworkInspector.Licensing.Build](NetworkInspector.Licensing.Build/README.md) | [![v][licb-v]][licb] | [![d][licb-d]][licb] | Determines and embeds the license inventory at build |
+| [NetworkInspector.Plugins.Abstractions](NetworkInspector.Plugins.Abstractions/README.md) | [![v][plabs-v]][plabs] | [![d][plabs-d]][plabs] | Generic plugin contract: kinds, entry, builder stage |
+| [NetworkInspector.Plugins.Registry](NetworkInspector.Plugins.Registry/README.md) | [![v][preg-v]][preg] | [![d][preg-d]][preg] | Network Inspector's plugin kind and contribution registry |
+| [NetworkInspector.BaseApp.Core](NetworkInspector.BaseApp.Core/README.md) | [![v][bcore-v]][bcore] | [![d][bcore-d]][bcore] | UI-free core of a local tool: commands, settings, messages, plugins, licenses |
+| [NetworkInspector.BaseApp](NetworkInspector.BaseApp/README.md) | [![v][bweb-v]][bweb] | [![d][bweb-d]][bweb] | Loopback web host, Blazor shell, REST, MCP, command line |
+| [NetworkInspector.BaseApp.Desktop](NetworkInspector.BaseApp.Desktop/README.md) | [![v][bdesk-v]][bdesk] | [![d][bdesk-d]][bdesk] | Desktop window with the system WebView |
 | [NetworkInspector.CLI](NetworkInspector.CLI/README.md) | [![v][cli-v]][cli] | [![d][cli-d]][cli] | `ni` command-line tool |
 
 [core]: https://www.nuget.org/packages/NetworkInspector.Core
@@ -206,11 +214,36 @@ listeners ([Sessions](NetworkInspector.Sessions/README.md)).
 [cli]: https://www.nuget.org/packages/NetworkInspector.CLI
 [cli-v]: https://img.shields.io/nuget/v/NetworkInspector.CLI?label=
 [cli-d]: https://img.shields.io/nuget/dt/NetworkInspector.CLI?label=
+[jobs]: https://www.nuget.org/packages/NetworkInspector.Jobs
+[jobs-v]: https://img.shields.io/nuget/v/NetworkInspector.Jobs?label=
+[jobs-d]: https://img.shields.io/nuget/dt/NetworkInspector.Jobs?label=
+[lic]: https://www.nuget.org/packages/NetworkInspector.Licensing
+[lic-v]: https://img.shields.io/nuget/v/NetworkInspector.Licensing?label=
+[lic-d]: https://img.shields.io/nuget/dt/NetworkInspector.Licensing?label=
+[licb]: https://www.nuget.org/packages/NetworkInspector.Licensing.Build
+[licb-v]: https://img.shields.io/nuget/v/NetworkInspector.Licensing.Build?label=
+[licb-d]: https://img.shields.io/nuget/dt/NetworkInspector.Licensing.Build?label=
+[plabs]: https://www.nuget.org/packages/NetworkInspector.Plugins.Abstractions
+[plabs-v]: https://img.shields.io/nuget/v/NetworkInspector.Plugins.Abstractions?label=
+[plabs-d]: https://img.shields.io/nuget/dt/NetworkInspector.Plugins.Abstractions?label=
+[preg]: https://www.nuget.org/packages/NetworkInspector.Plugins.Registry
+[preg-v]: https://img.shields.io/nuget/v/NetworkInspector.Plugins.Registry?label=
+[preg-d]: https://img.shields.io/nuget/dt/NetworkInspector.Plugins.Registry?label=
+[bcore]: https://www.nuget.org/packages/NetworkInspector.BaseApp.Core
+[bcore-v]: https://img.shields.io/nuget/v/NetworkInspector.BaseApp.Core?label=
+[bcore-d]: https://img.shields.io/nuget/dt/NetworkInspector.BaseApp.Core?label=
+[bweb]: https://www.nuget.org/packages/NetworkInspector.BaseApp
+[bweb-v]: https://img.shields.io/nuget/v/NetworkInspector.BaseApp?label=
+[bweb-d]: https://img.shields.io/nuget/dt/NetworkInspector.BaseApp?label=
+[bdesk]: https://www.nuget.org/packages/NetworkInspector.BaseApp.Desktop
+[bdesk-v]: https://img.shields.io/nuget/v/NetworkInspector.BaseApp.Desktop?label=
+[bdesk-d]: https://img.shields.io/nuget/dt/NetworkInspector.BaseApp.Desktop?label=
 
 The source generator ([NetworkInspector.Generators](NetworkInspector.Generators/README.md)) ships inside
 `NetworkInspector.Core`. Packages pull in their own dependencies: Sources, Exporters, and Filter bring Core;
 Core brings Values; Plugins brings Core; Plugins.Loader brings Plugins; BuiltInPlugins brings Plugins, Protocols,
-Sources, Exporters, and Exporters.DuckDb.
+Sources, Exporters, and Exporters.DuckDb. BaseApp brings BaseApp.Core, which brings Jobs, Licensing, Plugins.Abstractions, and
+Plugins.Loader; BaseApp.Desktop brings BaseApp and Avalonia.
 
 ### Which Packages Do I Need?
 
@@ -227,6 +260,17 @@ Sources, Exporters, and Exporters.DuckDb.
 | Write your own dissector | Core + Protocols ([Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md)) |
 | Write a plugin (protocol, source, exporter, setting) | Plugins ([Plugin guide](docs/plugins/guide.md), [Sample plugin](samples/Sample.Protocol/README.md)) |
 | Load plugins in your own application | Plugins.Loader + BuiltInPlugins ([Loader README](NetworkInspector.Plugins.Loader/README.md)) |
+| Build a local tool with a web UI, agents, plugins, and licenses | BaseApp (+ BaseApp.Desktop for a desktop window) ([Base app guide](docs/guides/base-app.md)) |
+| Drive a base application as an agent (MCP, REST, command line) | BaseApp ([Agents](docs/agents.md), [BaseApp README](NetworkInspector.BaseApp/README.md)) |
+
+## Base App For Local Tools
+
+The base application packages turn a .NET project into a local tool with a browser or desktop window, agents, plugins, and
+licenses: a loopback-only host with an optional access token, a shell with pages, widgets, popups, and settings, every action
+as one typed command for the UI, REST, MCP, and the command line, a plugin system with application-defined kinds, and a license
+inventory determined at build. Try the sample with `dotnet run --project samples/Sample.Application -c Release`. Start with the
+[BaseApp README quickstart](NetworkInspector.BaseApp/README.md#quickstart), then the [base app guide](docs/guides/base-app.md);
+agents: [docs/agents.md](docs/agents.md); limits: [docs/limits/base-app.md](docs/limits/base-app.md).
 
 ## Capabilities
 
@@ -314,7 +358,87 @@ ARM64.
 
 ```bash
 dotnet build NetworkInspector.slnx -c Release
-dotnet test NetworkInspector.slnx -c Release
+dotnet test --solution NetworkInspector.slnx -c Release
+```
+
+The run is built to leave the machine usable while it runs (shared files in
+[`NetworkInspector.Testing.TestRun/`](NetworkInspector.Testing.TestRun/), compiled into every test project; why:
+[decision record](docs/decisions/test-run-isolation.md)):
+
+- Every test process lowers itself to below-normal priority; the applications and browsers it starts inherit it on Windows.
+  On Linux the priority reaches only part of the threads, so start the run there with `nice -n 10 dotnet test …`.
+- Every test process switches off the Windows crash dialogs (`TestRunCrashDialogs`), and the processes it starts inherit
+  that: a test that ends the sample on purpose, or a test host that rejects its command line, ends without a window. The
+  exception stays on standard error and in the exit code.
+- Test processes use workstation garbage collection; tests that host an application or drive a browser run under a limit
+  from the processors and the memory (`TestRunBudget`), test browsers run headless without the GPU.
+- A run guard fails any test during which a process of the run showed a window, took the foreground, changed the clipboard,
+  started a build, or ran at normal priority; the failure names the process. On Linux and macOS it sees only the processes
+  (a build) and the priority: no interface reaches the windows of every display server there.
+- Test settings are test parameters, never environment variables: `--test-parameter browser-channel=chrome` picks another
+  browser (see the [base README](NetworkInspector.BaseApp/README.md#build-and-test)).
+- Every test process keeps its temporary folders in its own run folder below `NetworkInspector.TestRun/runs/` in the system's
+  temporary folder, held by a lock file while the process lives. A folder that could not be deleted at the end (a plugin
+  assembly still loaded, a file still held) is deleted by the next run, so repeated runs leave nothing behind.
+
+- Every test process raises the thread pool's floor to four threads per processor, so tests that block threads on purpose
+  (barriers, hanging plugin callbacks) never wait for the pool to grow.
+- Priority and processors are set when the test assembly loads, before the test framework starts: a quarter of the logical
+  processors stays free for the person (children inherit the mask on Windows).
+- At most four test projects run their tests at once, whatever the command line says: each test process takes one of four slots
+  (lock files in the temporary folder) and waits while all are taken. `--max-parallel-test-modules 4` only saves the waiting
+  processes.
+
+Measured on 24 logical processors and 64 GB (2026-11-19, `dotnet test --solution NetworkInspector.slnx -c Release`): 12,492
+tests in about 3 min 5 s, processor time 41 % on average and never above 83 %, at least 16 GB of memory free, no window. The
+UI tests of the base (`NetworkInspector.BaseApp.UiTest`) need Windows with Edge; the
+base is verified on Windows x64 and on Linux x64 under WSL 2.
+
+For a focused Core run, use a single test-tree path. The four segments select assembly, namespace, class and method.
+Put alternatives inside their shared segment. Quote the entire expression so the shell passes `|` to the runner.
+
+```bash
+dotnet test --project NetworkInspector.Core.Tests -c Release --treenode-filter "/*/*/ValueCache*/*"
+dotnet test --project NetworkInspector.Core.Tests -c Release --treenode-filter "/*/*/(MutFieldTests|PacketExitPointTests|ParsePlanTests)/*"
+```
+
+Joining complete paths with `|` can make Microsoft.Testing.Platform throw in `TreeNodeFilter` before any test starts.
+The Core test executable prints that managed stack trace to standard error and exits unsuccessfully. For a Windows dialog
+showing `0xe0434352`, use the exception type and stack from the same invocation to identify the failure. The code alone
+identifies a managed exception. [Windows CLR exception codes](https://learn.microsoft.com/en-us/shows/inside/e0434352)
+
+The release gate adds what the default run never does: the tests that build or restore projects (typed texts, the plugin guide,
+the license build package, the sample's inventory, an empty project from the packed packages) and the checks of the real
+desktop window with WebView2, which takes the screen and the focus. They are `[Explicit]` classes with the property
+`Gate=release` and run only when named, with a person at the machine:
+
+```bash
+dotnet test --solution NetworkInspector.slnx -c Release --max-parallel-test-modules 4 --report-trx --results-directory artifacts/trace-results/default
+dotnet test --solution NetworkInspector.slnx -c Release --max-parallel-test-modules 2 --report-trx --results-directory artifacts/trace-results/gate --treenode-filter "/**[Gate=release]" --ignore-exit-code 8
+dotnet tool run reqtrace check --results artifacts/trace-results
+```
+
+Each run writes its own results folder: the result files are named per project, so a second run into the same folder would
+replace the first one's. Each trace run also adds one timestamped folder per test project there (the HTML report attached to
+the result file; the command line cannot switch it off), so empty `artifacts/trace-results` before a trace run when its size
+matters. The package test needs the packages of this version in `artifacts/` (`dotnet pack NetworkInspector.slnx -c Release`
+first). When an agent runs which gated class: [custom instructions](custom_instructions.md#test-runs).
+
+### Helper folders
+
+Next to the package projects and their test projects, three folders hold code that ships in no package:
+
+- [`NetworkInspector.BaseApp.UiTest.Apps/`](NetworkInspector.BaseApp.UiTest.Apps/): three small applications on the base
+  for the UI tests: one without own content, one that replaces the base stylesheet, one with a broken license inventory.
+- [`NetworkInspector.Testing.TestRun/`](NetworkInspector.Testing.TestRun/): the shared test-run files (run guard, budget,
+  priority, temporary folders); `Directory.Build.targets` compiles them into every test project.
+- [`NetworkInspector.BaseApp.LimitRegisterTool/`](NetworkInspector.BaseApp.LimitRegisterTool/): the tool that writes
+  [`docs/limits/base-app.md`](docs/limits/base-app.md) from the limit declarations.
+
+Write the limit register after a change of a base limit:
+
+```bash
+dotnet run --project NetworkInspector.BaseApp.LimitRegisterTool -c Release -- docs/limits/base-app.md
 ```
 
 ### Pack the NuGet packages
@@ -325,30 +449,30 @@ dotnet pack NetworkInspector.slnx -c Release
 
 `dotnet pack` is the only command that produces packages; a build never writes to `artifacts/`. Every pack starts clean:
 
-- Every packed project deletes its `bin/<Configuration>` and `obj/<Configuration>` folders and rebuilds, so no older output
-  can reach a package. A solution pack does this for every project except the test projects, including the generator bundled
-  into `NetworkInspector.Core`. A pack of a single project does not clean the projects it references.
+- Every packed project starts from empty `bin/<Configuration>` and `obj/<Configuration>` folders, so no older output can reach
+  a package. A solution pack empties them once for every project except the test projects, before anything builds (the SDK
+  builds every project before it packs any), including the generator bundled into `NetworkInspector.Core`; a pack of a single
+  project empties its own folders and does not clean the projects it references.
 - A solution pack first deletes the `*.nupkg` and `*.snupkg` files in `artifacts/<Version>/`, so that folder holds exactly the
   packages of this run and can be uploaded as a whole. Other versions and the other folders in `artifacts/` stay.
 - A pack of a single project deletes only that project's own package of the current version, because the other packages in
   the folder may be wanted. Pack the solution for a release.
 - `dotnet pack --no-build` fails with `NIPACK001`, because it would package the binaries of the last build.
+- The base packages land in the same folder; `NetworkInspector.Licensing.Build` is a development dependency with its tool
+  under `tools/net10.0/`.
 
 The rules live in [`Directory.Build.targets`](Directory.Build.targets) and [`Directory.Solution.targets`](Directory.Solution.targets).
 
 ### Cross-validation tests
 
-The cross-validation tests need [tshark 4.6.x](https://www.wireshark.org/download/) (part of Wireshark) on `PATH`:
+The cross-validation tests need the command-line dissector tshark 4.6.x on `PATH`: install it with the package of your
+system that provides the `tshark` command (on Ubuntu and Debian `sudo apt-get install tshark`), or with the installer of its
+project's download page on Windows and macOS.
 
-| Platform | Install |
-| --- | --- |
-| Windows | [Wireshark installer](https://www.wireshark.org/download/) (includes tshark) or `choco install wireshark` |
-| Ubuntu / Debian | `sudo add-apt-repository ppa:wireshark-dev/wireshark && sudo apt-get install tshark` |
-| macOS | `brew install wireshark` |
-
-Without Wireshark, set `NETWORKINSPECTOR_ALLOW_MISSING_TSHARK=1` to skip the tests that opt into
-`TsharkAvailability.ShouldSkip()`; all other tests still run. Do not set it in CI or release runs, so
-cross-validation evidence is never discarded silently.
+Without tshark, run with `--test-parameter allow-missing-tshark=true` to skip the tests that opt into
+`TsharkAvailability.ShouldSkip()`; all other tests still run. Never pass it in CI or release runs, so cross-validation
+evidence is never discarded silently. `--test-parameter tshark-dump-folder=<folder>` writes the reference dissector's TCP
+trees of the TCP analysis tests into a folder, for debugging.
 
 `NetworkInspector.Core` bundles `NetworkInspector.Generators` in its analyzer assets, and the library packages
 have no third-party runtime dependency besides the ones listed in their package READMEs.

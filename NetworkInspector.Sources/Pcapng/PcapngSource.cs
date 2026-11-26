@@ -29,6 +29,12 @@ namespace NetworkInspector.Sources.Pcapng;
 /// requests the cache lines of the next blocks early. Details: SOURCE_GUIDE §8.5, §11.6, §13.4.
 /// </para>
 /// <para>
+/// <b>Limits.</b> Every bound on what a file can make the reader allocate, copy, or keep is a limit declared in
+/// <c>#region Limits</c> below (for PCAPNG and legacy PCAP alike) and carried by <see cref="PcapngSourceOptions"/>. The values
+/// are read once at <see cref="Open"/> (<see cref="PcapngReadLimits"/>), so a re-read by id never refuses what the scan
+/// accepted. A hit is a report through <see cref="FrameSkipped"/>, never an exception.
+/// </para>
+/// <para>
 /// Thread-safety: <see cref="NextFrame"/> is not thread-safe (one reading thread). <see cref="FrameById"/> is
 /// thread-safe and may run on any number of threads, also while <see cref="NextFrame"/> is still scanning lazily: it
 /// returns every frame the index already holds and <c>null</c> for ids not indexed yet. It never waits for the scan.
@@ -36,6 +42,181 @@ namespace NetworkInspector.Sources.Pcapng;
 /// </remarks>
 public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrameSource
 {
+    #region Limits
+
+    /// <summary>
+    /// The largest PCAPNG or PCAP file that is read into memory as one array (key <c>pcapng.maxPreloadSize</c>, default 256 MiB, range 0 to
+    /// <see cref="Array.MaxLength"/> bytes); larger files are memory-mapped. Limit record: <see cref="PreloadDecision.DeclareLimit"/>.
+    /// </summary>
+    public static LimitDefinition MaxPreloadSizeLimit { get; } = PreloadDecision.DeclareLimit("pcapng", "PCAPNG or PCAP", "are memory-mapped");
+
+    /// <summary>
+    /// The largest PCAPNG block that is read (key <c>pcapng.maxBlockSize</c>), by the file and the stream reader.
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 134,348,832 bytes (128 MiB of packet data plus 128 KiB of headers and options), range 4 KiB to
+    /// 2,147,483,644 bytes, <c>off</c> allowed · threat: a block declares its own length before its body, so a forged length
+    /// makes the stream reader buffer and the mapped file reader copy up to 4 GiB for one block · INPUT, configurable by every
+    /// front end (settings file, <c>ni settings set</c>, <c>--set</c>) and by library callers through
+    /// <see cref="PcapngSourceOptions.MaxBlockSize"/> · secure by default: more than 500 times the 262,144-byte packets of a
+    /// capture with large receive offload, the largest ordinary packet, so every file that opened before still opens · read
+    /// for each block. A hit skips the
+    /// block with the hit sentence (its packet is lost; an interface block keeps its position as a broken interface; a section
+    /// header keeps its byte order and loses only its options); Strict stops there; nothing throws. <c>off</c> leaves the
+    /// bound of the format, 2,147,483,644 bytes (the largest multiple of 4 an <see cref="int"/> holds), and a stream block can
+    /// then take a buffer of that size.
+    /// </remarks>
+    public static LimitDefinition MaxBlockSizeLimit { get; } = new(
+        "pcapng.maxBlockSize",
+        LimitUnits.Bytes,
+        defaultValue: PcapConstants.DefaultMaxBlockSize,
+        minimum: 4L << 10,
+        maximum: PcapConstants.MaxBlockSizeCeiling,
+        new LimitTexts(
+            Title: "Largest PCAPNG block",
+            Description: "The largest PCAPNG block that is read; a larger block is skipped and reported, and a packet in it is "
+                + "lost.",
+            Reason: "A block declares its own length before its content, and a forged length would make the reader hold or "
+                + "copy up to 4 GiB for one block.",
+            Benefit: "A forged or broken block is reported instead of filling the memory, while packets of up to 128 MiB still "
+                + "pass.",
+            SmallerValues: "Large packets are skipped: 64 KiB skips the 256 KiB packets of a capture with large receive offload.",
+            LargerValues: "More memory per block: 1 GiB lets one block of a stream take a 1 GiB buffer.",
+            OffEffect: "Only the format bounds a block, at 2147483644 bytes (about 2 GiB), and one block of a stream can take "
+                + "a buffer of that size."));
+
+    /// <summary>
+    /// The largest packet record of a legacy PCAP file that is read (key <c>pcap.maxRecordSize</c>), by the file and the stream
+    /// reader.
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 134,348,832 bytes, range 4 KiB to <see cref="Array.MaxLength"/> bytes, <c>off</c> allowed · threat: the
+    /// 16-byte record header declares <c>incl_len</c> before the packet, so a forged value makes the stream reader allocate and
+    /// the mapped file reader copy up to 4 GiB for one packet · INPUT, configurable by every front end and through
+    /// <see cref="PcapngSourceOptions.MaxRecordSize"/> · secure by default: the same value as
+    /// <see cref="MaxBlockSizeLimit"/>, more than 500 times the largest ordinary packet · own key because a user who opens a
+    /// <c>.pcap</c> file must not have to change a PCAPNG setting · read at each use. A hit skips the record
+    /// with the hit sentence when its end lies inside the file (the stream steps over its bytes without keeping them);
+    /// Strict stops there. <c>off</c> leaves the array bound, about 2 GiB per record.
+    /// </remarks>
+    public static LimitDefinition MaxRecordSizeLimit { get; } = new(
+        "pcap.maxRecordSize",
+        LimitUnits.Bytes,
+        defaultValue: PcapConstants.DefaultMaxBlockSize,
+        minimum: 4L << 10,
+        maximum: Array.MaxLength,
+        new LimitTexts(
+            Title: "Largest PCAP record",
+            Description: "The largest packet record of a legacy PCAP file that is read; a larger record is skipped and reported.",
+            Reason: "A record header declares the size of its packet before the packet, and a forged size would make the "
+                + "reader hold or copy up to 4 GiB for one packet.",
+            Benefit: "A forged or broken record is reported instead of filling the memory, while packets of up to 128 MiB "
+                + "still pass.",
+            SmallerValues: "Large packets are skipped: 64 KiB skips the 256 KiB packets of a capture with large receive offload.",
+            LargerValues: "More memory per packet: 1 GiB lets one record of a stream take a 1 GiB array.",
+            OffEffect: "Only the array size bounds a record, about 2 GiB, and one record of a stream can take an array of that "
+                + "size."));
+
+    /// <summary>
+    /// The largest packet record of a legacy PCAP file whose global header declares no snap length (key
+    /// <c>pcap.maxRecordSizeWithoutSnapLength</c>).
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 262,144 bytes, range 65,535 bytes to <see cref="Array.MaxLength"/>, <c>off</c> allowed · threat: a file
+    /// that declares a snaplen of 0 gives the reader no bound of its own, so a damaged record header is read as a packet of up
+    /// to <see cref="MaxRecordSizeLimit"/> and the bytes after it are misread · INPUT, configurable by every front end and
+    /// through <see cref="PcapngSourceOptions.MaxRecordSizeWithoutSnapLength"/> · secure by default: 4 × 65,535 + 4, the
+    /// snap length of current capture tools; a file that declares its snaplen is bounded by that declaration instead · read
+    /// at each use. The bound in effect is the smaller of this value and <see cref="MaxRecordSizeLimit"/>; a
+    /// hit skips the record like a hit of that limit. <c>off</c> leaves only <see cref="MaxRecordSizeLimit"/>.
+    /// </remarks>
+    public static LimitDefinition MaxRecordSizeWithoutSnapLengthLimit { get; } = new(
+        "pcap.maxRecordSizeWithoutSnapLength",
+        LimitUnits.Bytes,
+        defaultValue: PcapConstants.DefaultSnapLength,
+        minimum: ushort.MaxValue,
+        maximum: Array.MaxLength,
+        new LimitTexts(
+            Title: "Largest PCAP record without a snap length",
+            Description: "The largest packet record of a legacy PCAP file whose header declares no snap length; a larger "
+                + "record is skipped and reported. The record limit applies as well.",
+            Reason: "A file without a snap length gives no bound of its own for its packets, so a damaged record header would "
+                + "be read as a huge packet.",
+            Benefit: "Packets of up to 256 KiB pass, while a damaged record header in such a file is caught before it is read "
+                + "as a packet.",
+            SmallerValues: "Large packets are skipped: 65535 skips every packet above 64 KiB in a file without a snap length.",
+            LargerValues: "Damaged headers are caught later: 16 MiB reads a broken header that claims 10 MiB as one packet.",
+            OffEffect: "Only the record limit pcap.maxRecordSize bounds the records of a file without a snap length."));
+
+    /// <summary>
+    /// How many interface description blocks one PCAPNG file or stream may declare (key <c>pcapng.maxInterfaces</c>).
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 1,048,576, range 1 to <see cref="ArrayIndexIdRange.MaxValue"/>, <c>off</c> allowed · threat: every interface
+    /// block, a broken 12-byte one included, makes the reader keep an interface entry and two table slots for the life of the
+    /// source, and a full scan builds all of them when the file opens, before the registry limit <c>frames.maxInterfaces</c>
+    /// can count them (broken blocks never reach the registry) · INPUT, configurable by every front end and through
+    /// <see cref="PcapngSourceOptions.MaxInterfaces"/> · secure by default: the default of <c>frames.maxInterfaces</c>,
+    /// 10,000 times a capture with 100 interfaces · counts every interface block of every section, broken ones included ·
+    /// read at each use. A hit ends the read at that block with the hit sentence (skipping the block would
+    /// move every later interface to the wrong position); the frames before it stay readable. <c>off</c> leaves the bound of
+    /// the format, 65,536 interfaces in each of up to 65,535 sections.
+    /// </remarks>
+    public static LimitDefinition MaxInterfacesLimit { get; } = new(
+        "pcapng.maxInterfaces",
+        LimitUnits.Count,
+        defaultValue: 1_048_576,
+        minimum: 1,
+        maximum: ArrayIndexIdRange.MaxValue,
+        new LimitTexts(
+            Title: "Most PCAPNG interfaces",
+            Description: "How many interface description blocks one PCAPNG file may declare over all its sections, broken ones "
+                + "included; reading stops at the first block above it.",
+            Reason: "Every interface block, even a broken one of 12 bytes, makes the reader keep an interface entry for as "
+                + "long as the file is open.",
+            Benefit: "A file of forged interface blocks is stopped with a report, while captures with thousands of interfaces "
+                + "are read completely.",
+            SmallerValues: "Captures with many interfaces stop early: 100 stops reading a capture of 500 interfaces at its "
+                + "101st interface block.",
+            LargerValues: "More memory for hostile files: 100000000 lets a 1.2 GB file of empty interface blocks keep 100 "
+                + "million entries.",
+            OffEffect: "Every interface block is kept, up to 65536 in each of up to 65535 sections, and a hostile file can "
+                + "fill the memory."));
+
+    /// <summary>
+    /// How many problems the scan of one PCAPNG or PCAP file reports one by one (key <c>pcapng.maxReportedSkips</c>).
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 100,000, range 1 to <see cref="int.MaxValue"/>, <c>off</c> allowed · threat: a full scan keeps every
+    /// problem it finds until the frames in front of it are read, and a lazy scan raises one event each, so a file of 12-byte
+    /// broken packet blocks keeps about five times its size in reports or floods the event handlers · RETENTION,
+    /// configurable by every front end and through <see cref="PcapngSourceOptions.MaxReportedSkips"/> · secure by default: a
+    /// healthy file has none, a damaged one a few hundred; 100,000 keeps about 10 MB · the same rule in lazy and full scans
+    /// (both raise the same events) · read at each use. The problem that crosses the limit is reported as one
+    /// summary event with the hit sentence; later problems are only counted (<see cref="SkippedFrameCount"/>,
+    /// <see cref="ErrorCount"/>); a problem that ends the scan is always reported. The stream reader keeps no reports and
+    /// does not use it. <c>off</c> reports every problem one by one.
+    /// <para>Sync: <c>BlfSource.MaxReportedSkipsLimit</c> (the same rule and default for BLF).</para>
+    /// </remarks>
+    public static LimitDefinition MaxReportedSkipsLimit { get; } = new(
+        "pcapng.maxReportedSkips",
+        LimitUnits.Count,
+        defaultValue: 100_000,
+        minimum: 1,
+        maximum: int.MaxValue,
+        new LimitTexts(
+            Title: "Most reported PCAPNG and PCAP scan problems",
+            Description: "How many problems the scan of one PCAPNG or PCAP file reports one by one; later problems are only "
+                + "counted.",
+            Reason: "A full scan keeps each problem it finds until the frames in front of it are read, so a broken file with "
+                + "millions of problems would keep millions of reports.",
+            Benefit: "A badly broken file still opens with bounded memory and still tells how many problems it had.",
+            SmallerValues: "Fewer single reports: 100 reports the first 100 problems one by one and then one summary.",
+            LargerValues: "More memory for broken files: 10000000 can keep about 1 GB of pending reports.",
+            OffEffect: "Every problem is kept until it is reported, and a file made of broken blocks can fill the memory."));
+
+    #endregion
+
     #region Constants
 
     /// <summary>Ids per gate section of <see cref="FramesById"/>: bounds the wait of a concurrent <see cref="Dispose"/>.</summary>
@@ -163,6 +344,24 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
     /// <summary>Index of the next pending open-time skip to replay (full-scan mode only).</summary>
     private int _PendingScanSkipCursor;
 
+    /// <summary>
+    /// Problems a full open-time scan only counted (the packets of an interface whose clock was reported once, and every
+    /// problem beyond <see cref="PcapngSourceOptions.MaxReportedSkips"/>). Added to the counters once, after the last frame
+    /// (<see cref="_CountUnreportedScanSkips"/>), so the statistics of a full scan end where a lazy scan ends. NextFrame
+    /// thread only; 0 in lazy mode, where each one is counted when it is found (<see cref="_CountUnreportedSkip"/>).
+    /// </summary>
+    private int _UnreportedScanSkips;
+
+    /// <summary>The limit values this source was opened with, kept for its life (the re-read uses the scan's values).</summary>
+    private readonly PcapngReadLimits _Limits;
+
+    /// <summary>
+    /// The sentence of the interface registry when it refused an interface (its limit <c>frames.maxInterfaces</c> was
+    /// reached); added to the report of every frame of such an interface, so the cause is named. Null while every interface
+    /// registered. Written by the thread of <see cref="Start"/> or <see cref="NextFrame"/>; volatile for a reference publish.
+    /// </summary>
+    private volatile string? _RegistryProblem;
+
     /// <summary>Set in strict mode after a skip, or after a file change, so later <see cref="NextFrame"/> calls return null.</summary>
     private volatile bool _Aborted;
 
@@ -181,9 +380,13 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         IncrementalScanner scanner,
         bool lazy,
         PcapngSourceOptions options,
-        List<FrameReadErrorEventArgs>? pendingScanSkips)
+        PcapngReadLimits limits,
+        List<FrameReadErrorEventArgs>? pendingScanSkips,
+        int unreportedScanSkips)
     {
         UiName = uiName;
+        _Limits = limits;
+        _UnreportedScanSkips = unreportedScanSkips;
         _Description = description;
         _Backend = backend;
 
@@ -216,6 +419,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         {
             scanner.OnSkip = _HandleSkip;
             scanner.OnInterfaceAdded = _OnInterfaceAdded;
+            scanner.OnUnreportedSkip = _CountUnreportedSkip;
         }
     }
 
@@ -267,9 +471,9 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
             // Decide backend: in-memory (bounded by the budget and Array.MaxLength) or one read-only mapping.
             // The preloaded copy is read through the guard's own handle; the mapping opens the path again, which the
             // guard's share mode (FileShare.Read) allows because both only read.
-            backend = PreloadDecision.ShouldPreload(guard.Length, options.PreloadBudget)
+            backend = PreloadDecision.ShouldPreload(guard.Length, options.MaxPreloadSize)
                 ? DataBackend.FromMemory(guard.ReadAll())
-                : DataBackend.FromMmap(path);
+                : DataBackend.FromMmap(guard);
 
             PcapngSource source = options.ScanMode == ScanMode.Full
                 ? _OpenFullScan(uiName, description, backend, guard, options)
@@ -329,12 +533,18 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         CaptureFileGuard? guard,
         PcapngSourceOptions options)
     {
-        IncrementalScanner scanner = new(backend, backend.FileSize);
+        PcapngReadLimits limits = new(options);
+        IncrementalScanner scanner = new(backend, backend.FileSize, limits);
 
         // Nobody can subscribe to FrameSkipped before Open returns, so skips are collected here and replayed at their
-        // original positions during NextFrame (_ReplayPendingSkipsBefore); the sequence then matches a lazy scan.
+        // original positions during NextFrame (_ReplayPendingSkipsBefore); the sequence then matches a lazy scan. The list
+        // is bounded by pcapng.maxReportedSkips (the scanner turns the rest into one summary and plain counts).
         List<FrameReadErrorEventArgs> skips = [];
+        int unreported = 0;
         scanner.OnSkip = skips.Add;
+        scanner.OnUnreportedSkip = () => unreported = unreported == int.MaxValue
+            ? int.MaxValue
+            : unreported + 1;
 
         // Packet skips return false without exhausting; keep scanning until EOF. Only the index is built here: the
         // scanned frame views are discarded because frames are re-read from their block on demand.
@@ -357,7 +567,8 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
             throw new IOException("Capture file changed while it was being scanned.");
         }
 
-        return new PcapngSource(uiName, description, backend, guard, scanner, lazy: false, options, skips.Count == 0 ? null : skips);
+        return new PcapngSource(uiName, description, backend, guard, scanner, lazy: false, options, limits,
+            skips.Count == 0 ? null : skips, unreported);
     }
 
     /// <summary>Lazy scan: only parses the first header, scans frames on demand.</summary>
@@ -368,8 +579,10 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         CaptureFileGuard? guard,
         PcapngSourceOptions options)
     {
-        IncrementalScanner scanner = new(backend, backend.FileSize);
-        return new PcapngSource(uiName, description, backend, guard, scanner, lazy: true, options, pendingScanSkips: null);
+        PcapngReadLimits limits = new(options);
+        IncrementalScanner scanner = new(backend, backend.FileSize, limits);
+        return new PcapngSource(uiName, description, backend, guard, scanner, lazy: true, options, limits, pendingScanSkips: null,
+            unreportedScanSkips: 0);
     }
 
     #endregion
@@ -428,6 +641,12 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
     /// <inheritdoc />
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
+
         ArgumentNullException.ThrowIfNull(registry);
         _SourceId = sourceId;
         _Registry = registry;
@@ -483,7 +702,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
             IncrementalScanner? scanner = _Scanner;
             if (scanner is not null)
             {
-                return _NextFrameFromScanner(scanner);
+                return _NextFrameFromScanner(scanner, cancellationToken);
             }
 
             return _NextFrameFromIndex(cancellationToken);
@@ -859,7 +1078,11 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
             return null;
         }
 
-        _ = _ReplayPendingSkipsBefore(int.MaxValue);
+        if (_ReplayPendingSkipsBefore(int.MaxValue))
+        {
+            _CountUnreportedScanSkips();
+        }
+
         return null;
     }
 
@@ -951,7 +1174,7 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         uint blockType = reader.ReadU32(prefix);
         if (!PcapPadding.TryRoundBlockLength(reader.ReadU32(prefix[4..]), out uint blockLength)
             || blockLength < PcapConstants.MinBlockSize
-            || blockLength > PcapConstants.MaxBlockSize
+            || blockLength > _Limits.BlockCeiling
             || blockOffset + blockLength > fileSize)
         {
             return false;
@@ -1018,13 +1241,14 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         EndianReader reader = new(legacy.Info.ByteSwapped);
         uint inclLen = reader.Swap(record.InclLen);
         long dataOffset = recordOffset + PcapConstants.PcapPacketHeaderSize;
-        if (!PcapngBlockLayout.TryValidateLegacyInclLen(inclLen, legacy.Info.DeclaredSnapLength, out _)
+        if (!_Limits.TryAcceptLegacyRecord(inclLen, legacy.Info.DeclaredSnapLength, out _, out _)
             || dataOffset + inclLen > fileSize)
         {
             return false;
         }
 
-        // inclLen passed the snaplen/MaxBlockSize check above, so it fits an int. Legacy PCAP has one implicit section and
+        // inclLen passed the record check above (at most Array.MaxLength), so it fits an int. Legacy PCAP has one implicit
+        // section and
         // interface (0, 0); the registry entry is looked up in the table because no InterfaceInfo carries it.
         long timestampNanos = legacy.Info.TimestampToNanos(reader.Swap(record.TsSec), reader.Swap(record.TsFrac));
         packet = new IndexedPacket(dataOffset, (int)inclLen, timestampNanos, 0, 0, Registered: null);
@@ -1033,7 +1257,8 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
 
     /// <summary>Scans and returns the next frame in lazy mode.</summary>
     /// <param name="scanner">The scanner snapshot NextFrame read once; a concurrent Dispose may null the field meanwhile.</param>
-    private Frame? _NextFrameFromScanner(IncrementalScanner scanner)
+    /// <param name="cancellationToken">Checked between complete records.</param>
+    private Frame? _NextFrameFromScanner(IncrementalScanner scanner, CancellationToken cancellationToken)
     {
         // Snapshot _Registry for the same reason: Dispose() can null it between the
         // disposed check in NextFrame() and the Frame.Create call below.
@@ -1052,7 +1277,8 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
                 return null;
             }
 
-            if (!scanner.NextFrame(out ScannedFrame scanned))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!scanner.NextFrame(out ScannedFrame scanned, cancellationToken))
             {
                 if (!scanner.IsExhausted)
                 {
@@ -1112,7 +1338,10 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
                 FrameIndex = frameId,
                 FileOffset = fileOffset,
                 Kind = FrameReadErrorKind.UnresolvedInterface,
-                Message = Invariant($"Unresolved interface: section={sectionIndex}, interface={interfaceId}."),
+                Message = Invariant($"Unresolved interface: section={sectionIndex}, interface={interfaceId}.")
+                    + (_RegistryProblem is { } full
+                        ? " " + full
+                        : ""),
             });
             return null;
         }
@@ -1164,9 +1393,39 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         }
         else if (_Format is LegacyPcapFormat legacy && !_Interfaces.Contains(0, 0))
         {
-            FrameInterfaceId id = registry.Register(
-                _SourceId, "Default Interface", null, legacy.Info.LinkType, PcapInterfaceProperties.ForLegacy(legacy.Info));
-            _ = _Interfaces.TryAdd(0, 0, new PcapInterfaceEntry(id, legacy.Info.LinkType));
+            Dictionary<string, object> properties = PcapInterfaceProperties.ForLegacy(legacy.Info);
+            if (_TryRegister(registry, "Default Interface", null, legacy.Info.LinkType, properties, out FrameInterfaceId id))
+            {
+                _ = _Interfaces.TryAdd(0, 0, new PcapInterfaceEntry(id, legacy.Info.LinkType));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Registers one interface with the registry. A full registry (<c>frames.maxInterfaces</c>) is an expected failure, not a
+    /// bug: it is remembered in <see cref="_RegistryProblem"/> instead of escaping from <see cref="Start"/> or
+    /// <see cref="NextFrame"/> in tolerant mode.
+    /// </summary>
+    /// <param name="registry">The registry of the session.</param>
+    /// <param name="name">A valid display name.</param>
+    /// <param name="description">The description from the file, or null.</param>
+    /// <param name="linkType">The link type.</param>
+    /// <param name="properties">The interface properties.</param>
+    /// <param name="id">The new id; invalid when the registry refused it.</param>
+    /// <returns><see langword="false"/> when the registry is full.</returns>
+    private bool _TryRegister(FrameInterfaceRegistry registry, string name, string? description, LinkType linkType,
+        Dictionary<string, object> properties, out FrameInterfaceId id)
+    {
+        try
+        {
+            id = registry.Register(_SourceId, name, description, linkType, properties);
+            return true;
+        }
+        catch (InvalidOperationException full)
+        {
+            id = FrameInterfaceId.Invalid;
+            _RegistryProblem ??= full.Message;
+            return false;
         }
     }
 
@@ -1201,9 +1460,17 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
 
         // if_name comes from the file: a name the registry would reject (empty, control characters) falls back to the
         // positional name instead of failing the whole read.
-        string name = info.Name is { } ifName && NameValidation.IsValidUiName(ifName) ? ifName : Invariant($"Interface {interfaceIndex}");
-        FrameInterfaceId id = registry.Register(
-            _SourceId, name, info.Description, info.LinkType, PcapInterfaceProperties.ForPcapng(info, section));
+        string name = info.Name is { } ifName && !string.IsNullOrWhiteSpace(ifName) && NameValidation.IsValidUiName(ifName)
+            ? ifName
+            : Invariant($"Interface {interfaceIndex}");
+        if (!_TryRegister(registry, name, info.Description, info.LinkType, PcapInterfaceProperties.ForPcapng(info, section),
+                out FrameInterfaceId id))
+        {
+            // The registry is full: the position stays empty, so the frames of this interface are skipped with the registry's
+            // sentence, and later interfaces keep their positions.
+            _ = _Interfaces.TryAddGap(sectionIndex, interfaceIndex);
+            return;
+        }
 
         // Table first (sequential path, legacy fallback), then the InterfaceInfo the re-read parser hands back. This
         // order means a FrameById that still sees no Registered entry (it is set last) falls back to the table and
@@ -1235,6 +1502,32 @@ public sealed class PcapngSource : IRandomAccessFrameSource, IErrorTolerantFrame
         if (ErrorTolerance == ErrorToleranceMode.Strict)
         {
             _Aborted = true;
+        }
+    }
+
+    /// <summary>
+    /// Scanner callback (lazy mode, NextFrame thread): counts a problem that has no report of its own (see
+    /// <see cref="IncrementalScanner.OnUnreportedSkip"/>), so <see cref="SkippedFrameCount"/> and <see cref="ErrorCount"/> hold
+    /// every problem.
+    /// </summary>
+    private void _CountUnreportedSkip()
+    {
+        _SkippedFrameCount.Increment();
+        _ErrorCount.Increment();
+    }
+
+    /// <summary>
+    /// Adds the problems a full scan only counted to the counters, once, after the last frame and the last replayed report;
+    /// a strict read that stopped earlier never gets here, like a lazy strict read that stopped at its first report.
+    /// </summary>
+    private void _CountUnreportedScanSkips()
+    {
+        // The counters saturate at int.MaxValue; the loop runs once per source over problems the scan already walked.
+        int remaining = _UnreportedScanSkips;
+        _UnreportedScanSkips = 0;
+        for (int i = 0; i < remaining; i++)
+        {
+            _CountUnreportedSkip();
         }
     }
 

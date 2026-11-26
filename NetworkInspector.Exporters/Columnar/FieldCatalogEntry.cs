@@ -33,4 +33,12 @@ internal sealed record FieldCatalogEntry(
     FieldType FieldType,
     int ProtocolIdValue,
     string? TableName,
-    string? Description);
+    string? Description)
+{
+    internal static FieldCatalogEntry FromSelection(FieldSelection selection, SelectedField field)
+    {
+        FieldInfo? info = selection.Stack.GetField(field.Id);
+        return new(field.Id.Value, field.Name, info?.UiName ?? field.Name, field.FieldType,
+            info?.ProtocolId.Value ?? -1, Invariant($"field_{field.Id.Value}"), info?.Description);
+    }
+}

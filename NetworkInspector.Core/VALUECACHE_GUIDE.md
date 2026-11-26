@@ -19,7 +19,11 @@ Filters still read the field tree, not this cache. See [`FILTER_GUIDE.md`](../Ne
 | Presence only (protocol/group “did this appear?”) | `PacketIndex` |
 | Parse for effects, drop the tree | `FieldTreeMode.Skip` plus a cache and/or index |
 
-A cache is grow-only up to its row limit (setting `valuecache.maxRows`, default 100 million recorded series rows over all series of the cache; `off` is allowed). At the limit the cache stops recording, keeps the rows it holds, and sets `IsRecordingIncomplete` for good; `RecordingLimitMessage` names the limit and says how to change it. There is no other cap and no silent drop. Plan `ChunkShift` for capture length (default 12 = 4096 slots in the first inner chunk).
+When pulling from a sealed packet, the cache expands the selected outer containers and waits for another reader already
+filling one of them. Each callback produces its full subtree. Reentrant recording from inside a callback can encounter a
+container still in progress and sets `IsMaterializationIncomplete`.
+
+A cache is grow-only up to its row limit (setting `valuecache.maxRows`, default 100 million recorded series rows over all series of the cache; `off` is allowed). At the limit the cache stops recording, keeps the rows it holds, and sets `IsRecordingIncomplete` for good; `RecordingLimitMessage` names the limit and says how to change it. Each series also has the representable row range of its underlying store. Plan `ChunkShift` for capture length (default 12 = 4096 slots in the first inner chunk).
 
 ---
 
@@ -34,7 +38,7 @@ ValueCache cache = new(
 
 - Pass `null` / omit `options` for defaults. Do **not** pass `default(ValueCacheBuildOptions)` — that zeroes `ChunkShift` and is rejected.
 - `RecordAllFields` creates payload series for fields that actually appear. It does not pre-create unused stack fields and does not auto-create custom-text series.
-- Explicit `ValueCacheFieldConfig` entries override capture mode and can add custom-text / custom-representation string series.
+- Explicit `ValueCacheFieldConfig` entries override capture mode and can add custom-text / custom-representation string series. A payload-only configuration skips display formatting. When only one display column is selected, its sibling formatter stays unevaluated by the cache.
 
 Session uses names:
 
@@ -155,7 +159,7 @@ They exist so a helper can take a keys-only handle or size SIMD loops from the h
 
 ## 8. Writers and clearing
 
-One writer per cache is the supported shape. A second writer on the same series waits for the series gate and never tears a row: the three columns and the published `Count` always agree. The internal `ClearRows` swaps in empty columns with one volatile write, so a reader never sees a half-cleared column: a chunk span or enumerator chunk taken before the clear finishes on the rows it already holds, a reader that loads `Count` after the clear sees no rows, and a reader that indexed with a count loaded before the clear reads default values, so take a new handle after a clear.
+One writer per cache is the supported shape. A second writer on the same series waits for the series gate and never tears a row: the three columns and the published `Count` always agree.
 
 `AllOccurrences` has no extra per-packet counter: a packet cannot exceed `ushort.MaxValue - 1` fields (`Packet` storage indexes are `ushort`, `NullIndex` is `ushort.MaxValue`).
 
@@ -207,3 +211,12 @@ public void OnNewRows(ISessionReader session, ReadOnlyValueCache cache, int from
 - Skip parse: [Core README, Parse Without A Field Tree](README.md#parse-without-a-field-tree)
 - Core package: [`README.md`](README.md)
 - Session: [`../NetworkInspector.Sessions/README.md`](../NetworkInspector.Sessions/README.md)
+
+
+### Deferred containers, row budgets and byte ownership
+
+A pull traverses published fields once, in storage order. The parse writer records the synthetic root first in Build and Skip mode whenever its presence is selected. Explicit columns record only their selected field IDs. The cache expands every container whose registered output can supply them. Extension callbacks may produce fields from other protocols. An audited container can declare protocol-local output during registration via `DeclareProtocolLocalLazyContainer`. Core can attach `packet.error` after any callback failure.
+
+The row budget counts accepted occurrences across all columns. A repeated FirstOccurrence value consumes no further quota. Read `IsRecordingIncomplete` and `RecordingLimitMessage` through the reader view to detect a gap. Increasing the setting allows future rows to be recorded. The diagnostic keeps the first refusal and its effective setting.
+
+Use `TryGetBytes(fieldId, row, out ReadOnlyMemory<byte> bytes)` for zero-copy access to bytes retained by the cache. Call `bytes.ToArray()` for a private mutable copy. The compatibility API `GetSeries<byte[]>` exposes the shared arrays directly. Its callers must treat those arrays as immutable while other readers can access the cache.

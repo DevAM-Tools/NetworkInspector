@@ -58,9 +58,15 @@ internal sealed class SettingsOrphansTests
 
         await Assert.That(manager.TrySetOrphanValue("plugin.y", seven.RootElement)).IsFalse();
         await Assert.That(manager.TrySetOrphanValue("nope", seven.RootElement)).IsFalse();
-        await Assert.That(manager.TrySetOrphanValue("plugin.x", nothing.RootElement)).IsFalse();
+        await Assert.That(manager.TrySetOrphanValue("plugin.x", nothing.RootElement)).IsTrue();
         await Assert.That(manager.TrySetOrphanValue("plugin.x", default)).IsFalse();
-        await Assert.That(manager.Orphans[0].Value.GetInt32()).IsEqualTo(5);
+        await Assert.That(manager.Orphans[0].Value.ValueKind).IsEqualTo(JsonValueKind.Null);
+        manager.SaveChanged(["plugin.x"]);
+        await Assert.That(folder.ReadJson("plugin.json").ContainsKey("plugin.x")).IsTrue();
+        manager.Load();
+        manager.Save();
+        await Assert.That(folder.ReadJson("plugin.json").ContainsKey("plugin.x")).IsTrue();
+        await Assert.That(folder.ReadJson("plugin.json")["plugin.x"]).IsNull();
     }
 
     [Test]
@@ -77,5 +83,31 @@ internal sealed class SettingsOrphansTests
         await Assert.That(before).IsEqualTo(2);
         await Assert.That(manager.OrphanedEntryCount).IsEqualTo(0);
         await Assert.That(manager.Orphans).IsEmpty();
+    }
+
+    [Test]
+    public async Task DeepOrphansCanBeListedEditedMergedAndReloaded()
+    {
+        using SettingsTempFolder folder = new();
+        string deep = new string('[', 70) + "1" + new string(']', 70);
+        folder.Write("features.json", "{\"plugin.key\":" + deep + "}");
+        using SettingsManager manager = new(folder.Path, TestLayout.Default, new SettingsLimitValues { MaxJsonDepth = LimitValue.Of(80) });
+        await Assert.That(manager.Load()).IsEmpty();
+        JsonElement stored = manager.Orphans.Single().Value;
+        await Assert.That(stored.GetRawText()).IsEqualTo(deep);
+        await Assert.That(manager.TrySetOrphanValue("plugin.key", stored)).IsTrue();
+        manager.SaveChanged(["plugin.key"]);
+        manager.Save();
+        await Assert.That(manager.Load()).IsEmpty();
+        JsonElement value = manager.Orphans.Single().Value;
+        for (int i = 0; i < 70; i++)
+        {
+            value = value[0];
+        }
+        await Assert.That(value.GetInt32()).IsEqualTo(1);
+        using SettingsManager shallow = new(folder.Path, TestLayout.Default);
+        folder.Write("features.json", """{"plugin.key":1}""");
+        shallow.Load();
+        await Assert.That(shallow.TrySetOrphanValue("plugin.key", stored)).IsFalse();
     }
 }

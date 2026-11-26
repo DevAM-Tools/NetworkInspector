@@ -9,7 +9,7 @@ namespace NetworkInspector.Core;
 /// is the same-thread rule described below.
 /// Public variants are <b>Ok</b> (consumed byte count), <see cref="NotDispatched"/>, and <b>Error</b>.
 /// The internal <see cref="int"/> discriminant is private.
-/// Callers consume results with exactly two methods:
+/// Ordinary synchronous dispatch uses two methods:
 /// <see cref="TryPropagateError"/> (error path) and <see cref="TryGetConsumed"/> (Ok path).
 /// Encoding −2 is an internal discriminant; callers use <see cref="TryGetConsumed"/> after
 /// a false <see cref="TryPropagateError"/> to detect <see cref="NotDispatched"/>.
@@ -172,7 +172,8 @@ public readonly struct ParseResult
 
     /// <summary>
     /// Tries to get the error details. Returns <see langword="false"/> for Ok and for
-    /// <see cref="NotDispatched"/>. Internal: packet-level consumers snapshot TLS.
+    /// <see cref="NotDispatched"/>. Use this immediately when a caller must retain the error across another parse or
+    /// callback on the same thread, for example to finish emitting independent fields before propagating the original error.
     /// </summary>
     /// <param name="error">
     /// The error of an Error result: the uninitialized-result error for encoding 0, otherwise the thread-local last error of the
@@ -181,7 +182,7 @@ public readonly struct ParseResult
     /// </param>
     /// <returns><see langword="true"/> for Error; <see langword="false"/> for Ok and <see cref="NotDispatched"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryGetError(out ParseError error)
+    public bool TryGetError(out ParseError error)
     {
         if (_EncodedValue == 0)
         {

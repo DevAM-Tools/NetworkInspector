@@ -34,6 +34,7 @@ A plan is the handoff to a **weaker executing agent**. Locked `How`, Before/Afte
 - Read relevant code, tests, docs, interfaces, build config. Read user-attached docs in full.
 - Run the Impact search (`tech-docs.md` § Impact search). Enumerate all affected files, docs included. Each later lands in a step `Where` or `Docs` field, or in Out with a reason.
 - ❗ A design that breaks a documented boundary, dependency, flow, or invariant is Decision class, never a silent choice.
+- ❗ A mockup or reference design exists: replacing one of its patterns with another (for example its entries with a table) is Decision class and gets a decision record, never a silent choice of a plan step.
 - ❗ Check every existing member the plan names against the code by name. A snippet that calls a missing member is a gap.
 - Identify interface candidates, hot paths, public API surface, and web UI journeys.
 
@@ -51,6 +52,8 @@ Walk every topic of the table. Classify each open point (Section 4.16): Covered,
 Right: Performance: hot path = the row loop in `InvoiceReader.Read`; no allocation per row (Assumption: no budget stated)
 Right: Limits: import size 1 GB, set by the end user, secure by default (Decision: Q2 answered)
 Right: Concurrency: n/a — single-threaded CLI, no shared state
+Right: Host: all cards Contained; clipboard behind IClipboard; real clipboard write shown by review (Decision: Q4 answered, option A)
+Wrong: Host: UI tests open the app window; acceptable.
 Wrong: Performance: considered.
 Wrong: Security: OK.
 ```
@@ -59,9 +62,10 @@ Wrong: Security: OK.
 |-------|----------------|
 | Outcomes | Concrete acceptance, not “it builds” |
 | Test content | The card minimum: scenarios, edges, constellations, contradictions, gaps, what is out, time budget (`tech-test.md` § Card tests). Cards live in `spec/tests/`. Code tests follow from the written code at implement time (`tech-test.md` § Code tests); never settle them here |
+| Host | Per card its host effect (`tech-test.md` § Host safety): Contained, or Visible, Global, Heavy with the effect named. Each OS service the code touches (clipboard, window, dialog, registry, clock, process start) sits behind an interface with a fake. Each non-Contained card is Decision class: ask with the options of that section (fake only, opt-in host test, demo, no proof). A resource budget other than the default is Decision class |
 | Public API | Snippet plus usage; interfaces, traits, or contract types the steps implement |
 | Agent surface | Which surface an agent uses (CLI, REST, MCP, library) and its parity with the UI, or the waiver (`tech-agent-access.md`) |
-| Web UI | Dark mode, responsive, tables, journeys, debug story (`tech-web.md`, `tech-playwright.md`, `tech-test.md`) |
+| Web UI | Themes: dark only, or dark and light with the agreed way to switch (unsaid = Decision class); color tokens and data palette, responsive, density scale per pointer class, entries vs table vs card per list, icon actions and tooltips, journeys, debug story (`tech-web.md`, `tech-playwright.md`, `tech-test.md`). A mockup or reference design: which mockup page each step builds |
 | Performance | Named hot paths, time and memory budgets, allocations per item |
 | Errors | Each expected failure and its result type or error code; empty, missing, malformed, and oversized input |
 | Security | Each trust boundary; per external input the STRIDE threats and their mitigations |
@@ -69,7 +73,7 @@ Wrong: Security: OK.
 | Concurrency | Shared mutable state, TOCTOU, async interleaving; the chosen primitive (Section 4.3) |
 | Compatibility | What breaks for existing users in persisted formats, public API, and config keys; the migration |
 | Dependencies | Each new package, vendored file, or tool: id, exact version, purpose, license, alternatives including none (Section 4.7) |
-| Architecture | The component that owns the change; its allowed dependencies (Overview **May depend on**); a break is Decision class |
+| Architecture | The component that owns the change; its allowed dependencies (Overview **May depend on**); a break is Decision class. Under `/evolve`: the approved Spec delta **Architecture** line binds (`workflow-evolve.md` Stage 4). A new component or dependency: its Overview row, section, component-diagram edges, and required flow diagram in a step `Docs` field |
 | Debug | Smallest command that reproduces, filterable tests, traces |
 | Misuse | How a caller can use the API wrongly, how an attacker can abuse it, and what makes each impossible or visible |
 | Scale | Same edit on more than ten call sites: approved script or codemod |
@@ -93,7 +97,7 @@ Grill Me ↔ Council (`workflow-council.md`) until no blocking fork. Lite defaul
 Read `workflow-plan-templates.md`.
 
 - Path: user path, else `plans/plans_<slug>.md`. English. Slug: lowercase, punctuation and whitespace → `-`, collapse, trim, fallback `task`.
-- Write new or changed test cards to `spec/tests/<area>.md` first (`tech-spec.md` § Test card). Per behavior, each applicable class of `tech-test.md` (happy, error, boundary, collection 0/1/2, absence, concurrency, trust-boundary) has a card, or an `Out` with a reason. So does each edge, constellation, and contradiction named in Stage 3. **Content** states setup, action, and observable, so an executing agent proves the card without inventing the scenario.
+- Write new or changed test cards to `spec/tests/<area>.md` first (`tech-spec.md` § Test card). Per behavior, each applicable class of `tech-test.md` (happy, error, boundary, collection 0/1/2, absence, concurrency, trust-boundary) has a card, or an `Out` with a reason. So does each edge, constellation, and contradiction named in Stage 3. **Content** states setup, action, and observable, so an executing agent proves the card without inventing the scenario. A card whose test is Visible, Global, or Heavy exists only with the **Host** answer and names the effect and the opt-in in **Content** (`tech-test.md` § Host safety). In Autonomous mode without that answer: write the Contained card, card the question, and plan around it.
 - New cards are `proposed` in Interactive mode and `active` in Autonomous mode (Gate A covers them). Before changing or retiring an existing card: `reqtrace show <TEST-ID>`; each test it lists gets a step.
 - After writing the cards: `reqtrace check`. L4 and L6 on entries this plan builds are expected (`tech-reqtrace.md` § Findings); fix every other Error now.
 - Write every section of `workflow-plan-templates.md` § Plan Structure, in that order, from its template.
@@ -119,6 +123,7 @@ Required:
 - Order topologically. State depends-on.
 - ❗ Reject a `How` that allows more than one implementation, or whose `After` is not Target Solution for primary files.
 - ❗ Reject a step `After` whose public signature or interface member differs from **API and interfaces**.
+- ❗ A step that builds a page names its mockup page in `Context` when a mockup or reference design exists. Its Step `{n}R` checks parity (`workflow-review.md` § Property hunts, UI).
 - Close with Requirements fit.
 
 **Slices:** group steps by what becomes tryable. Cut a real thin slice; do not fake end-to-end. Ban scaffolding later steps delete. Build each cross-cutting concern in target shape. Extract a repeated pattern before a second slice copies it. Preserve layer boundaries.
@@ -127,7 +132,7 @@ Required:
 
 Run after the plan is written. ❗ Walk twice. Patch until clean. After every patch, run both walks and the three checks again.
 
-1. **Requirements walk:** re-read the linked entries in full; never treat the plan as a copy of them. Every requirement in scope lands in Target Solution and in a step `Acceptance`; an unmapped one = gap. Every test ID lands in a step `Tests` field and has a card with **Content**. An applicable `tech-test.md` class with no card and no Out = gap. IDs never land in `How`.
+1. **Requirements walk:** re-read the linked entries in full; never treat the plan as a copy of them. Every requirement in scope lands in Target Solution and in a step `Acceptance`; an unmapped one = gap. Every test ID lands in a step `Tests` field and has a card with **Content**. An applicable `tech-test.md` class with no card and no Out = gap. A card whose test would open a window, change global state, or exceed the resource budget without a **Host** answer = gap. IDs never land in `How`.
 2. **Conversation walk:** re-read the conversation, answers, Sweep, council, and attached docs in full, then the plan. Every relevant ask, constraint, non-goal, named type or path or command, accepted proposal, rejected option with leftover constraint, and named edge lands on an ID, a card **Content**, Out, or `C{n}`. “Implied” without a citation = gap.
 
 Then:

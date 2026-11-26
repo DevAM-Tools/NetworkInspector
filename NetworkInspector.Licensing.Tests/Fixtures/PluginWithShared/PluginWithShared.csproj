@@ -1,0 +1,13 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <NiLicenseKind>Plugin</NiLicenseKind>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The host provides the contract at run time; the plugin inventory leaves it and its closure out. -->
+    <ProjectReference Include="../SharedContract/SharedContract.csproj" Private="false" />
+    <PackageReference Include="Ni.Test.Private" Version="1.0.0" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

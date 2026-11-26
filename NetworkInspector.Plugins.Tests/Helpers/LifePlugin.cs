@@ -28,6 +28,10 @@ internal enum StartBehavior
 
     /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.ReleaseWithFailure"/>, then throws.</summary>
     WaitForReleaseThenThrow,
+
+    /// <summary>Ignores its token and waits until the test calls <see cref="LifePlugin.Release"/>, then reads the token's wait
+    /// handle and reports in <see cref="LifePlugin.TokenUse"/> whether the token was still usable.</summary>
+    WaitForReleaseThenUseToken,
 }
 
 /// <summary>How a <see cref="LifePlugin"/> behaves in <c>StopAsync</c>.</summary>
@@ -57,7 +61,7 @@ internal enum StopBehavior
 /// <c>name.Stop</c> into a shared ordered list (guarded by a lock on the list), registers a source kind when asked, and records
 /// whether its stopping token was already cancelled when <c>StopAsync</c> ran. Thread safety: lifecycle calls are sequential.
 /// </summary>
-internal sealed class LifePlugin : IPlugin
+internal sealed class LifePlugin : INamedTestPlugin
 {
     #region Fields
 
@@ -73,6 +77,9 @@ internal sealed class LifePlugin : IPlugin
 
     // Completed by ReleaseWithFailure; asynchronous continuations so that the test thread never runs the plugin's code.
     private readonly TaskCompletionSource _Release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Completed by <see cref="Release"/>; asynchronous continuations for the same reason as <see cref="_Release"/>.</summary>
+    private readonly TaskCompletionSource _ReleaseOk = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private IPluginContext? _Context;
 
@@ -100,14 +107,36 @@ internal sealed class LifePlugin : IPlugin
 
     #region Public API
 
+    /// <inheritdoc/>
+    public string Name => _Name;
+
     /// <summary>Whether <c>Stopping</c> was already cancelled when <c>StopAsync</c> ran; <see langword="null"/> before it ran.</summary>
     internal bool? StoppingWasCancelledAtStop { get; private set; }
 
     /// <summary>Lets a call that waits for the release finish with the exception <c>late boom</c>.</summary>
     internal void ReleaseWithFailure() => _Release.SetException(new InvalidOperationException("late boom"));
 
-    /// <inheritdoc/>
-    public PluginInfo Info => new(_Name, "1.0.0", "MIT", "Lifecycle test plugin.", []);
+    /// <summary>Lets a call that waits for the release go on.</summary>
+    internal void Release() => _ReleaseOk.SetResult();
+
+    /// <summary>"usable" or "disposed": what <see cref="StartBehavior.WaitForReleaseThenUseToken"/> found after the release.</summary>
+    internal TaskCompletionSource<string> TokenUse { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>Whether a token can still be used: its wait handle needs a source that is not disposed.</summary>
+    /// <param name="token">The token of the call.</param>
+    /// <returns>"usable", or "disposed" when the source behind it was disposed.</returns>
+    private static string _TokenState(CancellationToken token)
+    {
+        try
+        {
+            _ = token.WaitHandle;
+            return "usable";
+        }
+        catch (ObjectDisposedException)
+        {
+            return "disposed";
+        }
+    }
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
@@ -143,6 +172,10 @@ internal sealed class LifePlugin : IPlugin
                 break;
             case StartBehavior.ThrowTimeoutException:
                 throw new TimeoutException("start gave up");
+            case StartBehavior.WaitForReleaseThenUseToken:
+                await _ReleaseOk.Task.ConfigureAwait(false);
+                _ = TokenUse.TrySetResult(_TokenState(cancellationToken));
+                break;
             case StartBehavior.WaitForReleaseThenThrow:
                 await _Release.Task.ConfigureAwait(false);
                 break;

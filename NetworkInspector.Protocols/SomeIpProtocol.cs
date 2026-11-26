@@ -201,9 +201,9 @@ public sealed partial class SomeIpProtocol : IProtocol
             ? new SomeIpTimingTracker(settings.TimingMaxPending)
             : null;
 
-        // The learned ports exist only when the user switched learning on; an 8 KiB set per stack that never uses it would be waste.
+        // The learned ports exist only when the user switched learning on; the cache belongs to this stack.
         _LearnedPorts = settings.LearnSdPorts
-            ? new SomeIpLearnedPorts(settings.LearnSdPortsIgnore.Span)
+            ? new SomeIpLearnedPorts(settings.LearnSdPortsIgnore.Span, settings.LearnedEndpointLimit)
             : null;
 
         // The ports this instance is bound to, by the same rule the registration binds them with. Built once here, read by every parse:
@@ -411,7 +411,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         // The ports learned from service discovery are the one mutable fact in the decision, so they are consulted only when the
         // decision can be recorded (the unit has an effect key): a unit without one would be decided again on a replay, after more
         // ports were learned, and could change. UDP only: the ports of a TCP segment are not announced datagram ports.
-        if (!accepted && unitKey >= 0 && _LearnedPorts is not null && _IsLearnedPort(id))
+        if (!accepted && unitKey >= 0 && _LearnedPorts is not null && _IsLearnedPort(parentField.Packet))
         {
             accepted = true;
             learned = true;
@@ -466,9 +466,14 @@ public sealed partial class SomeIpProtocol : IProtocol
     }
 
     /// <summary>Whether the datagram runs on a port that service discovery announced. Either end counts, as for a bound port.</summary>
-    private bool _IsLearnedPort(PacketId id) =>
-        UdpPortCache.TryGet(id, out ushort source, out ushort destination)
-        && (_LearnedPorts!.Contains(source) || _LearnedPorts.Contains(destination));
+    private bool _IsLearnedPort(Packet packet)
+    {
+        SomeIpFlow flow = SomeIpFlow.From(packet);
+        int captureInterface = packet.Frame.InterfaceId.Value;
+        return flow.Transport == SomeIpCarrier.Udp && flow.Family != 0
+            && (_LearnedPorts!.Contains(new(captureInterface, flow.Family, flow.Source, flow.SourcePort, flow.Vlan))
+                || _LearnedPorts.Contains(new(captureInterface, flow.Family, flow.Destination, flow.DestinationPort, flow.Vlan)));
+    }
 
     /// <summary>Whether the carrying datagram runs on a UDP port that SOME/IP is bound to (either end counts, as for any bound port).</summary>
     private bool _IsBoundUdpPort(PacketId id) =>
@@ -489,8 +494,7 @@ public sealed partial class SomeIpProtocol : IProtocol
     /// </summary>
     private bool _IsBoundPort(PacketId id)
     {
-        // Both caches are keyed by the packet id, not by the layer: a tunnel can leave both set for one packet, so each transport
-        // is judged by its own list and either match accepts the unit.
+        // Only the innermost enclosing transport publishes its ports during dispatch.
         if (UdpPortCache.TryGet(id, out ushort udpSource, out ushort udpDestination)
             && (_UdpPorts.Contains(udpSource) || _UdpPorts.Contains(udpDestination)))
         {
@@ -768,6 +772,7 @@ public sealed partial class SomeIpProtocol : IProtocol
                 in header,
                 in context,
                 messageKey,
+                truncated,
                 isReplay,
                 ref pending,
                 out ReadOnlyMemory<byte> delivered,
@@ -798,7 +803,7 @@ public sealed partial class SomeIpProtocol : IProtocol
             return consumed;
         }
 
-        ParseResult result = _HandOffPayload(in container, in header, payload, in context, isReplay, ref names, false, partial: false);
+        ParseResult result = _HandOffPayload(in container, in header, payload, in context, isReplay, ref names, false, partial: truncated);
         if (result.TryPropagateError(out ParseResult resultError))
         {
             return resultError;
@@ -1026,11 +1031,11 @@ public sealed partial class SomeIpProtocol : IProtocol
         lastContainer.Append(_TrailingFieldId, FieldValue.NewBytes(rest));
         lastContainer.Append(
             _ErrorUnitLimitFieldId,
-            FieldValue.NewString(SomeIpLimits.MaxMessagesPerUnit.HitText(
+            FieldValue.NewString(SomeIpLimits.MaxMessagesPerUnit.HitMessage(
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The unit holds more messages than are decoded; the remaining {rest.Length} bytes are not decoded"),
-                (ulong)Settings.MaxMessagesPerUnit)));
+                LimitValue.Of(Settings.MaxMessagesPerUnit))));
     }
 
     #endregion

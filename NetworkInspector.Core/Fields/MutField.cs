@@ -4,7 +4,7 @@ namespace NetworkInspector.Core.Fields;
 
 /// <summary>
 /// Thin-cursor mutable field wrapper for protocol parsers to build the field tree.
-/// Occupies exactly 16 bytes (Packet ref 8 B + Index 2 B + FieldId 4 B + 2 B padding).
+/// Occupies exactly 16 bytes (Packet reference 8 B + index 2 B + ancestry 2 B + field or scratch identity 4 B).
 /// Keeping it at 16 bytes or less lets ABIs that return 16-byte structs in two registers (System V x64, Arm64) return a
 /// cursor from every <c>Append</c> / <c>Prepend</c> / <c>InsertAfter</c> call without a hidden return buffer; Windows x64 returns only
 /// up to 8 bytes in registers and still uses a return buffer there. The <see cref="FieldId"/> is cached in the cursor so that
@@ -17,7 +17,7 @@ namespace NetworkInspector.Core.Fields;
 /// during field construction.
 /// The same cursor type serves both eager parsing (in <c>Parse</c>, with a context for
 /// dispatch) and lazy population (in a <see cref="LazyPopulator"/>, where no context is
-/// available, so dispatch and index mutation are structurally impossible).
+/// supplied; callbacks must keep dispatch and index updates on the parse path).
 /// </para>
 /// <para>
 /// This is a ref struct — cannot be stored in collections or captured by a closure, so a lazy populator receives its
@@ -39,7 +39,8 @@ namespace NetworkInspector.Core.Fields;
 /// else the UI name for a field without a value, else UI name, <c>": "</c>, and the value's default string).
 /// </para>
 /// </summary>
-public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
+[CustomTextLadders]
+public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormattable
 {
     #region Cursor identity and construction
 
@@ -53,22 +54,49 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </summary>
     internal readonly ushort StorageIndex { get; }
 
-    /// <summary>
-    /// Identifier of the field definition this cursor points to. Cached in the cursor — it fits in the 4-byte slot between
-    /// <see cref="StorageIndex"/> (2 B) and alignment padding — so a child can be built without a lookup in the field storage.
-    /// </summary>
-    public readonly FieldId FieldId { get; }
+    // Descent from the root has known ancestry; a cursor reconstructed by slot or navigation
+    // resolves ancestry only if it is later used to request a lazy insertion.
+    internal enum Ancestry : byte { Unknown, Ordinary, InsideLazy }
+    private readonly Ancestry _Path;
+    private readonly Ancestry _ParentPath;
 
-    /// <summary>Creates a mutable field handle with a known field ID (avoids array lookup on the hot path).</summary>
-    /// <param name="packet">The owning packet.</param>
-    /// <param name="index">Storage index of the field in <paramref name="packet"/>.</param>
-    /// <param name="fieldId">The field's id; the caller guarantees that it is the id stored at <paramref name="index"/>.</param>
+    // A normal cursor holds its validated FieldId. A temporary Skip callback cursor instead holds
+    // the complement of its scratch depth (at most -2; the only negative FieldId is Invalid, -1).
+    // The callback's frame already stores its original id. This keeps ordinary inserts at one raw
+    // slot and two byte copies and fits both cursor kinds into the same 16-byte ABI.
+    [StructLayout(LayoutKind.Explicit)]
+    private struct CursorIdentity
+    {
+        [FieldOffset(0)] internal FieldId Field;
+        [FieldOffset(0)] internal int Tag;
+    }
+
+    private readonly CursorIdentity _Identity;
+
+    /// <summary>The registered field id. A temporary Skip callback reads it from its own scratch frame.</summary>
+    public readonly FieldId FieldId => _Identity.Tag >= -1
+        ? _Identity.Field
+        : Packet.GetSkipScratchFieldId(~_Identity.Tag);
+
+    /// <summary>Builds a cursor with a published field id and the known ancestry of its logical path.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal MutField(Packet packet, ushort index, FieldId fieldId)
+    internal MutField(Packet packet, ushort index, FieldId fieldId, Ancestry path = Ancestry.Unknown, Ancestry parentPath = Ancestry.Unknown)
     {
         Packet = packet;
         StorageIndex = index;
-        FieldId = fieldId;
+        _Path = path;
+        _ParentPath = parentPath;
+        _Identity = new CursorIdentity { Field = fieldId };
+    }
+
+    /// <summary>Builds the temporary cursor handed to one Skip callback. Its frame owns the only readable slot.</summary>
+    internal MutField(Packet packet, int scratchDepth, Ancestry parentPath)
+    {
+        Packet = packet;
+        StorageIndex = FieldBody.SkipStorageIndex;
+        _Path = Ancestry.InsideLazy;
+        _ParentPath = parentPath;
+        _Identity = new CursorIdentity { Tag = ~scratchDepth };
     }
 
     #endregion
@@ -93,8 +121,31 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         get => Packet.HasFieldTree;
     }
 
+    // An unretained child shares its numeric index with the callback's scratch body. Only the
+    // stack-only cursor issued for the current callback may use that body.
+    private ushort _ReadableIndex
+    {
+        get
+        {
+            if (!HasFieldTree && StorageIndex != 0 && (_Identity.Tag >= -1 || !Packet.IsActiveSkipScratch(~_Identity.Tag)))
+            {
+                ThrowHelpers.ThrowSkipFieldTreeValue();
+            }
+            return StorageIndex;
+        }
+    }
+
     /// <summary>Gets the field's metadata from the stack registry (a registry lookup by <see cref="FieldId"/>, not a stored reference).</summary>
     public readonly FieldInfo? FieldInfo => Packet.Stack.GetField(FieldId);
+
+    /// <summary>Whether this parser has any consumer for field output. A retained tree, parse hooks or
+    /// an inline lazy subtree require fields. Dispatch, validation, effects and index recording remain parser work.</summary>
+    public readonly bool HasFieldConsumers => Packet.HasFieldConsumers || _Path == Ancestry.InsideLazy;
+
+    /// <summary>Whether details of an ordinary container are needed in this parse. A retained tree keeps them;
+    /// a tree-free parser emits them for an active lazy subtree or a matching cache or observer selection.</summary>
+    /// <param name="id">The id of the container whose details would otherwise be deferred.</param>
+    public readonly bool WantsFieldContents(FieldId id) => Packet.HasFieldTree || _Path == Ancestry.InsideLazy || Packet.WantsSkipContents(id);
 
     /// <summary>
     /// The field's value, as a reference to the field's own storage (see <see cref="Field.Value"/> for what a reference saves
@@ -109,14 +160,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
-            // On a skip packet only the root (index 0) and the in-flight scratch slot (SkipStorageIndex) have a body;
-            // any other index would not map to stored data, so fail loudly instead of returning an unrelated slot.
-            if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
-            {
-                ThrowHelpers.ThrowSkipFieldTreeValue();
-            }
-
-            return ref Packet.GetFieldRef(StorageIndex).Value;
+            return ref Packet.GetFieldRef(_ReadableIndex).Value;
         }
     }
 
@@ -135,13 +179,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get
         {
-            // Same skip-packet guard as Value.
-            if (!HasFieldTree && StorageIndex != 0 && StorageIndex != FieldBody.SkipStorageIndex)
-            {
-                ThrowHelpers.ThrowSkipFieldTreeValue();
-            }
-
-            return ref Packet.GetFieldRef(StorageIndex).CustomText;
+            return ref Packet.GetFieldRef(_ReadableIndex).CustomText;
         }
     }
 
@@ -232,14 +270,10 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         }
 
         // Populate a lazy container first when asked; otherwise its link list is still empty and the answer would be a
-        // false "no children". The cheap NeedsMaterialization test keeps ordinary fields from entering the materializer.
+        // false "no children". A direct read of a new child can also depend on its outer populator.
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.NeedsMaterialization)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         return Packet.GetFieldRef(StorageIndex).FirstChildIndex != FieldBody.NullIndex;
     }
@@ -263,11 +297,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         // Same materialize-before-read rule as HasChildren: a lazy container counts zero until it is populated.
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.NeedsMaterialization)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         return Packet.GetFieldRef(StorageIndex).ChildCount;
     }
@@ -297,8 +327,9 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </summary>
     /// <returns>
     /// The line. Never throws: a default (invalid) cursor gives the empty string; a cursor of a <see cref="FieldTreeMode.Skip"/>
-    /// packet other than its root, which keeps no value or text, gives the label alone (also inside a populator). Allocates the
-    /// result string; use <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> to avoid it.
+    /// packet other than its root, which keeps no value or text, gives the label alone (also inside a populator); a deferred text
+    /// whose formatter threw shows <see cref="LazyString.FormatFailedText"/>. Allocates the result string; use
+    /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> to avoid it.
     /// </returns>
     /// <remarks>
     /// Reading builds a deferred custom text and freezes it for every copy (see <see cref="LazyString"/>), so a text that the
@@ -343,16 +374,18 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <summary>
     /// Replaces the stored field value in place. This is a plain store into the field body: the value cache and any field
     /// observers recorded or saw the value when the field was appended and are not told about this change. The store is
-    /// unsynchronized (a multi-word struct write), so use it only while the packet is still being built by one thread.
+    /// unsynchronized (a multi-word struct write), so it is refused once the packet is sealed: readers on other threads could
+    /// combine words of the old and the new value.
     /// </summary>
     /// <param name="value">The new value; replaces the old one, its custom text stays.</param>
     /// <exception cref="InvalidOperationException">
-    /// The packet was parsed with <see cref="FieldTreeMode.Skip"/> and this cursor is neither the root nor the field currently
-    /// being populated by a skip-tree lazy populator (same condition as <see cref="Value"/>).
+    /// The packet is sealed (for example inside a lazy populator that runs after the parse), or the packet was parsed with
+    /// <see cref="FieldTreeMode.Skip"/> and this cursor is neither the root nor the field currently being populated by a
+    /// skip-tree lazy populator (same condition as <see cref="Value"/>).
     /// </exception>
-    /// <remarks>Cost: one slot write, no allocation.</remarks>
+    /// <remarks>Cost: one volatile read of the seal flag and one slot write, no allocation.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void SetValue(FieldValue value) => Packet.GetFieldRef(StorageIndex).SetValue(value);
+    public readonly void SetValue(FieldValue value) => Packet.SetFieldValue(_ReadableIndex, FieldId, value);
 
     /// <summary>
     /// Sets custom display text. Goes through the packet (not a direct store) so an attached value cache that records
@@ -368,7 +401,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void SetCustomText(LazyString text) => Packet.SetFieldCustomText(StorageIndex, FieldId, text);
+    public readonly void SetCustomText(LazyString text) => Packet.SetFieldCustomText(_ReadableIndex, FieldId, text);
 
     /// <summary>Clears custom display text. Goes through the packet so an attached value cache is updated as well.</summary>
     /// <remarks>
@@ -377,7 +410,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void ClearCustomText() => Packet.ClearFieldCustomText(StorageIndex, FieldId);
+    public readonly void ClearCustomText() => Packet.ClearFieldCustomText(_ReadableIndex, FieldId);
 
     /// <summary>Appends to custom display text. Goes through the packet so an attached value cache is updated as well.</summary>
     /// <remarks>
@@ -386,7 +419,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     /// <param name="suffix">The deferred text to add after the current text; becomes the text when there is none.</param>
     /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
-    public readonly void AppendCustomText(LazyString suffix) => Packet.AppendFieldCustomText(StorageIndex, FieldId, suffix);
+    public readonly void AppendCustomText(LazyString suffix) => Packet.AppendFieldCustomText(_ReadableIndex, FieldId, suffix);
 
     #endregion
 
@@ -398,7 +431,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <param name="info">The deferred summary text; evaluated on the first read of <see cref="PacketInfo"/>.</param>
     /// <remarks>
     /// Valid while the packet is parsed. The packet reads the summary once, when the root protocol appends its
-    /// <c>packet.info</c> field after the dissectors returned; a later change (for example from a lazy populator) is not seen.
+    /// <c>packet.info</c> field after the dissectors returned; changes after sealing throw <see cref="InvalidOperationException"/>.
     /// The summary is held beside the field tree, so it works on a <see cref="FieldTreeMode.Skip"/> packet too. Cost: one field write.
     /// </remarks>
     public readonly void SetPacketInfo(LazyString info) => Packet.SetInfo(info);
@@ -442,7 +475,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField Append(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.AppendChild(StorageIndex, fieldId, value), fieldId);
+        => new(Packet, Packet.AppendChild(StorageIndex, fieldId, value), fieldId, _Path, _Path);
 
     /// <summary>Appends a field as the last child of this field, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -459,7 +492,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField AppendWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.AppendChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
+        => new(Packet, Packet.AppendChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _Path, _Path);
 
     /// <summary>Prepends a field as the first child of this field (before all existing children).</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -469,7 +502,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <remarks>Same cost and threading as <see cref="Append(FieldId, FieldValue)"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField Prepend(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.PrependChild(StorageIndex, fieldId, value), fieldId);
+        => new(Packet, Packet.PrependChild(StorageIndex, fieldId, value), fieldId, _Path, _Path);
 
     /// <summary>Prepends a field as the first child of this field, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -480,7 +513,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <remarks>See <see cref="AppendWithCustomText(FieldId, FieldValue, LazyString)"/> for the text rules.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField PrependWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.PrependChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
+        => new(Packet, Packet.PrependChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _Path, _Path);
 
     /// <summary>Inserts a field right after this field, as its next sibling.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -490,7 +523,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <remarks>Same cost and threading as <see cref="Append(FieldId, FieldValue)"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField InsertAfter(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.InsertAfter(StorageIndex, fieldId, value), fieldId);
+        => new(Packet, Packet.InsertAfter(StorageIndex, fieldId, value), fieldId, _ParentPath, _ParentPath);
 
     /// <summary>Inserts a field right after this field, as its next sibling, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -501,12 +534,13 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <remarks>See <see cref="AppendWithCustomText(FieldId, FieldValue, LazyString)"/> for the text rules.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField InsertAfterWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.InsertAfterWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
+        => new(Packet, Packet.InsertAfterWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _ParentPath, _ParentPath);
 
     #region Typed custom text overloads
 
-    // The typed AppendWithCustomText / PrependWithCustomText / InsertAfterWithCustomText / AppendLazyWithCustomText
-    // overloads below all follow one pattern:
+    // The typed AppendWithCustomText / PrependWithCustomText / InsertAfterWithCustomText overloads and their Lazy forms (54
+    // overloads, 1 to 9 text parts) are generated by NetworkInspector.Generators (MutFieldLadderGenerator, triggered by
+    // [CustomTextLadders] on this struct) into MutField.CustomTextLadders.g.cs. They all follow one pattern:
     //  1. Ask the packet whether anyone will read custom text for this field (a field tree stores it, an attached value
     //     cache records display text, or an observer of the parse asked for display text through ParseObserver.DisplayText).
     //     If not (a Skip parse without a display-text cache or observer), append WITHOUT text and return;
@@ -516,8 +550,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     //     delegate allocation); the arguments are joined without separators using the invariant culture.
     // The arity ladders (one overload per argument count) exist instead of a params array or a string.Format call because a
     // params array allocates on every call and boxes value-type arguments before formatting is even needed, which would
-    // defeat step 1 on the hot path. If a new arity is added, add it to all six ladders (plain and lazy, for append, prepend, and
-    // insert-after; the last ones follow the lazy ladder of append) and keep the tuple items in order.
+    // defeat step 1 on the hot path. A new arity or a change of the pattern is made once, in the template of the generator.
+    // Sync: NetworkInspector.Generators/MutFieldLadderGenerator.cs (the template and the XML documentation of the overloads).
 
     /// <summary>
     /// Whether custom display text or custom representation should be built for
@@ -534,1679 +568,6 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </remarks>
     public readonly bool WantsCustomText(FieldId fieldId) => Packet.WantsCustomText(fieldId);
 
-    /// <summary>
-    /// Appends a field as the last child of this field, with a custom display text made of one part. The part is converted with
-    /// <c>ToString</c> in the invariant culture, and the text is built lazily on first read.
-    /// </summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>; any type.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <remarks>
-    /// <b>Shared by every typed overload</b> of <c>AppendWithCustomText</c>, <c>PrependWithCustomText</c>,
-    /// <c>InsertAfterWithCustomText</c>, and the <c>Lazy</c> forms of the three, each for 1 to 9 text parts <c>arg0</c> … <c>arg8</c>.
-    /// <para>
-    /// The overload asks <see cref="WantsCustomText"/> first. When nobody reads the text, the field is appended without text and
-    /// the arguments are neither captured nor formatted: the call allocates nothing for them. Otherwise the parts are captured
-    /// by value in one tuple and joined without separators when the text is first read (each part through <c>ToString</c> or
-    /// the type's invariant-culture formatting); a part that is a mutable reference object is read at that moment, not at the
-    /// append. The formatter is a static lambda, so no closure and no per-call delegate exist.
-    /// </para>
-    /// <para>
-    /// Cost when the text is wanted: one small object that holds the tuple (see <see cref="LazyString.FormatLazy{TState}"/>); the string
-    /// is allocated on first read. Parse thread only before the packet is sealed. A <c>Lazy</c> form also takes a
-    /// <see cref="LazyPopulator"/> as the last parameter (see <see cref="AppendLazy"/>) and returns the cursor of the lazy container.
-    /// </para>
-    /// <para>
-    /// Rejected: a <c>params object[]</c> overload, which allocates the array and boxes every value-type part on every call,
-    /// even when nobody reads the text.
-    /// </para>
-    /// </remarks>
-    public readonly MutField AppendWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 1 part.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 1 part.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 1 part.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Appends a lazy container as the last child of this field (see <see cref="AppendLazy"/>), with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return AppendLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return AppendLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    // The ladders of all positions have the same shape: plain and lazy, 1 to 9 text parts, for append, prepend, and insert-after.
-    // The 9-part plain overloads and the lazy ladders of prepend and insert-after follow here; adding an arity means adding it to
-    // all six ladders.
-
-    /// <summary>Appends a field as the last child of this field, with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField AppendWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Append(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return AppendWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a field as the first child of this field, with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return Prepend(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return PrependWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Inserts a field right after this field, as its next sibling, with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
-    /// <param name="value">The value to store; copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <returns>The cursor of the new field; see <see cref="Append(FieldId, FieldValue)"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfter(fieldId, value);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return InsertAfterWithCustomText(fieldId, value, text);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 1 part.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Prepends a lazy container as the first child (see <see cref="PrependLazy"/>), with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField PrependLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return PrependLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return PrependLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 1 part.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0>(
-        FieldId fieldId, FieldValue value, T0 arg0, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            arg0,
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 2 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 3 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 4 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 5 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3, T4>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 6 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3, T4, T5>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 7 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 8 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
-    /// <summary>Inserts a lazy container right after this field (see <see cref="InsertAfterLazy"/>), with a custom display text made of 9 parts.</summary>
-    /// <typeparam name="T0">Type of <paramref name="arg0"/>.</typeparam>
-    /// <typeparam name="T1">Type of <paramref name="arg1"/>.</typeparam>
-    /// <typeparam name="T2">Type of <paramref name="arg2"/>.</typeparam>
-    /// <typeparam name="T3">Type of <paramref name="arg3"/>.</typeparam>
-    /// <typeparam name="T4">Type of <paramref name="arg4"/>.</typeparam>
-    /// <typeparam name="T5">Type of <paramref name="arg5"/>.</typeparam>
-    /// <typeparam name="T6">Type of <paramref name="arg6"/>.</typeparam>
-    /// <typeparam name="T7">Type of <paramref name="arg7"/>.</typeparam>
-    /// <typeparam name="T8">Type of <paramref name="arg8"/>.</typeparam>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="arg0">Text part 1.</param>
-    /// <param name="arg1">Text part 2.</param>
-    /// <param name="arg2">Text part 3.</param>
-    /// <param name="arg3">Text part 4.</param>
-    /// <param name="arg4">Text part 5.</param>
-    /// <param name="arg5">Text part 6.</param>
-    /// <param name="arg6">Text part 7.</param>
-    /// <param name="arg7">Text part 8.</param>
-    /// <param name="arg8">Text part 9.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once.</param>
-    /// <returns>The cursor of the new lazy container.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
-    /// <inheritdoc cref="AppendWithCustomText{T0}(FieldId, FieldValue, T0)" path="/remarks"/>
-    public readonly MutField InsertAfterLazyWithCustomText<T0, T1, T2, T3, T4, T5, T6, T7, T8>(
-        FieldId fieldId, FieldValue value, T0 arg0, T1 arg1, T2 arg2, T3 arg3, T4 arg4, T5 arg5, T6 arg6, T7 arg7, T8 arg8, LazyPopulator populator)
-    {
-        if (!Packet.WantsCustomText(fieldId))
-        {
-            return InsertAfterLazy(fieldId, value, populator);
-        }
-
-        LazyString text = LazyString.FormatLazy(
-            (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8),
-            static s => string.Create(CultureInfo.InvariantCulture, $"{s.Item1}{s.Item2}{s.Item3}{s.Item4}{s.Item5}{s.Item6}{s.Item7}{s.Item8}{s.Item9}"));
-        return InsertAfterLazyWithCustomText(fieldId, value, text, populator);
-    }
-
     #endregion
 
     #endregion
@@ -2221,7 +582,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// </summary>
     /// <remarks>
     /// Lazy containers exist so that a sub-tree costs nothing for parses that never look inside it. The container field
-    /// itself is appended eagerly so its position in the tree is fixed.
+    /// itself is appended eagerly so its position in the tree is fixed. Ordinary groups can contain lazy containers.
+    /// Below a lazy container all lazy insertion overloads create ordinary fields and run their callbacks before returning.
     /// </remarks>
     /// <param name="fieldId">The field ID for the container.</param>
     /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>).</param>
@@ -2236,15 +598,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
     public readonly MutField AppendLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-    {
-        // Append the container first (it gets its final place in the tree), then register the populator against its index.
-        // Registration may materialize immediately when a watch needs the children, so the order matters.
-        ushort newIndex = Packet.AppendChild(StorageIndex, fieldId, value);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, default, populator);
-        // The populator is invoked later via MaterializeLazyField without a ParseContext
-        // (ref struct cannot be captured in closures) — intentionally preventing deferred index recording.
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, default, populator, _Path);
 
     /// <summary>
     /// Appends a lazy container field as the last child of this field, with custom display text.
@@ -2257,11 +611,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
     public readonly MutField AppendLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-    {
-        ushort newIndex = Packet.AppendChildWithCustomText(StorageIndex, fieldId, value, customText);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, customText, populator);
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, customText, populator, _Path);
 
     /// <summary>
     /// Prepends a lazy container field as the first child of this field; its children are populated on first access.
@@ -2273,11 +623,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
     public readonly MutField PrependLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-    {
-        ushort newIndex = Packet.PrependChild(StorageIndex, fieldId, value);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, default, populator);
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, default, populator, _Path);
 
     /// <summary>
     /// Prepends a lazy container field as the first child of this field, with custom display text.
@@ -2290,11 +636,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
     public readonly MutField PrependLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-    {
-        ushort newIndex = Packet.PrependChildWithCustomText(StorageIndex, fieldId, value, customText);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, customText, populator);
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, customText, populator, _Path);
 
     /// <summary>
     /// Inserts a lazy container field right after this field, as its next sibling; its children are populated on first access.
@@ -2306,11 +648,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
     public readonly MutField InsertAfterLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-    {
-        ushort newIndex = Packet.InsertAfter(StorageIndex, fieldId, value);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, default, populator);
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, default, populator, _ParentPath);
 
     /// <summary>
     /// Inserts a lazy container field right after this field, as its next sibling, with custom display text.
@@ -2323,11 +661,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
     public readonly MutField InsertAfterLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-    {
-        ushort newIndex = Packet.InsertAfterWithCustomText(StorageIndex, fieldId, value, customText);
-        Packet.RegisterLazyPopulator(fieldId, newIndex, in value, customText, populator);
-        return new MutField(Packet, newIndex, fieldId);
-    }
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, customText, populator, _ParentPath);
 
     /// <summary>
     /// Materializes this field's lazy children if it is a lazy container that has not been populated yet.
@@ -2350,7 +684,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     //     so the common case adds no container field and allocates nothing.
     //  4. Rare path, 2 or more matches: _DispatchMultipleProtocols wraps the alternatives in a packet.choice container.
     //     The display text of the key (key.ToString) is built only on that path, so the fast path never formats the key.
-    // The ParseContext is copied once via WithDispatch, only after a match, to record which table, key and caller led to the callee (readable
+    // ParseContext is created once for a successful match, recording the table, key and caller that led to the callee (readable
     // by the callee through its DispatchContext; only Core can write it); it is passed by 'in' everywhere else.
 
     /// <summary>Error when <see cref="ParseContext.Stack"/> is null (configuration fault, not a key miss).</summary>
@@ -2470,13 +804,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
             return ParseResult.NotDispatched;
         }
 
-        ParseContext dispatchedContext = context.WithDispatch(DispatchContext.ForU64(tableId, key, context.SelfProtocolId));
-        if (protocols.Length == 1)
-        {
-            return stack.CallProtocol(protocols[0], in this, data, in dispatchedContext);
-        }
-
-        return _DispatchMultipleProtocols(protocols, data, in dispatchedContext, table.Name, key.ToString(CultureInfo.InvariantCulture));
+        DispatchContext dispatch = DispatchContext.ForU64(tableId, key, context.SelfProtocolId);
+        return _DispatchMatched(stack, table, protocols, key, data, in context, in dispatch);
     }
 
     /// <summary>
@@ -2506,13 +835,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
             return ParseResult.NotDispatched;
         }
 
-        ParseContext dispatchedContext = context.WithDispatch(DispatchContext.ForString(tableId, key, context.SelfProtocolId));
-        if (protocols.Length == 1)
-        {
-            return stack.CallProtocol(protocols[0], in this, data, in dispatchedContext);
-        }
-
-        return _DispatchMultipleProtocols(protocols, data, in dispatchedContext, table.Name, key);
+        DispatchContext dispatch = DispatchContext.ForString(tableId, key, context.SelfProtocolId);
+        return _DispatchMatched(stack, table, protocols, key, data, in context, in dispatch);
     }
 
     /// <summary>
@@ -2542,13 +866,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
             return ParseResult.NotDispatched;
         }
 
-        ParseContext dispatchedContext = context.WithDispatch(DispatchContext.ForBytes(tableId, key, context.SelfProtocolId));
-        if (protocols.Length == 1)
-        {
-            return stack.CallProtocol(protocols[0], in this, data, in dispatchedContext);
-        }
-
-        return _DispatchMultipleProtocols(protocols, data, in dispatchedContext, table.Name, key.ToString());
+        DispatchContext dispatch = DispatchContext.ForBytes(tableId, key, context.SelfProtocolId);
+        return _DispatchMatched(stack, table, protocols, key, data, in context, in dispatch);
     }
 
     /// <summary>
@@ -2578,13 +897,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
             return ParseResult.NotDispatched;
         }
 
-        ParseContext dispatchedContext = context.WithDispatch(DispatchContext.ForBool(tableId, key, context.SelfProtocolId));
-        if (protocols.Length == 1)
-        {
-            return stack.CallProtocol(protocols[0], in this, data, in dispatchedContext);
-        }
-
-        return _DispatchMultipleProtocols(protocols, data, in dispatchedContext, table.Name, key.ToString(CultureInfo.InvariantCulture));
+        DispatchContext dispatch = DispatchContext.ForBool(tableId, key, context.SelfProtocolId);
+        return _DispatchMatched(stack, table, protocols, key, data, in context, in dispatch);
     }
 
     /// <summary>
@@ -2613,13 +927,87 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
             return ParseResult.NotDispatched;
         }
 
-        ParseContext dispatchedContext = context.WithDispatch(DispatchContext.ForAny(tableId, context.SelfProtocolId));
+        DispatchContext dispatch = DispatchContext.ForAny(tableId, context.SelfProtocolId);
+        return _DispatchMatched(stack, table, protocols, "*", data, in context, in dispatch);
+    }
+
+    /// <summary>
+    /// The shared tail of the five <c>TryCallNextProtocol*</c> methods once a key matched: one protocol is called directly on
+    /// this cursor (the common case: no container field, no allocation); two or more are parsed as alternatives inside a
+    /// <c>packet.choice</c> container.
+    /// </summary>
+    /// <typeparam name="TKey">
+    /// The key type of the calling member (<see langword="ulong"/>, <see cref="string"/>, <see cref="BytesKey"/>,
+    /// <see langword="bool"/>); the calling member of a keyless table passes the text <c>"*"</c>.
+    /// </typeparam>
+    /// <param name="stack">The stack that owns the table.</param>
+    /// <param name="table">The resolved table; names the container of the alternatives.</param>
+    /// <param name="protocols">The protocols registered for the key; at least one.</param>
+    /// <param name="key">The looked-up key; formatted only when two or more protocols match.</param>
+    /// <param name="data">The bytes the next protocol parses.</param>
+    /// <param name="context">The calling parser's context.</param>
+    /// <param name="dispatch">The table and key for the new hop.</param>
+    /// <returns>The callee's result, or the result of the choice container.</returns>
+    /// <remarks>
+    /// Why a generic key and no formatter delegate: a delegate (or a closure over the key) would be allocated on every dispatch
+    /// that matches, and the key text is needed only on the rare multi-match path. The generic parameter lets each caller pass
+    /// its key as it is; <see cref="_KeyText{TKey}"/> formats it there.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private readonly ParseResult _DispatchMatched<TKey>(
+        Stack stack,
+        ProtocolTable table,
+        ReadOnlySpan<ProtocolId> protocols,
+        TKey key,
+        ReadOnlyMemory<byte> data,
+        in ParseContext context, in DispatchContext dispatch)
+    {
         if (protocols.Length == 1)
         {
-            return stack.CallProtocol(protocols[0], in this, data, in dispatchedContext);
+            return stack.CallDispatchedProtocol(protocols[0], in this, data, in context, in dispatch);
         }
 
-        return _DispatchMultipleProtocols(protocols, data, in dispatchedContext, table.Name, "*");
+        return _DispatchMultipleProtocols(protocols, data, in context, in dispatch, table.Name, _KeyText(key));
+    }
+
+    /// <summary>Formats a dispatch key for the name of a <c>packet.choice</c> container (multi-match path only).</summary>
+    /// <typeparam name="TKey">The key type of the calling member.</typeparam>
+    /// <param name="key">The key to format.</param>
+    /// <returns>The key as text: a string as it is, numbers and flags in the invariant culture, bytes as their own text.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static string _KeyText<TKey>(TKey key) => key switch
+    {
+        string text => text,
+        ulong number => number.ToString(CultureInfo.InvariantCulture),
+        bool flag => flag.ToString(CultureInfo.InvariantCulture),
+        BytesKey bytes => bytes.ToString(),
+        _ => throw new UnreachableException("A dispatch key is a string, a u64, a bool, or bytes."),
+    };
+
+    /// <summary>
+    /// Dispatches a single U64 table match cached at stack start. The child receives the same table, key and caller
+    /// as a lookup through <see cref="TryCallNextProtocolU64"/>. Use the lookup for missing or ambiguous keys.
+    /// </summary>
+    /// <param name="protocolId">The unique match cached for this table and key on this stack.</param>
+    /// <param name="tableId">The table used to build the cache.</param>
+    /// <param name="key">The original lookup key.</param>
+    /// <param name="data">The bytes for the child protocol.</param>
+    /// <param name="context">The calling protocol's parse context.</param>
+    /// <returns>The child's parse result, or a configuration error for a missing stack or invalid id.</returns>
+    public readonly ParseResult CallCachedProtocolU64(
+        ProtocolId protocolId, ProtocolTableId tableId, ulong key, ReadOnlyMemory<byte> data, in ParseContext context)
+    {
+        if (context.Stack is not { } stack)
+        {
+            return _MissingStack();
+        }
+        if (!tableId.IsValid)
+        {
+            return _InvalidTableId();
+        }
+
+        DispatchContext dispatch = DispatchContext.ForU64(tableId, key, context.SelfProtocolId);
+        return stack.CallDispatchedProtocol(protocolId, in this, data, in context, in dispatch);
     }
 
     /// <summary>
@@ -2703,13 +1091,14 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
     /// <param name="protocols">The protocols registered under the key; two or more.</param>
     /// <param name="data">The bytes every alternative parses.</param>
     /// <param name="context">The dispatch context; its stack is not null (the caller resolved it).</param>
+    /// <param name="dispatch">The same table and key are passed to every alternative.</param>
     /// <param name="tableName">The table name, shown in the display text of the container.</param>
     /// <param name="keyDisplay">The key as text, shown in the display text of the container.</param>
     /// <returns>Ok with the largest consumed byte count of any alternative; Ok(0) when none consumed anything.</returns>
     /// <exception cref="FieldAppendException">The packet holds the maximum number of fields (the container cannot be added).</exception>
     private readonly ParseResult _DispatchMultipleProtocols(
         ReadOnlySpan<ProtocolId> protocols, ReadOnlyMemory<byte> data, in ParseContext context,
-        string tableName, string keyDisplay)
+        in DispatchContext dispatch, string tableName, string keyDisplay)
     {
         // Multiple matches — create a packet.choice container and dispatch all alternatives.
         // The "Choice: " prefix makes the wrapper visually distinct from regular field entries.
@@ -2721,7 +1110,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
         int maxConsumed = 0;
         for (int i = 0; i < protocols.Length; i++)
         {
-            ParseResult result = context.Stack!.CallProtocol(protocols[i], in choiceField, data, in context); // Invariant: see above.
+            ParseResult result = context.Stack!.CallDispatchedProtocol(protocols[i], in choiceField, data, in context, in dispatch);
             if (result.TryGetConsumed(out int consumed))
             {
                 maxConsumed = Math.Max(maxConsumed, consumed);
@@ -2787,11 +1176,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
 
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.NeedsMaterialization)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         ushort idx = Packet.GetFieldRef(StorageIndex).FirstChildIndex;
         if (idx != FieldBody.NullIndex)
@@ -2820,11 +1205,7 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
 
         if (materialize)
         {
-            ref readonly FieldBody body = ref Packet.GetFieldRef(StorageIndex);
-            if (body.NeedsMaterialization)
-            {
-                Packet.MaterializeLazyField(StorageIndex);
-            }
+            Packet.PrepareChildRead(StorageIndex);
         }
         ushort idx = Packet.GetFieldRef(StorageIndex).LastChildIndex;
         if (idx != FieldBody.NullIndex)
@@ -2902,7 +1283,8 @@ public readonly ref struct MutField : ISpanFormattable, IUtf8SpanFormattable
 
     /// <summary>
     /// Converts to a read-only <see cref="Field"/> cursor of the same packet, storage index, and field id. Reads no field data,
-    /// so it is valid on a tree-free packet too (the resulting cursor then has the same read restrictions as this one).
+    /// and is valid on a tree-free packet too. Only its synthetic root has a storable value. The temporary
+    /// callback scratch body is accessible exclusively through the supplied mutable cursor.
     /// </summary>
     /// <returns>The read-only cursor; no allocation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

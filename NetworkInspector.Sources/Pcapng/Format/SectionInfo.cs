@@ -114,9 +114,11 @@ internal sealed class SectionInfo
     /// </summary>
     /// <remarks>
     /// Must run before the section is published (see the type remarks): it writes the plain properties without
-    /// synchronization. Unknown options are skipped. A repeated option keeps the last value. Each text is bounded by
-    /// the u16 option length (at most 64 KiB), and the option data by the block size cap, so a hostile SHB can only
-    /// cause short-lived string allocations, not an unbounded one.
+    /// synchronization. Unknown options are skipped. A repeated option keeps the last value: the section keeps it for the
+    /// life of the source, and the registry properties of its interfaces keep it too
+    /// (<see cref="PcapInterfaceProperties.ForPcapng"/>). Each text is bounded by the u16 option length (at most 64 KiB, about
+    /// 128 KiB as UTF-16), one value per known option, so a section retains at most a few such strings; decoding the rest
+    /// costs time linear in the option bytes, which <c>pcapng.maxBlockSize</c> bounds.
     /// </remarks>
     internal void ParseShbOptions(ReadOnlySpan<byte> optionData)
     {

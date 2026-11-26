@@ -37,7 +37,7 @@ internal sealed class GuideSnippetTests
                 OffEffect: "Every entry is accepted and a hostile archive can use all memory."));
 
         // 2. Create a manager for one folder, register the settings, and load what an earlier run stored.
-        string folder = Path.Combine(Path.GetTempPath(), "settings-quickstart-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string folder = Path.Combine(TestRunTemp.Root, "settings-quickstart-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using (SettingsManager manager = new(folder, layout))
         {
             SettingsRegistrar registrar = new(manager);
@@ -112,7 +112,7 @@ internal sealed class GuideSnippetTests
     [Test]
     public async Task TheLimitFragmentOfTheGuideCreatesAManagerWithTheChangedLimitAndTheOtherDefaults()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "settings-limits-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string folder = Path.Combine(TestRunTemp.Root, "settings-limits-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         SettingsStorageLayout layout = TestLayout.Default;
 
         SettingsLimitValues limits = SettingsLimitValues.Default with { MaxFileSize = LimitValue.Of(8L << 20) };
@@ -133,4 +133,18 @@ internal sealed class GuideSnippetTests
         ".alpha.lock",
         "app.json",
         string.Empty);
+
+    [Test]
+    public async Task TheExplicitGroupDeterminesWhichImportedFileLosesItsLastKey()
+    {
+        using SettingsTempFolder folder = new();
+        folder.Write("features.json", """{"app.enabled":true}""");
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        new SettingsRegistrar(manager).RegisterBoolSetting("app.enabled", "Enabled", "features", false);
+        await Assert.That(manager.Load()).IsEmpty();
+        await Assert.That(manager.GetBoolSetting("app.enabled")).IsTrue();
+        await Assert.That(File.Exists(folder.Combine(TestLayout.Default.OwnedManifestFileName))).IsFalse();
+        await Assert.That(manager.Unset("app.enabled")).IsTrue();
+        await Assert.That(File.Exists(folder.Combine("features.json"))).IsFalse();
+    }
 }

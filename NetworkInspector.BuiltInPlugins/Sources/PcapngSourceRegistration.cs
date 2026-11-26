@@ -35,6 +35,10 @@ internal static class PcapngSourceRegistration
     internal static void RegisterOptions(SettingsRegistrar options)
     {
         FileSourceOptions.RegisterUiName(options);
+        foreach (LimitDefinition definition in SourcesLimits.Pcapng)
+        {
+            options.RegisterLimitOption(definition);
+        }
         FileSourceOptions.RegisterScanMode(options);
         FileSourceOptions.RegisterErrorTolerance(options);
         FileSourceOptions.RegisterPreloadBudget(options, new PcapngSourceOptions().PreloadBudget ?? 0);
@@ -64,6 +68,7 @@ internal static class PcapngSourceRegistration
         PcapngSourceOptions options = new()
         {
             UiName = FileSourceOptions.GetUiName(values),
+            LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
             ScanMode = FileSourceOptions.GetScanMode(values),
             ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
             PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),

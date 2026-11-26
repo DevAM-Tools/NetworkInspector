@@ -12,16 +12,6 @@ internal sealed class PbfWriterThreadTests
 {
     private const int _MagicLength = 44;
 
-    /// <summary>
-    /// Skips magic and header: the header carries the creation time (milliseconds), which differs between two runs; everything
-    /// after it (blocks and trailer) must be identical.
-    /// </summary>
-    private static byte[] _AfterHeader(byte[] file)
-    {
-        int headerLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(_MagicLength, 4));
-        return file[(_MagicLength + 4 + headerLength)..];
-    }
-
     private static byte[] _Export(PbfExportFormat format, bool compressed, ExportWriteMode mode, Packet[] packets)
     {
         using MemoryStream stream = new();
@@ -56,7 +46,7 @@ internal sealed class PbfWriterThreadTests
         byte[] background = _Export(format, compressed, ExportWriteMode.Background, packets);
         byte[] synchronous = _Export(format, compressed, ExportWriteMode.Synchronous, packets);
 
-        await Assert.That(_AfterHeader(synchronous).AsSpan().SequenceEqual(_AfterHeader(background))).IsTrue();
+        await Assert.That(PbfFileScanner.AfterHeader(synchronous).SequenceEqual(PbfFileScanner.AfterHeader(background))).IsTrue();
         await Assert.That(background.Length).IsGreaterThan(_MagicLength * 2);
     }
 

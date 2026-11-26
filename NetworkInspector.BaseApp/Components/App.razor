@@ -1,0 +1,27 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Static server render of the document frame. The html attributes come from the profile so the first frame paints the stored
+   theme, UI scale, and language without script (a late window paints right at once). Later changes reach the html element
+   through shell.js, because interactive components cannot re-render this static frame. *@
+<!DOCTYPE html>
+<html lang="@_Appearance.Language" data-theme="@_Appearance.Theme" style="@_RootStyle" data-host="@(_DesktopDocument ? "desktop" : null)">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <base href="/" />
+    <title>@_Identity.DisplayName</title>
+    @foreach (string href in _Styles.HeadLinks)
+    {
+        <link rel="stylesheet" href="@href" />
+    }
+    <HeadOutlet @rendermode="InteractiveServer" />
+    @* The desktop guards and clipboard bridge: inert unless data-host marks a desktop document. *@
+    <script type="module" src="_content/NetworkInspector.BaseApp/js/desktop-host.js"></script>
+</head>
+<body>
+    <Routes @rendermode="InteractiveServer" SessionId="@_SessionId" />
+    <ReconnectNotice />
+    <Tooltip />
+    @* Blazor starts from shell.js (autostart off), so the reconnect options apply. *@
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+</body>
+</html>

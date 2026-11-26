@@ -1,0 +1,5 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project>
+  <!-- The root targets (style checker, InvariantStringHelper) do not apply to the fixtures. -->
+  <Import Project="$(MSBuildThisFileDirectory)../../NetworkInspector.Licensing.Build/NiLicensingInRepo.targets" />
+</Project>

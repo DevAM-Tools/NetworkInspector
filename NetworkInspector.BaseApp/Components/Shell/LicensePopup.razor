@@ -1,0 +1,29 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/overlays.css § License popup (class names); the hooks of LicenseHooks and LicensePopupTests (NetworkInspector.BaseApp.UiTest):
+   data-test license-popup, license-summary, license-list, license-broken, license-accept, and the entry hooks of LicenseEntries
+   inside the list. *@
+<div class="ni-license-layer">
+    <div class="ni-license-popup" role="dialog" aria-modal="true" aria-labelledby="ni-license-title" data-test="license-popup" @ref="_Element">
+        <h2 id="ni-license-title" class="ni-dialog-title">@_T.LicensesOf(_Composition.Identity.DisplayName)</h2>
+        <p class="ni-license-summary" data-test="license-summary">@_Summary</p>
+        <p>@_T.LicenseStatement</p>
+        <p class="ni-hash">@LicenseHash.Short(_Gate.Hash)</p>
+        @if (_Broken)
+        {
+            <p class="ni-problem" role="alert" data-test="license-broken">@_Gate.BrokenReason</p>
+        }
+        @* The entries in About's form, without the filter; the region scrolls so Accept stays in view. *@
+        <div class="ni-license-list" role="region" tabindex="0" aria-label="@_T.LicenseList" data-test="license-list">
+            <LicenseEntries />
+        </div>
+        @if (_Refusal is not null)
+        {
+            <p class="ni-problem" role="alert">@_Refusal</p>
+        }
+        <div class="ni-dialog-buttons">
+            @* The one action: there is no way past the popup but acceptance, so the focus starts here. *@
+            <button type="button" class="ni-button ni-primary" data-autofocus aria-disabled="@(_Broken ? "true" : null)" data-tip="@_Gate.BrokenReason"
+                    data-test="license-accept" @onclick="_AcceptAsync">@_T.Accept</button>
+        </div>
+    </div>
+</div>

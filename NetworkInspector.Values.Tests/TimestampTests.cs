@@ -79,6 +79,56 @@ internal sealed class TimestampTests
     }
 
     [Test]
+    [Arguments(1_000L)]
+    [Arguments(1_000_000L)]
+    [Arguments(1_000_000_000L)]
+    public async Task TryFromUnitsAcceptsTheLastFittingCountAndRefusesTheNextOnBothSides(long factor)
+    {
+        long largest = long.MaxValue / factor;
+        long smallest = long.MinValue / factor;
+
+        bool atMax = _TryFrom(factor, largest, out Timestamp max);
+        bool aboveMax = _TryFrom(factor, largest + 1, out Timestamp above);
+        bool atMin = _TryFrom(factor, smallest, out Timestamp min);
+        bool belowMin = _TryFrom(factor, smallest - 1, out _);
+
+        await Assert.That(atMax).IsTrue();
+        await Assert.That(max.AsNanos).IsEqualTo(largest * factor);
+        await Assert.That(aboveMax).IsFalse();
+        await Assert.That(above).IsEqualTo(default(Timestamp));
+        await Assert.That(atMin).IsTrue();
+        await Assert.That(min.AsNanos).IsEqualTo(smallest * factor);
+        await Assert.That(belowMin).IsFalse();
+    }
+
+    [Test]
+    public async Task TryFromSecsAndNanosChecksTheSumNotOnlyTheProduct()
+    {
+        long secs = long.MaxValue / 1_000_000_000L;
+        int fittingNanos = (int)(long.MaxValue % 1_000_000_000L);
+
+        bool fits = Timestamp.TryFromSecsAndNanos(secs, fittingNanos, out Timestamp last);
+        bool overflows = Timestamp.TryFromSecsAndNanos(secs, fittingNanos + 1, out Timestamp none);
+        bool negative = Timestamp.TryFromSecsAndNanos(-1, -500_000_000, out Timestamp beforeEpoch);
+
+        await Assert.That(fits).IsTrue();
+        await Assert.That(last.AsNanos).IsEqualTo(long.MaxValue);
+        await Assert.That(overflows).IsFalse();
+        await Assert.That(none).IsEqualTo(default(Timestamp));
+        await Assert.That(negative).IsTrue();
+        await Assert.That(beforeEpoch.AsNanos).IsEqualTo(-1_500_000_000L);
+    }
+
+    /// <summary>Calls the <c>TryFrom</c> factory of the unit whose nanoseconds per unit are <paramref name="factor"/>.</summary>
+    private static bool _TryFrom(long factor, long count, out Timestamp timestamp) =>
+        factor switch
+        {
+            1_000L => Timestamp.TryFromMicros(count, out timestamp),
+            1_000_000L => Timestamp.TryFromMillis(count, out timestamp),
+            _ => Timestamp.TryFromSecs(count, out timestamp),
+        };
+
+    [Test]
     public async Task TryParse_CalendarMaxIso_ReturnsFalse()
     {
         await Assert.That(Timestamp.TryParse("9999-12-31T23:59:59.000000000Z", out Timestamp ts)).IsFalse();
@@ -201,6 +251,116 @@ internal sealed class TimestampTests
         bool ok = Timestamp.TryParse(input, out Timestamp ts);
         await Assert.That(ok).IsFalse();
         await Assert.That(ts).IsEqualTo(default(Timestamp));
+    }
+
+    [Test]
+    [Arguments("2023-11-14t22:13:20.000000000z")]
+    [Arguments("2023-11-14t22:13:20.000000000Z")]
+    [Arguments("2023-11-14T22:13:20.000000000z")]
+    public async Task TryParseAcceptsLowerCaseLetters(string input)
+    {
+        bool ok = Timestamp.TryParse(input, out Timestamp ts);
+
+        await Assert.That(ok).IsTrue();
+        await Assert.That(ts).IsEqualTo(Timestamp.FromSecs(1_700_000_000));
+    }
+
+    [Test]
+    [Arguments("2023-11-14x22:13:20.000000000Z")]
+    [Arguments("2023-11-14T22:13:20.000000000+")]
+    [Arguments("0000-01-01T00:00:00.000000000Z")]
+    [Arguments("9999-12-31T23:59:59.999999999Z")]
+    public async Task TryParseRefusesOtherLettersYearZeroAndTimesBeyondTheRange(string input)
+    {
+        bool ok = Timestamp.TryParse(input, out Timestamp ts);
+
+        await Assert.That(ok).IsFalse();
+        await Assert.That(ts).IsEqualTo(default(Timestamp));
+    }
+
+    [Test]
+    public async Task TryParseAcceptsLeapDayAndTheLastRepresentableSecond()
+    {
+        await Assert.That(Timestamp.TryParse("2024-02-29T00:00:00.000000000Z", out _)).IsTrue();
+        await Assert.That(Timestamp.TryParse("2023-02-29T00:00:00.000000000Z", out _)).IsFalse();
+        await Assert.That(Timestamp.TryParse("2262-04-11T23:47:16.854775807Z", out Timestamp last)).IsTrue();
+        await Assert.That(last.AsNanos).IsEqualTo(long.MaxValue);
+        await Assert.That(Timestamp.TryParse("2262-04-11T23:47:16.854775808Z", out _)).IsFalse();
+    }
+
+    // === Zero ===
+
+    [Test]
+    [Arguments(0L, true)]
+    [Arguments(1L, false)]
+    [Arguments(-1L, false)]
+    public async Task IsZeroOnlyAtTheEpoch(long nanos, bool expected)
+    {
+        await Assert.That(Timestamp.FromNanos(nanos).IsZero).IsEqualTo(expected);
+    }
+
+    // === Difference ===
+
+    [Test]
+    [Arguments(150L, 0L, 150L)]
+    [Arguments(0L, 150L, -150L)]
+    [Arguments(1_000_000_007L, 7L, 1_000_000_000L)]
+    public async Task SubtractNanosIsExact(long a, long b, long expected)
+    {
+        long nanos = Timestamp.SubtractNanos(Timestamp.FromNanos(a), Timestamp.FromNanos(b));
+
+        await Assert.That(nanos).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task SubtractNanosThrowsWhenTheDifferenceOverflows()
+    {
+        Timestamp latest = Timestamp.FromNanos(long.MaxValue);
+        Timestamp beforeEpoch = Timestamp.FromNanos(-1);
+
+        await Assert.That(() => Timestamp.SubtractNanos(latest, beforeEpoch)).Throws<OverflowException>();
+        await Assert.That(() => latest - beforeEpoch).Throws<OverflowException>();
+    }
+
+    [Test]
+    [Arguments(150L, 0L, 1L)]
+    [Arguments(0L, 150L, -1L)]
+    [Arguments(99L, 0L, 0L)]
+    public async Task SubtractCutsTowardZeroToWholeTicks(long a, long b, long expectedTicks)
+    {
+        TimeSpan duration = Timestamp.FromNanos(a) - Timestamp.FromNanos(b);
+
+        await Assert.That(duration.Ticks).IsEqualTo(expectedTicks);
+    }
+
+    // === Binary Form ===
+
+    [Test]
+    [Arguments(1_700_000_000_000_000_000L)]
+    [Arguments(-1L)]
+    [Arguments(long.MinValue)]
+    public async Task TryFromBytesReadsWhatTryWriteWrote(long nanos)
+    {
+        byte[] bytes = new byte[9];
+        Timestamp.FromNanos(nanos).TryWrite(bytes, out _);
+
+        bool ok = Timestamp.TryFromBytes(bytes, out Timestamp read);
+
+        await Assert.That(ok).IsTrue();
+        await Assert.That(read.AsNanos).IsEqualTo(nanos);
+        await Assert.That(Timestamp.FromBytes(bytes)).IsEqualTo(read);
+    }
+
+    [Test]
+    public async Task TryFromBytesRefusesSevenBytes()
+    {
+        byte[] bytes = new byte[7];
+
+        bool ok = Timestamp.TryFromBytes(bytes, out Timestamp read);
+
+        await Assert.That(ok).IsFalse();
+        await Assert.That(read).IsEqualTo(default(Timestamp));
+        await Assert.That(() => Timestamp.FromBytes(bytes)).Throws<ArgumentException>();
     }
 
     // === Format Round-trip ===

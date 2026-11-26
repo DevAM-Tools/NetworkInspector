@@ -8,7 +8,7 @@ namespace NetworkInspector.Protocols.Tests.SomeIp;
 /// </summary>
 internal sealed class SomeIpLearningTests
 {
-    private static readonly byte[] _Ipv4 = [192, 168, 1, 100];
+    private static readonly byte[] _Ipv4 = [192, 168, 1, 2];
 
     private static readonly (string Name, SettingValue Value) _LearningOn = ("someip.learn_sd_ports", SettingValue.Bool(true));
 
@@ -112,6 +112,40 @@ internal sealed class SomeIpLearningTests
     }
 
     [Test]
+    [Arguments((byte)0, (byte)0x04, false)]
+    [Arguments((byte)0x80, (byte)0x04, false)]
+    [Arguments((byte)1, (byte)0x24, false)]
+    [Arguments((byte)1, (byte)0x14, false)]
+    [Arguments((byte)7, (byte)0x04, false)]
+    [Arguments((byte)7, (byte)0x14, true)]
+    public async Task OnlyAnApplicationEndpointReferencedByItsAnnouncingRoleIsLearned(byte type, byte optionType, bool expected)
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
+        byte[] address = optionType == 0x14
+            ? [239, 1, 1, 1]
+            : _Ipv4;
+        byte[] announcement = new SomeIpSdBuilder().Entry(type, 0x1234, 1, 1, 3, 1, count1: 1).Ipv4Option(address, 17, 30800, optionType).BuildFrame();
+        _ = s.Parse(announcement);
+        byte[] request = SomeIpFrames.UdpTo(SomeIpBytes.Message(0x1234, 1), IPv4Address.FromBytes(address), 30800);
+        Packet packet = s.Parse(request);
+        await Assert.That(s.Count(packet, "someip.learned_port") == 1).IsEqualTo(expected);
+        await PacketFieldComparer.AssertFieldIdentical(s.Stack, packet, s.Reparse(request, packet.Id.Value));
+    }
+
+    [Test]
+    [Arguments((byte)0x06, true)]
+    [Arguments((byte)0x26, false)]
+    public async Task Ipv6ServiceAndControlEndpointsKeepTheirSeparateRoles(byte optionType, bool expected)
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
+        byte[] address = [0x20, 1, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2];
+        byte[] announcement = new SomeIpSdBuilder().Offer(1, 1, 1, 0, 3).Ipv6Option(address, 17, 30800, optionType).BuildMessage();
+        _ = s.Parse(SomeIpFrames.UdpTo(announcement, new IPv6Address(0xFF02_0000_0000_0000, 1), 30490));
+        Packet after = s.Parse(SomeIpFrames.UdpTo(SomeIpBytes.Message(1, 1), IPv6Address.FromBytes(address), 30800));
+        await Assert.That(s.Count(after, "someip.learned_port") == 1).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task ASubscribeTeachesTheEndpointOfItsClient()
     {
         using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn);
@@ -141,6 +175,22 @@ internal sealed class SomeIpLearningTests
     }
 
     [Test]
+    public async Task OldestLearnedEndpointExpiresAndItsAnnouncementDiagnosticReplays()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create(null, _LearningOn, ("someip.maxLearnedEndpoints", SettingValue.Limit(LimitValue.Of(1))));
+        byte[] announcement = _Offer(0x1234, 30513);
+        _ = s.Parse(_Offer(0x1234, 30512));
+        Packet second = s.Parse(announcement);
+        Packet retired = s.Parse(_Request(30512));
+        Packet current = s.Parse(_Request(30513));
+
+        await Assert.That(s.Count(retired, "someip")).IsEqualTo(0);
+        await Assert.That(s.Count(current, "someip")).IsEqualTo(1);
+        await Assert.That(s.Count(second, "someip.sd.learned_endpoint_limit")).IsEqualTo(1);
+        await PacketFieldComparer.AssertFieldIdentical(s.Stack, second, s.Reparse(announcement, 1));
+    }
+
+    [Test]
     public async Task TwoStacksNeverShareWhatTheyLearned()
     {
         using SomeIpTestStack a = SomeIpTestStack.Create(null, _LearningOn);
@@ -157,16 +207,19 @@ internal sealed class SomeIpLearningTests
     public async Task ReadersSeeEveryPortThatWasLearnedBeforeTheyAskedAndNothingElse()
     {
         SomeIpLearnedPorts ports = new([5000]);
-        ports.Learn(30512);
-        ports.Learn(5000);
-        ports.Learn(0);
+        ports.Learn(new(0, 4, default, 30512));
+        ports.Learn(new(0, 4, default, 5000));
+        ports.Learn(new(0, 4, default, 0));
 
-        await Assert.That(ports.Contains(30512)).IsTrue();
-        await Assert.That(ports.Contains(5000)).IsFalse();
-        await Assert.That(ports.Contains(0)).IsFalse();
-        await Assert.That(ports.Contains(30513)).IsFalse();
-        await Assert.That(ports.Contains(ushort.MaxValue)).IsFalse();
-        ports.Learn(ushort.MaxValue);
-        await Assert.That(ports.Contains(ushort.MaxValue)).IsTrue();
+        await Assert.That(ports.Contains(new(0, 4, default, 30512))).IsTrue();
+        await Assert.That(ports.Contains(new(0, 4, default, 5000))).IsFalse();
+        await Assert.That(ports.Contains(new(0, 4, default, 0))).IsFalse();
+        await Assert.That(ports.Contains(new(0, 4, default, 30513))).IsFalse();
+        await Assert.That(ports.Contains(new(0, 4, default, ushort.MaxValue))).IsFalse();
+        await Assert.That(ports.Contains(new(1, 4, default, 30512))).IsFalse();
+        await Assert.That(ports.Contains(new(0, 6, default, 30512))).IsFalse();
+        await Assert.That(ports.Contains(new(0, 4, new IPv6Address(0, 1), 30512))).IsFalse();
+        ports.Learn(new(0, 4, default, ushort.MaxValue));
+        await Assert.That(ports.Contains(new(0, 4, default, ushort.MaxValue))).IsTrue();
     }
 }

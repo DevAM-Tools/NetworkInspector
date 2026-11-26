@@ -19,11 +19,13 @@ internal static class AscEthernetParser
     #region Constants
 
     /// <summary>
-    /// Bytes a hex continuation line may contain: hex digits, space, tab. A <see cref="SearchValues{T}"/> set, built once,
-    /// so <c>IndexOfAnyExcept</c> checks a whole line with vectorized code instead of a byte loop (run for each line
-    /// that follows a packet line).
+    /// Bytes a hex continuation line may contain: hex digits, space, tab, and CR. A <see cref="SearchValues{T}"/> set, built
+    /// once, so <c>IndexOfAnyExcept</c> checks a whole line with vectorized code instead of a byte loop (run for each line
+    /// that follows a packet line). CR counts as a blank, as in the hex scan (<c>_MoveToHexDigit</c>): a CRLF file has one
+    /// before every LF, and a reader that sees the line with it (the hex scan, a disk read window) must classify the line like
+    /// a reader that dropped it (the line splitters), or a wrapped packet of a CRLF file would end after its first line.
     /// </summary>
-    private static readonly SearchValues<byte> _HexOrBlankBytes = SearchValues.Create("0123456789abcdefABCDEF \t"u8);
+    private static readonly SearchValues<byte> _HexOrBlankBytes = SearchValues.Create("0123456789abcdefABCDEF \t\r"u8);
 
     /// <summary>Hex digits; a continuation line needs at least one.</summary>
     private static readonly SearchValues<byte> _HexDigitBytes = SearchValues.Create("0123456789abcdefABCDEF"u8);
@@ -34,14 +36,8 @@ internal static class AscEthernetParser
     /// </summary>
     internal const int MaxDataLength = 1518;
 
-    /// <summary>
-    /// Bytes a caller should present from the start of the packet line so a wrapped
-    /// 1518-byte payload still fits, including one-byte-per-line wrapping (two hex digits, CR, and LF per line are about
-    /// 6 KB for 1518 bytes; blanks between digits add more, and 16 KiB leaves room for that). This also caps the work and
-    /// memory one packet can cost: a continuation text that does not end the packet within this many bytes is cut off, so a
-    /// file cannot make one record grow without bound. Constant, not configurable: derived from the format limit above.
-    /// </summary>
-    internal const int MaxRecordBytes = 16384;
+    /// <summary>The highest Ethernet and AFDX channel the readers accept: 255 (the Ethernet ASC channel rule).</summary>
+    private const int _MaxEthernetChannel = 255;
 
     #endregion
 
@@ -117,8 +113,9 @@ internal static class AscEthernetParser
     /// True when the packet header — time, bus, channel, direction (AFDX: three more tokens), and <c>DataLen:</c> —
     /// parses from <paramref name="line"/> alone. Then the header tokens of the full record are the same tokens and
     /// the hex scan starts on this line, so the record ends at the first line for which <see cref="EndsPacket"/> is
-    /// true. When it is false, a malformed header might take a token across a line break, and a reader must present
-    /// the full <see cref="MaxRecordBytes"/> window to see what the parser sees.
+    /// true. When it is false, the packet has no valid header (the format writes the header and <c>DataLen:</c> on the packet
+    /// line), so every reader parses such a packet from its first line alone, where it fails and is reported; no reader lets a
+    /// header token reach into the next line.
     /// </summary>
     /// <param name="line">The packet's first physical line without its line terminator.</param>
     /// <param name="numericBase">16 when the header says <c>base hex</c>, 10 when it says <c>base dec</c>.</param>
@@ -175,6 +172,97 @@ internal static class AscEthernetParser
         return !AscTokenizerBytes.TrimStartAscii(trimmed[(space + 1)..]).IsEmpty;
     }
 
+    /// <summary>Parses the channel column of an Ethernet or AFDX line: the whole token, a decimal number of 1..255.</summary>
+    /// <param name="token">The channel column.</param>
+    /// <param name="channel">The channel; 0 when the method returns false.</param>
+    /// <returns>False for any other token.</returns>
+    internal static bool TryParseEthernetChannel(ReadOnlySpan<byte> token, out int channel)
+    {
+        if (AscCanParser.TryParseChannel(token, out channel) && channel <= _MaxEthernetChannel)
+        {
+            return true;
+        }
+
+        channel = 0;
+        return false;
+    }
+
+    /// <summary>
+    /// Finds the text of the Ethernet record that starts <paramref name="data"/>: the packet line and every following blank or
+    /// hex continuation line, up to the first line for which <see cref="EndsPacket"/> is true. The rule of every reader (the
+    /// in-memory and disk backends of <see cref="AscSource"/> walk with it; <see cref="AscStreamSource"/> collects the same
+    /// lines), so the parser sees the same record and a refusal names the same size in every reader.
+    /// </summary>
+    /// <param name="data">The bytes from the start of the packet line: the rest of the file, or a read window.</param>
+    /// <param name="dataReachesEnd">
+    /// True when <paramref name="data"/> runs to the end of the file. When false (a full read window), a last line that has no
+    /// LF inside the data is cut, so it is not part of the record (the scan ended the record before it).
+    /// </param>
+    /// <param name="maxLineLength">Ceiling of <see cref="AscSource.MaxLineLengthLimit"/>: a longer line ends the record (it was
+    /// skipped and reported by the scan).</param>
+    /// <param name="maxRecordSize">Ceiling of <see cref="AscSource.MaxEthernetRecordSizeLimit"/>.</param>
+    /// <param name="recordLength">Bytes of <paramref name="data"/> that form the record (without the ending line).</param>
+    /// <param name="recordSize">
+    /// The record measure: the lengths of its lines without line ends, plus one per joining line feed; on refusal, the
+    /// measure at the first line that crossed <paramref name="maxRecordSize"/>.
+    /// </param>
+    /// <returns>False when the record is larger than <paramref name="maxRecordSize"/>.</returns>
+    /// <remarks>
+    /// Cost: one pass over the record and its ending line; the walk stops at the first line that crosses the limit, so a
+    /// packet whose text never ends costs at most the limit plus one line.
+    /// </remarks>
+    internal static bool TryFindRecord(
+        ReadOnlySpan<byte> data, bool dataReachesEnd, long maxLineLength, long maxRecordSize, out int recordLength,
+        out long recordSize)
+    {
+        // The packet line: always part of the record (the scan indexed it within the line limit).
+        int newline = data.IndexOf((byte)'\n');
+        recordLength = newline >= 0 ? newline : data.Length;
+        recordSize = _ContentLength(data[..recordLength]);
+        if (recordSize > maxRecordSize)
+        {
+            return false;
+        }
+
+        // The continuation lines: each adds its length and the line feed that joins it.
+        int position = newline >= 0 ? newline + 1 : data.Length;
+        while (position < data.Length)
+        {
+            ReadOnlySpan<byte> rest = data[position..];
+            int next = rest.IndexOf((byte)'\n');
+            if (next < 0 && !dataReachesEnd)
+            {
+                break;
+            }
+
+            ReadOnlySpan<byte> line = next >= 0 ? rest[..next] : rest;
+            long content = _ContentLength(line);
+            if (content > maxLineLength || EndsPacket(line) == true)
+            {
+                break;
+            }
+
+            recordSize += 1 + content;
+            if (recordSize > maxRecordSize)
+            {
+                return false;
+            }
+
+            recordLength = position + line.Length;
+            position = next >= 0 ? position + next + 1 : data.Length;
+        }
+
+        return true;
+    }
+
+    /// <summary>Length of a line without its LF and without one trailing CR (the measure of every line splitter).</summary>
+    /// <param name="line">A line without its LF.</param>
+    /// <returns>The length.</returns>
+    private static int _ContentLength(ReadOnlySpan<byte> line) =>
+        !line.IsEmpty && line[^1] == (byte)'\r'
+            ? line.Length - 1
+            : line.Length;
+
     #endregion
 
     #region Hex scan
@@ -218,9 +306,7 @@ internal static class AscEthernetParser
         }
 
         if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> channelToken)
-            || !AscCanParser.TryParseChannel(channelToken, out channel)
-            || channel < 1
-            || channel > 255)
+            || !TryParseEthernetChannel(channelToken, out channel))
         {
             return false;
         }

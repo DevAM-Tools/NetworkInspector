@@ -247,10 +247,13 @@ internal sealed class PcapngStreamSourceParityTests
     }
 
     [Test]
-    public async Task InterfaceName_IfName_BecomesRegistryUiName()
+    [Arguments("eth0", "eth0")]
+    [Arguments("", "Interface 0")]
+    [Arguments("   ", "Interface 0")]
+    public async Task InterfaceName_IfName_BecomesRegistryUiName(string candidate, string expected)
     {
         using PcapngCaptureBuilder writer = new();
-        writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true, name: "eth0");
+        writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true, name: candidate);
         writer.WriteFrame(0, 1_000_000_000, [0x00, 0x11, 0x22, 0x33]);
 
         using PcapngStreamSource source = _CreateSource(writer.Build());
@@ -260,6 +263,6 @@ internal sealed class PcapngStreamSourceParityTests
         await Assert.That(frame).IsNotNull();
         FrameInterfaceInfo? info = registry.Get(frame!.Value.InterfaceId);
         await Assert.That(info).IsNotNull();
-        await Assert.That(info!.UiName).IsEqualTo("eth0");
+        await Assert.That(info!.UiName).IsEqualTo(expected);
     }
 }

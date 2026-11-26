@@ -1287,7 +1287,8 @@ internal sealed class MutFieldTests
                 packet.MaterializeAll();
             }
 
-            // Find the tombstone: packet.error id, no value, no parent link.
+            // The tombstone is storage, not a field: it holds a slot (FieldCount), but flat iteration skips it. A tombstone is
+            // recognized by packet.error id, no value, no parent link.
             int allocated = packet.FieldCount(materialize: false);
             int flat = 0;
             int tombstones = 0;
@@ -1309,8 +1310,8 @@ internal sealed class MutFieldTests
             bool hasError = packet.TryGetFieldValue(stack.PacketErrorFieldId, out _, materialize: false);
 
             await Assert.That(packet.IsFinalized).IsTrue();
-            await Assert.That(flat).IsEqualTo(allocated);
-            await Assert.That(tombstones).IsGreaterThanOrEqualTo(1);
+            await Assert.That(allocated - flat).IsGreaterThanOrEqualTo(1);
+            await Assert.That(tombstones).IsEqualTo(0);
             await Assert.That(values).IsEqualTo(viaLazyPopulator ? 3 : 2);
             await Assert.That(hasError).IsTrue();
         }

@@ -60,4 +60,13 @@ internal sealed class AscTimestampTests
         await Assert.That(firstClock.Nanoseconds).IsEqualTo(1_000_000);
         await Assert.That(secondClock.Nanoseconds).IsEqualTo(2_000_000);
     }
+
+    [Test]
+    public async Task OffsetAndStartCanCancelOutsideTheIntermediateLongRange()
+    {
+        bool ok = AscTimestamp.TryToUnixNanos(long.MinValue, new AscTimestamp(9_223_372_037L, 0), out long nanos);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(nanos).IsEqualTo(145_224_192L);
+    }
+
 }

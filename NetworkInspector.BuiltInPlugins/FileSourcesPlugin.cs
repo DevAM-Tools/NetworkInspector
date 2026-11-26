@@ -5,12 +5,9 @@ namespace NetworkInspector.BuiltInPlugins;
 /// <summary>
 /// Registers the capture file sources: Vector BLF, PCAPNG, legacy PCAP, and Vector ASC. Stateless; thread-safe.
 /// </summary>
+[PluginEntry("NetworkInspector.FileSources", "File sources", "Reads Vector BLF, PCAPNG, legacy PCAP, and Vector ASC capture files.")]
 public sealed class FileSourcesPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = BuiltInPluginInfo.Create("NetworkInspector.FileSources",
-        "Reads Vector BLF, PCAPNG, legacy PCAP, and Vector ASC capture files.");
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {
@@ -19,5 +16,15 @@ public sealed class FileSourcesPlugin : IPlugin
         builder.AddSource(PcapngSourceRegistration.Create());
         builder.AddSource(PcapSourceRegistration.Create());
         builder.AddSource(AscSourceRegistration.Create());
+        builder.AddSettings(Core.Settings.SettingScope.Profile, static settings =>
+        {
+            foreach (IReadOnlyList<LimitDefinition> group in new[] { SourcesLimits.Asc, SourcesLimits.Blf, SourcesLimits.Pcapng })
+            {
+                foreach (LimitDefinition definition in group)
+                {
+                    settings.RegisterLimit(definition);
+                }
+            }
+        });
     }
 }

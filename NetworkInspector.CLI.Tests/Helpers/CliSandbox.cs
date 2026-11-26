@@ -32,11 +32,11 @@ internal sealed class CliSandbox : IDisposable
     /// <summary>Creates the folder.</summary>
     internal CliSandbox()
     {
-        Root = Directory.CreateTempSubdirectory("ni-cli-").FullName;
+        Root = TestRunTemp.CreateFolder("ni-cli-").FullName;
         Base = Path.Combine(Root, "settings");
     }
 
-    /// <summary>Deletes the folder with everything in it; failures are ignored because the operating system cleans the temp area.</summary>
+    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep (<see cref="TestRunTemp"/>).</summary>
     public void Dispose()
     {
         try
@@ -45,7 +45,7 @@ internal sealed class CliSandbox : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // A scanner or an antivirus may hold a file briefly; the leftover folder is harmless.
+            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what stays.
         }
     }
 

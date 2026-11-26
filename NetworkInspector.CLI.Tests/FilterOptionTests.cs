@@ -14,12 +14,20 @@ internal sealed class FilterOptionTests
     [Arguments(null)]
     [Arguments("")]
     [Arguments("   ")]
-    public async Task IsActive_BlankExpression_IsFalse(string? expression)
-        => await Assert.That(CliFilter.IsActive(expression)).IsFalse();
+    public async Task BlankExpressionKeepsTheUnfilteredRun(string? expression)
+    {
+        using Stack stack = _BuildStack();
+        await Assert.That(CliRunFilter.TryCompile(expression, stack, TextWriter.Null, out CliRunFilter? filter)).IsTrue();
+        await Assert.That(filter).IsNull();
+    }
 
     [Test]
-    public async Task IsActive_RealExpression_IsTrue()
-        => await Assert.That(CliFilter.IsActive("udp")).IsTrue();
+    public async Task ARealExpressionCreatesARunFilter()
+    {
+        using Stack stack = _BuildStack();
+        await Assert.That(CliRunFilter.TryCompile("udp", stack, TextWriter.Null, out CliRunFilter? filter)).IsTrue();
+        await Assert.That(filter).IsNotNull();
+    }
 
     [Test]
     public async Task TryCompile_ValidExpression_ProducesFilter()
@@ -104,7 +112,28 @@ internal sealed class FilterOptionTests
     }
 
     [Test]
-    public async Task Convert_FilterMatchingNothing_WritesNoOutput()
+    [Arguments("filter.terms", "1", "root && udp")]
+    [Arguments("filter.maxExpressionLength", "3", "    ")]
+    public async Task ConvertUsesStoredFilterLimitsAndHonorsTheRunOverride(string key, string value, string expression)
+    {
+        using CliSandbox sandbox = new();
+        string output = Path.Combine(sandbox.Base, "filtered.pcapng");
+        CliResult stored = await sandbox.RunAsync("settings", "set", key, value);
+        await Assert.That(stored.Exit).IsEqualTo(0);
+        string[] args = ["convert", "random:count=1,mode=udp4", "-o", output, "--filter", expression];
+        CliResult restricted = await sandbox.RunAsync(args);
+        await Assert.That(restricted.Exit).IsEqualTo((int)ExitCode.ArgumentError);
+        await Assert.That(restricted.ErrorMessages.Any(message => message.Contains("--set " + key, StringComparison.Ordinal))).IsTrue();
+        CliResult allowed = await sandbox.RunAsync([.. args, "--set", key + "=off"]);
+        await Assert.That(allowed.Exit).IsEqualTo(0);
+        await Assert.That(File.Exists(output)).IsTrue();
+    }
+
+    [Test]
+    [Arguments("tcp")]
+    [Arguments("!root")]
+    [Arguments("false")]
+    public async Task Convert_FilterMatchingNothing_WritesNoOutput(string expression)
     {
         string path = _TempPath("pcapng");
         try
@@ -112,7 +141,7 @@ internal sealed class FilterOptionTests
             int code = await CliRun.ConvertAsync([
                 "random:count=5,mode=udp4",
                 "-o", path,
-                "--filter", "tcp",
+                "--filter", expression,
             ]);
 
             await Assert.That(code).IsEqualTo((int)ExitCode.Success);
@@ -264,8 +293,9 @@ internal sealed class FilterOptionTests
     /// <summary>Builds a stack with all standard protocols; the caller disposes it.</summary>
     private static Stack _BuildStack()
     {
-        using SettingsManager settingsManager = new();
-        StackBuilder stackBuilder = new(settingsManager, new FrameInterfaceRegistry());
+#pragma warning disable CA2000 // The caller disposes the stack, which owns this manager.
+        StackBuilder stackBuilder = new(new SettingsManager(), new FrameInterfaceRegistry());
+#pragma warning restore CA2000
         stackBuilder.RegisterStandardProtocols();
         return stackBuilder.Build();
     }
@@ -308,7 +338,7 @@ internal sealed class FilterOptionTests
 
     /// <summary>A unique path in the temp directory with the given extension.</summary>
     private static string _TempPath(string extension) =>
-        Path.Combine(Path.GetTempPath(), Invariant($"ni-filter-{Guid.NewGuid():N}.{extension}"));
+        Path.Combine(TestRunTemp.Root, Invariant($"ni-filter-{Guid.NewGuid():N}.{extension}"));
 
     /// <summary>Removes a temporary output file if the command created one.</summary>
     private static void _Delete(string path)

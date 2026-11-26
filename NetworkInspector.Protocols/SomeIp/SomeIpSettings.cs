@@ -66,6 +66,9 @@ public readonly record struct SomeIpSettings(
     int ConfigMaxTypes,
     int TimingMaxPending)
 {
+    /// <summary>Maximum number of learned UDP endpoint identities retained per stack.</summary>
+    internal Limit? LearnedEndpointLimit { get; init; }
+
     /// <summary>
     /// Every setting at its registered default. This is what a stack gets without a preloaded value, and what a test that builds
     /// the protocol directly starts from. The numbers come from <see cref="SomeIpLimits"/>, so there is one place that defines a

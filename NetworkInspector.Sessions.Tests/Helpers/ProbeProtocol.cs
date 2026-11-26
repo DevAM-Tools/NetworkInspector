@@ -40,6 +40,8 @@ internal sealed class ProbeProtocol : IProtocol
     /// <summary>When true, <see cref="OnShutdown"/> throws after it counted, so the stack reports a shutdown diagnostic.</summary>
     internal bool ThrowOnShutdown { get; init; }
 
+    internal Action? ShutdownHook { get; set; }
+
     /// <summary>How many times <see cref="Stack.Dispose"/> (or <see cref="Stack.Shutdown"/>) reached this protocol.</summary>
     internal int ShutdownCount => Volatile.Read(ref _ShutdownCount);
 
@@ -113,6 +115,7 @@ internal sealed class ProbeProtocol : IProtocol
         }
 
         _ = Interlocked.Increment(ref _ShutdownCount);
+        ShutdownHook?.Invoke();
         if (ThrowOnShutdown)
         {
             throw new InvalidOperationException("probe shutdown failure");

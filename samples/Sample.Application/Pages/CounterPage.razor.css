@@ -1,0 +1,29 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The sample's own scoped style: base tokens only, so the page follows the theme and the UI scale. */
+.counter-page {
+    background: var(--panel2);
+    color: var(--text);
+    padding: var(--space-12);
+}
+
+/* The counter's display name and a dot in its palette color. The fill of a palette color comes from the base's swatch class
+   (ni-swatch-c1 to ni-swatch-c10); this scoped mark sets no background of its own, because a scoped rule outranks the global
+   swatch class. Without a color the dot carries counter-name-none and takes the neutral line color. */
+.counter-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.counter-name-mark {
+    display: inline-block;
+    flex: none;
+    width: var(--icon);
+    height: var(--icon);
+    border-radius: 50%;
+}
+
+.counter-name-none {
+    background: var(--line);
+}

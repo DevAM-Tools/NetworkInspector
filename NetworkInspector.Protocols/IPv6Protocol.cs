@@ -62,9 +62,54 @@ namespace NetworkInspector.Protocols;
 /// flag.</para>
 /// </remarks>
 [Protocol("ipv6", "Internet Protocol Version 6", Description = "IPv6 (RFC 8200)")]
+[RegisterAtTable(FrameProtocol.LinkTypeTableName, (ulong)LinkType.IPv6)]
 [RegisterAtTable(EthernetProtocol.EtherTypeTableName, EtherTypeKey)]
 public sealed partial class IPv6Protocol : IProtocol
 {
+    [ThreadStatic]
+    internal static uint UdpTransportLength;
+
+    private static uint _ReadJumboLength(ReadOnlySpan<byte> header)
+    {
+        int length = (header[1] + 1) * 8;
+        if (length > header.Length)
+        {
+            return 0;
+        }
+        uint jumbo = 0;
+        for (int offset = 2; offset < length;)
+        {
+            byte type = header[offset++];
+            if (type == 0)
+            {
+                continue;
+            }
+            if (offset >= length)
+            {
+                return 0;
+            }
+            int size = header[offset++];
+            if (size > length - offset)
+            {
+                return 0;
+            }
+            if (type == 0xc2)
+            {
+                if (size != 4 || jumbo != 0 || (offset & 3) != 0)
+                {
+                    return 0;
+                }
+                jumbo = BinaryPrimitives.ReadUInt32BigEndian(header[offset..]);
+                if (jumbo <= ushort.MaxValue)
+                {
+                    return 0;
+                }
+            }
+            offset += size;
+        }
+        return jumbo;
+    }
+
     #region Table Key Constants
 
     /// <summary>EtherType key for IPv6 (0x86DD).</summary>
@@ -131,6 +176,10 @@ public sealed partial class IPv6Protocol : IProtocol
     // BytesField container carries header byte range for UI highlighting
     [BytesField("ipv6", "IPv6", IndexGroup = _Ipv6IndexGroup)]
     private FieldId _ProtocolFieldId;
+
+    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on replay.</summary>
+    [StringField("ipv6.reassembly.limit", "Fragment reassembly limit", IndexGroup = _Ipv6IndexGroup)]
+    private FieldId _FragmentLimitFieldId;
 
     [U64Field("ipv6.version", "Version", IndexGroup = _Ipv6IndexGroup)]
     private FieldId _VersionFieldId;
@@ -391,6 +440,7 @@ public sealed partial class IPv6Protocol : IProtocol
     /// </summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
         _AddrAliasGroupId = builder.RegisterFieldAliasGroup(
             protocolId,
             "ipv6.addr",
@@ -508,19 +558,22 @@ public sealed partial class IPv6Protocol : IProtocol
 
         // The finally block runs on every exit (error results and exceptions included), so the scope cannot leak and the
         // packet is always marked as parsed once, even when its first parse failed.
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? previousAddresses = _ThreadCache;
+        uint previousUdpLength = UdpTransportLength;
+        UdpTransportLength = 0;
+        bool previousFamily = ActiveIpLayer.IsIpv6;
+        ActiveIpLayer.IsIpv6 = true;
         try
         {
             return _ParseBody(in parentField, data, in context, layerKey, isReplay);
         }
         finally
         {
-            // The address cache is keyed by packet id only and is meant for the protocols dispatched from inside this
-            // parse. Left behind, its entry could be taken for the addresses of a different packet with the same id
-            // on this thread (for example one of another session, or a later expansion of an earlier packet), which
-            // would give a wrong pseudo header or stream key. Clearing it here makes such a stale read impossible; a
-            // reader that finds no entry falls back to the field tree.
-            _ThreadCache = null;
-
+            // Restore the enclosing layer on every exit. Once the outermost IP call ends the thread
+            // holds no reference to the packet or its stack, including after a parse error.
+            _ThreadCache = previousAddresses;
+            UdpTransportLength = previousUdpLength;
+            ActiveIpLayer.IsIpv6 = previousFamily;
             scope.Dispose();
         }
     }
@@ -543,9 +596,6 @@ public sealed partial class IPv6Protocol : IProtocol
         }
 
         // Record presence in index (no-op when no index attached)
-        context.RecordProtocolPresence(_ProtocolId);
-        context.RecordGroupPresence(_Ipv6GroupId);
-
         ReadOnlySpan<byte> span = data.Span;
 
         // Decode the fixed header by hand (one length check)
@@ -559,6 +609,9 @@ public sealed partial class IPv6Protocol : IProtocol
         {
             return ParseError.InvalidData(ProtocolName, Invariant($"Expected version 6, got {version}"));
         }
+
+        context.RecordProtocolPresence(_ProtocolId);
+        context.RecordGroupPresence(_Ipv6GroupId);
 
         // Only extract fields needed for: version check, extension-header walk, dispatch, index recording,
         // summary closure, and eager src/dst append. All other fields are deferred to the lazy populator.
@@ -753,15 +806,23 @@ public sealed partial class IPv6Protocol : IProtocol
         // Cache IPv6 addresses in the thread-local field directly on this protocol
         // so downstream transport protocols (TCP, UDP) can read them without
         // sibling-walk field-tree navigation.
-        SetCachedAddresses(parentField.Packet.Id, src, dst, header.HopLimit);
+        _SetCachedAddresses(parentField.Packet, src, dst, header.HopLimit);
 
         // Dispatch to next protocol using the final next-header value (after walking extension chain)
         int payloadStart = extOffset; // after fixed header + all extension headers
         // The payload ends at the shorter of the length announced by the header and the bytes actually present:
         // the announced length trims link-layer padding (for example short Ethernet frames), the present bytes trim
-        // truncated captures. The Plen field counts the extension headers, hence the subtraction. A jumbogram
-        // (Plen 0, RFC 2675) therefore yields an empty payload and is not dispatched.
-        int payloadLen = Math.Max(0, Math.Min(payloadLength - extTotalLen, data.Length - payloadStart));
+        // truncated captures. A jumbogram supplies its 32-bit payload length in the first Hop-by-Hop header.
+        uint effectiveLength = payloadLength;
+        if (payloadLength == 0 && nextHeader == NhHopByHop && !hasFragment && extTotalLen >= 8)
+        {
+            effectiveLength = _ReadJumboLength(span[IPv6Header.HeaderSize..]);
+        }
+        if (effectiveLength > (uint)extTotalLen && finalNextHeader == 17 && !hasFragment)
+        {
+            UdpTransportLength = effectiveLength - (uint)extTotalLen;
+        }
+        int payloadLen = (int)Math.Clamp((long)effectiveLength - extTotalLen, 0, data.Length - payloadStart);
 
         if (payloadLen > 0 && _IpProtoTableId.IsValid)
         {
@@ -776,12 +837,15 @@ public sealed partial class IPv6Protocol : IProtocol
                     // Only the fragment that completes a datagram yields a non-null result and dispatches the
                     // reassembled payload; every other fragment only parses its own headers.
                     byte[]? reassembled;
+                    string? limitMessage;
                     if (isReplay)
                     {
                         // Replay: never touch the shared fragment buffers from what may be a reader
                         // thread. A missing effect means the first parse never reached the
                         // defragmenter, so there is nothing to dispatch.
-                        reassembled = _FindReassembledDatagram(parentField.Packet.Id, layerKey);
+                        DefragLayerEffect recorded = _FindDefragEffect(parentField.Packet.Id, layerKey);
+                        reassembled = recorded.ReassembledDatagram;
+                        limitMessage = recorded.LimitMessage;
                     }
                     else
                     {
@@ -798,7 +862,14 @@ public sealed partial class IPv6Protocol : IProtocol
                         reassembled = outcome.Kind == FragmentOutcomeKind.Complete
                             ? outcome.Payload
                             : null;
-                        _RecordDefragEffect(parentField.Packet.Id, layerKey, reassembled);
+                        limitMessage = outcome.DescribeLimitHit(_Defragmenter.Options);
+                        _RecordDefragEffect(parentField.Packet.Id, layerKey, reassembled, limitMessage);
+                    }
+
+                    // A completion and an eviction can coincide. Show both on this packet and reproduce both on replay.
+                    if (limitMessage is not null)
+                    {
+                        protoField.Append(_FragmentLimitFieldId, FieldValue.NewString(limitMessage));
                     }
 
                     if (reassembled is not null)
@@ -846,7 +917,7 @@ public sealed partial class IPv6Protocol : IProtocol
         }
 
         // Return total consumed: fixed header + payload length (clamped to available data)
-        return Math.Min(IPv6Header.HeaderSize + payloadLength, data.Length);
+        return (int)Math.Min(IPv6Header.HeaderSize + (long)effectiveLength, data.Length);
     }
 
     /// <summary>
@@ -859,7 +930,7 @@ public sealed partial class IPv6Protocol : IProtocol
     {
         ProtocolId? cached = _IpProtoIdCache.Length > 0 ? _IpProtoIdCache[nextHeader] : null;
         return cached is ProtocolId protocolId
-            ? parentField.CallProtocol(protocolId, payload, in context)
+            ? parentField.CallCachedProtocolU64(protocolId, _IpProtoTableId, nextHeader, payload, in context)
             : parentField.TryCallNextProtocolU64(_IpProtoTableId, nextHeader, payload, in context);
     }
 
@@ -1166,7 +1237,7 @@ public sealed partial class IPv6Protocol : IProtocol
     /// Why thread-static: transport protocols need the addresses for every segment (checksum pseudo header,
     /// stream key). Reading them from this per-thread slot avoids a field-tree walk to the sibling ipv6 node, and
     /// because every thread owns its slot, concurrent replays of different packets need no synchronization. The
-    /// stored packet id makes a stale entry (left over from an earlier packet on the same thread) detectable, so
+    /// stored packet object identifies the owner, including when different stacks parse the same numerical id. Therefore
     /// readers must fall back to the field tree when <see cref="TryGetCachedAddresses"/> returns
     /// <see langword="false"/>. The value is a struct, so a write allocates nothing. The write happens before the
     /// payload is dispatched, so in a tunnel the innermost IPv6 layer overwrites the outer one, which is the layer
@@ -1174,20 +1245,20 @@ public sealed partial class IPv6Protocol : IProtocol
     /// </para>
     /// </summary>
     [ThreadStatic]
-    private static (int PacketId, IPv6Address Src, IPv6Address Dst, byte HopLimit)? _ThreadCache;
+    private static (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? _ThreadCache;
 
     /// <summary>
     /// Caches the IPv6 src/dst addresses and the hop limit for the current packet on this thread. The hop limit travels
     /// with the addresses because ICMPv6 needs it while it parses, also in the mode that builds no field tree (where the
     /// IPv6 container and its bytes do not exist), and the index must not depend on that mode.
     /// </summary>
-    /// <param name="packetId">The packet being parsed.</param>
+    /// <param name="packet">The packet being parsed.</param>
     /// <param name="src">Source address.</param>
     /// <param name="dst">Destination address.</param>
-    /// <param name="hopLimit">Hop limit of the header; 0 when the writer does not know it (tests only).</param>
+    /// <param name="hopLimit">Hop limit of the active IPv6 header.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetCachedAddresses(PacketId packetId, IPv6Address src, IPv6Address dst, byte hopLimit = 0)
-        => _ThreadCache = (packetId.Value, src, dst, hopLimit);
+    private static void _SetCachedAddresses(Packet packet, IPv6Address src, IPv6Address dst, byte hopLimit)
+        => _ThreadCache = (packet, src, dst, hopLimit);
 
     /// <summary>
     /// Attempts to read the cached hop limit for the specified packet; false when nothing is cached for it.
@@ -1195,10 +1266,10 @@ public sealed partial class IPv6Protocol : IProtocol
     /// still on the call stack (the entry is cleared in the <c>finally</c> block of <c>Parse</c>).
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool TryGetCachedHopLimit(PacketId packetId, out byte hopLimit)
+    internal static bool TryGetCachedHopLimit(Packet packet, out byte hopLimit)
     {
-        (int PacketId, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
-        if (c.HasValue && c.Value.PacketId == packetId.Value)
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
+        if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             hopLimit = c.Value.HopLimit;
             return true;
@@ -1210,14 +1281,13 @@ public sealed partial class IPv6Protocol : IProtocol
 
     /// <summary>
     /// Attempts to read the cached IPv6 addresses for the specified packet.
-    /// Returns <see langword="false"/> if no data is cached or the packet ID
-    /// does not match.
+    /// Checks the packet object identity.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool TryGetCachedAddresses(PacketId packetId, out IPv6Address src, out IPv6Address dst)
+    internal static bool TryGetCachedAddresses(Packet packet, out IPv6Address src, out IPv6Address dst)
     {
-        (int PacketId, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
-        if (c.HasValue && c.Value.PacketId == packetId.Value)
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
+        if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             src = c.Value.Src;
             dst = c.Value.Dst;

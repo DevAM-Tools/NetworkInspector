@@ -240,23 +240,22 @@ internal static class SettingsCommand
         // An unknown group is refused like in the lookup, with the list of groups.
         if (arguments.Group is not null && !SettingsLookup.Groups(session, arguments.Scope).Contains(arguments.Group, StringComparer.Ordinal))
         {
-            io.Error.WriteLine(Invariant(
-                $"Error: Unknown group '{arguments.Group}'; groups: {string.Join(", ", SettingsLookup.Groups(session, arguments.Scope).Order(StringComparer.Ordinal))}."));
+            string groups = string.Join(", ", SettingsLookup.Groups(session, arguments.Scope).Order(StringComparer.Ordinal));
+            io.Error.WriteLine(Invariant($"Error: Unknown group '{arguments.Group}'; groups: {groups}."));
             return (int)ExitCode.ArgumentError;
         }
 
         // Collect per scope. "Stored" tells whether a value is present in a file (as opposed to the default applying); it is
-        // found by reading the key names of the group files.
+        // taken from the bounded load of that group.
         List<Entry> entries = [];
         foreach ((SettingScope scope, SettingsManager manager) in SettingsLookup.Scopes(session, arguments.Scope))
         {
-            HashSet<string> stored = _StoredNames(manager);
             List<Entry> scopeEntries = [];
             foreach (Setting setting in manager.AllSettings)
             {
                 if (arguments.Group is null || string.Equals(setting.GroupName, arguments.Group, StringComparison.Ordinal))
                 {
-                    scopeEntries.Add(new Entry(scope, setting.Name, setting, null, stored.Contains(setting.Name)));
+                    scopeEntries.Add(new Entry(scope, setting.Name, setting, null, arguments.Json && manager.WasKeyLoaded(setting.GroupName, setting.Name)));
                 }
             }
 
@@ -296,58 +295,6 @@ internal static class SettingsCommand
 
     /// <summary>One line of the list.</summary>
     private sealed record Entry(SettingScope Scope, string Name, Setting? Setting, OrphanedSettingValue? Orphan, bool Stored);
-
-    /// <summary>
-    /// The names of the keys present in the group files of a manager's folder. A file that cannot be read or parsed contributes
-    /// no names (the manager's own load already reported it).
-    /// </summary>
-    /// <param name="manager">The settings manager of a scope.</param>
-    /// <returns>The key names, compared ordinally.</returns>
-    private static HashSet<string> _StoredNames(SettingsManager manager)
-    {
-        HashSet<string> names = new(StringComparer.Ordinal);
-        if (manager.StoragePath is null || !Directory.Exists(manager.StoragePath))
-        {
-            return names;
-        }
-
-        // The files are read with the limits the manager loaded them with (the settings.* limits): a file that Load skipped as too
-        // large or too deep is not read here either, and nothing is loaded into one string (the parser reads the stream).
-        // Residual risk: the size is checked before the read, so a file that grows in between is bounded only by the depth
-        // limit; the files belong to the user who runs the command.
-        JsonDocumentOptions documentOptions = new()
-        {
-            // The ceiling is long.MaxValue when the depth limit is off; the parser takes an int.
-            MaxDepth = checked((int)Math.Min(manager.Limits.MaxJsonDepth.Ceiling, int.MaxValue)),
-        };
-        foreach (string file in Directory.EnumerateFiles(manager.StoragePath, "*.json"))
-        {
-            try
-            {
-                if (new FileInfo(file).Length > manager.Limits.MaxFileSize.Ceiling)
-                {
-                    continue;
-                }
-
-                // Shared read/write/delete access, so that another process that holds or replaces the file at the same time does
-                // not make this read fail.
-                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                if (JsonNode.Parse(stream, nodeOptions: null, documentOptions) is JsonObject obj)
-                {
-                    foreach (KeyValuePair<string, JsonNode?> pair in obj)
-                    {
-                        names.Add(pair.Key);
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
-            {
-                // A file that cannot be read is not a source of stored values; Load already reported it.
-            }
-        }
-
-        return names;
-    }
 
     /// <summary>
     /// Writes the list as a JSON array of setting objects. Every object has the same keys: a stored value of a plugin that is not
@@ -513,7 +460,7 @@ internal static class SettingsCommand
         JsonDocument document;
         try
         {
-            document = JsonDocument.Parse(text);
+            document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = match.Manager.GroupJsonMaxDepth });
         }
         catch (JsonException)
         {

@@ -32,6 +32,7 @@ internal sealed class Icmpv6BasicTests
         BinaryPrimitives.WriteUInt32BigEndian(body.AsSpan(0, 4), word);
         Span<byte> quote = body.AsSpan(4);
         quote[0] = 0x60; // version 6
+        quote[5] = 8; // quoted transport length
         quote[6] = nextHeader;
         quote[7] = 64; // hop limit
         quote[8] = 0x20; // source 2001:db8::1
@@ -422,4 +423,20 @@ internal sealed class Icmpv6BasicTests
             BuildIcmpV6Frame(type: 4, code: 0, ErrorBody(40))).ConfigureAwait(false);
 
     #endregion
+    [Test]
+    [Arguments((byte)2)]
+    [Arguments((byte)4)]
+    public async Task EchoIdentityBehindAQuotedDestinationHeader(byte errorType)
+    {
+        byte[] body = [.. ErrorBody(0, nextHeader: 60, quotedLength: 40), 58, 0, 0, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0x12, 0x34, 0, 2];
+        body[9] = 16;
+        byte[] frame = BuildIcmpV6Frame(errorType, 0, body);
+        await EagerIndex.AssertAllEmittedFieldGroupsRecordedEagerly(frame);
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
+        using (stack)
+        {
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "icmpv6.orig_ipv6.echo_identifier", 4660);
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "icmpv6.orig_ipv6.echo_sequence", 2);
+        }
+    }
 }

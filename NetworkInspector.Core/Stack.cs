@@ -43,6 +43,12 @@ public sealed class Stack : IStack, IDisposable
     /// <summary>Parse delegates bound to the concrete <c>Parse</c> methods, indexed by <see cref="ProtocolId"/>.</summary>
     private readonly ParseDelegate[] _ParseDelegates;
 
+    /// <summary>Stable direct-call entry points for extensions that cache a protocol at startup.</summary>
+    private readonly ParseDelegate[] _DirectDelegates;
+
+    /// <summary>Shared empty provenance for direct calls. Passing its address avoids initializing a temporary per dispatch.</summary>
+    private static readonly DispatchContext _DirectDispatch = ParseContext.Empty.Dispatch;
+
     /// <summary>Protocol dispatch tables, indexed by <see cref="ProtocolTableId"/>. The table objects are shared with the builder.</summary>
     private readonly ProtocolTable[] _ProtocolTables;
 
@@ -112,6 +118,9 @@ public sealed class Stack : IStack, IDisposable
     /// from an <see cref="IProtocol.OnShutdown"/> on the shutdown thread itself) skip the wait for its own thread.
     /// </summary>
     private volatile int _ShutdownThreadId;
+
+    /// <summary>Set only by the shutdown thread when a protocol requests disposal inside its shutdown callback.</summary>
+    private bool _DisposeAfterShutdown;
 
     /// <summary>
     /// Atomic dispose latch (0 = live, 1 = disposed). Mutated only via
@@ -206,6 +215,15 @@ public sealed class Stack : IStack, IDisposable
         Protocols = protocols;
         _ProtocolInstances = protocolInstances;
         _ParseDelegates = parseDelegates;
+        _DirectDelegates = new ParseDelegate[parseDelegates.Length];
+        for (int i = 0; i < parseDelegates.Length; i++)
+        {
+            // Capture the immutable numeric id once. Cached callers must pass through the same provenance and depth
+            // rules as a direct MutField call, even when they supply a context saved from a previous table lookup.
+            ProtocolId id = new(i);
+            _DirectDelegates[i] = (in MutField field, ReadOnlyMemory<byte> bytes, in ParseContext caller) =>
+                CallProtocol(id, in field, bytes, in caller);
+        }
         _ProtocolNameMap = protocolNameMap;
         Fields = fields;
         _FieldNameMap = fieldNameMap;
@@ -820,7 +838,7 @@ public sealed class Stack : IStack, IDisposable
     /// Calls a protocol's Parse method via a pre-bound delegate. Direct array
     /// indexing plus delegate invocation — no interface vtable dispatch.
     /// Validates the id and invokes the bound <see cref="IProtocol.Parse"/> after
-    /// <see cref="ParseContext.WithSelfProtocol"/>. Prefer this (or
+    /// <see cref="ParseContext.EnterProtocol"/>. Prefer this (or
     /// <see cref="MutField.CallProtocol"/>) so invalid ids return
     /// <see cref="ParseError"/> instead of skipping the invoke.
     /// </summary>
@@ -833,21 +851,61 @@ public sealed class Stack : IStack, IDisposable
     internal ParseResult CallProtocol(
         ProtocolId protocolId, in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
+        // A direct call has no table/key. Inherited table provenance belongs to the preceding hop.
+        return CallDispatchedProtocol(protocolId, in parentField, data, in context, in _DirectDispatch);
+    }
+
+    /// <summary>Invokes a protocol with the provenance prepared by the actual dispatch site.</summary>
+    /// <remarks>The validated call is shared by table, direct, heuristic and published delegate entry points.</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ParseResult CallDispatchedProtocol(
+        ProtocolId protocolId, in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context, in DispatchContext dispatch)
+    {
         // An unknown ID is an expected failure (a table can name a protocol that was never registered), so it becomes a
         // ParseError result instead of an exception; the message allocation happens only on this failure path.
         if (!_IsValidIndex(protocolId.Value, _ParseDelegates.Length))
         {
-            return ParseError.Custom(
-                "stack",
-                string.Create(CultureInfo.InvariantCulture, $"Invalid protocol ID: {protocolId.Value}"));
+            return _UnknownProtocol(protocolId);
         }
 
         // The context is passed by 'in' and copied only here, to tell the callee which protocol it is (<c>SelfProtocolId</c>). The
         // delegate was bound to the concrete Parse method in Build, so this call is a delegate invocation on a directly
         // indexed array element, not an interface dispatch.
-        ParseContext contextWithSelf = context.WithSelfProtocol(protocolId);
-        return _ParseDelegates[protocolId.Value](in parentField, data, in contextWithSelf);
+        ref int threadDepth = ref context.ProtocolDepth;
+        int depth = threadDepth;
+        // The minimum permitted setting is a catalog invariant. Below it every valid policy admits this call,
+        // so shallow headers need no live-settings read. Deeper calls still observe edits immediately.
+        if (depth >= CoreLimits.MinimumProtocolDepth)
+        {
+            LimitValue effective = Limits.MaxProtocolDepth.Value;
+            if (depth >= effective.Ceiling)
+            {
+                return _ProtocolDepthExceeded(depth, effective);
+            }
+        }
+
+        ParseContext callee = context.EnterProtocol(protocolId, in dispatch, ref threadDepth);
+        threadDepth = depth + 1;
+        try
+        {
+            return _ParseDelegates[protocolId.Value](in parentField, data, in callee);
+        }
+        finally
+        {
+            // Plugin exceptions unwind through this point. A subsequent sibling or packet starts at its own caller depth.
+            threadDepth = depth;
+        }
     }
+
+    /// <summary>Formats invalid dispatch input outside the protocol call path.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ParseResult _UnknownProtocol(ProtocolId protocolId) =>
+        ParseError.Custom("stack", string.Create(CultureInfo.InvariantCulture, $"Invalid protocol ID: {protocolId.Value}"));
+
+    /// <summary>Reports the sample that refused this level. A settings edit cannot change the diagnostic.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ParseResult _ProtocolDepthExceeded(int depth, LimitValue effective) =>
+        ParseError.Custom("stack", CoreLimits.MaxProtocolDepth.HitMessage(Invariant($"Protocol dispatch requested level {depth + 1}"), effective));
 
     /// <summary>
     /// Resolves a <see cref="ProtocolId"/> to its <see cref="IProtocol"/> instance.
@@ -886,7 +944,7 @@ public sealed class Stack : IStack, IDisposable
     {
         if (_IsValidIndex(id.Value, _ParseDelegates.Length))
         {
-            return _ParseDelegates[id.Value];
+            return _DirectDelegates[id.Value];
         }
         return null;
     }
@@ -947,6 +1005,10 @@ public sealed class Stack : IStack, IDisposable
         finally
         {
             // Release store: Dispose on another thread may now release what OnShutdown could still have used.
+            if (_DisposeAfterShutdown)
+            {
+                _SettingsManager.Dispose();
+            }
             _ShutdownFlag = 2;
         }
     }
@@ -993,18 +1055,18 @@ public sealed class Stack : IStack, IDisposable
             _ShutdownDiagnostics = [ex];
         }
 
-        // Shutdown() returns at once when another thread is already inside it. That thread's OnShutdown calls may still read
-        // settings, so wait for it before the settings manager goes away. Threads rarely meet here (a host shuts down once), so
-        // a spin wait is the cheapest correct primitive. A protocol that disposes the stack from its own OnShutdown is on the
-        // shutdown thread itself: waiting would never end, so it is skipped, and that protocol accepts that later OnShutdown
-        // calls see a disposed settings manager.
-        if (_ShutdownThreadId != Environment.CurrentManagedThreadId)
+        // A reentrant request hands ownership of cleanup back to the outer shutdown. Its remaining
+        // callbacks are entitled to the settings. An ordinary concurrent disposer waits for publication.
+        if (_ShutdownFlag == 1 && _ShutdownThreadId == Environment.CurrentManagedThreadId)
         {
-            SpinWait shutdownWait = default;
-            while (_ShutdownFlag != 2)
-            {
-                shutdownWait.SpinOnce();
-            }
+            _DisposeAfterShutdown = true;
+            return;
+        }
+
+        SpinWait shutdownWait = default;
+        while (_ShutdownFlag != 2)
+        {
+            shutdownWait.SpinOnce();
         }
 
         _SettingsManager.Dispose();

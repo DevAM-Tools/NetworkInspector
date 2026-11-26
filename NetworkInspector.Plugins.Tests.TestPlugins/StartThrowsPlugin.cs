@@ -3,11 +3,9 @@
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>A plugin whose <c>StartAsync</c> throws; it also registers a source so that the refusal can be observed.</summary>
+[PluginEntry("Test.StartThrows", "Start throws", "Throws in StartAsync.")]
 public sealed class StartThrowsPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.StartThrows", "1.0.0", "MIT", "Throws in StartAsync.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder) =>
         builder.AddSource(new SourceRegistration("TestStartThrows", "Test", "Refused after the failed start.", [], false, static _ => { },

@@ -142,4 +142,23 @@ internal sealed class IPv6HardeningTests
         await Assert.That(probe.Calls).IsEqualTo(1);
         await Assert.That(probe.LastLength).IsEqualTo(24);
     }
+    [Test]
+    public async Task RawUdpJumbogramUsesTheThirtyTwoBitPseudoHeaderLength()
+    {
+        byte[] ip = new byte[40 + 65544];
+        ip[0] = 0x60;
+        ip[7] = 64;
+        ip[23] = 1;
+        ip[39] = 2;
+        byte[] hop = [17, 0, 0xc2, 4, 0, 1, 0, 8];
+        hop.CopyTo(ip, 40);
+        BinaryPrimitives.WriteUInt16BigEndian(ip.AsSpan(48), 50000);
+        BinaryPrimitives.WriteUInt16BigEndian(ip.AsSpan(50), 50001);
+        BinaryPrimitives.WriteUInt16BigEndian(ip.AsSpan(54), 31048);
+        using Stack stack = ProtocolTestHelper.BuildStackWithSettings(("udp.verify_checksum", SettingValue.Bool(true)));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, ip, 0, Timestamp.FromMillis(0), LinkType.IPv6);
+        await ProtocolTestHelper.AssertU64Field(stack, packet, "udp.length", 0);
+        await ProtocolTestHelper.AssertBytesField(stack, packet, "udp.payload", new byte[65528]);
+        await ProtocolTestHelper.AssertStringField(stack, packet, "udp.checksum.status", "[Good]");
+    }
 }

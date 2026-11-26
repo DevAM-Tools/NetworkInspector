@@ -15,11 +15,10 @@ namespace NetworkInspector.Core.Collections;
 /// <para>
 /// <b>Thread-safety:</b> one thread may call <see cref="Append"/> or <see cref="AppendRange"/>; a second append throws
 /// <see cref="InvalidOperationException"/>. <see cref="Get"/> and <see cref="TryGet"/> of published slots are lock-free
-/// for reference types and for blittable values of size 1, 2, 4, or 8 bytes. Larger structs, and structs that contain
-/// references, are assigned plainly. A reader on another thread may read such a slot only below a count that it loaded
-/// <b>before</b> the read: <see cref="Count"/> of this store, or the count of an owner that publishes its own count after
-/// the append (<c>ValueCacheSeries</c> does). The slot is written completely before that count is published and is never
-/// written again. A read of those types that is not gated by such a count is not supported. <see cref="Clear"/> may run
+/// for every <typeparamref name="T"/>: every read loads the published count first and reads only below it. The slot is
+/// written completely (a plain store) before that count is published with a release store, so the count orders the slot, and
+/// it is never written again. The owner of such a count may be this store (<see cref="Count"/>) or an owner that publishes its
+/// own count after the append (<c>ValueCacheSeries</c> does). <see cref="Clear"/> may run
 /// during <see cref="Append"/>; the append then retries onto the live prefix.
 /// </para>
 /// <para>
@@ -33,7 +32,7 @@ namespace NetworkInspector.Core.Collections;
 /// allocator, so a chunk it receives stays the live chunk of its index and a slot write needs no re-check.
 /// </para>
 /// <para>
-/// Slots of the lock-free shapes are published with <see cref="Volatile"/> writes. <see cref="Get"/> / <see cref="TryGet"/>
+/// Slots are published by the release store of the count, not by a fence per slot. <see cref="Get"/> / <see cref="TryGet"/>
 /// of <c>index &gt;= Count</c> or an unallocated chunk return the unset sentinel / <see langword="false"/>.
 /// </para>
 /// <para>
@@ -103,6 +102,14 @@ public sealed class ChunkedGrowOnlyStore<T>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AppendOwned(in T item) =>
         _Store.AppendOwned(in item);
+
+    /// <summary>
+    /// Checks the index range and allocates the chunk of the next slot without writing or publishing, so a following
+    /// <see cref="AppendOwned"/> cannot fail. The caller serializes it with every append and clear (see <see cref="AppendOwned"/>).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The store reached its maximum number of entries.</exception>
+    internal void PrepareNextSlot() =>
+        _Store.PrepareNextSlot();
 
     /// <summary>
     /// Appends <paramref name="values"/> as one publish (readers see all or none of them). Empty span is a no-op.

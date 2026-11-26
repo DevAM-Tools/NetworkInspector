@@ -1,0 +1,31 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* One widget's status line: the state as dot and word, then the parts joined by " · ", one row with an ellipsis whose tooltip is the
+   whole line (data-tip-overflow); a part with a tooltip is focusable for it. Text only, no handler. Sync: Styles/dashboard.css
+   (.ni-widget-status, .ni-widget-status-word, .ni-widget-status-parts, data-status-state), Styles/shell.css (.ni-status-dot), the UI
+   tests (WidgetStatusLineTests: data-test=widget-status and the class names). *@
+<footer class="ni-widget-status" role="status" data-test="widget-status" data-status-state="@_StateName" inert="@Covered">
+    @if (_StateName is not null)
+    {
+        <span class="ni-status-dot" aria-hidden="true"></span>
+        <span class="ni-widget-status-word">@_Word</span>
+    }
+    <span class="ni-widget-status-parts" data-tip-overflow>
+        @if (_Status is { } status)
+        {
+            for (int index = 0; index < status.Parts.Count; index++)
+            {
+                @* A null entry of a careless caller is skipped: the line never throws for a status. *@
+                if (status.Parts[index] is not { } part)
+                {
+                    continue;
+                }
+
+                @if (index > 0)
+                {
+                    @_Separator
+                }
+                <span class="ni-widget-status-part" data-tip="@part.Tooltip" tabindex="@(part.Tooltip is null ? null : "0")">@part.Text</span>
+            }
+        }
+    </span>
+</footer>

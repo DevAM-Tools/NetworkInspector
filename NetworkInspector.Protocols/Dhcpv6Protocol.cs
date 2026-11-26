@@ -7,9 +7,7 @@ namespace NetworkInspector.Protocols;
 /// client/server header (msg-type + 24-bit transaction-id) and a curated subset
 /// of common options. Relay forward / relay reply messages share the same
 /// option block layout but use a 2-byte msg-type/hop-count + 32 bytes of
-/// link/peer addresses; only the first byte (msg-type) is recognised here so
-/// the header bytes are reported and option parsing is skipped for relay
-/// messages until further support is added.
+/// link/peer addresses. Relay Message options contain a nested DHCPv6 message (RFC 9915).
 /// <para>Field tree structure:</para>
 /// <code>
 /// dhcpv6: DHCPv6 SOLICIT (1)
@@ -108,6 +106,18 @@ public sealed partial class Dhcpv6Protocol : IProtocol
     [U64Field("dhcpv6.xid", "Transaction ID", IndexGroup = _Dhcpv6IndexGroup)]
     private FieldId _XidFieldId;
 
+    [StringField("dhcpv6.relay.error", "Relay Message error", IndexGroup = "dhcpv6.relay.error")]
+    private FieldId _RelayErrorFieldId;
+
+    [U64Field("dhcpv6.hopcount", "Hop count", IndexGroup = "dhcpv6.relay")]
+    private FieldId _RelayHopCountFieldId;
+
+    [IPv6Field("dhcpv6.linkaddr", "Link address", IndexGroup = "dhcpv6.relay")]
+    private FieldId _RelayLinkFieldId;
+
+    [IPv6Field("dhcpv6.peeraddr", "Peer address", IndexGroup = "dhcpv6.relay")]
+    private FieldId _RelayPeerFieldId;
+
     [BytesField("dhcpv6.option", "Option", IndexGroup = _Dhcpv6OptionsIndexGroup)]
     private FieldId _OptionFieldId;
 
@@ -147,34 +157,46 @@ public sealed partial class Dhcpv6Protocol : IProtocol
     /// 4-byte client/server header.
     /// </returns>
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
+        => _ParseMessage(in parentField, data, in context, 0);
+
+    private ParseResult _ParseMessage(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context, int depth)
     {
         if (data.Length < _FixedHeaderSize)
         {
             return ParseError.InsufficientDataWithInfo(ProtocolName, _FixedHeaderSize, (ulong)data.Length);
         }
 
-        // Only the msg-type byte is needed for both layouts, so the 4-byte minimum is checked once for client/server
-        // messages and relay messages are accepted at that size too (their longer header is not validated, see below).
         ReadOnlySpan<byte> span = data.Span;
         byte msgType = span[0];
+
+        bool relay = msgType is _MsgTypeRelayForward or _MsgTypeRelayReply;
+        if (relay && data.Length < 34)
+        {
+            return ParseError.InsufficientDataWithInfo(ProtocolName, 34, (ulong)data.Length);
+        }
 
         context.RecordProtocolPresence(_ProtocolId);
         context.RecordGroupPresence(_Dhcpv6GroupId);
 
         string msgTypeText = _GetMessageTypeText(msgType);
-        parentField.SetPacketInfo(LazyString.FormatLazy(
-            msgTypeText, static s => string.Create(CultureInfo.InvariantCulture, $"DHCPv6 {s}")));
+        if (depth == 0)
+        {
+            parentField.SetPacketInfo(LazyString.FormatLazy(
+                msgTypeText, static s => string.Create(CultureInfo.InvariantCulture, $"DHCPv6 {s}")));
+        }
 
         FieldValue containerValue = FieldValue.NewBytes(data);
         MutField container = parentField.AppendWithCustomText(_ProtocolFieldId, containerValue, "DHCPv6 ", msgTypeText);
 
         container.AppendWithCustomText(_MsgTypeFieldId, FieldValue.NewU64(msgType), msgTypeText);
 
-        if (msgType is _MsgTypeRelayForward or _MsgTypeRelayReply)
+        if (relay)
         {
-            // Relay messages have a different header layout (msg-type + hop-count + link-addr + peer-addr).
-            // Recognise but do not decode further at this stage: reading the client/server xid or options here
-            // would misinterpret hop-count and link-address bytes. The whole message stays in the container's bytes.
+            context.RecordGroupPresence(_Dhcpv6RelayGroupId);
+            container.Append(_RelayHopCountFieldId, FieldValue.NewU64(span[1]));
+            container.Append(_RelayLinkFieldId, FieldValue.NewIPv6(IPv6Address.FromBytes(span[2..18])));
+            container.Append(_RelayPeerFieldId, FieldValue.NewIPv6(IPv6Address.FromBytes(span[18..34])));
+            _ParseOptions(in container, data[34..], in context, depth, true);
             return data.Length;
         }
 
@@ -183,7 +205,7 @@ public sealed partial class Dhcpv6Protocol : IProtocol
         uint xid = ((uint)span[1] << 16) | ((uint)span[2] << 8) | span[3];
         container.Append(_XidFieldId, FieldValue.NewU64(xid));
 
-        _ParseOptions(in container, data[_FixedHeaderSize..], in context);
+        _ParseOptions(in container, data[_FixedHeaderSize..], in context, depth, false);
         return data.Length;
     }
 
@@ -194,17 +216,17 @@ public sealed partial class Dhcpv6Protocol : IProtocol
     /// option header, or an option whose length runs past the end, ends the walk without an error; options decoded
     /// before that point are kept.
     /// </summary>
-    private void _ParseOptions(in MutField container, ReadOnlyMemory<byte> options, in ParseContext context)
+    private void _ParseOptions(in MutField container, ReadOnlyMemory<byte> options, in ParseContext context, int depth, bool relay)
     {
         ReadOnlySpan<byte> span = options.Span;
         int i = 0;
-        while (i + 4 <= span.Length)
+        while (span.Length - i >= 4)
         {
             // The loop condition guarantees the 4 header bytes exist; the length check below guarantees the value
             // bytes exist before anything is sliced. i + 4 + length cannot overflow (length is at most 65535).
             ushort code = BinaryPrimitives.ReadUInt16BigEndian(span[i..(i + 2)]);
             ushort length = BinaryPrimitives.ReadUInt16BigEndian(span[(i + 2)..(i + 4)]);
-            if (i + 4 + length > span.Length)
+            if (length > span.Length - i - 4)
             {
                 return;
             }
@@ -225,6 +247,23 @@ public sealed partial class Dhcpv6Protocol : IProtocol
             optContainer.Append(_OptionLengthFieldId, FieldValue.NewU64(length));
             optContainer.Append(_OptionValueFieldId, FieldValue.NewBytes(optionData));
 
+            if (relay && code == 9)
+            {
+                string? diagnostic = null;
+                if (depth >= 32)
+                {
+                    diagnostic = "Relay nesting exceeds the DHCPv6 hop limit";
+                }
+                else if (_ParseMessage(in optContainer, optionData, in context, depth + 1).TryGetError(out ParseError error))
+                {
+                    diagnostic = error.ToString();
+                }
+                if (diagnostic is not null)
+                {
+                    context.RecordGroupPresence(_Dhcpv6RelayErrorGroupId);
+                    optContainer.Append(_RelayErrorFieldId, FieldValue.NewString(diagnostic));
+                }
+            }
             _EmitOptionPayload(in optContainer, code, optionData);
             i += 4 + length;
         }
@@ -301,6 +340,7 @@ public sealed partial class Dhcpv6Protocol : IProtocol
         _OptionIaTa => "OPTION_IA_TA",
         _OptionIaAddr => "OPTION_IAADDR",
         _OptionOro => "OPTION_ORO",
+        9 => "OPTION_RELAY_MSG",
         _OptionElapsedTime => "OPTION_ELAPSED_TIME",
         _OptionStatusCode => "OPTION_STATUS_CODE",
         _OptionRapidCommit => "OPTION_RAPID_COMMIT",

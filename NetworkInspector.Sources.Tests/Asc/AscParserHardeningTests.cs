@@ -236,7 +236,7 @@ internal sealed class AscParserHardeningTests
     [Test]
     public async Task CanDecimalIdInRangeStillParses()
     {
-        bool ok = AscCanParser.TryParse("0.100000 1 291 Rx d 1 AA"u8, 10, out _, out _, out byte[] frame);
+        bool ok = AscCanParser.TryParse("0.100000 1 291 Rx d 1 170"u8, 10, out _, out _, out byte[] frame);
 
         await Assert.That(ok).IsTrue();
         await Assert.That(BinaryPrimitives.ReadUInt32BigEndian(frame)).IsEqualTo(291u);
@@ -354,7 +354,8 @@ internal sealed class AscParserHardeningTests
 
         _ = text.Append("0.600000 1 100 Rx d 1 AA\n");
         using AscStreamSource source = AscStreamSource.FromStream(
-            new MemoryStream(Encoding.ASCII.GetBytes(text.ToString())), "overflow.asc");
+            new MemoryStream(Encoding.ASCII.GetBytes(text.ToString())), "overflow.asc",
+            options: new AscSourceOptions { MaxEthernetRecordSize = LimitValue.Of(16 << 10) });
         List<string> messages = [];
         source.FrameSkipped += (_, error) => messages.Add(error.Message);
         SourceTestFixture.InitializeAndStartSource(source);
@@ -367,7 +368,7 @@ internal sealed class AscParserHardeningTests
         await Assert.That(after).IsNull();
         await Assert.That(source.SkippedFrameCount).IsEqualTo(1);
         await Assert.That(messages.Count).IsEqualTo(1);
-        await Assert.That(messages[0]).Contains(AscEthernetParser.MaxRecordBytes.ToString(CultureInfo.InvariantCulture));
+        await Assert.That(messages[0]).Contains(AscSource.MaxEthernetRecordSizeLimit.Key);
     }
 
     [Test]

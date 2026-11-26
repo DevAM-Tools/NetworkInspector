@@ -1,0 +1,12 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Renders the open page; the prerender paints the shared open page (or a deep link), and the interactive start reconciles a deep link
+   with the shared page by command. *@
+<section class="ni-page-host" data-page="@_ShownId">
+    @if (_Component is not null)
+    {
+        <PageErrorBoundary @ref="_Boundary" PageId="@_ShownId" Owner="@_ShownOwner" @key="_ShownKey">
+            <ChildContent><DynamicComponent Type="@_Component" Parameters="@_Parameters" /></ChildContent>
+            <ErrorContent Context="failure"><PageFaultCard Failure="@failure" Title="@_ShownTitle" OnTryAgain="@_RecoverAsync" /></ErrorContent>
+        </PageErrorBoundary>
+    }
+</section>

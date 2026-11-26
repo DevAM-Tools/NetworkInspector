@@ -134,6 +134,7 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     /// <see cref="FrameById"/> never reads or moves it.
     /// </summary>
     private volatile int _FrameIndex;
+    private volatile Dictionary<int, TcpStreamFrameBuilder.Cursor>? _TcpCursors;
 
     /// <summary>Whether <see cref="Start"/> has been called.</summary>
     private volatile bool _Started;
@@ -204,6 +205,10 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
         ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
         ArgumentNullException.ThrowIfNull(registry);
 
         // Options were validated at construction time; re-validate is unnecessary.
@@ -230,6 +235,7 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
         if (_Options.Mode is RandomFrameMode.TcpStreamIPv4 or RandomFrameMode.TcpStreamIPv6)
         {
             _TcpStreamLayout = new TcpStreamLayout(_Options.TcpStreamOptions);
+            _TcpCursors = [];
         }
 
         // Last on purpose: the volatile write publishes the seed, timestamp, interface id and layout above to any thread
@@ -288,13 +294,18 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
             ArrayIndexIdRange.ThrowIfInvalidNextIndex(currentIndex, "frame");
 
             bool isIpv6 = _Options.Mode == RandomFrameMode.TcpStreamIPv6;
-            byte[]? streamData = TcpStreamFrameBuilder.BuildFrame(
-                in layout, _Options.TcpStreamOptions, _MasterSeed, currentIndex, isIpv6);
-
-            if (streamData is null)
+            TcpFrameLocation location = layout.Locate(currentIndex)!.Value;
+            Dictionary<int, TcpStreamFrameBuilder.Cursor>? cursors = _TcpCursors;
+            if (cursors is null)
             {
                 return null;
             }
+            if (!cursors.TryGetValue(location.StreamIndex, out TcpStreamFrameBuilder.Cursor cursor))
+            {
+                cursor = TcpStreamFrameBuilder.Cursor.Create(_MasterSeed, location.StreamIndex, isIpv6);
+            }
+            byte[] streamData = TcpStreamFrameBuilder.BuildNext(layout, _Options.TcpStreamOptions,
+                _MasterSeed, location, isIpv6, ref cursor);
 
             Timestamp timestamp = _TimestampFor(currentIndex);
             ParseResult<Frame> streamResult = Frame.Create(
@@ -311,6 +322,18 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
                     Invariant($"RandomFrameSource failed to create TCP stream frame at index {currentIndex}: {streamResult.Error}"));
             }
 
+            if (currentIndex + 1 == _Options.FrameCount || currentIndex + 1 == layout.TotalFrameCount)
+            {
+                _TcpCursors = null;
+            }
+            else if (location.LocalFrameIndex + 1 == layout.FramesPerConnection)
+            {
+                cursors.Remove(location.StreamIndex);
+            }
+            else
+            {
+                cursors[location.StreamIndex] = cursor;
+            }
             _FrameIndex = currentIndex + 1;
             return streamResult.Value;
         }
@@ -403,6 +426,7 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
         // latch (see SOURCE_GUIDE §13.3). IsRunning combines it with _Disposed == 0.
         // Clear the registry reference so the session can be GC'd after Dispose().
         _Registry = null;
+        _TcpCursors = null;
 
         GC.SuppressFinalize(this);
     }
@@ -652,7 +676,7 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
 
     /// <summary>
     /// <b>UdpIPv6</b>: fill-then-patch.
-    /// Fully well-formed Ethernet/IPv6/UDP frame.  UDP checksum is set to 0.
+    /// Ethernet/IPv6/UDP frame with a checksum over the pseudo-header and datagram.
     /// </summary>
     private static void _GenerateUdpIPv6(ref Xoroshiro128PlusPlus rng, byte[] data)
     {
@@ -680,9 +704,24 @@ public sealed class RandomFrameSource(RandomSourceOptions options, string? uiNam
             // Source port (udp+0, udp+1): already random
             // Dest port   (udp+2, udp+3): already random
             BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(udp + 4), udpLength);
-            data[udp + 6] = 0;   // Checksum = 0
-            data[udp + 7] = 0;
-            // Payload (udp+8..): already random
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(udp + 6), 0);
+            uint sum = (uint)udpLength + _IpProtoUdp;
+            // The IPv6 addresses immediately precede UDP. Add their words and every datagram word in network order.
+            int pos = ip + 8;
+            for (; pos + 1 < data.Length; pos += 2)
+            {
+                sum += BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(pos));
+            }
+            if (pos < data.Length)
+            {
+                sum += (uint)data[pos] << 8;
+            }
+            while (sum > ushort.MaxValue)
+            {
+                sum = (sum & ushort.MaxValue) + (sum >> 16);
+            }
+            ushort checksum = (ushort)~sum;
+            BinaryPrimitives.WriteUInt16BigEndian(data.AsSpan(udp + 6), checksum == 0 ? ushort.MaxValue : checksum);
         }
     }
 

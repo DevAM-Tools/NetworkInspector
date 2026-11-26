@@ -26,6 +26,38 @@ internal sealed class UuidTests
         await Assert.That(uuid.Low).IsEqualTo(0UL);
     }
 
+    [Test]
+    public async Task Uint128ConstructorAndRawValueKeepTheHalvesInOrder()
+    {
+        UInt128 value = new(0x0102030405060708UL, 0x090A0B0C0D0E0F10UL);
+
+        Uuid uuid = new(value);
+
+        await Assert.That(uuid.High).IsEqualTo(0x0102030405060708UL);
+        await Assert.That(uuid.Low).IsEqualTo(0x090A0B0C0D0E0F10UL);
+        await Assert.That(uuid.RawValue).IsEqualTo(value);
+        await Assert.That(new Uuid(UInt128.One).RawValue).IsEqualTo(UInt128.One);
+        await Assert.That(new Uuid(UInt128.MaxValue).Low).IsEqualTo(ulong.MaxValue);
+    }
+
+    [Test]
+    public async Task IsZeroOnlyForTheNilUuid()
+    {
+        await Assert.That(default(Uuid).IsZero).IsTrue();
+        await Assert.That(new Uuid(0UL, 1UL).IsZero).IsFalse();
+        await Assert.That(new Uuid(1UL, 0UL).IsZero).IsFalse();
+    }
+
+    [Test]
+    public async Task ToBytesArrayReturnsTheSixteenBigEndianBytes()
+    {
+        Uuid uuid = new(0x0102030405060708UL, 0x090A0B0C0D0E0F10UL);
+
+        byte[] bytes = uuid.ToBytesArray();
+
+        await Assert.That(bytes).IsEquivalentTo(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
+    }
+
     // === Parsing ===
 
     [Test]

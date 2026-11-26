@@ -270,10 +270,9 @@ internal sealed class LazyFieldTests
     }
 
     [Test]
-    public async Task LazyField_NestedLazy_MaterializeAllResolvesAll()
+    public async Task LazyField_OneOuterCallbackFillsTheEntireNestedTree()
     {
-        // Arrange: IProtocol that creates a nested lazy container inside a lazy container.
-        // MaterializeAll must re-scan to pick up the inner lazy field.
+        // The parser requests a second lazy container inside the outer callback.
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
         MockNestedLazyProtocol proto = new();
@@ -288,17 +287,7 @@ internal sealed class LazyFieldTests
             // Before materialization: root(1) + 5 packet fields + outer lazy(1) = 7
             await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(7); // materialize: false — current materialized count only
 
-            // MaterializeAll must finish without hanging, even with nested lazy.
-            // Run with a cancellation timeout to detect infinite spin.
-            using CancellationTokenSource cts = new(TimeSpan.FromSeconds(5));
-            try
-            {
-                await Task.Run(() => packet.MaterializeAll(), cts.Token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                Assert.Fail("MaterializeAll() timed out — likely infinite spin on nested lazy fields.");
-            }
+            await Task.Run(packet.MaterializeAll).WaitAsync(TimeSpan.FromSeconds(5));
 
             // After: root(1) + 5 packet fields + outer(1) + outer-child-A(1) + inner(1) + inner-child(1) = 10
             await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(10); // materialize: false — current materialized count only
@@ -441,9 +430,7 @@ internal sealed class LazyFieldTests
     }
 
     /// <summary>
-    /// Mock protocol that creates nested lazy fields: an outer lazy container whose
-    /// populator creates an inner lazy container. Validates that MaterializeAll()
-    /// correctly handles lazy-within-lazy by re-scanning after each pass.
+    /// Requests a lazy field inside a lazy callback. Core fills that inner field immediately.
     /// </summary>
     private sealed class MockNestedLazyProtocol : IProtocol
     {
@@ -482,8 +469,7 @@ internal sealed class LazyFieldTests
                 // Append an eager child
                 container.Append(outerChildId, FieldValue.NewU64(42));
 
-                // Append a nested lazy container — this is the crux of the test:
-                // the inner lazy field's index will be beyond the initial scan range.
+                // The nested request creates an ordinary container and immediately adds its child.
                 container.AppendLazy(innerContainerId, FieldValue.None, (in innerContainer) =>
                 {
                     Interlocked.Increment(ref _InnerCallCount);

@@ -84,14 +84,15 @@ internal sealed class ColumnarBlockBuilder : IDisposable
     /// <param name="maxPacketsPerBlock">Maximum packets before flush.</param>
     /// <param name="maxBlockSize">Maximum estimated block size before flush.</param>
     /// <param name="isTimestampSorted">Whether the caller guarantees non-decreasing packet timestamps.</param>
+    /// <param name="limits">Optional live exporter limits.</param>
     internal ColumnarBlockBuilder(
         int maxFieldId,
         ExportContent content,
         int maxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch,
         long maxBlockSize = BatchLimits.DefaultBytesPerBatch,
-        bool isTimestampSorted = false)
+        bool isTimestampSorted = false, ExporterLimits? limits = null)
     {
-        _Batch = new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted);
+        _Batch = new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits);
         _FieldPresence = new FieldPresence(maxFieldId);
     }
 
@@ -305,9 +306,9 @@ internal sealed class ColumnarBlockBuilder : IDisposable
             }
         }
 
-        foreach (int fieldIdValue in _Batch.FieldBags.Keys)
+        foreach ((int fieldIdValue, FieldColumnBag bag) in _Batch.FieldBags)
         {
-            if (fieldIdValue >= 0)
+            if (fieldIdValue >= 0 && bag.RowCount > 0)
             {
                 _FieldPresence.Mark(fieldIdValue);
             }

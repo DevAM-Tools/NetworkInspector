@@ -39,12 +39,8 @@ namespace NetworkInspector.Protocols;
 /// </code>
 /// </summary>
 /// <remarks>
-/// <para><b>Thread safety:</b> instances are immutable after registration completes.
-/// The only instance state is the field and protocol ids (assigned by the generated registration code) and the
-/// populator delegate (assigned in <c>_OnStartCustom</c>), all during the single-threaded build phase and read-only
-/// thereafter, so <see cref="IProtocol.Parse"/> may be invoked concurrently from any number of threads on the same
-/// instance without external synchronisation. The protocol keeps no cross-packet state (the reassembly lives in the TCP
-/// layer and in the stateless <c>TlsRecordDetector</c>), so it has no first-parse/replay distinction.</para>
+/// <para>Ordered ingestion records the cipher state at each layer. A replay and its lazy field callbacks use
+/// the recorded state independently of the connection's later records.</para>
 /// <para><b>Index consistency:</b> the lazy populator (<c>_PopulateTls</c> and the <c>_Parse*</c> methods) decides which
 /// fields exist; the <c>_Detect*</c> methods repeat those decisions eagerly so the packet index can record the
 /// content-dependent groups without materialising the tree. The two sets of methods mirror each other and must be
@@ -232,7 +228,23 @@ public sealed partial class TlsProtocol : IProtocol
     // Pre-allocated delegate; wired once in _OnStartCustom (build phase, not per packet).
     private LazyPopulator _Populator = null!;
 
-    partial void _OnStartCustom(Stack stack) => _Populator = _PopulateTls;
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
+    private readonly TlsProtection _Protection = new();
+    private readonly EffectStore<byte> _ProtectionEffects = new();
+    private LazyPopulator _ProtectedPopulator = null!;
+    private LazyPopulator _Tls13Populator = null!;
+
+    partial void _OnStartCustom(Stack stack)
+    {
+        _Populator = (in MutField field) => _PopulateTls(in field, 0);
+        _ProtectedPopulator = (in MutField field) => _PopulateTls(in field, 1);
+        _Tls13Populator = (in MutField field) => _PopulateTls(in field, 2);
+    }
 
     /// <summary>
     /// Parses TLS records from the given data. Supports multiple records per segment.
@@ -269,52 +281,82 @@ public sealed partial class TlsProtocol : IProtocol
         // presence index content-consistent with materialization and free of false positives.
         // The cost is a second, allocation-free pass over the segment (spans only, flags in one struct on the stack);
         // the rejected alternative is materializing the lazy tree here, which would allocate every field per packet.
-        TlsGroupFlags flags = default;
-        _DetectTlsGroups(data.Span, ref flags);
+        // This discovery walk only serves the presence index. An unopened, unindexed parse can skip it.
+        byte protection = 0;
+        PacketId id = parentField.Packet.Id;
+        if (TcpProtocol.TryGetCurrentStream(id, out uint stream, out bool forward, out bool replay)
+            && parentField.TryGetEffectLayerKey(data, out int key))
+        {
+            if (replay)
+            {
+                _ProtectionEffects.TryGet(id.Value, key, out protection);
+            }
+            else
+            {
+                if (_Protection.IsProtected(stream, forward))
+                {
+                    protection = 1;
+                }
+                else if (_Protection.IsTls13(stream))
+                {
+                    protection = 2;
+                }
+                _Protection.Observe(stream, forward, data.Span);
+                if (protection != 0)
+                {
+                    _ProtectionEffects.Record(id.Value, key, protection);
+                }
+            }
+        }
+        if (context.HasIndex)
+        {
+            TlsGroupFlags flags = default;
+            _DetectTlsGroups(data.Span, ref flags, protection);
 
-        if (flags.Handshake)
-        {
-            context.RecordGroupPresence(_TlsHandshakeGroupId);
-        }
-        if (flags.CipherSuite)
-        {
-            context.RecordGroupPresence(_TlsHandshakeCiphersuiteGroupId);
-        }
-        if (flags.Ext)
-        {
-            context.RecordGroupPresence(_TlsHandshakeExtGroupId);
-        }
-        if (flags.Sni)
-        {
-            context.RecordGroupPresence(_TlsSniGroupId);
-        }
-        if (flags.Alpn)
-        {
-            context.RecordGroupPresence(_TlsAlpnGroupId);
-        }
-        if (flags.SupportedGroups)
-        {
-            context.RecordGroupPresence(_TlsSupported_groupsGroupId);
-        }
-        if (flags.SigAlgs)
-        {
-            context.RecordGroupPresence(_TlsSig_algsGroupId);
-        }
-        if (flags.SupportedVersions)
-        {
-            context.RecordGroupPresence(_TlsSupported_versionsGroupId);
-        }
-        if (flags.KeyShare)
-        {
-            context.RecordGroupPresence(_TlsKey_shareGroupId);
-        }
-        if (flags.Cert)
-        {
-            context.RecordGroupPresence(_TlsCertGroupId);
-        }
-        if (flags.Alert)
-        {
-            context.RecordGroupPresence(_TlsAlertGroupId);
+            if (flags.Handshake)
+            {
+                context.RecordGroupPresence(_TlsHandshakeGroupId);
+            }
+            if (flags.CipherSuite)
+            {
+                context.RecordGroupPresence(_TlsHandshakeCiphersuiteGroupId);
+            }
+            if (flags.Ext)
+            {
+                context.RecordGroupPresence(_TlsHandshakeExtGroupId);
+            }
+            if (flags.Sni)
+            {
+                context.RecordGroupPresence(_TlsSniGroupId);
+            }
+            if (flags.Alpn)
+            {
+                context.RecordGroupPresence(_TlsAlpnGroupId);
+            }
+            if (flags.SupportedGroups)
+            {
+                context.RecordGroupPresence(_TlsSupported_groupsGroupId);
+            }
+            if (flags.SigAlgs)
+            {
+                context.RecordGroupPresence(_TlsSig_algsGroupId);
+            }
+            if (flags.SupportedVersions)
+            {
+                context.RecordGroupPresence(_TlsSupported_versionsGroupId);
+            }
+            if (flags.KeyShare)
+            {
+                context.RecordGroupPresence(_TlsKey_shareGroupId);
+            }
+            if (flags.Cert)
+            {
+                context.RecordGroupPresence(_TlsCertGroupId);
+            }
+            if (flags.Alert)
+            {
+                context.RecordGroupPresence(_TlsAlertGroupId);
+            }
         }
 
         // Build summary text from first record. The name comes from a switch over constants (no allocation for known types).
@@ -326,7 +368,12 @@ public sealed partial class TlsProtocol : IProtocol
 
         // Store entire TLS data (a slice of the packet buffer, no copy) in the container; _PopulateTls re-walks it on first access.
         FieldValue containerValue = FieldValue.NewBytes(data);
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, "Transport Layer Security, ", contentTypeName, _Populator);
+        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, "Transport Layer Security, ", contentTypeName, protection switch
+        {
+            1 => _ProtectedPopulator,
+            2 => _Tls13Populator,
+            _ => _Populator
+        });
 
         return data.Length;
     }
@@ -338,7 +385,7 @@ public sealed partial class TlsProtocol : IProtocol
     /// and the handshake/alert sub-fields are siblings under the <c>tls</c> container.
     /// The decisions about which fields exist are mirrored by <c>_DetectTlsGroups</c>; change both together.
     /// </summary>
-    private ParseResult _PopulateTls(in MutField container)
+    private ParseResult _PopulateTls(in MutField container, byte protection)
     {
         if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tlsData))
         {
@@ -367,7 +414,7 @@ public sealed partial class TlsProtocol : IProtocol
             // A handshake message that spans several records is parsed from the joined payloads of those records. Only a
             // handshake record can start such a run; the common case (a message that ends inside its record) takes the
             // single-record path below without any copy.
-            if (record.ContentType == _HandshakeContentType
+            if (protection != 1 && record.ContentType == _HandshakeContentType
                 && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector.UnitState.Complete
                 && runRecords > 1)
             {
@@ -395,6 +442,15 @@ public sealed partial class TlsProtocol : IProtocol
 
             // Only handshake and alert records have decoded content. Application data, change_cipher_spec and heartbeat
             // payloads are opaque (encrypted or irrelevant to the metadata) and only get their record header fields.
+            if (protection == 1)
+            {
+                offset = recordPayloadEnd;
+                continue;
+            }
+            if (protection == 0 && record.ContentType == 20 && payload.SequenceEqual("\x01"u8))
+            {
+                protection = 1;
+            }
             switch (record.ContentType)
             {
                 case 22: // Handshake
@@ -1146,7 +1202,8 @@ public sealed partial class TlsProtocol : IProtocol
     /// </summary>
     /// <param name="span">The whole TLS segment.</param>
     /// <param name="flags">Receives the groups that the lazy populator would emit fields for.</param>
-    private static void _DetectTlsGroups(ReadOnlySpan<byte> span, ref TlsGroupFlags flags)
+    /// <param name="protection">Directional cipher state at the start of the unit.</param>
+    private static void _DetectTlsGroups(ReadOnlySpan<byte> span, ref TlsGroupFlags flags, byte protection)
     {
         int offset = 0;
 
@@ -1164,7 +1221,7 @@ public sealed partial class TlsProtocol : IProtocol
             }
 
             // Mirrors the run detection of _PopulateTls: messages that span records are detected on the joined payloads.
-            if (record.ContentType == _HandshakeContentType
+            if (protection != 1 && record.ContentType == _HandshakeContentType
                 && TlsRecordDetector.TryGetUnit(span, offset, out int runEnd, out int runRecords) == TlsRecordDetector.UnitState.Complete
                 && runRecords > 1)
             {
@@ -1176,6 +1233,15 @@ public sealed partial class TlsProtocol : IProtocol
             int payloadOffset = offset + TlsRecordHeader.Size;
             ReadOnlySpan<byte> payload = span[payloadOffset..recordPayloadEnd];
 
+            if (protection == 1)
+            {
+                offset = recordPayloadEnd;
+                continue;
+            }
+            if (protection == 0 && record.ContentType == 20 && payload.SequenceEqual("\x01"u8))
+            {
+                protection = 1;
+            }
             switch (record.ContentType)
             {
                 case 22: // Handshake

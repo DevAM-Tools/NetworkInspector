@@ -1,0 +1,52 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The lists page: a data page at full width; the list takes the height the controls leave. Base tokens only. */
+.sample-lists {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+.sample-lists-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-8);
+    align-items: center;
+}
+
+.sample-lists-controls label {
+    display: inline-flex;
+    gap: var(--space-4);
+    align-items: center;
+}
+
+/* The list is the last box of the page and takes the height the controls and the native reference above it leave, at least
+   18 rem. */
+.sample-lists-list {
+    flex: 1 1 0;
+    min-height: 18rem;
+    min-width: 0;
+}
+
+/* The native reference list: rows of the list's one-line height with a mouse (--list-row, 1.5rem) in an ordinary scrolling box. */
+.sample-native {
+    overflow: auto;
+    height: 300px;
+    border: var(--border) solid var(--line);
+}
+
+.sample-native-row {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 1.5rem;
+    padding-inline: var(--space-8);
+    border-bottom: var(--border) solid var(--divider);
+}
+
+/* The mixed-height rows: one to three stacked text lines. */
+.sample-mixed {
+    display: grid;
+    padding-block: var(--space-4);
+}

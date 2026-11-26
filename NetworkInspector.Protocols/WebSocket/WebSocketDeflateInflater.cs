@@ -60,19 +60,14 @@ public sealed partial class WebSocketProtocol
     /// DEFLATE sync flush ends with, RFC 7692 §7.2.1), so appending them again completes the
     /// final block for the <see cref="DeflateStream"/>.</para>
     /// <para>The method reports failure through its status instead of propagating an exception — the callers
-    /// (<see cref="_PopulateWebSocketFields"/> and the eager dispatch) treat anything but success as "no decompressed
+    /// (<see cref="_PopulateFrame"/> and the eager dispatch) treat anything but success as "no decompressed
     /// payload": the populator then adds a <c>websocket.payload.decompressed.error</c> field (or the
     /// <c>websocket.payload.decompressed.limit</c> field) for a non-empty payload and the dispatch keeps the compressed
     /// bytes, which is preferable to aborting the entire frame parse. An empty input is reported as a failure too.</para>
-    /// <para><b>Limitations (stateless inflate).</b> Every call uses a fresh decompressor over one frame's payload.
-    /// A message that is fragmented over several frames is therefore not concatenated before inflating, and a message
-    /// that relies on the sliding window of earlier messages (context takeover, the default unless a
-    /// <c>no_context_takeover</c> parameter is negotiated) may fail to inflate (a back reference into the earlier
-    /// window is invalid for a fresh decompressor).</para>
     /// <para><b>Resource limit.</b> The decompressed size is bounded by <c>ws.max_decompressed_bytes</c> (see
     /// <see cref="_MaxDecompressedBytes"/> for the full limit record). Inflating is streamed through a bounded read buffer and
-    /// stops at the first chunk that would pass the limit, so a decompression bomb costs at most the limit. The
-    /// frame is inflated twice for a packet that is expanded (eager dispatch and populator); each pass is bounded.
+    /// stops at the first chunk that would pass the limit, so a decompression bomb costs at most the limit.
+    /// Dispatch and frame details share a successful expansion within the packet.
     /// Thread-safe: no shared state.</para>
     /// </remarks>
     /// <param name="data">The (unmasked) payload of one frame with RSV1 set.</param>
@@ -82,7 +77,8 @@ public sealed partial class WebSocketProtocol
     /// above the limit (nothing is truncated or returned); <see cref="DecompressionStatus.Failed"/> when
     /// <paramref name="data"/> is empty or not valid DEFLATE.
     /// </returns>
-    private DecompressionStatus _DecompressPermessageDeflate(ReadOnlyMemory<byte> data, out ReadOnlyMemory<byte> decompressed)
+    /// <param name="history">Negotiated dictionary of the preceding compressed messages in this direction.</param>
+    private DecompressionStatus _DecompressPermessageDeflate(ReadOnlyMemory<byte> data, out ReadOnlyMemory<byte> decompressed, ReadOnlyMemory<byte> history)
     {
         decompressed = default;
         if (data.Length == 0)
@@ -93,16 +89,36 @@ public sealed partial class WebSocketProtocol
         // Append 0x00 0x00 0xFF 0xFF (the stripped sync-flush tail, RFC 7692 §7.2.2) before decompressing. A copy is
         // needed because the payload lives in packet memory that must not be modified or extended. The copy is as large as
         // the payload, which is bounded by the TCP segment.
-        byte[] compressedWithTrailer = new byte[data.Length + 4];
-        data.Span.CopyTo(compressedWithTrailer);
-        compressedWithTrailer[data.Length] = 0x00;
-        compressedWithTrailer[data.Length + 1] = 0x00;
-        compressedWithTrailer[data.Length + 2] = 0xFF;
-        compressedWithTrailer[data.Length + 3] = 0xFF;
+        int prefix = history.IsEmpty ? 0 : history.Length + 5;
+        if (data.Length > Array.MaxLength - prefix - 4)
+        {
+            return DecompressionStatus.LimitExceeded;
+        }
+        byte[] compressedWithTrailer = new byte[prefix + data.Length + 4];
+        if (prefix > 0)
+        {
+            // A non-final stored DEFLATE block seeds the sliding window before the message.
+            BinaryPrimitives.WriteUInt16LittleEndian(compressedWithTrailer.AsSpan(1), (ushort)history.Length);
+            BinaryPrimitives.WriteUInt16LittleEndian(compressedWithTrailer.AsSpan(3), (ushort)~history.Length);
+            history.Span.CopyTo(compressedWithTrailer.AsSpan(5));
+        }
+        data.Span.CopyTo(compressedWithTrailer.AsSpan(prefix));
+        compressedWithTrailer[^2] = 0xff;
+        compressedWithTrailer[^1] = 0xff;
 
         using IO.MemoryStream input = new(compressedWithTrailer, writable: false);
         using DeflateStream deflate = new(input, CompressionMode.Decompress, leaveOpen: true);
-        return BoundedDecompressor.TryDecompress(deflate, _MaxDecompressedBytes, out decompressed);
+        DecompressionStatus status = BoundedDecompressor.TryDecompress(deflate, _MaxDecompressedBytes + (uint)history.Length, out decompressed);
+        if (status == DecompressionStatus.Succeeded && !history.IsEmpty)
+        {
+            if (decompressed.Length < history.Length)
+            {
+                decompressed = default;
+                return DecompressionStatus.Failed;
+            }
+            decompressed = decompressed[history.Length..];
+        }
+        return status;
     }
 
     #endregion

@@ -25,7 +25,7 @@ internal sealed class CanConfigTests
 
     private static string _NewDirectory()
     {
-        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(directory);
         return directory;
     }

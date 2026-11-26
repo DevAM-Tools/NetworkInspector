@@ -1,0 +1,7 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project>
+  <PropertyGroup>
+    <NiLicenseCollect Condition="'$(NiLicenseCollect)' == ''">true</NiLicenseCollect>
+    <NiLicenseOverridesFile Condition="'$(NiLicenseOverridesFile)' == ''">$(MSBuildProjectDirectory)/licenses.overrides.json</NiLicenseOverridesFile>
+  </PropertyGroup>
+</Project>

@@ -441,7 +441,9 @@ internal static class JsonHelpers
                 WriteF64(ref buffer, f64);
                 break;
             case FieldType.String:
-                if (!data.TryGetAsString(out string str))
+                // A deferred string whose formatter threw fails the packet with the cause (the stand-in text of a failed text must
+                // not reach the file); any other mismatch is an unreadable value.
+                if (!ExportTextReader.TryReadString(in data, out string str))
                 {
                     ThrowValueUnreadable(data.Type);
                 }

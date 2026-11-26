@@ -695,7 +695,6 @@ internal sealed class ValueCacheExerciseProtocol : IProtocol
     public bool AppendTwice;
     public bool WithCustomText;
     public bool WithCustomRep;
-    public bool NestedLazyOnMaterialize;
 
     public string Name => "vcx";
     public string UiName => "ValueCache Exercise";
@@ -703,7 +702,6 @@ internal sealed class ValueCacheExerciseProtocol : IProtocol
     public void ResetParseState()
     {
         BytesBuffer = [1, 2, 3];
-        NestedLazyOnMaterialize = false;
     }
 
     public void RegisterFields(StackBuilder builder, ProtocolId protocolId)
@@ -763,16 +761,9 @@ internal sealed class ValueCacheExerciseProtocol : IProtocol
         parentField.Append(NoneId, FieldValue.None);
 
         FieldId ttlId = LazyTtlId;
-        FieldId nestedId = LazyNoGroupId;
-        bool nested = NestedLazyOnMaterialize;
         parentField.AppendLazy(LazyContainerId, FieldValue.None, (in MutField container) =>
         {
             container.Append(ttlId, FieldValue.NewU64(64));
-            if (nested)
-            {
-                container.AppendLazy(nestedId, FieldValue.None, (in MutField _) => 0);
-            }
-
             return 0;
         });
 

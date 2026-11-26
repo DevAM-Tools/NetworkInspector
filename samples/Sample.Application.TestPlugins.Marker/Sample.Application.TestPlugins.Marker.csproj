@@ -1,0 +1,19 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Sample.Application.TestPlugins.Marker</RootNamespace>
+    <Description>Test plugin of the sample: its constructor leaves a marker file, and it ships a static file, so a test sees when plugin code and files become reachable.</Description>
+    <Version>1.0.0</Version>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sample.Application.Contract\Sample.Application.Contract.csproj" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Served by the application under /_plugins/testplugins.marker/ once the licenses are accepted and the plugin is loaded. -->
+    <Content Remove="wwwroot/**" />
+    <None Include="wwwroot/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

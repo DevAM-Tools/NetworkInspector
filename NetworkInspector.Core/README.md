@@ -172,6 +172,13 @@ label, so its line is the value part alone. Every part stays readable, so a call
 (never empty: registration refuses an empty UI name), `field.Value` (`Data`, whose `ToString` is the default
 text of the data, and `CustomRepresentation`), and `field.CustomText`.
 
+**A text whose formatter fails.** Display texts are built when they are first read, by dissector code. If that code throws, the
+display members do not: `field.ToString()`, `Field.TryFormat`, `FieldValue.ToString()`, `LazyString.AsString`, and `packet.Info`
+show `LazyString.FormatFailedText` and cache it, so a UI list or a debugger display never crashes. A reader that must not take that
+stand-in for the text (an exporter, a comparison) uses the Try members, which return `false` for a failed text on every read, also
+after another reader contained the fault: `LazyString.TryGetString(out text, out error)`,
+`FieldValueData.TryGetAsString(out text, out error)` (`field.Value.Data`), and `Packet.TryGetInfo(out info, out error)`.
+
 **Value cache.** Name the fields once, parse without a tree, read a column through a snapshot handle:
 
 ```csharp
@@ -236,9 +243,13 @@ foreach (Frame frame in frames)
     }
 
     nextId++;
-    // Use the packet before the next iteration overwrites it.
+    // Use the packet before the next iteration overwrites it. Do not keep a Field across the loop: after a recycle every
+    // Field of the earlier parse is stale (IsValid is false, Value and CustomText throw). Read what you need, or copy it.
 }
 ```
+
+A `Field` belongs to one parse of its packet. `TryParse(recycle, …)` starts a new parse, so a handle that you kept from the earlier one
+is refused instead of silently reading the field that now sits in the same slot.
 
 ### Parse Without A Field Tree
 
@@ -282,8 +293,8 @@ The observer sees `BeginPacket(id, timestamp)`, `OnField(in FieldVisit)` for eve
 were muted (an observer threw) or an exception escaped the dissector boundaries; a dissector error does not clear it (read
 `Packet.ErrorCount`). A consumer that staged fields uses this call to close or discard them and to
 evaluate deferred custom text. `FieldVisit.CustomText` is a `ref readonly` to the text set when the field was appended: with a
-field tree it refers to the field's own slot. A deferred text builds its string once, however many copies of the struct exist, so
-keeping a copy (`LazyString text = visit.CustomText;`) is cheap and never builds the text twice. Read the text in `EndPacket`, not
+field tree it refers to the field's own slot. Copies share the published result. Concurrent first evaluations can invoke
+the same formatter more than once, so it must tolerate concurrent execution. Read the text in `EndPacket`, not
 in `OnField`: a dissector may complete a deferred text after the append, and the first evaluation freezes the string for the
 tree and every copy. With a tree keep `visit.Field` and read `Field.CustomText`; without a tree keep the copied struct.
 
@@ -292,8 +303,10 @@ leaves the body empty, as the examples above show.
 
 - **Why `ForExtraction` and not `Only`:** `Only` expands a deferred container only when the container or a field of its index
   group is watched, so a field in a container outside that group is silently missing in a parse without tree.
-  `ForExtraction(stack, ids)` accepts the ids plus every field of their owning protocols, so every container that can hold a
-  listed field expands. Cost: more expansion, paid once per owning protocol.
+  `ForExtraction(stack, ids)` accepts fields of the requested protocols and opens containers whose producers may emit
+  a requested field. An extension container with undeclared output is eligible even when its protocol differs. Register
+  a container with `DeclareProtocolLocalLazyContainer` only if its entire subtree produces fields of its own protocol.
+  Extracting `packet.error` may require opening every container.
 - **Why a separate `DisplayText` watch:** formatting text costs work that filters and most observers do not need. With
   `FieldWatch.None` (the default) a parse without tree builds no custom text for the observer.
 - **Custom text is final at append.** Observers see the text present at the append; changing it later
@@ -446,7 +459,16 @@ during stack construction with `RegisterPostParser(protocolId, priority)`.
 
 - Build a stack once and reuse it. Stack construction is single-threaded.
 - The first parse of each packet id is ordered and single-threaded; re-parses of already parsed ids may run
-  concurrently. A sealed packet is safe for concurrent reads.
+  concurrently. A sealed packet is safe for concurrent reads. After the seal a lazy populator owns only its container: it appends
+  under the container it receives and under fields it created, and it changes no value or text of an existing field. The rules of
+  the field tree are in [`docs/concepts.md`](../docs/concepts.md#packet-field-model).
+- An ordinary group can contain a lazy field at any depth. All descendants of a lazy field are eager. A lazy insertion
+  below that field executes its callback before returning. `packet.maxLazyDepth` limits synchronous callback depth.
+- Hand off a sealed packet through synchronized publication. A materializing read may wait for another reader's callback;
+  a non-materializing read can observe a prefix. Drain all readers before recycling a packet. Field-derived views carry
+  their originating generation. [Field-tree lifetime and concurrency](../docs/concepts.md#packet-field-model)
+- TCP stream directions sample their protocol policy and any explicit global setting when they open. Resetting the global
+  value restores the protocol defaults. [Stream sizes, setting keys and wire bounds](../docs/limits/core.md#standard-tcp-protocol-policies)
 - Dense packet maps use `ChunkedGrowOnlyStore<T>`; packed effect logs use `ChunkedAppendOnlyStore<T>`
   (`NetworkInspector.Core.Collections`). Details: [`PROTOCOL_GUIDE.md`](../NetworkInspector.Protocols/PROTOCOL_GUIDE.md).
 - Treat frame bytes from captures as untrusted input; the dissectors validate lengths and report malformed data.

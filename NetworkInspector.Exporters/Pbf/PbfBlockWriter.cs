@@ -46,7 +46,7 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
     private readonly PooledBuffer _BlockBuf = new(64 * 1024);
 
     /// <summary>One timestamp range per written block, in write order, for the trailer's block index.</summary>
-    private readonly List<BlockIndexEntry> _BlockIndex = new(64);
+    private readonly List<BlockIndexEntry>? _BlockIndex;
 
     /// <summary>Union of the field-presence bitmaps of the written blocks, in the layout of <see cref="FieldPresence"/>.</summary>
     private readonly byte[] _GlobalFieldBitmap;
@@ -61,8 +61,13 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
     /// <param name="stream">The output stream (owned by the caller of this writer).</param>
     /// <param name="compressed">Whether blocks of more than 64 bytes are LZ4-compressed.</param>
     /// <param name="fieldBitmapLength">Length of the global field-presence bitmap in bytes.</param>
-    internal PbfBlockWriter(Stream stream, bool compressed, int fieldBitmapLength)
+    /// <param name="includeTrailerIndex">Whether to retain block timestamp ranges.</param>
+    internal PbfBlockWriter(Stream stream, bool compressed, int fieldBitmapLength, bool includeTrailerIndex = true)
     {
+        if (includeTrailerIndex)
+        {
+            _BlockIndex = new(64);
+        }
         _Stream = stream;
         _Compressed = compressed;
         _GlobalFieldBitmap = new byte[fieldBitmapLength];
@@ -75,7 +80,8 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
     internal int BlockCount => Volatile.Read(ref _BlockCount);
 
     /// <summary>Timestamp ranges of the written blocks; read after the pipeline completed only.</summary>
-    internal IReadOnlyList<BlockIndexEntry> BlockIndex => _BlockIndex;
+    internal IReadOnlyList<BlockIndexEntry> BlockIndex => _BlockIndex
+        ?? (IReadOnlyList<BlockIndexEntry>)Array.Empty<BlockIndexEntry>();
 
     /// <summary>Union of the field-presence bitmaps of the written blocks; read after the pipeline completed only.</summary>
     internal ReadOnlySpan<byte> GlobalFieldBitmap => _GlobalFieldBitmap;
@@ -108,6 +114,7 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
         // Phase 1: serialize through the layout's builder; the span stays valid until the block's Reset. The timestamp range
         // and the field presence go into the trailer; MinTimestamp/MaxTimestamp are populated by Build().
         ReadOnlySpan<byte> blockData;
+        ReadOnlySpan<byte> presenceBytes;
         long minTs;
         long maxTs;
         if (block.Columnar is { } columnar)
@@ -115,7 +122,7 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
             blockData = columnar.Build();
             minTs = columnar.MinTimestamp;
             maxTs = columnar.MaxTimestamp;
-            columnar.FieldPresence.MergeInto(_GlobalFieldBitmap);
+            presenceBytes = columnar.FieldPresence.AsBytes();
         }
         else
         {
@@ -123,11 +130,7 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
             blockData = standard.Build();
             minTs = standard.MinTimestamp;
             maxTs = standard.MaxTimestamp;
-            ReadOnlySpan<byte> presenceBytes = standard.FieldPresenceBytes;
-            for (int i = 0; i < presenceBytes.Length && i < _GlobalFieldBitmap.Length; i++)
-            {
-                _GlobalFieldBitmap[i] |= presenceBytes[i];
-            }
+            presenceBytes = standard.FieldPresenceBytes;
         }
 
         // Phase 2: optional LZ4 compression of the whole block (one compression call per block; the codec clears a 256 KB hash
@@ -204,7 +207,11 @@ internal sealed class PbfBlockWriter : IBatchWriter<PbfBlock>, IDisposable
 
         // Commit the block-index entry only after the bytes have been successfully written. If the write throws, no phantom
         // index entry is left behind.
-        _BlockIndex.Add(new BlockIndexEntry(minTs, maxTs));
+        for (int i = 0; i < presenceBytes.Length && i < _GlobalFieldBitmap.Length; i++)
+        {
+            _GlobalFieldBitmap[i] |= presenceBytes[i];
+        }
+        _BlockIndex?.Add(new BlockIndexEntry(minTs, maxTs));
         Interlocked.Increment(ref _BlockCount);
     }
 

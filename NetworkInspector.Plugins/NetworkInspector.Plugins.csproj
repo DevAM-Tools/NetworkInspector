@@ -6,6 +6,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.Plugins.Abstractions\NetworkInspector.Plugins.Abstractions.csproj" />
     <ProjectReference Include="..\NetworkInspector.Core\NetworkInspector.Core.csproj" />
   </ItemGroup>
 </Project>

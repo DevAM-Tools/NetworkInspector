@@ -212,27 +212,31 @@ public static class SomeIpRegistration
         _BindPlaintextPorts(builder, id, PlaintextHandoff.TlsPortTableName, "tls_ports", model.TlsPorts.Span, warnings);
         _BindPlaintextPorts(builder, id, PlaintextHandoff.DtlsPortTableName, "dtls_ports", model.DtlsPorts.Span, warnings);
 
-        // TCP framing. The detector needs the message size limit, and the stream buffer must be able to hold one maximal message
-        // plus headroom, so its size follows the limit. Limit someip.tcp_max_message_size; threat: a hostile length makes the
-        // buffer wait for and reserve a message that never arrives; user-changeable setting, secure by default. A message above
-        // the limit is never framed; the buffer's own limit then drops it and the TCP layer reports the drop by name.
+        // Framing announces the complete size from the header. At stream creation the assembler combines the local
+        // message policy with the operator's global ceilings. Room above a message lets one TCP segment span two PDUs.
         builder.RegisterStreamReassemblyConfig(
             id,
             new StreamReassemblyConfig
             {
-                BoundaryDetector = new SomeIpPduDetector(settings.TcpResync, settings.TcpMaxMessageSize),
+                // TCP hands the parser one contiguous byte array. This representational ceiling also applies with the policy off.
+                MaxPduSize = Array.MaxLength,
+                BoundaryDetector = new SomeIpPduDetector(settings.TcpResync),
                 ResyncHeuristic = settings.TcpResync
                     ? new SomeIpResyncHeuristic(settings.TcpMaxMessageSize)
                     : null,
-                MaxPduSize = settings.TcpMaxMessageSize,
-                MaxBufferSize = settings.TcpMaxMessageSize + _StreamBufferHeadroom,
+                ProtocolPduLimit = builder.Settings.GetLiveLimit(SomeIpLimits.TcpMaxMessageSize.Key),
+                BufferLimitDefinition = SomeIpLimits.TcpMaxMessageSize,
+                BufferHeadroomAboveProtocolPdu = _StreamBufferHeadroom,
             });
 
         // Content-based detection on both transports. The parser only says "plausible header"; whether the unit is accepted is
         // decided inside the protocol, where the packet is known. A heuristic table that does not exist (a custom stack without
         // it) is skipped without a warning: detection is optional by nature.
         _RegisterHeuristic(builder, UdpProtocol.HeuristicTableName, id, requireWholeFirstMessage: true);
-        _RegisterHeuristic(builder, TcpProtocol.HeuristicTableName, id, requireWholeFirstMessage: false);
+        if (settings.Heuristic)
+        {
+            _RegisterHeuristic(builder, TcpProtocol.HeuristicTableName, id, requireWholeFirstMessage: false);
+        }
         return warnings;
     }
 
@@ -408,7 +412,7 @@ public static class SomeIpRegistration
                 "Learn Ports From Service Discovery",
                 GroupName,
                 defaults.LearnSdPorts,
-                "Decode UDP traffic on ports that service discovery announced in an endpoint option, from the announcing packet on. A port named in an option is not proof that SOME/IP runs there: unrelated UDP traffic on that port would be decoded as SOME/IP."),
+                "Decode UDP traffic matching the advertised IP address, port and capture interface after an endpoint announcement."),
             LearnSdPortsSetting,
             warnings);
 
@@ -454,28 +458,20 @@ public static class SomeIpRegistration
             DetectDtlsSetting,
             warnings);
 
-        // The ten limits: each definition carries its range, its secure default and its seven texts.
-        foreach (SomeIpLimitDefinition limit in SomeIpLimits.All)
+        foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
         {
-            _Check(
-                registrar.RegisterU64Setting(
-                    limit.Key,
-                    limit.Texts.Title,
-                    GroupName,
-                    limit.Default,
-                    limit.Minimum,
-                    limit.Maximum,
-                    limit.SettingDescription),
-                limit.Key,
-                warnings,
-                limit);
+            _Check(registrar.RegisterMigratedUnsignedLimit(limit, SettingActivation.SessionReset), limit.Key, warnings, limit);
+        }
+
+        SettingRegistrationResult endpoints = registrar.RegisterLimit(SomeIpLimits.LearnedEndpoints, SettingActivation.SessionReset);
+        if (endpoints.Warning is { } warning)
+        {
+            warnings.Add(warning);
         }
     }
 
     /// <summary>
-    /// Reads every setting with the registered default as fallback and narrows the limits to the types the parser uses. The
-    /// settings manager has already refused values outside the registered range, so the narrowing cannot overflow; the clamp
-    /// is a second line of defense for a manager that was given a different range by an earlier registration.
+    /// Reads the registered limits and defaults. Off uses the largest value the parser can represent for each limit.
     /// </summary>
     private static SomeIpSettings _ReadSettings(ReadOnlySettingsManagerView settings)
     {
@@ -495,25 +491,27 @@ public static class SomeIpRegistration
             _ReadInt(settings, SomeIpLimits.MaxTypeDepth),
             _ReadInt(settings, SomeIpLimits.MaxPayloadNodes),
             _ReadInt(settings, SomeIpLimits.TpMaxSessions),
-            _ReadInt(settings, SomeIpLimits.TpMaxMessageSize),
+            Math.Min(_ReadInt(settings, SomeIpLimits.TpMaxMessageSize), Array.MaxLength),
             _ReadLong(settings, SomeIpLimits.TpMaxBufferedBytes),
             _ReadLong(settings, SomeIpLimits.TpMaxDerivedBytesPerPacket),
             _ReadInt(settings, SomeIpLimits.TcpMaxMessageSize),
             _ReadInt(settings, SomeIpLimits.ConfigMaxServices),
             _ReadInt(settings, SomeIpLimits.ConfigMaxTypes),
-            _ReadInt(settings, SomeIpLimits.TimingMaxPending));
+            _ReadInt(settings, SomeIpLimits.TimingMaxPending))
+        {
+            LearnedEndpointLimit = settings.GetLiveLimit(SomeIpLimits.LearnedEndpoints.Key),
+        };
     }
 
-    private static int _ReadInt(ReadOnlySettingsManagerView settings, SomeIpLimitDefinition limit)
+    private static int _ReadInt(ReadOnlySettingsManagerView settings, LimitDefinition limit)
     {
-        ulong value = settings.GetU64Setting(limit.Key) ?? limit.Default;
-        return (int)Math.Min(value, int.MaxValue);
+        return int.CreateSaturating(_ReadLong(settings, limit));
     }
 
-    private static long _ReadLong(ReadOnlySettingsManagerView settings, SomeIpLimitDefinition limit)
+    private static long _ReadLong(ReadOnlySettingsManagerView settings, LimitDefinition limit)
     {
-        ulong value = settings.GetU64Setting(limit.Key) ?? limit.Default;
-        return (long)Math.Min(value, long.MaxValue);
+        return settings.GetLimit(limit.Key)?.Ceiling
+            ?? limit.Default;
     }
 
     /// <summary>Narrows the ports of an array setting; a value outside the port range cannot occur after the range check and is dropped.</summary>
@@ -544,7 +542,7 @@ public static class SomeIpRegistration
         SettingRegistrationResult result,
         string settingName,
         List<SettingsLoadWarning> warnings,
-        SomeIpLimitDefinition? limit = null)
+        LimitDefinition? limit = null)
     {
         SettingsLoadWarningKind kind;
         switch (result.LoadResult)
@@ -599,7 +597,7 @@ public static class SomeIpRegistration
         return "";
     }
 
-    private static string _UnitSuffix(SomeIpLimitDefinition limit) => limit.Unit == SomeIpLimitUnit.Bytes
+    private static string _UnitSuffix(LimitDefinition limit) => limit.Unit == LimitUnits.Bytes
         ? " bytes"
         : "";
 

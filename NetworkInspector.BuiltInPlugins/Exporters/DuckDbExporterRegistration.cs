@@ -119,6 +119,7 @@ internal static class DuckDbExporterRegistration
                     .WithWriteMode(batching.WriteMode)
                     .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
                     .WithMaxBlockSize(batching.MaxBatchBytes)
+                    .WithLimits(ExportContentOptions.ReadLimits(values))
                     .WithStorageVersion(storageVersion)
                     .WithCancellationToken(request.CancellationToken);
 

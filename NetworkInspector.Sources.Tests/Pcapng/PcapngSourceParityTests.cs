@@ -56,11 +56,14 @@ internal sealed class PcapngSourceParityTests
     }
 
     [Test]
-    public async Task InterfaceName_IfName_BecomesRegistryUiName()
+    [Arguments("eth0", "eth0")]
+    [Arguments("", "Interface 0")]
+    [Arguments("   ", "Interface 0")]
+    public async Task InterfaceName_IfName_BecomesRegistryUiName(string candidate, string expected)
     {
         byte[] payload = [0x00, 0x11, 0x22, 0x33];
         using PcapngCaptureBuilder writer = new();
-        writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true, name: "eth0");
+        writer.AddInterface(LinkType.Ethernet, nanosecondResolution: true, name: candidate);
         writer.WriteFrame(0, 1_000_000_000, payload);
 
         using PcapngSource source = _CreateSource(writer.Build());
@@ -70,7 +73,7 @@ internal sealed class PcapngSourceParityTests
         await Assert.That(frame).IsNotNull();
         FrameInterfaceInfo? info = registry.Get(frame!.Value.InterfaceId);
         await Assert.That(info).IsNotNull();
-        await Assert.That(info!.UiName).IsEqualTo("eth0");
+        await Assert.That(info!.UiName).IsEqualTo(expected);
     }
 
     [Test]
@@ -518,4 +521,14 @@ internal sealed class PcapngSourceParityTests
         await Assert.That(streamed).IsNotNull();
         await Assert.That(streamed!.Value.Length).IsEqualTo(4);
     }
+
+    [Test]
+    public async Task SignedOffsetBringsAnUnsignedClockBackIntoRange()
+    {
+        InterfaceInfo info = new((ushort)LinkType.Ethernet, 0);
+        _ = info.TrySetTimestampResolution(9);
+        info.SetTimestampOffset(-1);
+        await Assert.That(info.TimestampToNanos((ulong)long.MaxValue + 1)).IsEqualTo(long.MaxValue - 999_999_999);
+    }
+
 }

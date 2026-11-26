@@ -117,7 +117,8 @@ internal sealed class SessionApiTests
             JobStackBinding.StackBound,
             generation: 0,
             _ => { },
-            static (_, _) => { });
+            static (_, _) => { },
+            Job.CreateManager());
         foreignJob.Start();
         foreignJob.Join();
         JobInfo foreignInfo = new(foreignJob);

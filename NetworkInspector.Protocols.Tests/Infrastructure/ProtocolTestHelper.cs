@@ -68,7 +68,7 @@ internal static class ProtocolTestHelper
     {
 #pragma warning disable CA2000 // SettingsManager ownership transfers to Stack via StackBuilder.
         // Temp-file JSON configs (signal_message / pdu_transport) resolve under this base.
-        SettingsManager settings = new(Path.GetTempPath(), CoreSettingsLayout.Instance);
+        SettingsManager settings = new(TestRunTemp.Root, CoreSettingsLayout.Instance);
 #pragma warning restore CA2000
         configureSettings(settings);
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
@@ -209,7 +209,7 @@ internal static class ProtocolTestHelper
     internal static Stack BuildStack(Action<SettingsManager> configureSettings)
     {
 #pragma warning disable CA2000 // SettingsManager ownership transfers to Stack via StackBuilder.
-        SettingsManager settings = new(Path.GetTempPath(), CoreSettingsLayout.Instance);
+        SettingsManager settings = new(TestRunTemp.Root, CoreSettingsLayout.Instance);
 #pragma warning restore CA2000
         configureSettings(settings);
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());

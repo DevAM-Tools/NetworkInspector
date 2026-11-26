@@ -140,7 +140,7 @@ internal sealed class SignalMessageStreamTests
     [Test]
     public async Task Register_FromStream_WithFileSetting_RegistersBothSources()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "ni_sig_both_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_sig_both_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try

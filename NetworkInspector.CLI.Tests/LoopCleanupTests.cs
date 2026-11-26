@@ -78,6 +78,29 @@ internal sealed class LoopCleanupTests
     #region Export loop
 
     [Test]
+    public async Task AThrowingFactoryCannotReplaceAnExistingExport()
+    {
+        using CliSandbox sandbox = new();
+        string path = sandbox.Combine("existing.json");
+        File.WriteAllText(path, "original");
+        (Stack stack, FrameInterfaceRegistry registry) = _Stack();
+        using (stack)
+        using (ScriptedSource source = _Source(registry, 10, null, false))
+        using (CliOutputPublication output = new(false, true, TextWriter.Null))
+        {
+            int counter = 0;
+            await Assert.That(() => ExportCommand.RunExportLoop([source], stage =>
+            {
+                File.WriteAllText(stage, "partial");
+                throw new IOException("factory failed");
+            }, new SplitOutputManager(path, 0, 0), stack, null, 0, 0, false, TextWriter.Null, null, ref counter,
+                CancellationToken.None, out _, out _, output)).Throws<IOException>();
+        }
+
+        await Assert.That(File.ReadAllText(path)).IsEqualTo("original");
+    }
+
+    [Test]
     public async Task ACancelledExportDeletesTheOpenOutput()
     {
         using CliSandbox sandbox = new();

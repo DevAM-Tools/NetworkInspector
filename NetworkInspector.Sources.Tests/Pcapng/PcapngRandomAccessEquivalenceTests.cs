@@ -593,4 +593,26 @@ internal sealed class PcapngRandomAccessEquivalenceTests
     }
 
     #endregion
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task SimplePacketDoesNotUseTheInterfaceClock(bool streaming)
+    {
+        using PcapngCaptureBuilder writer = new();
+        writer.AddInterface(rawTimestampResolution: 20);
+        byte[] payload = _Frame(0, 64);
+        writer.WriteRawBlock(_SimplePacketBlock(payload, (uint)payload.Length));
+        byte[] data = writer.Build();
+        using IErrorTolerantFrameSource source = streaming
+            ? PcapngStreamSource.FromStream(new MemoryStream(data), "simple")
+            : PcapngSource.FromData(data, "simple");
+        source.ErrorTolerance = ErrorToleranceMode.Strict;
+        SourceTestFixture.InitializeAndStartSource(source);
+        Frame? frame = source.NextFrame();
+        await Assert.That(frame).IsNotNull();
+        await Assert.That(frame!.Value.Data.Span.SequenceEqual(payload)).IsTrue();
+        await Assert.That(source.ErrorCount).IsEqualTo(0);
+    }
+
 }

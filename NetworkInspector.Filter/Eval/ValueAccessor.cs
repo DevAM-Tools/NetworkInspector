@@ -26,14 +26,10 @@ internal enum ValueAccessorKind : byte
 
 /// <summary>
 /// Describes which fields a predicate reads and how each raw value is transformed before the
-/// predicate sees it. One accessor is built per operand at compile time and captured as a
-/// constant by the emitted delegate.
+/// predicate sees it. One accessor is built per operand at compile time and used by its evaluation node.
 /// <para>
-/// <b>Slice buffer.</b> Slicing needs a contiguous destination. Because filters are
-/// single-threaded (see <see cref="IFilter"/>), the accessor owns one reusable buffer sized to
-/// the slice width instead of allocating per packet. The resulting <see cref="FieldValueData"/>
-/// aliases that buffer and is only valid until the next slice on the same accessor, which is
-/// exactly the lifetime the predicate needs.
+/// Byte slices reference the packet's original memory. Fixed-width values use a reusable buffer and their
+/// slices are valid until the next scalar slice on this accessor.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> not thread-safe, because of that mutable slice buffer. One accessor belongs to one compiled
@@ -118,11 +114,36 @@ internal sealed class ValueAccessor
         }
     }
 
+    /// <summary>Reads a predicate operand, separating missing data from a deferred formatter failure.</summary>
+    public bool TryRead(in FieldValueData raw, out FieldValueData transformed, out FilterError? failure)
+    {
+        failure = null;
+        if (Kind != ValueAccessorKind.Slice && raw.Type == FieldType.String)
+        {
+            if (!raw.TryGetAsString(out string text, out LazyStringError error))
+            {
+                transformed = default;
+                failure = FilterError.Runtime(error.Message);
+                return false;
+            }
+
+            // Freeze a flank sample at read time and pass the obtained string directly to the predicate.
+            return TryTransform(FieldValueData.NewString(text), out transformed);
+        }
+        return TryTransform(raw, out transformed);
+    }
+
     private bool _TrySlice(in FieldValueData raw, out FieldValueData transformed)
     {
         if (raw.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
         {
-            return _TryCopySlice(bytes.Span, out transformed);
+            if (SliceEnd > bytes.Length)
+            {
+                transformed = default;
+                return false;
+            }
+            transformed = FieldValueData.NewBytes(bytes.Slice(SliceStart, SliceEnd - SliceStart));
+            return true;
         }
 
         // Numbers, timestamps, UUIDs and addresses are sliced through their wire bytes. 16 bytes is the widest fixed type

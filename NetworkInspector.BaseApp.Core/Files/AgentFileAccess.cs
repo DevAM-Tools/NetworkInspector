@@ -1,0 +1,173 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+namespace NetworkInspector.BaseApp.Core.Files;
+
+/// <summary>The opt-in restriction of file access by agents: with <c>access.restrictAgentFiles</c> on, a path from origin Rest,
+/// Mcp, Cli, or Replay must lie in <c>access.agentReadFolders</c> (reading) or <c>access.agentWriteFolders</c> (writing). Ui and
+/// Plugin are never restricted. Open by default.</summary>
+/// <remarks>Stateless apart from the bound settings; thread-safe: every call reads the live application settings (lock-free reads
+/// of the settings package), so a change applies at once.
+/// <para>Security: threat — an agent reads or writes files outside the folders the user allowed, through <c>..</c>, a prefix
+/// without separator (<c>allowedX</c> next to <c>allowed</c>), or a link whose target leaves the folder. Mitigation — the path is
+/// made absolute, each existing prefix is resolved through symbolic links and junctions
+/// (<see cref="FileSystemInfo.ResolveLinkTarget(bool)"/>) before the next segment is appended, the allowed folders are resolved the
+/// same way, and the match is "equal, or starts with the folder plus a separator" (ignoring case on Windows and macOS). Rejected —
+/// a string prefix test on the raw path. Residual risk — a link created after the check and before the use (a race by a process
+/// of the same user), and agents can still read what Ui-origin commands they trigger read.</para></remarks>
+public sealed class AgentFileAccess
+{
+    /// <summary>The comparison of paths on this platform.</summary>
+    private static readonly StringComparison _Comparison = OperatingSystem.IsLinux()
+        ? StringComparison.Ordinal
+        : StringComparison.OrdinalIgnoreCase;
+
+    /// <summary>The application settings, bound once by the composition.</summary>
+    private SettingsManager? _Settings;
+
+    /// <summary>Creates the access rule; the composition binds the settings.</summary>
+    internal AgentFileAccess()
+    {
+    }
+
+    /// <summary>Binds the live application settings once.</summary>
+    /// <param name="settings">The application settings manager.</param>
+    /// <exception cref="InvalidOperationException">Bound twice.</exception>
+    internal void Bind(SettingsManager settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (Interlocked.CompareExchange(ref _Settings, settings, null) is not null)
+        {
+            throw new InvalidOperationException("The agent file access is bound already.");
+        }
+    }
+
+    /// <summary>Checks a path an origin wants to read.</summary>
+    /// <param name="path">The path (untrusted).</param>
+    /// <param name="origin">Who asks.</param>
+    /// <param name="parameter">The parameter the refusal names, for example <c>paths</c>.</param>
+    /// <param name="error"><c>NotAllowed</c> naming the path and <c>access.agentReadFolders</c>.</param>
+    /// <returns><see langword="true"/> when allowed.</returns>
+    public bool TryCheckRead(string path, CommandOrigin origin, string parameter, [NotNullWhen(false)] out CommandError? error) =>
+        _TryCheck(path, origin, parameter, ValueRules.AgentReadFolders, out error);
+
+    /// <summary>Checks a path an origin wants to write.</summary>
+    /// <param name="path">The path (untrusted).</param>
+    /// <param name="origin">Who asks.</param>
+    /// <param name="parameter">The parameter the refusal names.</param>
+    /// <param name="error"><c>NotAllowed</c> naming the path and <c>access.agentWriteFolders</c>.</param>
+    /// <returns><see langword="true"/> when allowed.</returns>
+    public bool TryCheckWrite(string path, CommandOrigin origin, string parameter, [NotNullWhen(false)] out CommandError? error) =>
+        _TryCheck(path, origin, parameter, ValueRules.AgentWriteFolders, out error);
+
+    /// <summary>The longest path echoed in a sentence; longer ones end with an ellipsis.</summary>
+    private const int _MaxEcho = 1024;
+
+    /// <summary>A path for a sentence: whole up to 1,024 characters (a refusal must name the path), else its start.</summary>
+    /// <param name="path">The path (untrusted).</param>
+    /// <returns>The text.</returns>
+    internal static string ClipPath(string path) => path.Length <= _MaxEcho
+        ? path
+        : string.Concat(path.AsSpan(0, _MaxEcho), "…");
+
+    /// <summary>Whether an origin is an agent's (restricted when the switch is on).</summary>
+    /// <param name="origin">The origin.</param>
+    /// <returns><see langword="true"/> for Rest, Mcp, Cli, and Replay.</returns>
+    internal static bool IsAgent(CommandOrigin origin) => origin is CommandOrigin.Rest or CommandOrigin.Mcp or CommandOrigin.Cli or CommandOrigin.Replay;
+
+    /// <summary>Resolves a path through every link on its way: each existing prefix is replaced by its final link target before the
+    /// next segment is appended.</summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The resolved, absolute path without a trailing separator (except a root).</returns>
+    /// <exception cref="ArgumentException">The path is not valid.</exception>
+    /// <exception cref="IOException">A link cannot be read.</exception>
+    internal static string Resolve(string path)
+    {
+        string full = Path.GetFullPath(path);
+        string root = Path.GetPathRoot(full) ?? string.Empty;
+        string current = root;
+        char[] separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
+        foreach (string segment in full[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string next = Path.Combine(current, segment);
+            FileSystemInfo info = Directory.Exists(next)
+                ? new DirectoryInfo(next)
+                : new FileInfo(next);
+            if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+            {
+                next = Path.GetFullPath(target.FullName);
+            }
+
+            current = next;
+        }
+
+        return current.Length > root.Length
+            ? current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            : current;
+    }
+
+    /// <summary>Whether a resolved path equals a resolved folder or lies below it.</summary>
+    /// <param name="path">The resolved path.</param>
+    /// <param name="folder">The resolved folder.</param>
+    /// <returns><see langword="true"/> when inside.</returns>
+    internal static bool IsInside(string path, string folder)
+    {
+        if (string.Equals(path, folder, _Comparison))
+        {
+            return true;
+        }
+
+        string prefix = Path.EndsInDirectorySeparator(folder)
+            ? folder
+            : folder + Path.DirectorySeparatorChar;
+        return path.StartsWith(prefix, _Comparison);
+    }
+
+    /// <summary>Checks one path against one folder list.</summary>
+    /// <param name="path">The path.</param>
+    /// <param name="origin">Who asks.</param>
+    /// <param name="parameter">The parameter the refusal names.</param>
+    /// <param name="listKey">The folder list setting.</param>
+    /// <param name="error">The refusal.</param>
+    /// <returns><see langword="true"/> when allowed.</returns>
+    private bool _TryCheck(string path, CommandOrigin origin, string parameter, string listKey, [NotNullWhen(false)] out CommandError? error)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        ArgumentNullException.ThrowIfNull(parameter);
+        error = null;
+        SettingsManager? settings = Volatile.Read(ref _Settings);
+        if (!IsAgent(origin) || settings is null || settings.GetBoolSetting(BaseSettings.AccessRestrictAgentFiles) != true)
+        {
+            return true;
+        }
+
+        string clipped = ClipPath(path);
+        string resolved;
+        try
+        {
+            resolved = Resolve(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            error = new CommandError(CommandErrorCode.NotAllowed, Invariant($"{clipped} is outside the folders of {listKey}."), parameter);
+            return false;
+        }
+
+        foreach (string folder in settings.GetStringArraySetting(listKey) ?? [])
+        {
+            try
+            {
+                if (IsInside(resolved, Resolve(folder)))
+                {
+                    return true;
+                }
+            }
+            catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+            {
+                // A folder of the list that cannot be resolved allows nothing; the other folders still count.
+            }
+        }
+
+        error = new CommandError(CommandErrorCode.NotAllowed, Invariant($"{clipped} is outside the folders of {listKey}."), parameter);
+        return false;
+    }
+}

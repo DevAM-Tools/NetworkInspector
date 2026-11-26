@@ -97,8 +97,7 @@ public sealed class CanSignalsRecipe : TraceRecipe
         string configPath = Path.Combine(sideFileDirectory, "signals.json");
         SignalConfigFixture.WriteConfig(configPath);
 
-        // One data buffer is reused for all frames: the emit step copies it into the new frame before the next iteration
-        // rewrites it, so the loop allocates only the frame arrays. Test support is cached once, so this is not a hot path.
+        // The emit step copies the data into each new frame, so the next iteration can reuse this buffer.
         using PcapngTraceWriter writer = new(tracePath, LinkType.CanSocketcan);
         byte[] data = new byte[SignalConfigFixture.ByteLength];
         for (int i = 0; i < Frames; i++)
@@ -109,8 +108,7 @@ public sealed class CanSignalsRecipe : TraceRecipe
             }
 
             // The layout encodes the three raw values into the eight data bytes; the CAN layer wraps them in a SocketCAN frame.
-            // The buffer is not cleared here: WriteHeader of a layout-based message zeroes the destination itself before it
-            // writes the signals, so bits that no signal covers are zero in every frame, whatever the previous frame left.
+            // WriteHeader fills all eight bytes, including zeroes for bits outside the signals.
             SignalMessageValueSet values = SignalMessageValueSet.For(SignalConfigFixture.Layout)
                 .SetRaw(SignalConfigFixture.SpeedName, RawSpeedFor(i))
                 .SetRaw(SignalConfigFixture.GearName, (ulong)(i % 5))

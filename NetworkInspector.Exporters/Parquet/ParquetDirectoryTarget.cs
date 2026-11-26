@@ -40,11 +40,11 @@ internal sealed class ParquetDirectoryTarget : IExportTarget
         if (!_Prepared)
         {
             // The clean-up runs once, before the first entry, so a re-export never mixes old and new files.
-            _Prepared = true;
             try
             {
                 Directory.CreateDirectory(_Inner.RootPath);
                 _ClearPriorArtifacts(_Inner.RootPath);
+                _Prepared = true;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -80,23 +80,33 @@ internal sealed class ParquetDirectoryTarget : IExportTarget
     /// </remarks>
     private static void _ClearPriorArtifacts(string rootDirectory)
     {
-        // The names come from the sink, so the clean-up follows its layout (ParquetBatchSink.FixedEntries, FieldsFolder).
+        List<string> files = [];
+        DirectoryExportTarget.EnsureUnlinked(new DirectoryInfo(rootDirectory));
         foreach (ExportEntryName entry in ParquetBatchSink.FixedEntries)
         {
-            string path = Path.Combine(rootDirectory, entry.Text);
-            if (File.Exists(path))
+            FileInfo file = new(Path.Combine(rootDirectory, entry.Text));
+            DirectoryExportTarget.EnsureUnlinked(file);
+            if (file.Exists)
             {
-                File.Delete(path);
+                files.Add(file.FullName);
             }
         }
 
-        string fieldsDirectory = Path.Combine(rootDirectory, ParquetBatchSink.FieldsFolder);
-        if (!Directory.Exists(fieldsDirectory))
+        DirectoryInfo fields = new(Path.Combine(rootDirectory, ParquetBatchSink.FieldsFolder));
+        DirectoryExportTarget.EnsureUnlinked(fields);
+        if (fields.Exists)
         {
-            return;
+            foreach (FileSystemInfo file in fields.EnumerateFileSystemInfos("*.parquet"))
+            {
+                DirectoryExportTarget.EnsureUnlinked(file);
+                if (file is FileInfo)
+                {
+                    files.Add(file.FullName);
+                }
+            }
         }
 
-        foreach (string file in Directory.EnumerateFiles(fieldsDirectory, "*.parquet"))
+        foreach (string file in files)
         {
             File.Delete(file);
         }

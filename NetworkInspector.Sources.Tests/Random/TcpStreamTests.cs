@@ -670,6 +670,38 @@ internal sealed class TcpStreamTests
     // ========================================================================
 
     [Test]
+    [Arguments(true, true, true)]
+    [Arguments(true, false, false)]
+    [Arguments(false, false, true)]
+    [Arguments(false, true, false)]
+    public async Task SequentialTcpCursorMatchesIndependentLookup(bool interleave, bool handshake, bool teardown)
+    {
+        using RandomFrameSource source = new(new RandomSourceOptions
+        {
+            Mode = RandomFrameMode.TcpStreamIPv6,
+            FrameCount = 0,
+            Seed = 123,
+            TcpStreamOptions = new TcpStreamOptions
+            {
+                StreamCount = 3,
+                SegmentsPerStream = 7,
+                IncludeHandshake = handshake,
+                IncludeTeardown = teardown,
+                InterleaveStreams = interleave,
+            },
+        });
+        SourceTestFixture.InitializeAndStartSource(source);
+        int count = 0;
+        while (source.NextFrame() is { } frame)
+        {
+            Frame indexed = source.FrameById(count)!.Value;
+            await Assert.That(frame.Data.Span.SequenceEqual(indexed.Data.Span)).IsTrue();
+            count++;
+        }
+        await Assert.That(count).IsEqualTo(3 * (7 + (handshake ? 3 : 0) + (teardown ? 4 : 0)));
+    }
+
+    [Test]
     public async Task RandomFrameSource_TcpStream_FrameCountCap()
     {
         using RandomFrameSource source = new(new RandomSourceOptions

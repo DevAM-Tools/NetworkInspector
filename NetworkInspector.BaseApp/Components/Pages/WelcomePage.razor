@@ -1,0 +1,58 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<div class="ni-page ni-welcome" data-test="welcome-page">
+    <h2 class="ni-welcome-title">@_Identity.DisplayName</h2>
+    <div class="ni-cards">
+        @foreach (ItemContribution item in _Items)
+        {
+            <Card Title="@item.OwnerName" data-welcome="@item.Id" @key="item.Id">
+                <ContributionBoundary ItemId="@item.Id" Component="@item.Component" OwnerName="@item.OwnerName" Kind="Welcome content" />
+            </Card>
+        }
+        <Card Title="@_T.AgentCardTitle" data-test="agent-card">
+            <p class="ni-reading">@_T.AgentCardText(_Identity.DisplayName)</p>
+            <dl class="ni-rows">
+                <div class="ni-row"><dt>@_T.Address</dt><dd data-test="agent-address">@_Root</dd></div>
+                <div class="ni-row"><dt>REST</dt><dd>@(_Root)api</dd></div>
+                <div class="ni-row"><dt>OpenAPI</dt><dd>@(_Root)api/openapi.json</dd></div>
+                <div class="ni-row"><dt>MCP</dt><dd>@(_Root)mcp</dd></div>
+                <div class="ni-row"><dt>@_T.CommandLine</dt><dd><code>@_Exe run &lt;command&gt;</code></dd></div>
+            </dl>
+            @if (_TokenRequired)
+            {
+                <p class="ni-reading" data-test="token-required">@_T.TokenRequired(_Identity.DisplayName)</p>
+            }
+            @* The connected agent clients, oldest first. Names are untrusted text: rendered as text, cut with an ellipsis, the whole
+               name in the tooltip. Sync: Styles/listpages.css (.ni-agents, .ni-agent-row, .ni-agent-name), the UI tests
+               (AgentClientsWelcomeTests: the data-test hooks). The rows carry no @key: a client item has no unique identity (two
+               clients may state the same name at the same tick), and a duplicate key would fail the render; position diffing is
+               enough for plain text rows. *@
+            <div class="ni-agents" data-test="agent-list">
+                <p class="ni-agents-title">@_T.ConnectedAgentsTitle</p>
+                @if (_Clients.Count == 0 && _Unlisted == 0)
+                {
+                    <p class="ni-note" data-test="agent-empty">@_T.NoAgents</p>
+                }
+                @foreach (AgentClientItem client in _Shown)
+                {
+                    <div class="ni-agent-row" data-test="agent-row">
+                        <span data-test="agent-surface">@_Surface(client)</span>
+                        <span class="ni-agent-name" data-test="agent-name" data-tip-overflow>@client.Name</span>
+                        <span><span class="ni-agent-label">@_T.AgentConnectedSince</span>
+                            <span data-test="agent-since">@_Time(client.ConnectedSince)</span></span>
+                        <span><span class="ni-agent-label">@_T.AgentLastRequest</span>
+                            <span data-test="agent-last">@_Time(client.LastRequest)</span></span>
+                        <span data-test="agent-requests">@_T.AgentRequests(client.Requests)</span>
+                    </div>
+                }
+                @if (_Clients.Count > _Shown.Count)
+                {
+                    <p class="ni-note" data-test="agent-more">@_T.MoreAgents(_Clients.Count - _Shown.Count)</p>
+                }
+                @if (_Unlisted > 0)
+                {
+                    <p class="ni-note" data-test="agent-unlisted">@_T.UnlistedAgents(_Unlisted)</p>
+                }
+            </div>
+        </Card>
+    </div>
+</div>

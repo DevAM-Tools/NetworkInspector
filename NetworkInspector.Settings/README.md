@@ -13,10 +13,11 @@ package keeps them in one place with a type, a default, a range, and a text a us
 |--------------|-----|
 | Typed values | `Setting` with bool, string, 64-bit integers, float, bytes, enum, arrays, and limit values; each with default and range |
 | One text form and one JSON form | `SettingValueText` for command lines and text boxes, `SettingValueJson` for files and remote clients, with the same refusals |
-| Sparse files | Only values that differ from their default are written, so a later change of a default reaches every user who never changed it |
+| Sparse files | Ordinary settings store values that differ from their defaults. Inherited limits preserve an explicitly applied default as an override until reset or unset |
 | Safe saving | Atomic file replacement and a cross-process lock; two processes that change different keys with `SaveChanged` never lose each other's changes |
 | Profiles | `SettingsProfiles`: list, create, copy, rename, and delete named settings folders |
 | Limits as settings | `SettingsRegistrar.RegisterLimit` registers a limit of `NetworkInspector.Limits` as a setting that accepts `256 MiB` or `off`, refuses `off` and every change where the definition says so, and keeps a live holder (`GetLiveLimit`, read side only: it cannot change the limit) for hot loops |
+| Inherited limits | `RegisterInheritedLimit` distinguishes a missing override from an explicitly applied value, including the displayed default. `ReadOnlySettingView.GetLimitOverride()` returns that applied value. |
 
 ## Quickstart
 

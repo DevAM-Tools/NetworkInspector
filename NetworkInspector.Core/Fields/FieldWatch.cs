@@ -84,9 +84,12 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <summary>
     /// The ids the caller asked for, before <see cref="ForExtraction"/> widened them to the owning protocols. Used only to describe
     /// a parse plan ("2 fields"); null for None, All, and watches made by Only. Never mutated after construction, so sharing a
-    /// watch across threads stays safe. Not part of equality: the accepted ids decide, this list is descriptive.
+    /// watch across threads stays safe. Its presence and the demand for callback diagnostics distinguish extraction from Only.
     /// </summary>
     private readonly FieldId[]? _Requested;
+
+    /// <summary>Whether extraction requested Core's callback-failure field, which any producer may emit.</summary>
+    private readonly bool _WantsError;
 
     /// <summary>Creates a watch of one representation; only the arguments that belong to <paramref name="kind"/> are non-null.</summary>
     /// <param name="kind">The representation.</param>
@@ -94,13 +97,15 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <param name="ids">The id copy for Span and Bitset; null for the other kinds.</param>
     /// <param name="bits">The membership bitset of a Bitset watch; null for the other kinds.</param>
     /// <param name="requested">The ids the caller asked for before widening (see <c>_Requested</c>); null when not widened.</param>
-    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, FieldId[]? requested = null)
+    /// <param name="wantsError">Whether callback failure diagnostics are requested.</param>
+    private FieldWatch(WatchKind kind, int one, FieldId[]? ids, ulong[]? bits, FieldId[]? requested = null, bool wantsError = false)
     {
         _Kind = kind;
         _One = one;
         _Ids = ids;
         _Bits = bits;
         _Requested = requested;
+        _WantsError = wantsError;
     }
 
     #endregion
@@ -182,13 +187,10 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// Accepts the listed fields plus every field of their owning protocols, so every deferred container that can hold a listed
     /// field expands in a parse without field tree.
     /// <para>
-    /// <b>Why:</b> <see cref="Only(IStack, ReadOnlySpan{FieldId})"/> expands a deferred container only when the container or a
-    /// field of its index group is watched. A listed field inside a container outside that group would then be silently missing
-    /// from an export or a filter verdict (a field-tree lookup that misses materializes every pending container of the field's
-    /// protocol; without a tree nothing does that, so the watch must). Accepting all fields of the owning protocols makes the
-    /// parse expand exactly those protocols' containers. Cost: more expansion and more observer calls than
-    /// <see cref="Only(IStack, ReadOnlySpan{FieldId})"/> (the observer ignores the extra ids), paid once per owning protocol and
-    /// never for unrelated protocols. Use this for extraction (exports, filters); use <c>Only</c> when the caller handles misses.
+    /// The accepted ids include the requested protocols' containers. An undeclared producer may emit a selected field
+    /// from another protocol and is expanded as well. An audited local producer from a disjoint protocol stays deferred.
+    /// Asking for packet.error admits every producer because Core can report a failure from any callback.
+    /// Use <c>Only</c> for a narrower index-group watch whose caller accepts incomplete extraction.
     /// </para>
     /// <para>Built once: allocates the id lists and, above <see cref="SpanLimit"/> ids, a bitset.</para>
     /// </summary>
@@ -229,7 +231,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
 
         // The widened list goes through Only for the shape choice (One, Span, Bitset); the requested list is then attached.
         FieldWatch widened = Only(stack, [.. ids]);
-        return new FieldWatch(widened._Kind, widened._One, widened._Ids, widened._Bits, requested);
+        bool wantsError = stack.GetFieldId("packet.error") is { } error && Array.IndexOf(requested, error) >= 0;
+        return new FieldWatch(widened._Kind, widened._One, widened._Ids, widened._Bits, requested, wantsError);
     }
 
     #endregion
@@ -319,6 +322,15 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         }
     }
 
+    /// <summary>Whether a deferred container can produce the requested field, including Core's callback-failure diagnostic.</summary>
+    internal static bool CanLazyProduce(Stack stack, FieldId containerId, FieldId targetId)
+    {
+        FieldInfo? target = stack.GetField(targetId);
+        FieldInfo? container = stack.GetField(containerId);
+        return target is not null && (container?.HasProtocolLocalLazyOutput != true ||
+            container.ProtocolId == target.ProtocolId || targetId == stack.PacketErrorFieldId);
+    }
+
     /// <summary>
     /// Two watches are equal when they have the same shape and the same ids in the same order. A watch built from
     /// the ids (a, b) therefore differs from one built from (b, a) although they accept the same fields. The bitset is
@@ -328,7 +340,7 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     /// <returns><see langword="true"/> when both watches have the same shape and the same ordered ids.</returns>
     public bool Equals(FieldWatch other)
     {
-        if (_Kind != other._Kind || _One != other._One)
+        if (_Kind != other._Kind || _One != other._One || (_Requested is null) != (other._Requested is null) || _WantsError != other._WantsError)
         {
             return false;
         }
@@ -366,6 +378,8 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         HashCode hash = new();
         hash.Add((int)_Kind);
         hash.Add(_One);
+        hash.Add(_Requested is not null);
+        hash.Add(_WantsError);
         FieldId[]? ids = _Ids;
         if (ids is not null)
         {
@@ -395,12 +409,12 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
     #region Deferred group expansion and validation
 
     /// <summary>
-    /// Whether a deferred container should expand because this watch names it or a field in its index group.
+    /// Whether this deferred container should expand for the watch or exact extraction request.
     /// </summary>
     /// <remarks>
     /// Called by the packet when a deferred container is registered during a parse, once per container per observer.
     /// Expanding runs the container's populator immediately so a watched child is reported during this parse instead of on a
-    /// later walk (and, on a skip parse where no tree is kept, so the child is not lost). A watched field expands the container
+    /// later walk. Extraction watches account for producer declarations. For an Only watch, a field expands the container
     /// only when both belong to the same index group: for example naming <c>tcp.seq</c> expands the TCP group's container,
     /// while naming <c>tcp.seq_raw</c>, which is not in that index group, does not.
     /// This keeps the populator cost away from parses whose watch does not name the container or a member of its group.
@@ -419,6 +433,14 @@ public readonly struct FieldWatch : IEquatable<FieldWatch>
         if (_Kind == WatchKind.None)
         {
             return false;
+        }
+
+        // An extraction watch includes the requested protocols' containers already. Undeclared producers can also emit a
+        // field owned by any other protocol, and any callback can generate packet.error through Core's failure path.
+        if (_Requested is not null)
+        {
+            FieldInfo? container = stack.GetField(containerFieldId);
+            return container?.HasProtocolLocalLazyOutput != true || Accepts(containerFieldId) || _WantsError;
         }
 
         // The container itself is watched.

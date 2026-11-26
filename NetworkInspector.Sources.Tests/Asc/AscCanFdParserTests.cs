@@ -163,7 +163,7 @@ internal sealed class AscCanFdParserTests
     public async Task DecimalBaseDlc12IsTwelve()
     {
         bool ok = AscCanFdParser.TryParse(
-            "0.500000 CANFD 1 Rx 100 0 0 12 16 01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10"u8,
+            "0.500000 CANFD 1 Rx 100 0 0 12 16 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16"u8,
             10, out _, out _, out byte[] frame);
 
         await Assert.That(ok).IsTrue();

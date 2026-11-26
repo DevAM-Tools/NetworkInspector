@@ -193,27 +193,8 @@ internal static class CliCommandSupport
     }
 
     /// <summary>
-    /// Ends the replacement of old outputs after a run: a new output that survived replaced the old one for good, a missing one
-    /// (cancelled, failed, never opened) gets the old one back. Problems are warnings that name where the old output is kept.
-    /// Call it from a <c>finally</c> block, so the old output is never left under a hidden backup name, whatever the run did.
-    /// </summary>
-    /// <param name="replacements">The replacements that <see cref="ExportTargets.TryPrepare"/> returned during the run.</param>
-    /// <param name="error">Receives the warnings.</param>
-    internal static void SettleReplacements(List<TargetReplacement> replacements, TextWriter error)
-    {
-        foreach (TargetReplacement replacement in replacements)
-        {
-            string? problem = replacement.Settle();
-            if (problem is not null)
-            {
-                error.WriteLine("Warning: " + problem);
-            }
-        }
-    }
-
-    /// <summary>
     /// Takes back a prepared target whose listener could not be created: whatever the failed attempt left at the path is removed,
-    /// so that <see cref="SettleReplacements"/> restores the old output. The text names a leftover that could not be removed.
+    /// within the staging folder. The text names a leftover that could not be removed.
     /// </summary>
     /// <param name="fullPath">The prepared full path.</param>
     /// <param name="isDirectory"><see langword="true"/> for a directory output.</param>

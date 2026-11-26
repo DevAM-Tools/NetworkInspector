@@ -18,8 +18,9 @@ internal sealed class ConvertCommandLoopTests
     /// <summary>Builds a <see cref="Stack"/> wired to <paramref name="registry"/>; caller disposes.</summary>
     private static Stack _BuildStack(FrameInterfaceRegistry registry)
     {
-        using SettingsManager settingsManager = new();
-        StackBuilder stackBuilder = new(settingsManager, registry);
+#pragma warning disable CA2000 // The caller disposes the stack, which owns this manager.
+        StackBuilder stackBuilder = new(new SettingsManager(), registry);
+#pragma warning restore CA2000
         stackBuilder.RegisterStandardProtocols();
         return stackBuilder.Build();
     }
@@ -255,6 +256,40 @@ internal sealed class ConvertCommandLoopTests
         await Assert.That(listenerStopped).IsFalse();
     }
 
+    [Test]
+    public async Task AStoppedListenerPreservesThePreviouslyPublishedSplit()
+    {
+        using CliSandbox sandbox = new();
+        FrameInterfaceRegistry registry = new();
+        using RandomFrameSource source = _CreateAndStartSource(3, registry);
+        string path = sandbox.Combine("capture.pcapng");
+        File.WriteAllText(path, "previous");
+        using CliOutputPublication output = new(false, true, TextWriter.Null);
+        _ = ConvertCommand.RunConvertLoop([source], stage =>
+        {
+            File.WriteAllText(stage, "partial");
+            return new CapturingFrameExporter(1);
+        }, new SplitOutputManager(path, 0, 0), null, null, 0, 0, false, TextWriter.Null, null,
+            CancellationToken.None, out int completed, out bool stopped, output);
+        await Assert.That(stopped).IsTrue();
+        await Assert.That(completed).IsEqualTo(0);
+        await Assert.That(File.ReadAllText(path)).IsEqualTo("previous");
+    }
+
+    [Test]
+    public async Task CancellationOnTheLastAcceptedFrameDiscardsTheSplit()
+    {
+        using CliSandbox sandbox = new();
+        FrameInterfaceRegistry registry = new();
+        using RandomFrameSource source = _CreateAndStartSource(count: 1, registry);
+        using CancellationTokenSource cancel = new();
+        CapturingFrameExporter exporter = new(1, cancel, continueAfterCancellation: true);
+        await Assert.That(() => ConvertCommand.RunConvertLoop([source], _ => exporter,
+            new SplitOutputManager(sandbox.Combine("capture.pcapng"), 0, 0), null, null, 1, 0, false, TextWriter.Null,
+            cancel.Token, out _, out _)).Throws<OperationCanceledException>();
+        await Assert.That(exporter.Finished).IsFalse();
+    }
+
     /// <summary>
     /// A listener that returns false because the run was cancelled makes the run a cancelled one: the unfinished output is
     /// discarded and not finished, as for every other cancelled conversion.
@@ -351,7 +386,9 @@ internal sealed class ConvertCommandLoopTests
     /// <summary>Counts the frames handed to it and records whether the loop finalized it.</summary>
     /// <param name="stopAfter">Return <see langword="false"/> from <see cref="OnFrame"/> at this frame (0 = never).</param>
     /// <param name="cancelOnStop">Cancelled when the listener stops, to model a listener that stops because of a cancellation.</param>
-    private sealed class CapturingFrameExporter(int stopAfter = 0, CancellationTokenSource? cancelOnStop = null) : IFrameListener
+    /// <param name="continueAfterCancellation">Whether the listener still accepts the last frame.</param>
+    private sealed class CapturingFrameExporter(int stopAfter = 0, CancellationTokenSource? cancelOnStop = null,
+        bool continueAfterCancellation = false) : IFrameListener
     {
         /// <inheritdoc/>
         public string UiName => "capturing-frames";
@@ -375,7 +412,7 @@ internal sealed class ConvertCommandLoopTests
             }
 
             cancelOnStop?.Cancel();
-            return false;
+            return continueAfterCancellation;
         }
 
         /// <inheritdoc/>

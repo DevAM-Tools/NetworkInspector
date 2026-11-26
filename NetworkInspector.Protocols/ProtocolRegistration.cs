@@ -285,18 +285,21 @@ public static class ProtocolRegistration
         #endregion
 
         #region TCP Stream Reassembly Configurations
-        // Register PDU boundary detectors for protocols that need TCP reassembly.
-        // DNS/TCP uses a 2-byte big-endian length prefix before each DNS message (RFC 1035 §4.2.2). The prefix does not
-        // count itself (lengthIncludesHeader false), so the detector adds headerSize 2 to get the total PDU length.
-        // Limit: MaxPduSize is the largest legal PDU, 65535 bytes of DNS message plus the 2-byte prefix (RFC 1035 §4.2.2).
-        // The stream buffer compares it with the total PDU length including the prefix, so the default of 65536 would
-        // refuse (and put the stream into its error state for) a maximum-size message such as a large zone transfer
-        // answer. Threat it still bounds: a detector fed hostile bytes announcing an oversized PDU; with a 16-bit length field
-        // the format itself caps a PDU at this value, so it is a constant, not a tunable. Posture: secure by default,
-        // nothing larger than the format allows is accepted. MaxBufferSize stays at its default of 1 MiB.
+        // Protocol-local deployment settings complement Core's optional cross-protocol ceilings.
+        foreach (LimitDefinition limit in StreamProtocolLimits.All)
+        {
+            SettingRegistrationResult registered = builder.SettingsRegistrar.RegisterLimit(limit, SettingActivation.SessionReset);
+            if (registered.Warning is { } warning)
+            {
+                warnings.Add(warning);
+            }
+        }
+
+        // DNS carries a 16-bit payload length excluding the two prefix bytes. A full wire unit can use
+        // 65,537 bytes; the generic buffer fallback is 1 MiB. Configured global ceilings can tighten either.
         builder.RegisterStreamReassemblyConfig(dnsId, new StreamReassemblyConfig
         {
-            MaxPduSize = ushort.MaxValue + 2,
+            WirePduMaximum = ushort.MaxValue + 2,
             BoundaryDetector = new LengthPrefixDetector(
                 lengthOffset: 0,
                 lengthSize: 2,
@@ -305,53 +308,28 @@ public static class ProtocolRegistration
                 headerSize: 2),
         });
 
-        // HTTP/1 messages are framed by headers plus Content-Length or chunked encoding, or by the end of the connection for a
-        // response without a length; the detector also follows HEAD and CONNECT requests (see Http1MessageDetector).
-        // Limits: both are raised from the defaults (64 KiB per PDU, 1 MiB buffer per direction) to 16 MiB so that HTTP
-        // messages with a larger body can complete. Threat they still bound: a peer announcing a huge body or never
-        // finishing a message, which would otherwise grow the per-stream buffer without end. Exceeding the buffer limit drops
-        // the message in progress and reports tcp.error.reassembly_limit; the connection and its later messages keep working
-        // (nothing is truncated silently, and one oversized transfer does not switch reassembly off). Constants chosen by
-        // this registration code, not user-configurable here; open by default compared with the defaults. The exact number
-        // 16 MiB has no recorded derivation.
+        // HTTP/1 bodies may span multiple TCP segments. Retain the historical 16 MiB protocol defaults.
         builder.RegisterStreamReassemblyConfig(httpId, new StreamReassemblyConfig
         {
             BoundaryDetector = new Http1MessageDetector(),
-            MaxPduSize = 16 * 1024 * 1024,
-            MaxBufferSize = 16 * 1024 * 1024,
+            ProtocolPduLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.HttpMessage.Key),
+            ProtocolBufferLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.HttpBuffer.Key),
         });
 
-        // TLS records are framed per record and extended to the records that complete a spanning handshake message
-        // (TlsRecordDetector), so the server name, ALPN and certificates of a split hello or chain are parsed.
-        // Limits: MaxPduSize 2 MiB bounds one framed unit, a handshake message that spans records (the 24-bit handshake
-        // length would allow 16 MiB, but no real certificate chain exceeds a few hundred KiB); the threat is a hostile length
-        // that makes the stream buffer fill up to the cap and then drop. MaxBufferSize 4 MiB bounds the bytes held per
-        // direction; the threat is a peer that never completes a record. Constants chosen by this registration code, not
-        // user-configurable here; secure by default (TLS is exposed to untrusted peers and a unit never needs more).
-        // Exceeding the buffer limit drops the unit in progress and reports tcp.error.reassembly_limit.
+        // A TLS framing unit can span records. The per-protocol message and buffer budgets are independent.
         builder.RegisterStreamReassemblyConfig(tlsId, new StreamReassemblyConfig
         {
             BoundaryDetector = new TlsRecordDetector(),
-            MaxPduSize = 2 * 1024 * 1024,
-            MaxBufferSize = 4 * 1024 * 1024,
+            ProtocolPduLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.TlsMessage.Key),
+            ProtocolBufferLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.TlsBuffer.Key),
         });
 
-        // HTTP/2: the client preface is a unit of its own, then one frame per unit (Http2FrameDetector). A frame header is
-        // accepted only when its type is defined and its payload fits the frame size limit of the direction (16384 until the
-        // peer announces more), so encrypted bytes on a port that usually carries TLS are not buffered as a "frame".
-        // Limits: MaxPduSize is header plus the largest payload the format allows (2^24 - 1, a format fact: the peer may
-        // announce a larger frame size limit in SETTINGS); MaxBufferSize bounds the bytes held per direction (threat: a peer
-        // that announces a huge limit and never completes a frame). It is 16 MiB, raised to the PDU size because a maximal
-        // frame (16 MiB + 8 bytes) could never complete in a buffer of exactly 16 MiB: the registration refuses a buffer
-        // smaller than the PDU. Constants of this registration code, not user-configurable; open by default compared with
-        // the defaults, like HTTP/1, because frames above 16 KiB are legal once announced. Exceeding the buffer limit drops
-        // the frame in progress and reports tcp.error.reassembly_limit.
-        const int http2MaxPduSize = Http2FrameHeader.Size + Http2FrameDetector.AbsoluteMaxFrameSize;
+        // HTTP/2 encodes its payload length in 24 bits. Local and global memory policy can further constrain a direction.
         builder.RegisterStreamReassemblyConfig(http2Id, new StreamReassemblyConfig
         {
             BoundaryDetector = new Http2FrameDetector(),
-            MaxPduSize = http2MaxPduSize,
-            MaxBufferSize = Math.Max(16 * 1024 * 1024, http2MaxPduSize),
+            WirePduMaximum = Http2FrameHeader.Size + Http2FrameDetector.AbsoluteMaxFrameSize,
+            ProtocolBufferLimit = builder.Settings.GetLiveLimit(StreamProtocolLimits.Http2Buffer.Key),
         });
         #endregion
 

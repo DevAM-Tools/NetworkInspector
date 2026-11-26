@@ -6,14 +6,18 @@ Load when `*.cs` is in scope. C# mechanisms for Section 4. Section order matches
 
 - Target `net10.0`, C# 14. Source generators: `netstandard2.0` (`tech-sourcegen.md`).
 - Apply `tech-solution.md` build settings (nullable, analyzers, warnings as errors).
-- ❗ Reference CSharpStyleChecker `2.*` in every SDK-style project (`tech-solution.md`).
+- ❗ Reference CSharpStyleChecker `3.*` in every SDK-style project (`tech-solution.md`).
 - ❗ Reference InvariantStringHelper `1.*` in every SDK-style project that targets `net6.0` or later and interpolates strings (`tech-solution.md`).
-- Line length 130 (`.cs`, `.razor`, `.razor.cs`, `.css`); 4 spaces, no tabs.
+- Indent with four spaces.
+- Limit `.cs` lines to 120 characters unless the project sets an explicit width.
+- [Format edited C# files and verify line length in full reviews](tech-solution.md#c-line-length).
 
 ## Naming
 
 - ❗ No `var`. Use target-typed `new()` / `[]`.
-- ❗ `_PascalCase` for private fields, properties, methods, and statics of the outer type. Exempt: private nested types, explicit interface implementations, local functions, test methods (PascalCase, `tech-tunit.md`).
+- ❗ `_PascalCase` for private fields, properties, methods, and statics of the outer type.
+  Exempt private nested types, explicit interface implementations, local functions, test methods (PascalCase,
+  `tech-tunit.md`), and the compiler-generated entry point for top-level statements.
 - Name `CancellationToken` parameters `cancellationToken`. Suffix awaitable methods with `Async`.
 
 ## Files and usings
@@ -28,12 +32,16 @@ Load when `*.cs` is in scope. C# mechanisms for Section 4. Section order matches
 
 - ❗ Pass `CultureInfo.InvariantCulture` to every parse and format call unless another locale is required.
 - ❗ Interpolate with `Invariant($"…")` from the InvariantStringHelper package (`global using static InvariantStringHelper.InvariantText;`).
+- To wrap a long message, join `$"…"` segments with `+` inside one helper call. Prefix even literal-only segments with `$`
+  so the compiler formats the whole message with one invariant handler.
 - ❗ Interpolate into a `StringBuilder` with `Append(CultureInfo.InvariantCulture, $"…")`.
 - ❗ Never write a bare `$"…"` or `FormattableString.Invariant` in a `net6.0` or later project (CSC009).
 - In a `netstandard2.0` project (analyzer, generator) write `Invariant($"…")` with `global using static System.FormattableString;`.
 
 ```csharp
-string message = Invariant($"Rejection rate: {rate:P1}, count={count}");
+string message = Invariant(
+    $"Rejection rate: {rate:P1}, "
+    + $"count={count}");
 string text = value.ToString(CultureInfo.InvariantCulture);
 if (!int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
 {

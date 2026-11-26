@@ -209,10 +209,32 @@ internal sealed class Http2ReassemblyTests
         Packet[] packets = conversation.ParseAll(stack);
 
         await _AssertNoPacketError(stack, packets).ConfigureAwait(false);
+        await ProtocolTestHelper.AssertFieldExists(stack, packets[^2], "http2.header_block.limit");
+        int limitPacket = packets.Length - 2;
+        Packet replay = ProtocolTestHelper.ParseFrame(stack, conversation.Frames[limitPacket], limitPacket, Timestamp.FromMillis(limitPacket));
+        await PacketFieldComparer.AssertFieldIdentical(stack, packets[limitPacket], replay);
         await ProtocolTestHelper.AssertStringField(stack, packets[^1], "http2.header.name", "x-after").ConfigureAwait(false);
     }
 
     #endregion
+
+    [Test]
+    public async Task EverySplitOfTheClientPrefaceWorksOnAnUnassignedPort()
+    {
+        byte[] preface = Http2FrameDetectorTestData.Preface;
+        for (int split = 1; split < preface.Length; split++)
+        {
+            using Stack stack = ProtocolTestHelper.BuildStack();
+            TcpTestConversation flow = new(49001);
+            flow.Handshake();
+            flow.ClientSend(preface.AsSpan(0, split));
+            flow.ClientSend(preface.AsSpan(split));
+            flow.ClientSend([0, 0, 0, 4, 0, 0, 0, 0, 0]);
+            Packet[] packets = flow.ParseAll(stack);
+            await ProtocolTestHelper.AssertFieldExists(stack, packets[^2], "http2.magic");
+            await ProtocolTestHelper.AssertU64Field(stack, packets[^1], "http2.frame.type", 4);
+        }
+    }
 
     #region Frame boundary detector
 
@@ -259,7 +281,7 @@ internal sealed class Http2ReassemblyTests
 
         await Assert.That(tlsRecord.IsInvalid).IsTrue();
         await Assert.That(oversized.IsInvalid).IsTrue();
-        await Assert.That(unknownType.IsInvalid).IsTrue();
+        await Assert.That(unknownType.IsComplete).IsTrue();
     }
 
     [Test]

@@ -106,4 +106,14 @@ internal sealed class FlexRayBasicTests
     }
 
     #endregion
+    [Test]
+    public async Task SymbolLengthIsDecodedFromTheTwoByteSymbolHeader()
+    {
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse([0x02, 0x0c], LinkType.Flexray);
+        using (stack)
+        {
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "flexray.symbol_length", 12);
+            await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "flexray.frame_id");
+        }
+    }
 }

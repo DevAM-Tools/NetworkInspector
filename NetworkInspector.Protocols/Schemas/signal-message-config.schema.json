@@ -105,6 +105,7 @@
         },
         "bit_length": {
           "type": "integer",
+          "description": "Number of bits (1 to 64; 32 or 64 when value_type is float).",
           "minimum": 1,
           "maximum": 64
         },
@@ -113,17 +114,31 @@
           "enum": ["big_endian", "little_endian"],
           "default": "big_endian"
         },
+        "value_type": {
+          "type": ["string", "null"],
+          "description": "Unsigned, signed two's complement, or IEEE 754 float. Names are case-insensitive. A missing or null type selects unsigned.",
+          "pattern": "^([Uu][Nn][Ss][Ii][Gg][Nn][Ee][Dd]|[Ss][Ii][Gg][Nn][Ee][Dd]|[Ff][Ll][Oo][Aa][Tt])$",
+          "default": "unsigned"
+        },
         "factor": {
           "type": "number",
+          "description": "Scaling factor: physical = value x factor + offset. Its decimals and those of offset are the step of an integer signal; the field text never shows digits below it.",
           "default": 1.0
         },
         "offset": {
           "type": "number",
+          "description": "Scaling offset: physical = value x factor + offset.",
           "default": 0
         },
         "unit": {
           "type": "string",
           "default": ""
+        },
+        "significant_digits": {
+          "type": "integer",
+          "description": "Significant digits in the display text. Omitting both value_type and significant_digits preserves two decimal places. Explicit types use automatic precision by default.",
+          "minimum": 1,
+          "maximum": 17
         },
         "min": {
           "type": "number"
@@ -133,12 +148,25 @@
         },
         "value_names": {
           "type": "object",
+          "description": "Integer value (decimal string key) to display name. Keys lie in the range of value_type: 0 to 2^n-1 for unsigned, -2^(n-1) to 2^(n-1)-1 for signed. Not allowed for float.",
           "additionalProperties": {
             "type": "string"
           }
         }
       },
       "required": ["name", "ui_name", "start_bit", "bit_length"],
+      "allOf": [
+        {
+          "if": {
+            "properties": { "value_type": { "type": "string", "pattern": "^[Ff][Ll][Oo][Aa][Tt]$" } },
+            "required": ["value_type"]
+          },
+          "then": {
+            "properties": { "bit_length": { "enum": [32, 64] } },
+            "not": { "required": ["value_names"] }
+          }
+        }
+      ],
       "additionalProperties": false
     },
     "mux_signal": {

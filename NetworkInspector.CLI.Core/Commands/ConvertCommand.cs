@@ -88,7 +88,7 @@ internal static class ConvertCommand
     /// <param name="filesWritten">Number of output files that were finished (<c>OnFinish</c> called).</param>
     /// <param name="listenerStopped">
     /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from <c>OnFrame</c>
-    /// (it unsubscribed itself, for example after an error); the open output was finished normally, but the input was not
+    /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to disk. The input was not
     /// converted completely. A listener that stops because of a cancellation is not reported here: that run ends as cancelled.
     /// </param>
     /// <returns>
@@ -101,6 +101,7 @@ internal static class ConvertCommand
     /// </exception>
     /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the unfinished output was discarded.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled; the unfinished output was discarded.</exception>
+    /// <param name="publication">Publishes completed splits from their staging paths.</param>
     internal static long RunConvertLoop(
         List<IFrameSource> sources,
         Func<string, IFrameListener> createExporter,
@@ -114,7 +115,8 @@ internal static class ConvertCommand
         TextWriter? planLog,
         CancellationToken cancellationToken,
         out int filesWritten,
-        out bool listenerStopped)
+        out bool listenerStopped,
+        CliOutputPublication? publication = null)
     {
         // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are cleared
         // as soon as an output is finished, so the cleanup in the catch block can never delete a finished output.
@@ -152,10 +154,12 @@ internal static class ConvertCommand
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             while (iterator.HasActive && (maxFrames == 0 || totalFrames < maxFrames))
             {
                 // Read the next frame of the current source. A cancelled read must reach the catch block below; any other read
                 // error is skipped only in tolerant mode.
+                cancellationToken.ThrowIfCancellationRequested();
                 IFrameSource source = iterator.Current;
                 Frame? frame;
                 try
@@ -238,8 +242,11 @@ internal static class ConvertCommand
                     // Finish the previous output first: OnFinish completes it, Dispose releases the file handle.
                     if (exporter is not null)
                     {
+                        cancellationToken.ThrowIfCancellationRequested();
                         exporter.OnFinish();
                         (exporter as IDisposable)?.Dispose();
+                        cancellationToken.ThrowIfCancellationRequested();
+                        publication?.Publish();
                         filesWritten++;
 
                         // Finished: from here on nothing of it is cleaned up, even when the next output cannot be opened.
@@ -247,9 +254,9 @@ internal static class ConvertCommand
                         currentPath = null;
                     }
 
-                    // currentPath is set only after the factory returned, so a factory that fails leaves nothing to discard here
-                    // (the factory removes what its own attempt left behind).
+                    // Begin owns the staging folder even if the factory throws before returning a listener.
                     string nextPath = splitManager.NextPath();
+                    nextPath = publication?.Begin(nextPath) ?? nextPath;
                     exporter = createExporter(nextPath);
                     currentPath = nextPath;
 
@@ -271,10 +278,7 @@ internal static class ConvertCommand
                 // error): reading on would hand frames to a listener that no longer takes them and drop them silently. A listener
                 // that stops because the run was cancelled makes the loop end as cancelled, so its output is discarded.
                 bool continueConvert = exporter.OnFrame(frame.Value);
-                if (!continueConvert)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
+                cancellationToken.ThrowIfCancellationRequested();
 
                 totalFrames++;
                 fileFrames++;
@@ -298,12 +302,22 @@ internal static class ConvertCommand
                 iterator.Advance();
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            if (listenerStopped && publication is not null)
+            {
+                CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
+                return totalFrames;
+            }
+
             // Normal end (sources exhausted or limit reached): finish the last output. This is the only path that finalizes the
             // output that is still open; every other exit discards it in the catch block.
             if (exporter is not null)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 exporter.OnFinish();
                 (exporter as IDisposable)?.Dispose();
+                cancellationToken.ThrowIfCancellationRequested();
+                publication?.Publish();
                 filesWritten++;
                 exporter = null;
                 currentPath = null;
@@ -562,11 +576,11 @@ internal static class ConvertCommand
         // An existing output is refused (or accepted with --overwrite) before a long run starts; nothing is deleted yet. The
         // check uses a manager of its own, so the manager of the run still starts at its first path. Only the first path is
         // checked here; a later split path that exists is refused when its output is opened.
-        SplitOutputManager firstPathManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount);
+        SplitOutputManager firstPathManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount, format.IsDirectoryOutput);
         // The refusal names the path that was checked. In a split run that is the first split file (base_00001.ext), not the base
         // name the user typed, which is never written: naming the typed path would point at a file that does not exist.
         string firstPath = firstPathManager.NextPath();
-        if (!ExportTargets.TryCheck(firstPath, isDirectory: false, arguments.Overwrite, out _, out PluginError? targetError))
+        if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _, out PluginError? targetError))
         {
             io.Error.WriteLine("Error: " + CliCommandSupport.TargetText(targetError, firstPath));
             return (int)ExitCode.ArgumentError;
@@ -587,9 +601,7 @@ internal static class ConvertCommand
         {
             try
             {
-                CliRunFilter? filter = null;
-                if (CliFilter.IsActive(arguments.FilterExpression)
-                    && !CliRunFilter.TryCompile(arguments.FilterExpression, stack, io.Error, out filter))
+                if (!CliRunFilter.TryCompile(arguments.FilterExpression, stack, io.Error, out CliRunFilter? filter))
                 {
                     return (int)ExitCode.ArgumentError;
                 }
@@ -628,14 +640,13 @@ internal static class ConvertCommand
     private static int _RunLoop(ConvertArguments arguments, FrameFormatConfig format, List<IFrameSource> sources, Stack stack,
         Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CancellationToken token)
     {
-        // Old outputs that --overwrite moved aside; they are settled in the finally block below, whatever the run did.
-        List<TargetReplacement> replacements = [];
+        using CliOutputPublication publication = new(format.IsDirectoryOutput, arguments.Overwrite, io.Error);
         try
         {
-            SplitOutputManager splitManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount);
+            SplitOutputManager splitManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount, format.IsDirectoryOutput);
             long totalFrames = RunConvertLoop(
                 sources,
-                path => _CreateListener(format, path, stack, storedLimit, arguments.Overwrite, replacements, io, token),
+                path => _CreateListener(format, path, stack, storedLimit, io, token),
                 splitManager,
                 stack,
                 filter,
@@ -646,7 +657,7 @@ internal static class ConvertCommand
                 arguments.Verbose ? io.Error : null,
                 token,
                 out int filesWritten,
-                out bool listenerStopped);
+                out bool listenerStopped, publication);
 
             // The loop ended early because the writer stopped taking frames: that is a failure, not a complete conversion.
             if (listenerStopped)
@@ -674,53 +685,26 @@ internal static class ConvertCommand
             io.Error.WriteLine(Invariant($"Error during conversion: {ex.Message}"));
             return (int)ExitCode.RuntimeError;
         }
-        finally
-        {
-            // A new output that survived the run replaced the old one for good; a missing one (cancelled, failed, never
-            // opened) gets the old one back.
-            CliCommandSupport.SettleReplacements(replacements, io.Error);
-        }
     }
 
-    /// <summary>
-    /// Prepares the target (an existing output is replaced only with <c>--overwrite</c>: it is moved aside and added to
-    /// <paramref name="replacements"/>) and creates the listener. Problems of the user's input become a
-    /// <see cref="CliUsageException"/>; the rest are errors of the run. A listener that cannot be created gives the old output
-    /// back after the run.
-    /// </summary>
-    /// <param name="format">The output format.</param>
-    /// <param name="path">The path of the output (a split path when splitting).</param>
-    /// <param name="stack">The stack of the session.</param>
-    /// <param name="storedLimit">Returns the stored value of a limit key, or <see langword="null"/>; the format's options start there.</param>
-    /// <param name="overwrite">Whether an existing output may be replaced.</param>
-    /// <param name="replacements">Collects the old outputs that were moved aside; settled after the run.</param>
-    /// <param name="io">Receives the warning lines of stored limits that were ignored.</param>
-    /// <param name="token">Cancels the export.</param>
-    /// <returns>The listener.</returns>
-    /// <exception cref="InvalidOperationException">The target cannot be used or the listener cannot be created.</exception>
-    /// <exception cref="CliUsageException">An option text of the format is invalid.</exception>
+    /// <summary>Creates the listener at the private staging path of this split.</summary>
     private static IFrameListener _CreateListener(FrameFormatConfig format, string path, Stack stack,
-        Func<string, LimitValue?> storedLimit, bool overwrite, List<TargetReplacement> replacements, CliIo io, CancellationToken token)
+        Func<string, LimitValue?> storedLimit, CliIo io, CancellationToken token)
     {
-        if (!ExportTargets.TryPrepare(path, isDirectory: false, overwrite, out string? fullPath, out TargetReplacement? replacement,
-            out PluginError? targetError))
-        {
-            throw new InvalidOperationException(CliCommandSupport.TargetText(targetError, path));
-        }
-
-        if (replacement is not null)
-        {
-            replacements.Add(replacement);
-        }
-
+        string fullPath = path;
         if (!format.TryCreate(fullPath, stack, storedLimit, ignored => io.Error.WriteLine("Warning: " + ignored.Message),
             out IFrameListener? listener, out PluginError? error, token))
         {
-            // Nothing was written: the leftover is removed, and the settling after the run gives the old output back.
-            string message = CliCommandSupport.AbandonTarget(fullPath, isDirectory: false, error.Value.Message);
+            string message = CliCommandSupport.AbandonTarget(fullPath, format.IsDirectoryOutput, error.Value.Message);
             throw error.Value.Code == PluginErrorCode.InvalidOption
                 ? new CliUsageException(message)
                 : new InvalidOperationException(message);
+        }
+
+        if (format.IsDirectoryOutput && ExportTargets.MarkDataset(fullPath) is { } problem)
+        {
+            (listener as IDisposable)?.Dispose();
+            throw new InvalidOperationException(problem);
         }
 
         return listener;

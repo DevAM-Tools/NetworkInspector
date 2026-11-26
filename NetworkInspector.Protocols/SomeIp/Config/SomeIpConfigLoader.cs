@@ -145,7 +145,7 @@ internal static class SomeIpConfigLoader
         // value named. Rejected alternative: compile the first N services (silent truncation hides the defect).
         if (config.Services.Length > maxServices)
         {
-            warnings.Add(SomeIpLimits.ConfigMaxServices.HitWarning((ulong)config.Services.Length, (ulong)maxServices));
+            warnings.Add(_LimitWarning(SomeIpLimits.ConfigMaxServices, config.Services.Length, maxServices));
             return false;
         }
 
@@ -159,7 +159,7 @@ internal static class SomeIpConfigLoader
 
         if (typeCount > maxTypes)
         {
-            warnings.Add(SomeIpLimits.ConfigMaxTypes.HitWarning((ulong)typeCount, (ulong)maxTypes));
+            warnings.Add(_LimitWarning(SomeIpLimits.ConfigMaxTypes, typeCount, maxTypes));
             return false;
         }
 
@@ -172,6 +172,11 @@ internal static class SomeIpConfigLoader
 
     private static SettingsLoadWarning _Warning(SettingsLoadWarningKind kind, string message) =>
         new(kind, GroupName, ConfigFileSetting, message);
+
+    /// <summary>Reports the observed configuration count and its active limit.</summary>
+    private static SettingsLoadWarning _LimitWarning(LimitDefinition definition, long measured, long effective) =>
+        new(SettingsLoadWarningKind.OutOfRange, GroupName, definition.Key,
+            definition.HitMessage(Invariant($"The SOME/IP configuration has {measured} entries, more than allowed"), LimitValue.Of(effective)));
 
     /// <summary>
     /// Parses the major number of "major.minor". Both parts must be non-empty runs of ASCII digits; anything else (a sign, a

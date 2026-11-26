@@ -15,6 +15,7 @@ global using System.Numerics;
 global using System.Runtime.CompilerServices;
 global using System.Runtime.InteropServices;
 global using System.Threading;
+global using System.Threading.Tasks;
 #endregion
 
 #region NetworkInspector.Core
@@ -34,6 +35,26 @@ global using NetworkInspector.Filter.Errors;
 // The namespace NetworkInspector.Filter shadows its own Filter type from inside
 // NetworkInspector.Sessions, so the concrete filter needs an unambiguous alias.
 global using PacketFilter = NetworkInspector.Filter.Filter;
+#endregion
+
+#region NetworkInspector.Jobs
+// The session keeps its own job type names (JobContext, JobEndReason, JobId, JobInfo, JobStatus); the library's types that
+// share a name are reached through these aliases only.
+global using GenericJobContext = NetworkInspector.Jobs.JobContext;
+global using GenericJobEndReason = NetworkInspector.Jobs.JobEndReason;
+global using GenericJobFailure = NetworkInspector.Jobs.JobFailure;
+global using GenericJobHandle = NetworkInspector.Jobs.JobHandle;
+global using GenericJobManager = NetworkInspector.Jobs.JobManager;
+global using GenericJobRequest = NetworkInspector.Jobs.JobRequest;
+global using GenericJobSnapshot = NetworkInspector.Jobs.JobSnapshot;
+global using GenericJobState = NetworkInspector.Jobs.JobState;
+global using JobProgress = NetworkInspector.Jobs.JobProgress;
+global using JobProgressSnapshot = NetworkInspector.Jobs.JobProgressSnapshot;
+global using JobsLimits = NetworkInspector.Jobs.JobsLimits;
+#endregion
+
+#region NetworkInspector.Limits
+global using NetworkInspector.Limits;
 #endregion
 
 #region NetworkInspector.Sessions

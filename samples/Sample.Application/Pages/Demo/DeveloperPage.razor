@@ -1,0 +1,103 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the data-test hooks are the contract of SampleTryoutTests (DeveloperPageShowsTheFacts, HelpDebuggingGuideOpensTheDeveloperPageWithTheGuideLink)
+   and DeveloperPageCodeTests. *@
+<PageTopRow Tools="@_Tools" />
+<div class="sample-demo developer-page" data-test="developer-page">
+    <p class="ni-reading">@_T.Current.DeveloperIntro</p>
+    @* An external link: a new tab in the browser; in the desktop window it leaves for the default browser while the window keeps the shell. *@
+    <p class="ni-reading"><a href="@GuideLink" target="_blank" rel="noopener" data-test="dev-guide-link">@_T.Current.DebuggingGuideLink</a></p>
+    @if (_ReadProblem is not null)
+    {
+        <p class="ni-problem" role="alert" data-test="dev-read-problem">@_ReadProblem</p>
+    }
+    <div class="developer-cards">
+        <Card Title="@_T.Current.UiStateHeading" data-test="dev-ui-state">
+            <pre class="developer-json" tabindex="0" data-test="dev-ui-state-json">@_UiState</pre>
+        </Card>
+        <Card Title="@_T.Current.LogHeading" data-test="dev-log">
+            <p class="developer-field">
+                <span>@_T.Current.LogFile</span>
+                <code class="developer-path" data-test="dev-log-path">@(_LogPath ?? _T.Current.NoLogFile)</code>
+            </p>
+            <label class="developer-field">
+                <span>@_T.Current.LogLevel</span>
+                <select class="ni-input" data-test="dev-log-level" value="@_Level" @onchange="_OnLevelAsync">
+                    @foreach (string level in _Levels)
+                    {
+                        <option value="@level" selected="@(level == _Level)" @key="level">@level</option>
+                    }
+                </select>
+            </label>
+            <p class="developer-field">
+                <span>@_T.Current.LogLevelApplied</span>
+                <code data-test="dev-log-level-applied">@_AppliedLevel</code>
+            </p>
+            @if (_LevelProblem is not null)
+            {
+                <p class="ni-problem" role="alert" data-test="dev-log-level-problem">@_LevelProblem</p>
+            }
+        </Card>
+        <Card Title="@_T.Current.LatestErrors" data-test="dev-errors">
+            @if (_Errors.Count == 0)
+            {
+                <p class="ni-reading" data-test="dev-no-errors">@_T.Current.NoErrors</p>
+            }
+            else
+            {
+                <ul class="developer-list">
+                    @foreach (MessageItem error in _Errors)
+                    {
+                        <li data-test="dev-error" @key="error.Id">
+                            <span class="developer-text">@error.Source: @error.Text</span>
+                            @if (error.ExceptionText is { } exception)
+                            {
+                                <pre class="developer-json" data-test="dev-error-exception">@exception</pre>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+        </Card>
+        <Card Title="@_T.Current.CommandLogHeading" data-test="dev-commands">
+            @{ string? disabledReason = ReplayDisabledReason(_Commands.Count, _T.Current); }
+            <button type="button" class="ni-button" data-test="dev-replay" aria-disabled="@(disabledReason is null ? null : "true")"
+                    data-tip="@disabledReason" @onclick="_ReplayAsync">@_T.Current.Replay</button>
+            @if (_ReplayText is not null)
+            {
+                <p class="ni-reading" role="status" data-test="dev-replay-result">@_ReplayText</p>
+            }
+            @if (_Commands.Count == 0)
+            {
+                <p class="ni-reading" data-test="dev-no-commands">@_T.Current.NoCommands</p>
+            }
+            else
+            {
+                <ul class="developer-list">
+                    @foreach (CommandLogItem entry in _Commands)
+                    {
+                        <li data-test="dev-command" data-command="@entry.Name" @key="entry.Sequence">
+                            <span class="developer-text">@entry.Sequence · @entry.Origin · @entry.Name · @entry.ParametersJson</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </Card>
+        <Card Title="@_T.Current.PluginFaults" data-test="dev-faults">
+            @if (_Faults.Count == 0)
+            {
+                <p class="ni-reading" data-test="dev-no-faults">@_T.Current.NoFaults</p>
+            }
+            else
+            {
+                <ul class="developer-list">
+                    @foreach (PluginFault fault in _Faults)
+                    {
+                        <li data-test="dev-fault" data-plugin="@fault.UiName" @key="fault.UiName">
+                            <span class="developer-text">@fault.Line</span>
+                        </li>
+                    }
+                </ul>
+            }
+        </Card>
+    </div>
+</div>

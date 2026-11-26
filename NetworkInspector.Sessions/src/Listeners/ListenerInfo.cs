@@ -13,6 +13,7 @@ namespace NetworkInspector.Sessions.Listeners;
 ///         via <see cref="Unsubscribe"/> or <see cref="ISession.TryUnsubscribe"/>.</item>
 ///   <item><see cref="SubscriptionStatus.SessionEnded"/> — session shut down while the listener
 ///         was still active.</item>
+///   <item><see cref="SubscriptionStatus.Failed"/> — the worker failed and its job records the exception.</item>
 /// </list>
 /// </para>
 ///
@@ -32,9 +33,11 @@ public sealed class ListenerInfo
     // Callback set by the session to implement the Unsubscribe convenience API. Null-guarded for safety.
     // Repeat calls are not suppressed here: the session callback forwards to TryUnsubscribe, which reports the
     // already-terminal job as a failure and does nothing a second time.
+    private Action? _UnsubscribeCallback;
     internal Action? UnsubscribeCallback
     {
-        get; set;
+        get => Volatile.Read(ref _UnsubscribeCallback);
+        set => Volatile.Write(ref _UnsubscribeCallback, value);
     }
 
     #endregion
@@ -75,8 +78,8 @@ public sealed class ListenerInfo
 
     /// <summary>
     /// Transitions the subscription status. Called by the session during
-    /// unsubscribe or shutdown. Plain volatile write.
+    /// unsubscribe, worker failure or shutdown. The first terminal transition wins.
     /// </summary>
     internal void SetStatus(SubscriptionStatus status)
-        => _Status = (int)status;
+        => Interlocked.CompareExchange(ref _Status, (int)status, (int)SubscriptionStatus.Active);
 }

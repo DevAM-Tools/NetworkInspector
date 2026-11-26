@@ -138,8 +138,7 @@ Value types of `field_{id}.value`:
 - `protocols` is filled at the first packet, `catalog` in `OnFinish()`. Field tables are created lazily.
   `catalog`, `protocols`, and `export_info` always exist, possibly empty; `topology` exists only in the hierarchy shape.
 - New catalog columns are only ever appended, so positional readers stay valid.
-- Exporting to an existing path deletes the old `.duckdb` file and its `.wal` sidecar first: re-exports replace,
-  they never append.
+- When replacing an existing database, the exporter writes a sibling file and publishes it after checkpoint and close. Fatal errors and cancellation preserve the earlier database. In tolerant mode the published result contains the accepted rows. Close other users of the destination before replacement and checkpoint any pending WAL.
 
 ## Export Shapes
 

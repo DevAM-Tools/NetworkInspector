@@ -1,0 +1,15 @@
+{
+  "formatVersion": 1,
+  "entries": [
+    {
+      "kind": "application",
+      "name": "Test.Tool",
+      "version": "1.0.0",
+      "license": "MIT",
+      "holder": "Test Holder",
+      "text": "MIT License text of the test tool.",
+      "link": null,
+      "requiredBy": null
+    }
+  ]
+}

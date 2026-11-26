@@ -112,40 +112,6 @@ internal static class CliArgumentParsing
     }
 
     /// <summary>
-    /// Parses a signed 64-bit integer (invariant culture, no thousands separators), throwing a user-friendly message on failure.
-    /// Used for the settings size limit, where zero or a negative value is meaningful (it disables the check).
-    /// </summary>
-    /// <param name="value">The argument text.</param>
-    /// <returns>The number.</returns>
-    /// <exception cref="ArgumentException">The text is not an integer in the range of <see cref="long"/>.</exception>
-    internal static long ParseInt64(string value)
-    {
-        if (!long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out long result))
-        {
-            throw new ArgumentException(Invariant($"Invalid numeric value: '{value}'."));
-        }
-
-        return result;
-    }
-
-    /// <summary>
-    /// Parses a signed 32-bit integer (invariant culture), throwing a user-friendly message on failure. Used for the settings
-    /// depth limit, where zero or a negative value is meaningful (it disables the check).
-    /// </summary>
-    /// <param name="value">The argument text.</param>
-    /// <returns>The number.</returns>
-    /// <exception cref="ArgumentException">The text is not an integer in the range of <see cref="int"/>.</exception>
-    internal static int ParseInt32(string value)
-    {
-        if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int result))
-        {
-            throw new ArgumentException(Invariant($"Invalid numeric value: '{value}'."));
-        }
-
-        return result;
-    }
-
-    /// <summary>
     /// Parses a non-negative long value, throwing a user-friendly message on failure. The caller converts MiB quantities to bytes
     /// with <see cref="MiBToCacheBudgetBytes"/> or <see cref="MiBToSplitSizeBytes"/>, which check the overflow of the product.
     /// </summary>

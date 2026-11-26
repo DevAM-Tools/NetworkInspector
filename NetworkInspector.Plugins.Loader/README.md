@@ -6,19 +6,23 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](../LICENSE)
 
-The plugin loader of NetworkInspector: it finds plugins in folders without running them, loads each plugin assembly in
-its own load context, configures the plugins, publishes their protocols, sources, export formats, and settings, and
-starts and stops them with time limits. The `ni` command-line tool loads its plugins with this package. Reference it
-when your own application should load the same plugins.
+The generic loader for the plugin kinds of any application: it reads each plugin's identity, version, host requirement,
+kinds, and licenses from the file without running it, keeps one plugin per name, loads each plugin assembly in its own
+load context, configures each plugin once per plugin kind the application defines, commits all or nothing per plugin,
+and starts and stops the plugins with time limits. Every call into plugin code is bounded and contained. The `ni` command-line tool loads its plugins of the
+kind `networkinspector` with this package; any application defines its own kinds with
+[`NetworkInspector.Plugins.Abstractions`](../NetworkInspector.Plugins.Abstractions/README.md). The loader references
+neither Network Inspector's contract nor Core.
 
-You do **not** need this package to write a plugin; a plugin references only
-[`NetworkInspector.Plugins`](../NetworkInspector.Plugins/README.md).
+You do **not** need this package to write a plugin; a plugin references only the contract of its kind (for Network
+Inspector [`NetworkInspector.Plugins`](../NetworkInspector.Plugins/README.md)).
 
 ## Install
 
 ```bash
 dotnet add package NetworkInspector.Plugins.Loader
-dotnet add package NetworkInspector.BuiltInPlugins   # the standard protocols, sources, and formats as plugins
+dotnet add package NetworkInspector.Plugins.Registry   # Network Inspector's kind and registry
+dotnet add package NetworkInspector.BuiltInPlugins     # the standard protocols, sources, and formats as plugins
 ```
 
 ## Load, run, and stop plugins
@@ -26,85 +30,64 @@ dotnet add package NetworkInspector.BuiltInPlugins   # the standard protocols, s
 ```csharp
 using NetworkInspector.BuiltInPlugins;
 using NetworkInspector.Core;
-using NetworkInspector.Core.Ids;
-using NetworkInspector.Core.Interfaces;
-using NetworkInspector.Plugins;
+using NetworkInspector.Core.Settings;
+using NetworkInspector.Limits;
+using NetworkInspector.Limits.Utility;
+using NetworkInspector.Plugins.Abstractions;
 using NetworkInspector.Plugins.Loader;
+using NetworkInspector.Plugins.Registry;
 using NetworkInspector.Settings;
 
 string appFolder = Path.Combine(Path.GetTempPath(), "my-analyzer");
 string pluginFolder = args[0];
 
-// 1. Application settings: the start and stop timeouts of the lifecycle.
+// 1. Application settings: the plugin paths and the five plugin limits.
 using SettingsManager application = new();
-PluginTimeoutSettings.Register(application);
+PluginPathsSetting.Register(application);
+PluginLimits.Register(application);
+Limit Live(LimitDefinition definition) => application.GetLiveLimit(definition.Key)!;
+PluginLimitTexts texts = PluginLimitTexts.WithChangeHint(static definition => $"Change {definition.Key} in the settings.");
 
-// 2. Load the built-in plugins and the plugins of the folder. A failing plugin is a record, never an exception.
+// 2. Scan by metadata (no plugin code runs), then load the kind networkinspector into a registry.
 using PluginRegistry registry = new();
-PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(appFolder, "plugin-scan-cache.json"),
-    NetworkInspectorBuiltIns.CreateAll()));
-PluginLoadReport report = loader.Load(PluginTier.Core, [pluginFolder], registry, CancellationToken.None);
+PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(appFolder, "plugin-scan-cache.json"), "My Analyzer",
+    new SemanticVersion(1, 0, 0), [NetworkInspectorPlugins.Kind(registry)], NetworkInspectorBuiltIns.Types,
+    new PluginLoaderLimits(Live(PluginLimits.MetadataSize), Live(PluginLimits.CallTimeout)), texts));
+PluginScan scan = loader.Scan([pluginFolder], CancellationToken.None);
+PluginLoadReport report = await loader.LoadAsync(scan, CancellationToken.None);
 foreach (PluginRecord record in report.Plugins)
 {
-    Console.WriteLine($"{record.Name} {record.Version}: {record.State} {record.Reason}");
+    Console.WriteLine($"{record.Identity.Name} {record.Identity.Version}: {record.State} {record.Reason}");
 }
 
-// 3. Plugin settings, then a stack with every protocol of every loaded plugin (the standard protocols included).
+// 3. Plugin settings, then a stack with every protocol of every loaded plugin.
 registry.ApplySettings(SettingScope.Application, application);
 using SettingsManager profile = new();
 registry.ApplySettings(SettingScope.Profile, profile);
-
-FrameInterfaceRegistry frames = new();
-StackBuilder builder = new(new SettingsManager(), frames);
+StackBuilder builder = new(new SettingsManager(), new FrameInterfaceRegistry());
 registry.ApplyStackContributions(builder);
 using Stack stack = builder.Build();
 
-// 4. Start the plugins; each gets a context with its log, data folder, and settings.
+// 4. Start the plugins (each bounded by plugins.startTimeout); each gets a context with its log, data folder, and settings.
 Dictionary<string, PluginContext> contexts = new(StringComparer.OrdinalIgnoreCase);
 IPluginContext ContextFor(PluginRecord record)
 {
-    if (!contexts.TryGetValue(record.Name, out PluginContext? context))
+    string name = record.Identity.Name;
+    if (!contexts.TryGetValue(name, out PluginContext? context))
     {
-        string data = Path.Combine(appFolder, "plugins-data", StorageNames.ToStorageName(record.Name));
-        context = new PluginContext(record.Name, new ConsoleLog(record.Name), data, application, profile);
-        contexts[record.Name] = context;
+        string data = Path.Combine(appFolder, "plugins-data", StorageNames.ToStorageName(name));
+        context = new PluginContext(name, new ConsoleLog(name), data, application, profile);
+        contexts[name] = context;
     }
 
     return context;
 }
 
 report = await PluginLifecycle.StartAsync(report, registry.Disable, ContextFor,
-    PluginTimeoutSettings.ReadStart(application.ReadOnly), CancellationToken.None);
+    PluginLimits.TimeoutOf(Live(PluginLimits.StartTimeout)), texts, CancellationToken.None);
 
-// 5. Open a plugin source with option texts and parse its frames with the stack.
-if (registry.TryGetSource("SampleGen", out SourceRegistration? kind, out string? problem))
-{
-    using SettingsManager options = RegistrationOptions.CreateDefaults(kind.RegisterOptions);
-    if (RegistrationOptions.TryApplyTexts(options, [new("count", "3")], out PluginError? optionError)
-        && kind.Create(new SourceRequest([], options.ReadOnly, profile.ReadOnly), out IFrameSource? source, out PluginError? error))
-    {
-        using (source)
-        {
-            source.Start(frames.RegisterSource(source), frames);
-            ParseOptions parse = new();
-            int nextId = 0;
-            while (source.NextFrame() is { } frame)
-            {
-                if (Packet.TryParse(nextId++, stack, frame, in parse, out Packet? packet, out _) && packet is not null)
-                {
-                    Console.WriteLine(packet.Info);
-                }
-            }
-        }
-    }
-}
-else
-{
-    Console.WriteLine(problem);
-}
-
-// 6. Stop in reverse order, then release the contexts.
-await PluginLifecycle.StopAsync(report, ContextFor, PluginTimeoutSettings.ReadStop(application.ReadOnly));
+// 5. Stop in reverse order (each bounded by plugins.stopTimeout), then release the contexts.
+await PluginLifecycle.StopAsync(report, ContextFor, PluginLimits.TimeoutOf(Live(PluginLimits.StopTimeout)), texts);
 foreach (PluginContext context in contexts.Values)
 {
     context.Dispose();
@@ -118,6 +101,8 @@ sealed class ConsoleLog(string plugin) : IPluginLog
 }
 ```
 
+<!-- Sync: NetworkInspector.Plugins.Tests/ReadmeQuickstartTests.cs ScanLoadStartStop (the test reads an empty folder and writes to a StringWriter). -->
+
 With the [sample plugin](../samples/Sample.Protocol/README.md) in the folder the program prints:
 
 ```text
@@ -127,54 +112,71 @@ NetworkInspector.RandomSource 0.22.0: Loaded
 NetworkInspector.Exporters 0.22.0: Loaded
 Sample.Protocol 0.1.0: Loaded
 Info Sample.Protocol: started; greeting=Hello from Sample.Protocol
-Sample counter=0 gear=0 speed=254
-Sample counter=1 gear=1 speed=1
-Sample counter=2 gear=2 speed=2
 Info Sample.Protocol: stopped
 ```
+
+## Guard calls into plugins
+
+After the start an application calls delegates that plugins supplied (command handlers, status readers, factories). One
+`PluginCalls` and one `PluginGuard` per application contain those calls: an exception becomes one report per plugin and
+contributor, a call that does not end within `plugins.callTimeout` is abandoned, and a plugin whose abandoned calls reach
+`plugins.abandonedCalls` (default 8) is refused further calls and raises `PluginFaulted` once.
+
+```csharp
+PluginCalls calls = new(Live(PluginLimits.AbandonedCalls), texts);
+calls.PluginFaulted += (_, fault) => registry.Disable(fault.PluginName, fault.Reason);
+PluginGuard guard = new(calls, Live(PluginLimits.CallTimeout), texts);
+
+// Cheap callbacks on the caller's thread; everything that may block on a pool thread with the time limit.
+guard.TryCall("Acme.Counter", "status item", () => statusItem.Refresh(), Console.Error.WriteLine);
+PluginCallResult result = await guard.RunAsync("Acme.Counter", "command acme.reset", () => command.RunAsync(), Console.Error.WriteLine);
+```
+
+This is containment, not a sandbox: an unhandled exception on a thread a plugin created, an `async void` method that
+throws, a stack overflow, and an out-of-memory condition still end the process.
 
 ## What the package contains
 
 | Type | Purpose |
 | --- | --- |
-| `PluginLoader`, `PluginLoaderOptions` | Pre-scan, scan cache, load contexts, configure, commit; one `Load` call per application start |
-| `PluginLoadReport`, `PluginRecord`, `PluginLoadState`, `PrescanSummary` | What was found and loaded: per plugin name, version, tier, state (`Loaded`, `Failed`, `Skipped`), reason, path, contributions, time |
-| `PluginRegistry` | The published contributions: `Sources`, `FrameExporters`, `PacketExporters`, `TryGetSource`, `TryGetFrameExporter`, `TryGetPacketExporter`, `ApplyStackContributions`, `ApplySettings`, `Disable` |
-| `PluginLifecycle` | `StartAsync` in load order and `StopAsync` in reverse order, each call bounded by a timeout and isolated |
-| `PluginContext` | The `IPluginContext` implementation a started plugin receives |
-| `PluginPathsSetting`, `PluginTimeoutSettings` | The application settings `plugins.paths`, `plugins.startTimeoutSeconds`, and `plugins.stopTimeoutSeconds` |
-| `RegistrationOptions` | Option managers of a source or format from defaults and `key=value` texts, with Core validation; the overload with a stored-limit lookup seeds every limit option from the stored limit of the same key, and an option text still overrides it |
-| `ExportTargets`, `TargetReplacement` | Target rules every export runner applies: full path, parent folder, refused overwrite, an existing output moved aside until the new one is complete, cleanup of a partial output |
-| `PluginTier`, `PluginTierStep`, `IPluginBuilderFactory`, `ContributionKind`, `ContributionRecorder` | Tier handling and contribution bookkeeping |
+| `PluginLoader`, `PluginLoaderOptions`, `PluginLoaderLimits` | `Scan` by metadata (one plugin per name, host check), `LoadAsync` (construct, configure per kind, commit) |
+| `PluginKind`, `PluginKind<TPlugin, TBuilder>` | A kind the application defines: its plugin interface and its builder factory |
+| `PluginScan`, `ScannedPlugin`, `PluginIdentity`, `PluginState`, `PrescanSummary` | The scan: per row identity, path, state (`Waiting`, `Skipped`, `Failed`), reason, licenses; `AdmittedLicenses()` |
+| `PluginLoadReport`, `PluginRecord`, `ContributionKind`, `ContributionEntry`, `ContributionRecorder` | The load: per plugin state, reason, time, contributions in record order, licenses, instance |
+| `PluginLifecycle`, `PluginContext` | `StartAsync` in load order and `StopAsync` in reverse order, each bounded; the context a started plugin receives |
+| `PluginCalls`, `PluginCallResult`, `PluginFaultedEventArgs`, `PluginGuard` | Bounded and contained calls into plugin code after the start |
+| `PluginLimits`, `PluginLimitTexts` | `plugins.metadataSize`, `callTimeout`, `startTimeout`, `stopTimeout`, `abandonedCalls` and their hit sentences |
+| `PluginPathsSetting`, `PluginFailures` | The setting `plugins.paths`; the one-line text of a failure in plugin code |
 
 ## Guarantees
 
-- **No foreign code to look.** The pre-scan reads metadata with `System.Reflection.Metadata`; it never loads or runs an
-  assembly to find out whether it holds a plugin. Results are cached per file (path, length, last write time).
-- **One identity for shared types.** An assembly that the application already has (the shared framework, the contracts,
-  Core, and every library of the application) always comes from the application, matched by name; other dependencies
-  resolve from the plugin folder. Two plugins can ship different versions of the same private library.
-- **Clear version refusals.** A plugin built against a newer version of an application assembly (the contract, Core, or the
-  framework) cannot bind its references; the loader detects that from metadata before any plugin code runs and fails the
-  plugin with a reason that names the assembly and both versions. The same or an older version runs with the application's
-  copy, as long as that assembly kept its binary contract. Before 1.0 a minor release may change it (0.20.0, 0.21.0 and 0.22.0 changed public
-  Core signatures), and the loader does not detect that: rebuild a plugin against the minor version it runs on, or it fails
-  when the changed code runs.
-- **One plugin never breaks another.** A plugin that fails to load, configure, register, or start becomes a `Failed`
-  record with a reason; its contributions are not published or are disabled, and the others continue. `Load` throws only
-  for invalid arguments and cancellation.
-- **All or nothing per plugin.** Contributions are staged while a plugin is configured and published by its commit, which
-  runs after every plugin was configured.
-- **Bounded start and stop.** `StartAsync` and `StopAsync` of each plugin run on a thread-pool thread and are bounded by
-  `plugins.startTimeoutSeconds` (default 120 s) and `plugins.stopTimeoutSeconds` (default 60 s).
-- **Plugins stay loaded.** A loaded plugin cannot be unloaded while the process runs; an assembly without a loaded plugin
-  is released at once.
+- **No plugin code before `LoadAsync`.** The scan reads metadata with `System.Reflection.Metadata`; every identity value,
+  version text, and license inventory is bounded by `plugins.metadataSize`. Results are cached per file (path, length,
+  last write time).
+- **Folders are searched directly.** A folder in the plugin paths contributes the `.dll` files directly inside it, not
+  those in its subfolders; list each plugin folder as its own entry.
+- **One plugin per name.** Names compare ignoring case. A built-in beats a file; among files the highest semantic version
+  wins, equal versions keep the first in load order; a plugin whose `[PluginRequiresHost]` excludes the host version is
+  skipped before the name is decided. Every loser names its winner.
+- **Kinds by type, not by name.** A plugin is configured once for each defined kind whose interface it implements by type
+  identity; a plugin of an undefined kind is skipped without loading.
+- **Bounded calls.** Construction and every configure call run on a pool thread bounded by `plugins.callTimeout`;
+  `StartAsync` and `StopAsync` are bounded by `plugins.startTimeout` and `plugins.stopTimeout`.
+- **All or nothing per plugin.** Each kind's builder stages; the plugin's builders are committed together after every
+  plugin was configured, or all discarded. A plugin that calls `Commit` or `Discard` on its own builder fails.
+- **One identity for shared types.** An assembly that the application already has always comes from the application,
+  matched by name; other dependencies resolve from the plugin folder, so two plugins can ship different versions of a
+  private library. A plugin built against a newer application assembly fails before any of its code runs, naming both
+  versions.
+- **Plugins stay loaded.** A loaded plugin cannot be unloaded while the process runs; a file without a loaded plugin is
+  released at once.
 
 ## Thread safety
 
-`PluginLoader` runs one `Load` at a time per instance. `PluginRegistry` publishes one consistent snapshot for readers and
-is safe to read from any thread; `Disable` and the apply methods are meant for the application's composition thread.
-`PluginLifecycle` calls the plugins sequentially. `PluginContext` members are thread-safe.
+`PluginLoader` runs one `Scan` or `LoadAsync` at a time per instance. `PluginCalls` and `PluginGuard` are thread-safe; one
+of each serves the whole application. `PluginLifecycle` calls the plugins sequentially. `PluginContext` members are
+thread-safe. Network Inspector's contribution registry is `PluginRegistry` of
+[NetworkInspector.Plugins.Registry](../NetworkInspector.Plugins.Registry/README.md).
 
 ## Security
 

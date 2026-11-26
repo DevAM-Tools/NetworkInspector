@@ -200,7 +200,7 @@ internal sealed class EvalTreeCodegen : IFilterCodegen
 
     private EvalNode _EmitScope(ScopeNode scope)
     {
-        FilterResult<FilterSymbol> resolved = _Resolver.ResolveAny(scope.Name, scope.Position, scope.Length);
+        FilterResult<FilterSymbol> resolved = _Resolver.ResolveAny(scope.Name, scope.NamePosition, scope.Name.Length);
         if (!resolved.TryGetValue(out FilterSymbol? symbol))
         {
             return _Fail(resolved.Error);

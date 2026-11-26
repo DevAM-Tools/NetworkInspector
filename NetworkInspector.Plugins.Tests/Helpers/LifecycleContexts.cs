@@ -49,12 +49,12 @@ internal sealed class LifecycleContexts : IDisposable
     /// <returns>The context.</returns>
     internal IPluginContext For(PluginRecord record)
     {
-        if (!_Contexts.TryGetValue(record.Name, out PluginContext? context))
+        if (!_Contexts.TryGetValue(record.Identity.Name, out PluginContext? context))
         {
             CapturingPluginLog log = new();
-            context = new PluginContext(record.Name, log, Path.Combine(_Folder.Path, record.Name), _ApplicationSettings, _ProfileSettings);
-            _Contexts[record.Name] = context;
-            _Logs[record.Name] = log;
+            context = new PluginContext(record.Identity.Name, log, Path.Combine(_Folder.Path, record.Identity.Name), _ApplicationSettings, _ProfileSettings);
+            _Contexts[record.Identity.Name] = context;
+            _Logs[record.Identity.Name] = log;
         }
 
         return context;

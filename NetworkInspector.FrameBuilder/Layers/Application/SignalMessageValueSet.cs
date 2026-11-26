@@ -4,9 +4,7 @@ namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
 /// Mutable, per-signal value collection that pairs a <see cref="SignalMessageLayout"/>
-/// with concrete values to encode. Keys are signal names (readable in tests);
-/// internally an index cache is built on first render so the FrameBuilder hot
-/// path needs no string hashing per signal.
+/// with concrete values to encode. The layer reads the named values during construction and stores its own wire bytes.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -26,8 +24,8 @@ namespace NetworkInspector.FrameBuilder;
 /// then renders only the matching <see cref="MuxGroupSpec"/>.
 /// </para>
 /// <para>
-/// Thread safety: not thread-safe. A <see cref="SignalMessageValueSet"/> is built
-/// per emitted frame and consumed once.
+/// Finish edits before constructing a layer. After construction this value set may be reused to build another layer.
+/// Concurrent reads and edits of the value set itself require caller synchronization.
 /// </para>
 /// </remarks>
 public sealed class SignalMessageValueSet
@@ -54,7 +52,7 @@ public sealed class SignalMessageValueSet
     /// <summary>
     /// Stores a physical (post-scaled) value for the signal called
     /// <paramref name="signalName"/>. The encoder applies the inverse linear
-    /// scaling <c>(physical − offset) / factor</c> before writeback.
+    /// scaling <c>(physical − offset) / factor</c>. For factor zero, only the offset is representable and encodes as raw zero.
     /// </summary>
     /// <returns>The same instance for fluent chaining.</returns>
     public SignalMessageValueSet Set(string signalName, double value)

@@ -158,11 +158,11 @@ internal sealed class LiteralParserTests
     }
 
     [Test]
-    public async Task Parse_EofToken_ReportsSyntaxErrorWithNonZeroLength()
+    public async Task Parse_EofToken_ReportsZeroWidthInsertionSpan()
     {
         FilterError error = _Error(TokenKind.Eof, string.Empty);
 
-        await Assert.That(error.Length).IsEqualTo(1);
+        await Assert.That(error.Length).IsEqualTo(0);
     }
 
     #endregion

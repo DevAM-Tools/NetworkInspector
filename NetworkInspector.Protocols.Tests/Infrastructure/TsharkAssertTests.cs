@@ -12,8 +12,8 @@ namespace NetworkInspector.Protocols.Tests.Infrastructure;
 /// deliberately corrupted NI value (negative case — the helper must throw with both
 /// values in the message).</para>
 /// <para>If tshark is missing on the test machine and the developer escape hatch
-/// <c>NETWORKINSPECTOR_ALLOW_MISSING_TSHARK=1</c> is enabled, the positive tests pass
-/// silently. CI must leave that variable unset so the tests fail loudly.</para>
+/// <c>--test-parameter allow-missing-tshark=true</c> is given, the positive tests pass
+/// without evidence. CI never passes that parameter, so the tests fail loudly.</para>
 /// </remarks>
 internal sealed class TsharkAssertTests
 {

@@ -5,7 +5,7 @@ namespace NetworkInspector.Plugins.Loader;
 /// <summary>
 /// One collectible load context per plugin assembly. An assembly that the default context already has — loaded there, or
 /// listed in <c>TRUSTED_PLATFORM_ASSEMBLIES</c> (the shared framework and the application's dependency closure, which includes
-/// every contract and Core) — always comes from the default context, so contract types keep one identity across the
+/// every contract the application ships) — always comes from the default context, so contract types keep one identity across the
 /// application and its plugins; a plugin that ships its own copy of such an assembly gets the application's copy. Other
 /// dependencies resolve from the plugin folder.
 /// <para>
@@ -15,25 +15,36 @@ namespace NetworkInspector.Plugins.Loader;
 /// runtime never binds a reference to a lower version; <see cref="TryFindNewerSharedReference"/> finds that case before any
 /// plugin code runs, so the plugin fails with a reason that names both versions instead of a misleading "type not found".
 /// The context is collectible so that an assembly that turns out to hold no loadable plugin can be released; a context with a
-/// loaded plugin stays alive for the process, because the plugin instance and its registered delegates keep it referenced.
+/// loaded plugin is kept by the loader for the process (<c>PluginLoader._LiveContexts</c>), because the runtime unloads a
+/// collectible context whose object is no longer referenced, even while instances of its types live.
 /// </para>
 /// <para>Thread safety: <see cref="AssemblyLoadContext"/> is thread-safe; the trusted-name map is computed once and immutable.</para>
 /// </summary>
 internal sealed class PluginLoadContext : AssemblyLoadContext
 {
-    #region Fields
+    #region Configuration and state
 
-    // Simple names of the application's assemblies with their file paths, computed once per process: the list is fixed at
-    // startup and the lookup runs for every dependency a plugin assembly asks for. The path is kept so that the version check
-    // can read the application's version from metadata without loading the assembly. Frozen for the cheapest read; compared
-    // ignoring case, like assembly names.
+    /// <summary>
+    /// Simple names of the application's assemblies with their file paths, computed once per process: the list is fixed at
+    /// startup and the lookup runs for every dependency a plugin assembly asks for. The path is kept so that the version check
+    /// can read the application's version from metadata without loading the assembly. Frozen for the cheapest read; compared
+    /// ignoring case, like assembly names.
+    /// </summary>
     private static readonly FrozenDictionary<string, string> _TrustedPlatformAssemblies = _ReadTrustedPlatformAssemblies();
 
-    // Reads the optional deps.json next to the plugin to find its dependencies; null when the resolver could not be created.
+    /// <summary>Reads the optional deps.json next to the plugin to find its dependencies; null when the resolver could not be created.</summary>
     private readonly AssemblyDependencyResolver? _Resolver;
 
-    // Folder of the plugin assembly: the fallback probe folder for dependencies without a deps.json entry.
+    /// <summary>Folder of the plugin assembly: the fallback probe folder for dependencies without a deps.json entry.</summary>
     private readonly string _Directory;
+
+    /// <summary>
+    /// The start of every plugin load context's name (<c>Plugin:&lt;file name&gt;</c>). The application's fault handler
+    /// finds the plugin behind a crashing stack by this prefix.
+    /// </summary>
+    /// <remarks>Sync: <c>PluginAttribution.ContextPrefix</c> in <c>NetworkInspector.BaseApp</c> repeats this value; the loader
+    /// type is internal, so the web package cannot read the constant. Change both together.</remarks>
+    internal const string NamePrefix = "Plugin:";
 
     #endregion
 
@@ -42,9 +53,9 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
     /// <summary>Creates a collectible context for the plugin assembly at <paramref name="mainAssemblyPath"/>.</summary>
     /// <param name="mainAssemblyPath">Full path of the plugin assembly; its folder is the probe folder for dependencies.</param>
     internal PluginLoadContext(string mainAssemblyPath)
-        : base(Invariant($"Plugin:{Path.GetFileNameWithoutExtension(mainAssemblyPath)}"), isCollectible: true)
+        : base(Invariant($"{NamePrefix}{Path.GetFileNameWithoutExtension(mainAssemblyPath)}"), isCollectible: true)
     {
-        // The context name only helps diagnostics (it appears in debuggers and exception texts).
+        // The context name appears in debuggers and exception texts, and the application's fault handler finds a plugin by its prefix.
         _Directory = Path.GetDirectoryName(mainAssemblyPath) ?? string.Empty;
 
         // The resolver reads the optional deps.json next to the plugin. It throws for some unusual folders, in which case the
@@ -67,8 +78,8 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
     protected override Assembly? Load(AssemblyName assemblyName)
     {
         // The runtime asks this context first for every assembly that code in it references, so the default-context check has to
-        // come first: contract and Core types must keep one identity, or a cast from the plugin's IPlugin to the application's
-        // IPlugin would fail.
+        // come first: contract types must keep one identity, or a cast from the plugin's IPluginModule to the application's
+        // IPluginModule would fail.
         string? name = assemblyName.Name;
         if (name is null || _IsDefaultAssembly(name))
         {
@@ -106,7 +117,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     #endregion
 
-    #region Internal API
+    #region Newer-contract check
 
     /// <summary>
     /// Finds the first reference of a plugin assembly to an assembly that the application supplies (see the class remarks) in a
@@ -162,7 +173,7 @@ internal sealed class PluginLoadContext : AssemblyLoadContext
 
     #endregion
 
-    #region Private helpers
+    #region Default-context lookup
 
     /// <summary>
     /// Whether the default context supplies the assembly. Loaded-in-default is checked per call (single-file hosts and test

@@ -7,6 +7,1097 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [Unreleased] — Core field model review
+
+Plugins run on a generic plugin system and list their licenses without running, and the base application packages for local
+tools arrive.
+
+### Changed
+
+- **Messages keep stack traces only by choice.** A message with an exception keeps the exception's type and message, but its
+  stack trace only while the new setting Settings › Messages `Keep stack traces` (`messages.stackTraces`) is on; it is off by
+  default, because stack frames name files, folders, and user names. So by default the details show `—` under `Stack trace`,
+  and Copy and `messages.list` (`stackTrace: null`) hold no frames; before, every thrown exception kept them. The switch counts
+  for the next message: an entry keeps what it got at its arrival, and equal messages still count on one entry. The log file
+  keeps every stack trace either way. For applications: `MessageHub` takes the live switch as an optional last constructor
+  parameter (`Func<bool>? stackTraces`, none keeps no stack trace); the doc of `IPluginLog.Error` now says what each host keeps.
+- **`Narrow by text` is now `Filter`, with four modes.** The field of the bar on Messages, Jobs, and Commands reads `Filter`
+  (German `Filter`; the Licenses filter too). A mode button beside it (the icon `text-search`, tooltip `Filter mode: Contains`,
+  German `Filtermodus: Enthält`) opens a menu of Contains, Starts with, Ends with, and Pattern with the mode in use checked; the
+  Pattern entry's tooltip says `A regular expression; case is ignored`. For example Starts with and `port`, or Pattern and
+  `^port \d+ is taken`, leave only `Port 5100 is taken; Sample Application uses 5101`, while Contains and `^port` shows nothing.
+  The page matches with the same `TextMatcher` as `messages.list`, `jobs.list`, and `commands.log`, and the chip counts follow it.
+  A pattern that cannot match, such as `(`, or one longer than `ui.filterPatternSize`, is named under the field with its sentence
+  (`The pattern is not valid: …`, or the limit's hit sentence) and hides nothing; in Pattern mode the field takes one character
+  past the limit, so a longer pattern is named, never cut. The window keeps the mode with the text and the chips after a reload
+  (the stored filter gains `match`; a filter stored before restores as Contains), and the clear tool keeps the mode. New hooks:
+  `data-tool="filter-mode"`, the menu's `data-mode` entries, and `data-test="filter-problem"`; the hooks `narrow-*` stay. For
+  applications: `NarrowState` gains `Mode` and `Matcher` (its constructor takes both) and a page matches with `Matcher`; the
+  text `BaseTexts.NarrowPlaceholder` is replaced by `FilterPlaceholder`, and `FilterMode`, `FilterModes`, `FilterContains`,
+  `FilterStartsWith`, `FilterEndsWith`, `FilterPattern`, and `FilterPatternTip` are new; `Icons.TextSearch` is new. The rest of
+  the bar says filter too: the clear tool reads `Clear filter` (German `Filter aufheben`; also on Licenses), its disabled reason
+  `Nothing is filtered` (`Nichts ist gefiltert`), the phone tool and the bar's name `Filter` (before `Narrow`, `Eingrenzen`), an
+  empty filtered list `No messages match; clear the filter to see all.` (`Keine Meldungen passen; heben Sie den Filter auf, um
+  alle zu sehen.`), and the line under a capped chip group `12 more — filter to reach them` (`12 weitere — filtern Sie, um sie zu
+  erreichen`). The member names (`NarrowClear`, `NothingNarrowed`, `NarrowTool`, `NoMatch`, `MoreChoices`) stay.
+- **Each origin on Commands has a color of its own.** The origin word of a call and its Origin chip in the filter bar show one
+  fixed color of the data palette: `ui` blue, `rest` green, `mcp` yellow, `cli` orange, `plugin` red, `replay` purple (palette
+  colors 1 to 6). So a call from the window and one from an agent read apart at a glance, and the chips read as the list's
+  legend; before, every origin showed in the plain text color. The word stays; a selected entry shows its origin in the
+  selection's text color, and a pressed or hovered chip keeps the chip's own text color. For applications: `EntryView` takes an
+  optional last parameter `factColors` (one palette color 1 to 10 or null per fact; another count than the facts, or a color
+  outside the palette, throws) and exposes `FactColors`; `NarrowChoice` gains an optional `Color` (1 to 10, checked with the
+  facets). The fact and the chip carry `data-color`.
+- **The details panel works on a phone: a visible grip and Maximize.** The divider above the details panel of Messages, Jobs,
+  Commands, and Plugins draws a short gray bar in its middle at every width and pointer, so a finger finds the edge and drags it;
+  before, the edge showed only under a hovering mouse. A new tool Maximize before the close tool (`Use the whole height for the
+  details`) gives the panel the whole list area and then reads Restore (`Give the list its space back`), which returns to the share
+  before. The maximized state belongs to the window and the page: the next open, also after a reload, is maximized again; another
+  window keeps its own, and `ui-state.json` is unchanged. New texts: `BaseTexts.DetailsMaximize`, `DetailsRestore`.
+- **Wide list pages read as tables.** Where all columns fit, Messages, Jobs, Commands, and Plugins show one heading row
+  (Commands: `State`, `Command`, `Time`, `Origin`, `Duration`; Messages `Type`, `Message`, `Count`, `First · latest`; Jobs
+  `State`, `Job`, `Duration`, `Progress`; Plugins `State`, `Plugin`, `Kinds`, `License`, `Contributions`, `Load time`; German
+  `Zustand`, `Befehl`, `Meldung`, `Auftrag`, …) and every column starts at the same x in every entry; a value longer than its
+  column ends in an ellipsis and shows whole in its tooltip. Below that width the entries are the cards as before; the pages no
+  longer use the one-line form, whose columns sized per entry. Plugin cards now name their facts too. An application's
+  `EntryList` gains `Table` (an `EntryTable`: the state and main titles, one width in rem per fact, an optional progress
+  column); a table whose fact widths do not match `FactNames` throws at parameter set. An empty fact now renders nothing and
+  keeps its position. The heading row is the grid's first row, so screen readers announce the column headers with the rows:
+  `VirtualList` gains `Head`, an owner's heading row rendered inside the grid above the scrolling view. The style value
+  `--entry-progress-jobs` is gone; the Jobs table gives its progress column the same 9.5rem. New texts:
+  `BaseTexts.Column("message")`, `Column("job")`.
+- **A list shows its selection count only from two selected rows.** The bar under a list reads `2 selected` with two rows and
+  shows nothing with none or one, where the highlight already says it; before, every list showed `0 selected` or `1 selected`.
+  The hook `output[data-test=list-selected]` is rendered only from two rows.
+- **The sample's try-outs live on one Demo page, and every page has an icon of its own.** The page Demos (`demo`, the icon
+  `flask-conical`, right after Counter) holds the sections Messages, Jobs, and Popups with the buttons of the former pages Messages
+  demo, Jobs demo, and Popups demo, which are gone (`messages-demo`, `jobs-demo`, `popups-demo`), plus `Start job with a very long
+  status`: the new command `sample.job.longStatus` starts a job whose status has 1,000,000 characters for 5 s. The Demo group keeps
+  Lists (`rows-3`), Ten lists (`layout-list`), Gallery (`layout-grid`), and Developer (`bug`); a page added with
+  `sample.page.add` without an icon shows `file-plus`. Before, Lists and Ten lists shared one icon, and three demo pages and the
+  developer page borrowed the icons of Messages, Jobs, Commands, and the Gallery, so a person had to hover to tell them apart.
+- **The widget type decides whether a widget's state outlives the application** (breaking for code that declares widget
+  types). A `WidgetType<TState>` is now a plain widget: its state lives while the application runs and is never written to
+  `ui-state.json`, so the sample's clock starts with its default zone after a restart. The new `PersistentWidgetType<TState>`
+  stores the state with the layout together with its `stateVersion` (1 or more), and its optional `Restore` step checks,
+  converts, or refuses a stored state (`StoredWidgetState`, `WidgetRestore.Ok`, `WidgetRestore.Refused<TState>`); `Export`
+  leaves parts of a state out of a layout export. The sample's counter is persistent (version 2) and keeps its value across a
+  restart. A state stored without a version reads as version 1, so earlier files keep their counters and the file's format
+  version stays 1. A newer version than the type reads, a refusal, or a restore step that throws gives that widget its default
+  state at its place and one Warning (`The state of widget 2 (sample.counter) has version 3; this type reads up to 2. Its default
+  state is used.`); before, the base read every stored state as the current one and gave no type a say. A plugin's widget types
+  register after the file was read, so the base restores their kept states right after the plugins load with the new command
+  `dashboard.restoreKept` (one change of the dashboard; a later call finds nothing kept).
+- **Exit sits at the foot of the page rail and asks first.** The rail and the phone drawer end with one Exit control below a line:
+  a power icon, `Exit Sample Application` while the rail is expanded and as its tooltip while collapsed. A press shows the close
+  question of the desktop window in every mode, the browser included, also when nothing is affected; Close ends the application,
+  Keep open leaves it running. Before, the app menu ended with an Exit entry that ended the application without a question. The
+  app menu now reads the application's branches, the plugins' branches, Profiles, and Help; an application may name a branch
+  `Exit`. In the drawer the menu and the pages scroll above the control, which stays in view.
+- **The phone drawer keeps the menu apart from the pages.** The drawer opens with one closed node `Menu` and, below it, the heading
+  `Pages` (German `Menü`, `Seiten`) with every page; a tap on Menu shows Sample, Sample plugin, Profiles, and Help, each closed.
+  Enter on the app-menu button lands on Menu, and ArrowDown walks on from the last menu entry into the pages. Before, the drawer
+  showed the menu's top level and the pages in one list.
+- **Count badges stop at `999+`.** Messages with 1,500 unseen warnings reads `999+`, its tooltip `1 500`; the entry keeps its size
+  in the collapsed rail, the expanded rail, and the drawer. `Badge` takes an optional `Tip` for such a tooltip.
+- **A card on a phone names its facts and keeps its first line for the text.** Messages shows `Count 4` and `First · latest 10:01 ·
+  10:03` under the source, Jobs `Duration 2 s`, Commands `Time …`, `Origin ui`, `Duration 3 ms` (German `Anzahl`, `Erste · letzte`,
+  `Dauer`, `Zeit`, `Herkunft`); before, the facts were bare numbers. The first line of a card holds the state word, the main text,
+  and More: an entry's tools (the Gallery's Restart and Remove) leave the card and stay in the row menu that More opens; before,
+  they shared the line and cut the text. In the one-line form of a wide list the values stand alone and each name is its fact's
+  tooltip. The row menu of a job now always offers Cancel and Remove, each disabled with its reason (`The job has ended`,
+  `The job is still running`); before, it offered only the one that could act. An application's `EntryList` gains `FactNames`
+  (one name per fact position); its entry tools hide in the card, so give each an entry in the list's `ContextMenu`. New texts:
+  `BaseTexts.FactNameCount`, `FactNameArrivals`, `FactNameDuration`, `FactNameTime`, `FactNameOrigin`.
+- **An entry offers each of its actions once, in its menu.** On Messages, Jobs, Commands, and Plugins an entry shows one button,
+  More (`⋮`), at every width; More, a right click, a long press, Shift+F10, and the context menu key open the same menu: the
+  list's `Copy ▸ Text`, the page's actions (Delete of a message; Cancel and Remove of a job), and `Details` last, each once and
+  each with its tooltip (`Delete this message; the next equal message starts a new entry`, `Cancel this job; its partial result is
+  dropped`, `Remove this job from the list`, `Show the details of this entry`). Before, a message showed Copy and Delete beside the
+  text and again in the menu, a job Cancel and Remove, and a wide entry had no More. The menu of an entry no longer starts with
+  `Row 1`: an entry names a thing by its text, so `EntryList` opens its menu without the header line, through the new
+  `VirtualList.NumberRowsInMenu` (default `true`, which keeps `Row 7` on a list of numbered rows). An application's own
+  `EntryList` keeps its entry tools in the one-line form and gains More there too. A disabled menu entry keeps its look under the
+  pointer and on focus, and the toast of a list copy names one row in the singular (`Copied 1 row.`, German `1 Zeile kopiert.`).
+- **Today's times on list entries show their time of day.** The arrival fact of Messages and the time fact of Commands show
+  `19:10:59` for a time of the current local day and keep date and time for an older one (`2026-11-23 19:10:59`), on cards and
+  rows; before, every entry repeated today's date, and a phone card cut its facts. Details, copy lines, and agent answers keep
+  date and time. New: `DisplayFormat.TimeOfDayOrFull(time, zone, now)`.
+- **Entries look like the mockup's cards.** Every entry of an `EntryList` (Plugins, Commands, Jobs, Messages, an application's
+  lists) is a card of its own: a frame with rounded corners whose left edge is the 3 px stripe in the state's colour, a small gap
+  to the next card, and the selection colour on the card; before, entries were rows divided by a line. Jobs and Messages align
+  their state words, and Jobs its bars, so the texts start in line. A card and its gap take the row
+  heights of the density tokens (`--list-row`, `--list-entry`) where the content allows, so the frames cost a list no rows.
+- **Job texts are bounded where windows and agents read them.** A new limit `jobs.textLength` (default 2,000 characters, 100 to
+  1,000,000, or off; `BaseAppLimits.JobsTextLength`) cuts a job's status text and failure reason on the Jobs page (entry, copy
+  line, details, narrowing) and in every job answer (`jobs.list`, `jobs.read`, `jobs.cancel`, `jobs.remove`); before, a plugin's
+  job could send a text of any size to every window ten times a second and into every agent answer. A cut text keeps its first
+  characters (never half a character) and shows the mark `shortened · 2 000 of 1 000 000 characters kept · jobs.textLength`; agents
+  read it in the new `JobItem.StatusShortened` and `FailureReasonShortened`. The details of a job gain the status text. The text
+  narrowing of the page and of `jobs.list` matches only the shown part. The job itself keeps its text and runs on unchanged. New
+  texts: `BaseTexts.JobTextShortened`, the column name `status`. The test plugin's `test.job.flood` reports a status of any size as
+  fast as it can.
+- **Go-to-row shows only beside row numbers.** `VirtualList` gains `ShowRowNumbers` (default `false`): with it each row shows its
+  1-based number (`9 999 999 999`) in a column as wide as the widest number, a list with columns gets the header `#`, and the bar
+  offers the go-to input; without it the list shows neither. Before, every list offered go-to by a row number that no row showed.
+  Plugins, Commands, Jobs, and Messages no longer show the input. The sample's Lists page numbers its three lists and drops its own
+  `No.` column. An application that wants go-to sets `ShowRowNumbers="true"`. An end-aligned sortable header ends its title where its
+  values end; before, a short title in a touch-sized sort button ended a few pixels early.
+- **Commands and Plugins show their details in the panel at the bottom; no entry of the four list pages opens in place.** A
+  command's entry carries its outcome as stripe and word (`ok`, `refused`, `failed`, `cancelled`), as Jobs and Messages carry
+  their state, and its origin (`ui`, `rest`, …) as a plain fact beside time and duration; before, the origin was the stripe and
+  word and the outcome a coloured pill, and the parameters folded out in the entry. The details show the parameters as a structure
+  with folds (`JsonTree`, new and public): one property per line, names and values in their own colours, the two outer levels
+  open as far as 2,000 lines reach (so 500 arrays of 500 items open fast; the rest opens by hand), a fold button first in each object's or array's line (click, Enter, Space, ArrowRight, ArrowLeft), a long string in a scroll
+  area of its own, at most 500 children per node with a line that says how many more, and Copy for the exact stored text. The
+  Plugins page gets the details panel (Enter, double click, Details in the row menu, the top-row Details tool): its
+  contributions in one group per kind, each closable on its own and set apart from the next, every name over its full description.
+  Details in an entry's menu marks its entry as selected and makes it the keyboard row, so arrow keys go on from there. New texts:
+  `BaseTexts.Fold`, `Unfold`, `JsonRootName`, `JsonMoreChildren`.
+- **Every control that opens something in place stands first in its line, with one icon pair.** An entry of an application's
+  `EntryList` with `Expanded` shows its expand button right after the stripe in the card and in the one-line form; before, it stood
+  at the end of the line. A branch of the app menu in the phone drawer reads chevron, icon, label, badge, and its chevron turns from
+  `Icons.Expand` to `Icons.Collapse` while the branch is open; before, the chevron ended the line and never turned. Settings groups,
+  license entries, and plugin contribution groups already led with the pair. The menu's fly-out branches from 744 px keep their
+  trailing chevron: they open to the side.
+- **Apply stays in view on Settings, and profiles are managed with named icon tools** (breaking for code that reads
+  `BaseTexts.Switch` or `BaseTexts.Rename`: both are gone). The Settings page fills the page: the tabs stay at the top, the
+  settings scroll between them and the Apply bar, and the bar stays at the lower edge at every scroll position, width, and UI scale;
+  before, on a long tab Apply lay below the last group. Each profile is one line: the name, cut with its full text in the tooltip,
+  and the icon tools Switch, Rename, and Delete, whose tooltips name the profile (`Switch to profile work`); Switch of the active
+  profile is disabled with `This profile is active`. The rename field shows only after Rename: Enter renames, Escape keeps the
+  name, and a refusal keeps the field open with its sentence; before, every row showed a rename field and the text buttons
+  Switch and Rename. New texts: `BaseTexts.ProfileIsActive`, `SwitchToProfile`, `RenameProfile`, `DeleteProfile`; new icons
+  `Icons.Switch` (`arrow-right-left`) and `Icons.Rename` (`pencil`).
+- Independent lazy protocol containers can appear anywhere under ordinary field groups. Requesting another lazy field
+  below one fills that field immediately. Sealed packet readers join the owning callback when they need its completed
+  subtree. Exact lookup, filtering and selective value caching also find fields emitted by extension protocols.
+- Every valid HTTP/1 message groups its descriptive fields under `http.details`. A decoded protocol such as `json`
+  is its sibling under `http`, so readers can open either subtree independently. Consumers walking direct HTTP children
+  should descend through `http.details` to find headers or payload fields. Existing field names and filters still apply.
+- `packet.maxProtocolDepth` defaults to 64 synchronous calls. HTTP/1 and TLS have configurable stream defaults. Explicit
+  global stream limits cap protocol policies. IP and TCP preserve the effective loss reason on packet replay. [Core limits](docs/limits/core.md)
+- A formatter recording `packet.info` can now open a lazy container and immediately find its children through a flat lookup.
+  Projected HTTP details also honor `packet.maxLazyDepth` when a plugin dispatches HTTP from an active callback.
+- The Core test executable reports malformed tree filters on standard error and returns a failure code. Concurrency tests report
+  exceptions from their dedicated worker threads under the owning test.
+
+- **UI scale 90 % to 200 % replaces the text size; `ui.scale.set` replaces `ui.textSize.set`** (breaking for agents and for
+  stored profiles). Settings ▸ Profile ▸ Appearance offers `UI scale` as a list of twelve steps, `90 %` to `200 %`; before, `Text
+  size` was a number field from 90 to 140. Every window scales text and controls with it, borders and focus rings stay one
+  pixel. Agents send `ui.scale.set` with `{"value":150}` and read `scale` instead of `textSize` from `ui.state` and the answer;
+  `125`, `210`, or `"abc"` answer `ui.scale: '125' is not allowed. Use 90 to 200 in steps of 10.` `--set ui.scale=120` takes
+  the number or the name `120 %`. A stored `ui.textSize` is no longer read: set the scale again once.
+- **Settings opens on Profile ▸ Appearance with named choices, in one column, with groups that stand apart** (breaking for code
+  and agents that rely on the scope order). `SettingsService.Scopes()` and the tabs list Profile first, then Application, then the
+  instances; the page opens on Profile with the Appearance group open, so Theme (Dark, Light), UI scale (90 % to 200 %), and
+  Language (English, Deutsch) are in view at once; before, it opened on Application with every group closed. An unknown tab in
+  the address (`/settings?tab=nope`), a link without a tab, and an ended instance tab fall back to Profile instead of Application.
+  `settings.read` without a scope lists the profile rows first. The language is a choice list instead of a text field; every
+  choice shows its name in the window language and sends its value (German: Dunkel, Hell). `SettingRow` gains `ChoiceLabels`
+  (JSON `choiceLabels`, untrusted text), the English names of `Choices` in the same order, and `Choices` of `ui.language` lists the
+  language codes (`en`, `de`); before, it was null. Every setting row is at most 40 rem wide at every width and scale, its control
+  below its name; before, from 744 layout px the control sat at the right edge of the window. Each group head has a background
+  of its own and an open head a line below it. New texts: `BaseTexts.ThemeDark`, `ThemeLight`.
+- **The licenses are part of About; the rail has seven base pages** (breaking for code that reads `BasePages.All`). The rail
+  lists Welcome, Messages, Jobs, Commands, Plugins, Settings, and About; before, a Licenses page sat between Commands and
+  Plugins. About shows the licenses below the program card (`id="licenses"`) and takes `AboutPageParameters(Part)`.
+  `licenses` stays as an alias: `ui.navigate` with `{"page":"licenses"}` opens `about` with `{"part":"licenses"}`, and the
+  address `/licenses` opens `/about?part=licenses`, so old links keep working. `ui.pages` no longer lists `licenses`, and before
+  acceptance lists only About. Only About cannot be hidden: `Hide("licenses")` and `Hide("about")` both answer
+  `The page about cannot be hidden: it must stay reachable.`
+- **The licenses on About are one list with headings and a filter** (breaking for code that renders the `LicensesPage` component: it
+  is gone; About renders the new `LicenseEntries`). Each entry shows its name, version, license, copyright holder, and link. Where
+  these columns fit, the list is one table with the headings `Name`, `Version`, `License`, `Copyright holder`, and `Link` and
+  columns of one width for all entries, a cut value with its tooltip; narrower, each entry is a card with the name in full as its
+  title (`Avalonia.Controls.WebView` on a phone) and `Version 12.1.6  License MIT` and the holder with the link below it. An
+  entry opens in place to every value in full, its required by, and the license text. Before, each group was a table of six
+  columns with `Show text` per row. Typing `avalonia` narrows the list to the matching entries in their groups and says `2 of 43 entries match`; `zzz` says
+  `No entry matches "zzz".` with a tool that clears it. Groups without entries are left out. The style tokens `license-label`
+  and `license-col-*` are gone with the table. New texts: `BaseTexts.EntriesMatch`, `NoEntryMatches`, `LicenseHeading`
+  (`Copyright holder`, German `Urheberrechtsinhaber`).
+- **About shows each plugin's state, a preview of the copied program information, and the application's license.** The program
+  card adds one row per plugin, for example `Path Reason Plugin  failed · plugin … failed to start: … cannot open
+  Sample.Application.TestPlugins.PluginsPage.dll`: a reason keeps only the file name of every absolute path (drive, UNC, or Unix),
+  so the copied text holds no folder and no user name; before, the card had the counts only. `What is copied` opens a preview that is exactly
+  the copied text and keeps `Never copied: paths, user and machine names, tokens.` in view. A card `License · MIT` shows the
+  application's own license text above the components. `/licenses` and `ui.navigate` to `licenses` scroll About to its
+  components; before, About opened at its top. New texts: `BaseTexts.WhatIsCopied`, `NeverCopied`, `ApplicationLicense`.
+- **The license popup starts with a summary and lists the entries as About does.** Its first line reads, for example,
+  `44 entries · MIT 38 · Apache-2.0 3 · custom 1 · ISC 1 · OFL-1.1 1` (every license with its count, the most frequent first);
+  below it the entries show as on About (a table with headings at 1440 px, cards on a phone), each opening in place to its text,
+  in the groups of About, a plugin with its dependencies under it. Before, the popup was a box of flat lines
+  `{name} {version} · {license} · {holder}`. New text: `BaseTexts.EntryCount` (`1 entry`, `312 entries`).
+- **The license popup offers Accept only, and no page opens before acceptance** (breaking for an application that overrode
+  `BaseTexts.Decline`, `LicensesDeclined`, or `ShowAgain`: they are gone). Accept is the popup's one button and has the focus;
+  Escape and a click outside leave the popup open, and neither the rail nor an address such as `/about` opens a page under it.
+  The statement reads `Read the licenses of this application and its components, then accept them to use it.` (German `Lesen Sie
+  die Lizenzen dieser Anwendung und ihrer Bestandteile und nehmen Sie sie an, um sie zu verwenden.`). Before, Decline closed the
+  popup in one window and its notice `You declined the licenses; this window opens only About, where the licenses are listed.`
+  offered `Read licenses` and `Show again`, and About opened before acceptance. A page addressed before acceptance opens after it;
+  agents keep `license.read`, `license.accept`, and `ui.navigate` to About as before. With no page before acceptance, the card
+  `This page opens after the licenses are accepted.` (`data-test="gate-closed"`) with its link `Read licenses`, the rail tooltip
+  with that sentence, and About's license states `Not accepted` and `Broken` are gone (breaking for an application that overrode
+  `BaseTexts.GateClosed`, `ReadLicenses`, `NotAccepted`, or `Broken`); About's license row reads `Accepted`.
+- **`ui.navigate` refuses an unknown About part.** `{"page":"about","parameters":{"part":"x"}}` answers `InvalidParameters`
+  naming `part`: `The About page has no part "x"; the allowed part is "licenses".`; before, About opened at its top.
+- **A saved open page `licenses` restores About at its licenses.** A UI state file written while Licenses was a page of its own
+  opens About at its licenses part; before, it showed the start page with a Warning.
+- **A plugin whose start failed keeps its error in the reason.** `plugins.list` and the Plugins page show
+  `plugin testplugins.pluginspage.startfail failed to start: StartAsync failed: InvalidOperationException: missing setting x`;
+  before, the reason was only `plugin … failed to start` and the plugin's message was lost. A plugin disabled later for another
+  cause names that cause.
+- **The Plugins page shows each plugin as an entry with its named contributions.** The entry carries the state as stripe and word,
+  `Sample plugin 1.0.0` over its path, the kinds, the license, a summary in words such as `1 page · 4 commands · 1 setting group ·
+  1 menu entry · +2 more` (`no contributions` for none; German `2 Seiten · 1 Befehl`), and the load time; the path's tooltip holds
+  the full path, and a failed or skipped plugin shows its reason on a line of its own below the path. Its details list the
+  contributions in one closable group per kind (`Commands · 4`) with their names over their full descriptions, then name, required
+  host, origin, faults, and the full reason. The entry's reason line shows plugin text as characters on one line with a tooltip of
+  at most 600 characters and `… the text continues.`. Before, the page was a table of twelve columns; `BaseTexts.PluginDetails` is
+  gone. New texts:
+  `BaseTexts.ContributionKindWords`, `ContributionKindCount`, `ContributionKindHeading`, `NoContributions`,
+  `MoreContributionKinds`.
+- **An entry of an `EntryList` can carry a tooltip on its second line and a line of its own below it.** `EntryView` gains the
+  optional `detailTip` (shown also where the line fits, for example a full path) and `note` (`EntryNote(Text, Test)`: a muted
+  line cut with its text as tooltip, with an optional `data-test` hook). A tip without a second line, an empty note, and a hook
+  that is no plain word of letters, digits, and `-` are refused with `ArgumentException`. Existing calls compile unchanged.
+- **Narrow-bar chips keep the target size in width too.** A short chip such as `ui 2` on Commands was 38 px wide with touch; every
+  chip is now at least 40 × 40 px with touch (24 × 24 with a mouse).
+- **A message can name its instance and its exception together** (breaking for classes that implement `IMessageSink` on the
+  unreleased base packages). `IMessageSink.Emit(type, source, text, instance)` became
+  `Emit(type, source, text, instance, exception = null)`, so an instance that fails shows its badge on Messages and its stack
+  trace in the details; before, a plugin had to drop one of the two. Callers compile unchanged; an implementer adds the
+  parameter.
+- **A `Field` belongs to one parse.** `Packet.TryParse(recycle, …)` starts a new parse generation, so a `Field` kept from the earlier
+  parse is stale: `IsValid` is `false`, `Value` and `CustomText` throw `InvalidOperationException`, the `Try` members,
+  `HasChildren`, `ChildCount`, `Children`, `Descendants`, and `ToString` report nothing. `Field` stays 16 bytes. Before, such a
+  handle silently read the field that sat in the same slot of the new parse.
+- **A failing text formatter no longer throws from the display members.** `LazyString.AsString`, `Field.ToString`,
+  `FieldValue.ToString`, `FieldValueData` formatting, and `Packet.Info` show `LazyString.FormatFailedText` and cache it.
+  `LazyString.TryGetString` returns `false` for a failed text on every read, not only on the call that ran the formatter.
+- **`MutField.SetValue` is refused after the seal** with `InvalidOperationException`, like `SetCustomText`.
+- **After the seal a lazy populator appends only under its own container** (and under fields it created); an append under another
+  field of the sealed tree outside a materialization claim throws `FieldAppendException`.
+- Ordinary groups can defer children at any depth. Below a lazy container all lazy insertion methods now fill their fields
+  immediately in Build and Skip. Only the parse thread registers callbacks. `packet.maxLazyDepth` limits simultaneous
+  callback calls and reports a hit at the refused container.
+- **Flat readers skip failed inserts.** `IterFieldsFlat`, `TryGetNextField`, and `ValueCache.RecordPacket` no longer return the
+  unlinked slot that a failed insert leaves behind; `FieldCount` still counts it.
+- **A deferred custom representation is recorded by the value cache after the parse**, like a deferred custom text, and its
+  formatter fault becomes a `packet.error` without dropping the field.
+- **`EffectStore.Clear` overlapping `Record` throws `InvalidOperationException`**; before it threw `ArgumentOutOfRangeException` or
+  lost a nested layer.
+- **`AddBuffer` is gone** (internal): `TryBindBuffer` is the one entry for an additional buffer.
+- **Plugin registry in its own package.** `PluginRegistry`, `ExportTargets`, `TargetReplacement`, `RegistrationOptions`, and
+  `PluginContributionFailure` moved from `NetworkInspector.Plugins.Loader` to the new package `NetworkInspector.Plugins.Registry`
+  (namespace `NetworkInspector.Plugins.Registry`); `PluginFailures.Describe` is the public one-line failure text of the loader.
+- **Sessions run on the jobs library.** Every session job (sources, listeners, value caches, restart events, user jobs, exports)
+  runs on the session's `JobManager` from `NetworkInspector.Jobs`. `JobContext` gains `Progress` (constructor change: the token
+  is now the last member), and `JobInfo.Progress` reads what the work reported; an export counts its visited packets there. A job
+  thread is named `session-job-{n}-{name}` with the manager's job id `n` (from 1), no longer the session's `JobInfo.Id`.
+- **Plugin entry types need `[PluginEntry]`.** `IPluginContext` and `IPluginLog` moved to the namespace
+  `NetworkInspector.Plugins.Abstractions`; `IPlugin` derives from `IPluginModule<IPluginBuilder>`; every plugin entry type needs
+  `[PluginEntry(name, uiName, description)]`, and `IPluginBuilder` derives from `IPluginBuilderStage` (`Commit`, `Discard`).
+- **Generic plugin loader.** `PluginLoader.Scan` and `LoadAsync` replace `Load(PluginTier, …)`; plugins load by
+  application-defined kinds (`PluginKind<TPlugin, TBuilder>`), and Network Inspector's kind is `networkinspector`.
+  `PluginTier`, `PluginTierStep`, `IPluginBuilderFactory`, and `PluginRecordDraft` are removed. Construction and
+  `Configure` are bounded by the new limit `plugins.callTimeout`. The settings `plugins.startTimeoutSeconds` and
+  `plugins.stopTimeoutSeconds` are replaced by the limits `plugins.startTimeout` and `plugins.stopTimeout` (stored old values
+  are kept as orphans and ignored); `plugins.metadataSize` bounds the plugin metadata read before acceptance. `ni plugins
+  list` shows the required host and the kinds instead of the tier; its JSON form adds `kinds`, `uiName`, `description`,
+  `entryType`, and `requiresHost`, and dependencies carry `holder`.
+- **Plugin folders are searched non-recursively.** A folder in `plugins.paths` contributes only the `.dll` files directly
+  inside it; a plugin in a subfolder needs its own `plugins.paths` entry (any number of folders and files may be listed). A
+  plugin whose name, UI name, or description breaks the rules, or whose version is not a semantic version, is listed as
+  skipped instead of loading.
+- **Agents narrow the Messages, Jobs, and Commands reads like the pages.** `messages.list` takes `text`; `jobs.list` takes
+  `states` and `text`; `commands.log` takes `origins`, `outcomes`, `instance` (the target), and `text`. The text is plain text,
+  matched ignoring case in what the page shows, at most 1,000 characters. For example `commands.log` with
+  `{"origins":["ui"],"outcomes":["failed"]}` returns only the failed calls of the window. A cursor belongs to its narrowing: a
+  cursor read with other filters is refused naming `cursor`. An unknown value of a fixed set (a state, origin, outcome, or
+  message type) now lists the allowed values: `Parameter 'states' expects a list of: pending, running, completed, cancelled,
+  failed.` instead of `… expects a list.`
+- **`commands.log` takes `CommandLogParameters`** (breaking for code that runs `CatalogCommands.Log` typed on the unreleased base
+  packages): replace `new PageParameters(pageSize, cursor)` with `new CommandLogParameters(PageSize: pageSize, Cursor: cursor)`.
+  JSON callers are unaffected: `{"pageSize":20}` reads as before.
+- **Command log entries say when their parameters were shortened.** `CommandLogEntry` and `CommandLogItem` carry
+  `ParametersShortened` and `ParametersBytes` (`parametersShortened` and `parametersBytes` in `commands.log`): a call whose
+  compact parameters pass `commands.logEntrySize` is marked, with its size before the cut, so an agent tells a cut entry without
+  reading the sentence. A call of exactly the limit stays whole and unmarked. Code that constructs `CommandLogItem` adds the two
+  values.
+- **`IPv4Address.TryParse` refuses a leading zero** (breaking for callers that parse such text). `010.0.0.1`, `00.0.0.0`, and
+  `192.168.001.010` return `false`; before, they parsed as decimal (`010` as 10), while other tools read `010` as octal 8, so one
+  text named two addresses. `0.0.0.0` and `10.0.0.1` parse as before; the text form never wrote a leading zero.
+- **`new MacAddress(ulong)` refuses a value wider than 48 bits** (breaking). `new MacAddress(0xFFFF_0011_2233_4455)` throws
+  `ArgumentOutOfRangeException`; before, it dropped the upper 16 bits and returned `00:11:22:33:44:55` without a signal. Mask the
+  value before the call when the drop is intended.
+- **`IPv4Address` and `Timestamp` refuse a format specifier** (breaking for callers that pass one). `ip.ToString("x", null)`,
+  `$"{ts:O}"`, and `TryFormat(…, "D", …)` throw `FormatException`; before, the specifier was ignored and the normal text came out.
+  The empty specifier, `ToString()`, and `$"{ip}"` work as before; the hex types already refused a specifier other than `X`
+  and `x`.
+- **The value parsers and the limit parser ignore the same whitespace around the text.** Every `TryParse` of `MacAddress`,
+  `Eui64`, `IPv4Address`, `IPv6Address`, `Uuid`, and `Timestamp` accepts space, tab, carriage return, and line feed before and
+  after the value (` 10.0.0.1\r\n`); before, it refused them. Whitespace inside the text stays refused. `LimitDefinition.TryParse`,
+  `TryParseShape`, and `TableUnit.TryParse` trim the same four characters; before, they trimmed every Unicode white space, so a
+  no-break space around a limit value is now refused.
+- **The More button of a list card says what it offers.** Its tooltip reads `More actions` (German `Weitere Aktionen`); before, it
+  read `Opens the same menu as a right click` (`Öffnet dasselbe Menü wie ein Rechtsklick`). The menu it opens is unchanged.
+- **One widget chooser at every width lists the dashboard's widgets with their colours.** The dashboard's top row shows the widgets
+  icon with how many widgets show of how many (`3/4`, tooltip `3 of 4 widgets shown`, German `3 von 4 Widgets sichtbar`) at 1920,
+  1280, and 390 px alike. Its list names every widget in column order with its colour swatch, its title (cut with a tooltip), a
+  check on those that show, and `Detached` on a detached widget; it scrolls when 64 widgets do not fit, and the arrow keys and Enter
+  choose. With no widget it is disabled and says `No widget on the dashboard`. Before, a column of look-alike buttons beside the
+  widgets listed the hidden ones from 744 px, and a `1 / 4` switcher replaced it below; two clocks could not be told apart there.
+  Without that column beside them, the widgets get its 50 px: a third column shows 50 px sooner. The texts `HiddenWidgets`,
+  `ShowWidget`, and `SwitcherLabel` of `BaseTexts` are gone; `ChooserCount`, `ChooserTip`, `NoWidgets`, and `ChooserShown` are new.
+
+### Added
+
+- **Agents filter the Messages, Jobs, and Commands reads by Contains, Starts with, Ends with, or Pattern.** `messages.list`,
+  `jobs.list`, and `commands.log` take `match` next to `text`: `contains` (when omitted), `startsWith`, `endsWith`, or `pattern`,
+  case ignored in each. For example `messages.list` with `{"text":"^port \\d+","match":"pattern"}` returns
+  `Port 5100 is taken; Sample Application uses 5101`. A pattern is a regular expression matched in linear time, so `(a+)+$`
+  against 50,000 characters answers at once; backreferences, lookarounds, and atomic groups are refused by name. An invalid
+  pattern answers `InvalidParameters` naming `text` with `The pattern is not valid: …`; a `match` outside the four names answers
+  `Parameter 'match' expects one of: contains, startsWith, endsWith, pattern.` The public `TextMatcher` and `TextMatchMode` of
+  `NetworkInspector.BaseApp.Core` hold this one rule for the reads and the pages.
+- **The limit `ui.filterPatternSize` bounds a filter pattern.** Default 1,024 characters, 16 to 65,536, or `off`; a longer
+  pattern is refused with the hit sentence, for example `The pattern holds 1025 characters. Limit: 1024 (setting
+  ui.filterPatternSize). …`. Plain texts keep their bound of 1,000 characters. The base application has 38 limits.
+- **Details field names explain themselves.** In the details of a message, `Count` carries the tooltip `Counts the arrivals of
+  equal messages: an equal message adds to this entry instead of starting a new one`, and so do `First`, `Last`, `Source`,
+  `Instance`, `Exception`, and `Stack trace`; Jobs explain `Owner`, `Count`, and `Rate`, Commands `Origin`, `Target`, `Outcome`, and
+  `Duration`, Plugins `Requires host`, `Origin`, and `Faults`. The tooltip shows on hover, on keyboard focus (the name is a Tab
+  stop), and on a long press; a name that explains itself, such as `Text`, has none. Applications pass the same with the new
+  optional last parameter `Tip` of `DetailsField`. New text: `BaseTexts.FieldTip(page, field)`.
+- **Ctrl+Shift adds a span to a list's selection.** With rows 2 and 4 selected by Ctrl-click, Ctrl+Shift-click on row 6 (or
+  Ctrl+Shift+Down twice) selects rows 2 and 4 to 6: the span from the anchor joins the selected rows. Shift alone still replaces
+  the selection by the span, so the next Shift-click on row 8 leaves rows 4 to 8 (Cmd for Ctrl on macOS).
+- **Every Lucide icon by name.** The base bundles all 2,359 icons of Lucide 1.73.0, so an application or a plugin names `plug`,
+  `flask-conical`, or any other Lucide name for a page, an app-menu entry, a tool, or a status item without adding an icon; it
+  works offline. Before, the base bundled only the 48 icons it used itself. The icons the base uses keep their drawings, and every
+  bundled drawing passes the same check as an application icon. An application icon still may not take a bundled name.
+  `Icons.Names` (now public) lists every name. The sample's Gallery has a card Icons that lists every icon with its name: typing
+  `plug` leaves the 6 icons whose name holds it and reads `6 icons`, and Copy name copies a name. The sample plugin's page shows
+  `plug` instead of the Plugins page's puzzle.
+- **Closing work runs first on every exit.** An application registers work that must run however it ends on
+  `CoreBuilder.Closing` (`builder.Core.Closing.Add("sample.flush", cancel => …, owner)`), a plugin with
+  `AddClosingWork(name, work)` on its builder. Exit in the UI, `app.exit`, the close of the main desktop window, Ctrl+C, and
+  SIGTERM all run it first, one piece after another, while the jobs, the settings, the UI state, and the commands are still
+  usable; then the jobs are stopped, the state is saved, and the plugins stop as before. Each piece is bounded by the new limit
+  `app.closingWait` (5 s, 1 s to 10 min, or off): a piece that has not ended is left and named in one Warning with the limit and
+  its key, a piece that throws is named in one Error, and the shutdown goes on. A core without a host runs it first in
+  `CoreComposition.DisposeAsync`; `CoreComposition.Shutdown` names the step the shutdown is in. The sample writes
+  `Sample Application closed cleanly (open page …, … running jobs).` to the log, and its plugin a line of its own.
+- **Ctrl+C once ends in order, twice at once.** The first Ctrl+C, Ctrl+Break, or SIGTERM writes
+  `Sample Application is stopping.` to standard error and the log and starts the orderly shutdown. Only when the shutdown still
+  waits a second later, one more line names what it waits for and offers the way out, for example `Sample Application is still
+  stopping while waiting for jobs: Demo (job 3). Press Ctrl+C again to end it at once.`; an application that ends at once shows
+  the first line only. A second signal while the application stops (also after `app.exit` or the window's close) ends the
+  process within a second with the new exit code 130, after one line that names the step it interrupted, for example
+  `Sample Application ended at once while waiting for jobs: Demo (job 3).`; before, a second Ctrl+C did nothing and a job that
+  ignored its cancellation held the end for `jobs.stopWait`. Files the shutdown writes are replaced in one move, so they hold their
+  old or new content, and the next start deletes the temporary file of an interrupted UI state save without a Warning.
+- **Several copies side by side without choosing ports.** The new setting Settings › Application `Pick a free port at each start`
+  (`app.portAuto`, off by default, read at start) lets the system pick a free port on 127.0.0.1 at each start, and `--port auto`
+  does the same for one run; `app.port` is then ignored and no `Port … is taken` message appears, because nothing was taken. Each
+  start prints its own address, for example two starts of `sample --port auto` print `http://127.0.0.1:52031/` and
+  `http://127.0.0.1:52034/`. `--port 5200` still wins for one run, also over the switch. `--port 0` and `--port automatic` are
+  refused like any other value (`--port 0 is not a port between 1024 and 65535 or auto.`); the refusals of `--port` now name
+  `auto`.
+- **A dashboard travels as one layout document, checked on the way back, and an import can be undone.** The new commands
+  `dashboard.export`, `dashboard.import`, and `dashboard.importUndo` (REST, MCP, command line) move the dashboard as one JSON
+  document (`"format":"base-app.layout","formatVersion":1`, the application's name and version, and per widget its type, the
+  plugin that publishes the type, share, colour, and the state of persistent widgets). The export holds no widget id, path, user,
+  machine, or token; a persistent type's new `Export` step (`PersistentWidgetType<TState>.Export`) leaves out what must not leave
+  the machine, and a file is written through a temporary file, so a failed write leaves none. The import checks the document as
+  untrusted input and refuses with one sentence that changes nothing: larger than the new limit `ui.layoutImportSize` (1 MiB,
+  16 KiB to 256 MiB, or off), not JSON or nested deeper than 64 levels, a newer format version (`This layout has format version
+  2; this application reads version 1.`), another application (`This layout belongs to Other.App.`), an unknown member, or more
+  widgets than `ui.widgets`. Each widget is then restored as tolerantly as the stored layout, one Warning each: a widget of a
+  plugin that is not loaded is kept for later and named with its plugin, a refused state gives the default. The import replaces
+  every window's dashboard in one step with new widget ids; its dry run answers how many widgets go, come, and stay hidden. One
+  Undo brings the replaced layout back until the next change of the dashboard. Agents' paths obey `access.agentReadFolders` and
+  `access.agentWriteFolders`. In the window the Dashboard menu gains Export to file (through the file browser; the toast names
+  the file and says when the document is larger than the import limit), Copy layout, Import from file, Paste layout, and Undo
+  import; an import asks first with what changes (`4 widgets go, 3 come.`) and its toast counts the Warnings. New texts:
+  `BaseTexts.ExportToFile`, `CopyLayout`, `ImportFromFile`, `PasteLayout`, `UndoImport`, `ImportLayoutTitle`, `ImportLayout`,
+  `ImportQuestion`, `LayoutExported`, `LayoutCopied`, `LayoutAboveImportLimit`, `LayoutImported`, `ImportUndone`,
+  `NoImportToUndo`.
+- **A setting row says when a change takes effect, before any edit; agents read it.** On Settings the row of `plugins.paths`
+  reads `Takes effect after a restart`, the reset value on the tab of counter 1 `Takes effect after Reset counter 1`, and a value
+  that waits for a reset where no reset action exists `Takes effect at the next reset`; before, the person learned it only from
+  the notice after Apply. A setting that takes effect at once (theme, UI scale, language) has no mark. `SettingRow` gains
+  `Activation` (`SettingRowActivation`: `Immediate`, `Reset`, `Restart`, read from the setting's declaration), so `settings.read`
+  answers `"activation":"restart"` on REST, MCP, and the command line. New texts: `BaseTexts.ActivationRestart`,
+  `ActivationAfter`, `ActivationNextReset`.
+- **`Timestamp` reads its binary form and gives the exact difference.** `Timestamp.TryFromBytes` and `FromBytes` read the
+  8-byte big-endian nanoseconds that `TryWrite` writes, like the other value types; `Timestamp.SubtractNanos(a, b)` returns
+  `a − b` in nanoseconds and throws `OverflowException` when it does not fit 64 bits.
+- **The value types offer the same capabilities.** `Eui64` gains `IsZero`, `IsMulticast`, `IsUnicast`, `IsLocal`, `IsGlobal`
+  (the group and local bits of its first byte, as on `MacAddress`), and `ToBytesArray`; `Uuid` gains `IsZero`, `ToBytesArray`,
+  `new Uuid(UInt128)`, and `RawValue` (`UInt128`); `IPv6Address` gains `IsZero`, `new IPv6Address(UInt128)`, and `RawValue`;
+  `Timestamp` gains `IsZero` (the epoch).
+- **`app.exit` names what closing affects, what would be lost, and what is kept.** The answer adds `sections` (one per affected
+  kind, in the order `jobs`, `agents`, `windows`, then one `closeLine` per group of the close lines; each with `count`, `title`,
+  `consequence`, and `items`), `lost` (the unapplied Settings edits per tab with `tab`, `tabName`, `count`, and `firstKey`), and
+  `saved` (the open page, the dashboard layout, the heights of the details panels, applied settings, appearance). A dry run with
+  one count job of counter 1 and one MCP agent answers, for example, `1 running job` · `Cancelled when the application closes.` ·
+  `sample.job.count · Count to 0 1 Front door` and `1 agent` · `The connection closes; later calls fail.`; before, it answered
+  only lines such as `Jobs: 1 running job will be stopped.`. `affected` stays unchanged; `AppExitResult` gains the trailing
+  `Sections`, `Lost`, and `Saved` (new records `CloseSection`, `CloseLost`). An agent's call counts every window and titles them
+  `1 window` (a window asking says `1 other window`). Titles, consequences, items, and tab names are marked untrusted. New texts:
+  `BaseTexts.CloseRunningJobs`, `JobsCancelled`, `Agents`, `AgentConnectionsClose`, `OtherWindows`, `Windows`, `WindowsClose`, `WouldBeLost`, `EditsOnTab`, `ReviewTab`, `SavedAtNextStart`,
+  `SavedOpenPage`, `SavedDashboardLayout`, `SavedDetailsHeights`, `SavedAppliedSettings`, `SavedAppearance`. The sample's close line
+  `The counter value N is not kept` shows only while the value is above 0.
+- **The close question of the desktop window shows what closing affects, what would be lost, and what is kept** (breaking for code
+  that calls `PopupService.TryAskToClose` on the unreleased base packages: it takes `CloseQuestionParameters` and answers
+  `PopupHandle<CloseQuestionResult>`). The new popup type `base.closeQuestion` (`BasePopups.CloseQuestion`, view
+  `CloseQuestionPopup`) shows one card per affected kind from the same read as `app.exit`, for example `1 running job` ·
+  `Cancelled when the application closes.` · `sample.job.count · Count to 0 1 Front door`, `1 agent`, `1 other window`, and
+  `Sample Application` · `The counter value 5 is not kept`; a section "Would be lost" with one line per Settings tab, for example
+  `2 unapplied edits on Profile`, and a Review button each; and the list "Saved and restored at the next start". With nothing
+  affected it says `Nothing else is affected.` and still lists what is kept. Before, the question was one confirm statement such as
+  `Windows: 1 window · Jobs: 1 running job will be stopped.`. Keep open has the focus; Close is destructive and ends through
+  `app.exit`; Review keeps the run and opens Settings on that tab in every window with the first edited key as the search (a tab
+  that is gone by then opens the first tab with `There is no settings tab "counter:1".` as a Warning). The answers are the buttons
+  `Close`, `Keep`, and `Review` with `{"tab":"profile"}` (`BasePopups.CloseButton`, `KeepButton`, `ReviewButton`); an agent that
+  opens the type through `ui.popup.open` with a missing list or a count below 1 is refused naming the member. From 744 px the
+  question is a card like the confirm, and its answers stay at its foot while the content scrolls. New records:
+  `CloseQuestionParameters`, `CloseQuestionSection`, `CloseQuestionLost`, `CloseQuestionResult`. New text:
+  `BaseTexts.CloseQuestionTitle` (`Close the application`, the type's name in lists).
+- **Plugins name their contributions** (breaking for code that constructs `PluginItem` on the unreleased base packages: it gained
+  the trailing `Items`). `plugins.list` answers `items` beside the counts: every contribution in record order with `kind`, `name`,
+  and an English `description`, the name and description marked untrusted, for example
+  `{"kind":"action","name":"Say hello to this counter","description":"Greets this counter in Messages"}`. Fourteen kinds are
+  recorded: `command`, `page`, `popup`, `widget`, `settings` (one item per group, `2 settings`), `status`, `statusitem`, `menuentry`,
+  `menusubmenu`, `action`, `subjectkind`, `closeimpact`, `welcome`, and `texts`; the counts come from the same items. Before, app menu entries,
+  status items, and Welcome content were not counted, and pages, popups, widgets, actions, and subject kinds carried their id as
+  their description. `PluginRow.Items` (`ContributionItem`) holds the same list; a builder of an application records its own
+  kinds with the protected `RecordContribution` and reads a title's English text with `EnglishText`.
+- **A target kind declares its reset.** `AddTargetKind(kind, uiName, owner, resetCommand: "sample.box.reset")` names the command
+  that resets one instance; the start refuses a reset command that does not exist or is not targeted at the kind
+  (`The reset command … of the kind … does not exist or is not targeted at ….`). After that command answers ok for an instance,
+  from any surface and not as a dry run, the instance's settings that waited for a reset take effect (their rows leave
+  `waitingForReset`). `TargetRegistry.TryGetReset(kind, out command)` answers the declared command. Before, such values stayed
+  marked as waiting for the rest of the run. The sample's counters show it: `sample.counter.resetValue` (0 to 1,000,000, after a
+  restart) and the counter kind's reset `sample.counter.restart` (target `counter:1`), which sets the counter to that value;
+  `sample.counter.reset` (Reset to 0) is unchanged.
+- **`SettingsService.EditedCount(scope)`** counts the values of a scope that wait for Apply, the same in every window.
+- **The Settings page takes a group.** `SettingsPageParameters(Tab, Search, Group)`; `ui.navigate` to Settings refuses a tab that no
+  scope has now with `InvalidParameters` naming `tab` (`There is no settings tab "nope".`, the text cut to 64 characters and `…`).
+  Before, the window opened another tab without saying so.
+- **Links open Settings at their target.** The address `settings?tab=counter:1&group=counter&search=step`, `ui.navigate`, and
+  the new top-row tool Plugin paths of the Plugins page (opens the Application tab at `plugins.paths`) show the tab, open only the
+  named group with its first shown row in view, and set the search. A tab no scope has shows the Application tab and
+  `There is no settings tab "nope".`; a group the tab does not have closes every group and shows
+  `There is no settings group "nothing".` (the text shown literally, cut to 64 characters and `…`). The address with an unknown tab
+  now opens Settings without it in every window and names it in its own window; before, it kept the previous page and added a
+  notice. New texts: `BaseTexts.NoSettingsTab`, `NoSettingsGroup`, `PluginPathsTool`, `PluginPathsToolTip`.
+- **The Settings page guides.** A hint under the search names the groups (`8 groups`) or, while searching, the hits and their
+  groups (`3 hits in 2 groups`); a search without a hit says `No setting matches "zzz".` with the search as text. Each group
+  head counts its settings (`1 setting`, `12 settings`). Each setting takes one compact row of its own (the control on the right from 744 px,
+  never two settings side by side): its description is cut to one line, and the tooltip of the description holds the full text,
+  `Default: …`, and `Range: … to …` where the setting has one. All limits sit in the Limits group in one part per owner (the
+  base first, then the application, then the plugins by UI name); before, a plugin's limits sat in the plugin's group. A refused
+  value ends with `Apply keeps the old value.` Every tab whose scope holds values waiting for Apply carries a count mark
+  (`2 edits waiting for Apply`) in every window. `SettingEditor` gains `DescriptionTip`; `Compact` now cuts the description to
+  one line with that tooltip instead of leaving it out.
+- **Apply on the Settings page names what waits, in window notices.** One notice for the values that wait for a restart
+  (`plugins.paths take effect after a restart.`) and one per scope for the values that wait for a reset
+  (`sample.counter.resetValue take effect after a reset of counter 1.`). When the instance's kind declares a reset, the notice
+  offers it (`Reset counter 1`, the kind's command with origin Ui); a kind without a reset gets no button. The notices stay across
+  tabs and pages until the person closes them, the reset ran, or no value waits any more (for example after a reset by an
+  agent). A value in effect at once makes no notice. Before, one line on the Settings page said `Restart the application to
+  use: …` or `Reset the instance to use: …` and went with the page. New texts: `BaseTexts.TakeEffectAfterRestart`,
+  `TakeEffectAfterReset`, `TakeEffectAtNextReset`, `ResetInstance`.
+- **The path editor and the file browser say what they do.** Move up of the first list entry and Move down of the last are
+  disabled with `Already the first entry` and `Already the last entry`; before, they did nothing without saying so. The add field
+  of a path list shows `Type a path or choose one`; Folder… and File… show `Add a folder` and `Add a file`. The file browser
+  opened from a path list names the setting in its head (`Choose a file for plugins.paths`) through the new trailing
+  `FileBrowserParameters.ForSetting`, and the one of `plugins.paths` filters to `*.dll`; before, it showed every file. While a
+  filter hides files, a line says how many (`3 files are hidden by the type filter *.dll`). `files.list` answers the new
+  `filteredOut` (`FilesListResult.FilteredOut`, trailing): the files of the folder that the filter left out, the same on every
+  page; folders and hidden or system files never count. New texts: `BaseTexts.FileBrowserForSetting`,
+  `FolderBrowserForSetting`, `FilesHiddenByFilter`, `PathPlaceholder`, `AddFolderTip`, `AddFileTip`, `AlreadyFirstEntry`,
+  `AlreadyLastEntry`.
+- **The sample plugin declares a limit.** `sampleplugin.emitTextSize` (1,000 characters by default, 1 to 1,000,000, or off)
+  bounds the text of `sampleplugin.emit`; a longer text is refused with `LimitExceeded` and the hit sentence naming the key.
+  Before, a fixed bound of 1,000 characters refused it with `InvalidParameters` that the user could not change.
+- **`MessageView.TryReadFields`** reads the id, type, source, text, instance, and exception text of one message row as a
+  `MessageRowFields` struct without building its `MessageEntry`, so a scan of every row allocates nothing; it returns `false`
+  past the end and at a row the ring overwrote since the view was taken. The narrowed Messages page scans with it.
+- **Try members that report a failed text:** `FieldValueData.TryGetAsString(out text, out error)` and
+  `Packet.TryGetInfo(out info, out error)`. The exporters read every deferred text through them, so a packet whose text failed is
+  still skipped and reported, and the file never holds the stand-in text.
+- **`LazyString.FormatFailedText`**, the fixed text that a failed deferred text shows.
+- **`docs/concepts.md` § Packet field model.**
+- **License inventory library.** `NetworkInspector.Licensing` holds one entry per shipped thing (kind, name, version,
+  license, holder, text, link, required-by), writes and strictly reads its JSON form (`formatVersion` 1) with a size bound, reads it
+  from an assembly's embedded resource `NetworkInspector.Licenses.json`, and computes a SHA-256 hash over six facts that ignores
+  order, line ends, and display facts. It references only the .NET runtime.
+- **License build package.** `NetworkInspector.Licensing.Build` (a development dependency) determines at build time, offline from
+  the restore output, the license, holder, and text of every shipped package, project, shared framework, and declared asset
+  (`NiLicenseAsset`), and embeds them as `NetworkInspector.Licenses.json`. An unknown fact fails the build with `NILIC001` naming
+  the entry and the fix; `licenses.overrides.json` states facts per exact version, and its text files lie in a `licenses/` folder
+  next to it (a text elsewhere fails with `NILIC003`, because a change there would not rebuild the inventory); a license file
+  outside its package folder fails with `NILIC002` and is never read; a text above 16 MiB on disk fails with `NILIC003` before it
+  is read. Projects of this repository opt in with `NiLicenseInRepo`.
+- **Jobs library.** `NetworkInspector.Jobs` starts asynchronous work on the thread pool or blocking work on its own thread as a
+  job (`JobManager.TryStart`, `TryStartBlocking`), with the states Pending, Running, Completed, Cancelled, and Failed,
+  allocation-free progress (status, fraction, or count with total and rate), a cooperative cancel that stops a pending job
+  before it runs, a list of ended jobs bounded by the limit `jobs.endedKept` (1,000), and `StopAllAsync`, which waits up to
+  `jobs.stopWait` (30 s) and returns the jobs that did not end. It references only `NetworkInspector.Limits`.
+- **Generic plugin contract.** `NetworkInspector.Plugins.Abstractions` holds `[PluginEntry]`, `IPluginModule`,
+  `IPluginModule<TBuilder>`, `IPluginBuilderStage`, `IPluginContext`, and `IPluginLog`; a plugin's identity is read from its
+  file without loading it. The loader scans plugin files for kinds an application declares (`PluginKind<TPlugin, TBuilder>`),
+  lists a plugin of a kind the application does not define as skipped, and reads a plugin's embedded license inventory; the
+  limit `plugins.metadataSize` (4 MiB) bounds every identity, version, and license read before the licenses are accepted.
+- **Plugin versions.** `SemanticVersion` (SemVer 2.0.0) and `[PluginRequiresHost(minimum, MaximumExclusive = maximum)]`: a
+  plugin's version is its assembly's informational version and must be a semantic version; the scan checks name, UI name, and
+  description by rule and lists a plugin that breaks one as skipped.
+- **One plugin per name.** Plugin names are unique (ignoring case). When several files carry one name the highest semantic
+  version wins (a pre-release ranks below its release); equal versions keep the first in load order; a built-in plugin
+  always wins; a plugin that needs another host version (`[PluginRequiresHost(minimum, MaximumExclusive = maximum)]`) or
+  whose version is not a semantic version is listed skipped with the reason.
+- **Contained plugin calls.** `PluginGuard` and `PluginCalls` bound and report calls into plugin code; the new limit
+  `plugins.abandonedCalls` fails a plugin that keeps hanging.
+- **Base application core.** The new package `NetworkInspector.BaseApp.Core` composes the UI-free core of an application:
+  `ApplicationIdentity` (its version must be a semantic version), the settings folder with every limit of `BaseAppLimits`
+  (34 limits, register in `docs/limits/base-app.md`), `--set` values that are never saved, a `MessageHub` that accepts every
+  message at any rate in a ring of `messages.entries` entries with O(1) views and counts, a `LogFile` per process start with
+  rotation and a file limit across starts, and typed texts (`TextSet`, `TextRegistry`, `LocalText`) with English and German.
+- **Typed commands with one pipeline.** `NetworkInspector.BaseApp.Core` declares commands as
+  `CommandDefinition<TParameters, TResult>` and runs every origin through one check order with stable error codes. Parameters
+  are read strictly (`BaseJson.Options`: unknown, duplicate, or missing members are refused with their names). Changes wait
+  on one serial queue per target instance, bounded by `commands.queuePerTarget`. Every submission lands in a `CommandLog`
+  ring with secrets masked. A plugin-owned handler that throws or hangs answers `Failed` within `plugins.callTimeout`, and
+  the queue goes on. A start with a destructive command without dry run exits 1 and names the command.
+- **Base commands, journal, and status.** The core registers the base command families (`messages.*`, `jobs.*`,
+  `commands.search`, `commands.describe`, `commands.log`, `journal.replay`, `app.status`, `texts.*`). With the new setting
+  `commands.journalEnabled`, every successful changing command is written to a rotated journal with secrets masked;
+  `journal.replay` runs such a file through every check of the pipeline and stops at the first refused line. `app.status` reads
+  the `StatusRegistry`; a hung plugin field answers after one `plugins.callTimeout` at most. The composition owns a `JobManager`
+  and names every job still running at exit.
+- **License gate and plugins in the base core.** `CoreBuilder.BuildAsync` now returns a usable core: it scans the plugins by
+  metadata only, hashes the application inventory with the admitted plugins, and composes the pipeline. Until the person
+  accepts that hash (`license.accept`, `--accept-licenses`, or another process of the installation), only the license,
+  plugin-list, catalog, and status commands answer and no plugin code runs; the acceptance is remembered in
+  `licenses/accepted-<hash>.txt`. `StartPluginsWhenAcceptedAsync` loads the plugins once the gate opens. Applications define
+  plugin kinds with `PluginKindRegistry` and derive their builder from `BasePluginBuilder`, which stages commands, texts, and
+  status fields and publishes them all or nothing; every plugin call is contained, and `plugins.list` shows each plugin's
+  state, license, contributions, and fault count.
+- **Settings and profiles in the base core.** Applications declare settings per scope (`CoreBuilder.Settings`: application,
+  profile, and one in-memory scope per live target instance). `settings.read`, `settings.set`, `settings.apply`,
+  `settings.discard`, and `settings.restoreDefault` edit one pending set shared by every window and agent; a refused value
+  names the key, the value, and the rule (`ui.textSize: '145' is refused: a whole number from 90 to 140.`), and only applied
+  keys are saved. `profiles.*` switches the active profile for everybody at once, creates, renames, and deletes profiles
+  (never the active or the last one; names must be valid folders on every system). Before the licenses are accepted only
+  `plugins.paths` can be read, set, and applied; agents never set an `access.*` key. A `--set` key that no setting holds stops the start with exit 2, and
+  `--profile` names a profile that must exist. Plugins declare settings with `BasePluginBuilder.AddSettings` and now start and
+  stop with a context (data folder, live profile settings, contained `SettingsApplied`); a failed start disables the plugin.
+  The command journal records a command when the journal was on as it started.
+- **Shared UI state, pages, popups, and widgets in the base core.** One UI state for every window and agent, changed only by
+  commands: `ui.state`, `ui.pages`, `ui.navigate` (typed page parameters), appearance commands (`ui.theme.set`, …), the popup
+  stack (`ui.popup.open`, `.answer`, `.cancel`, bounded by `ui.popupsOpen`), and the dashboard (`dashboard.*`, `widget.*`,
+  bounded by `ui.widgets`, ids never reused). Window modes save the page, the dashboard, and application parts to
+  `ui-state.json` a second after a change and restore them tolerantly (a damaged file is kept as `ui-state.json.damaged`;
+  widgets of a missing plugin are kept). Plugins add pages, popups, widgets, and close-impact lines; their availability, answer
+  checks, and providers run contained. Base page titles come in English and German.
+- **Rows for large lists.** `GrowingStore<T>` appends up to 2^48 values on one thread while any number of threads read slices
+  without a lock or an allocation; `GrowingStoreRowSource<T>` notices growth at most once per interval and supports replacing the
+  store; `FixedRowHeights` and `MeasuredRowHeights` map scroll positions to the scroll bar, exactly below 100,000 rows.
+- **Base application web host.** The new package `NetworkInspector.BaseApp` starts an application with
+  `BaseApplication.CreateBuilder(args, identity)` → `Build()` → `RunAsync()`: Kestrel on `127.0.0.1` only, a preferred port that
+  falls back to a free one (`Port 5100 is taken; … uses 5101`), a guard that answers 400 to a foreign `Host` and 403 to a
+  foreign `Origin` before any body is read, and the Blazor Server window. With `access.requireToken` the first output line is
+  `Access token: <token>` (memory only, never in a file or log line, new on every start) and the printed address is a
+  single-use start link (`access.startLinkLifetime`, 60 s) that sets an HttpOnly, SameSite Strict session cookie;
+  `access.token.rotate` prints `Access token rotated: <token>`. Start options: `--no-ui`, `--no-browser`, `--port`,
+  `--settings-path`, `--profile`, `--set`, `--accept-licenses`, `--help`; exit codes 0, 1 (unusable settings folder, bind
+  failure), 2 (usage, identity, `--set` value). `log.level` writes framework and application `ILogger` lines into the log file
+  with secrets masked; `app.exit` ends the application for agents and lists the open windows and running jobs
+  (`1 window`, `1 running job will be stopped.`). An unhandled exception ends the process with one line on standard error and in
+  the log file that names a plugin whose code is on the failing stack. The new `samples/Sample.Application` shows every
+  registration; `ui.textSize` now takes 90 to 140 in steps of 10 everywhere, `--set` included, an unknown `--set` key names the
+  closest key of either scope, `jobs.stopWait` `off` waits for every job, and the first start writes `active-profile.txt`.
+- **REST for agents with a generated OpenAPI document.** `GET /api/openapi.json` (OpenAPI 3.1) lists one `POST
+  /api/commands/<name>` per command with its parameter and result schemas; `GET /api/commands?search=&max=` and
+  `GET /api/commands/{name}` find and describe commands. Every `/api/` answer is `no-store` without CORS headers, a wrong
+  method answers 405 with `Allow`. `messages.list`, `jobs.list`, `commands.log`, `plugins.list`, and `license.read` answer one
+  page (`entries`, `cursor`, `cut`) bounded by `agent.pageRows` and `agent.pageDataSize`, with tamper-proof cursors; a
+  message flood never invalidates a message cursor. Every answer object with text from files, plugins, or other clients names
+  those members in `untrusted`. A refused origin now reads `… is not allowed from origin rest: it can only be done in …`, and
+  `commands.search` takes any `max` from 1 (REST bounds it by `agent.pageRows`).
+- **MCP for agents and bounded agent traffic.** `<app> --mcp-stdio` serves MCP on standard input and output (protocol lines
+  only; console writes of plugins go to standard error), and `/mcp` serves it over loopback HTTP (stateless). Both offer six
+  fixed tools: `search_commands`, `describe_command`, `run_command`, `read_status`, `read_licenses`, `accept_licenses`; a
+  failed command is a tool result with `isError` and the same error object as REST. Agent HTTP traffic is bounded by
+  `agent.connections` with `agent.connectionWait` (503), `agent.requestSize` (413, also chunked), and `agent.requestTime`
+  (408). `agents.list` and the status fields `agentClients` and `agentClientsUnlisted` show the connected agent clients
+  (surface, stated name, times, requests), at most `agent.clientsListed` rows. New: `CoreBuilder.Composed`,
+  `CoreComposition.Paging` (public `ReadPaging`), `CommandDescriptor.SupportsDryRun`. The license hash changes once because the
+  inventory lists the MCP packages.
+- **The executable as a command-line client.** `<app> run <command> --param name=value --json`, `<app> help [<command>]`,
+  `<app> license show [--json]`, and `<app> license accept <hash>` attach to the running instance of the same settings folder
+  (found through an attach record that holds no secret) or run standalone; `--attach` and `--standalone` force the mode. With the
+  access token on, an attached call reads it from standard input with `--token-stdin`; no argument or environment variable takes
+  it. Exit codes 0, 1, 2; only results on standard output. `docs/agents.md` describes every connection way, the tools, the error
+  codes, and worked calls that are the bodies of tests. The window now opens on the application's start page, an outdated license
+  hash is refused naming both hashes, and a command that needs the running application says so with the application's name.
+- **One look from tokens, with a bundled font and icons.** The window paints its first frame in the profile's theme, text size,
+  and language. Every color, length, and duration is a CSS custom property of `/_base/tokens.css` (dark and light); the base
+  component sheet `/_base/base.css` sits in `@layer ni-base`, so an application's own rules always win. `builder.Shell.Style`
+  overrides a token, adds a sheet, or replaces the base sheet. JetBrains Mono 2.304 and the Lucide 1.73.0 icons are bundled (listed
+  as license assets of every application that ships the package; `NetworkInspector.Licensing.Build` now collects the assets of
+  referenced projects too). `IconView`, `IconButton`, and one shared tooltip are new.
+- **The shell.** Every window now has a page rail (from 744 px, collapsible to icons) with the one keyboard-operable app menu on
+  top, a top row that the shown page owns, a page area that is the only scroll region, a status bar, and notices; below 744 px one
+  app-menu button opens a drawer with the menu and the pages. The rail lists every page; the app menu holds the commands, each
+  once: the application's own branches, one badged branch per plugin, Profiles (a radio per profile and Manage profiles), Help
+  (the application's guides), and Exit. Applications add `AppMenuEntry` items under a
+  branch of their own (`builder.Shell.AddMenuEntry`; Profiles, Help, and Exit are refused with a sentence naming the
+  application's branch), guides (`AddGuide`), status items, and Welcome and About content; plugins add entries inside their own
+  branch (`WebPluginBuilder.AddMenuEntry`), status items, and Welcome content; a throwing item is left out with one Error. A
+  page shapes its own top row with `PageTopRow`, its declared tools (`Tool`, drawn by `ToolRow`), and `MenuBar` with
+  `MenuBarItem`; Messages, Jobs, and the Dashboard keep their tools there. The status bar is one line of information that
+  nothing in it reacts to: `builder.Shell.AddStatusItem(id, priority, read)` and `WebPluginBuilder.AddStatusItem` declare an
+  item whose read returns a `StatusValue` (text, icon, `StatusState` dot, tooltip) and whose `StatusItem.Refresh()` any thread
+  may call (each window reads at most ten times per second); the lowest priorities leave where the line is full, and a read
+  that throws leaves its item out with one Error. The base items show activity (`idle`, `busy`), running jobs (`1 job`), connected
+  agents (`1 agent`, the clients in the tooltip), the active profile, and the language (`EN`); `HideStatusItem` hides one. Theme,
+  text size, and language change on the Settings page only. The license popup gates every window until acceptance, a loading screen names the plugins that
+  still start, the window reconnects on its own and says when the application has ended, and a page that throws shows a card with
+  `Try again`. Welcome (with the connected agent clients on its agent card), About (with a copy of the program information that holds no secret), and Licenses (grouped, every text
+  readable before acceptance) are the first base pages. Deep links (`/counter?instance=2`) and `ui.navigate` move every window;
+  `ui.pages` names each page's typed parameters. Texts follow the language at once (`ITexts<T>`, `ShellView`), German included;
+  numbers and times have one display form (`DisplayFormat`). Plugin files are served under `/_plugins/<name>/` only after
+  acceptance. A plugin without license inventory is listed as `not stated` with one Warning. Removing the open page from inside a
+  command now returns every window to the start page (before, the return was refused as a call waiting for itself).
+- **Popups.** Every window renders the one shared popup stack (only the top popup is operable, Escape cancels it, focus returns to
+  the opener). An accepted answer runs the type's answer command afterwards with the answerer's origin. New: `builder.Popups`
+  (`Add`, `AddOptionForm`), `WebPluginBuilder.AddPopup` and `AddOptionForm`, `PopupView<TParameters, TResult>`, the confirm popup,
+  option forms built from setting declarations (`OptionFormType<TResult>`, same problem sentences as the Settings page), the file
+  browser (open, save, folder; filter, typed path, multi-select), `SettingEditor`, and the command `files.list` (paged, refused
+  above `ui.fileListEntries`). The agent file rule (`access.restrictAgentFiles`, `access.agentReadFolders`,
+  `access.agentWriteFolders`) is now enforced and **open by default** (before, the switch was declared on but did nothing).
+  Each popup belongs to a page (`OpenPopup.Page`, the `page` of `ui.popup.open`) and covers only that page's area, so the page
+  rail, the app menu, and the status bar stay usable; a trail names the page's stack (`New counter › Discard changes?`). A widget
+  popup (`OpenPopup.WidgetId`, the `widget` of `ui.popup.open`) covers one dashboard widget and leaves the others usable; a widget
+  view opens one with `OpenPopupAsync`. Only the base opens the application-wide close question (`PopupService.TryAskToClose`).
+  `ui.state` lists popup and widget ids as plain numbers (`"id":7`, `"widget":1`), the form `ui.popup.answer` takes; before, they
+  were objects (`{"value":7}`).
+- **Virtual list.** `VirtualList<TItem>` shows a `RowSource<TItem>` of up to 2^63 − 1 rows with its own scrolling (no element
+  grows with the count; 10^10 rows scroll by wheel, touch, thumb, and keys), placeholders and `Could not read rows: …` with
+  Retry on exactly the failing rows, growth that follows the end or keeps the shown rows, a replace that keeps the selected items,
+  64-bit range selection, go-to by row number, copy of the selection, and the row menu (base Copy plus the owner's entries).
+  `PasteButton` reads the clipboard only inside the person's click. `ui.copyRows` now refuses a larger copy with its hit
+  sentence (before, its texts promised a cut copy); `ui.clipboardReadSize` and `ui.listReadsParallel` are enforced. The sample
+  has a Lists page (10^10 synthetic rows, a growing list at up to 1,000,000 rows per second, a fault switch).
+- **Entry list.** `EntryList<TItem>` shows things with a state on the virtual list: per entry a stripe in the color of its
+  `EntryTone` with the state word, a main line, an optional muted second line, trailing facts, and its tools (`EntryView`), an
+  expand button that shows the owner's `Expanded` part below the entry, and `EmptyText` for an empty list. Where the list is
+  narrower than 36rem each entry becomes a card of at most three lines. The sample's Gallery shows 100,000 entries (also in a
+  300 px column) whose tools run the new demo commands `sample.entry.restart` and `sample.entry.remove` on the target
+  `entry:<number>`.
+- **Details of a list entry in a panel at the bottom.** `DetailsPanel<TItem>` shows the selected entry's details in a panel below
+  the list, closed until Enter, a double click on a row, the row menu entry Details, or the page's Details tool opens it; Escape
+  or its close tool closes it and puts the focus back on the list. A divider changes the panel's share of the page height (drag,
+  or ArrowUp and ArrowDown, 15 % to 85 %); the share is kept per page for every window in `ui-state.json` and set by the new
+  command `ui.details.resize`. At every width the open panel takes half of the height at first and the list stays usable above it.
+  `DetailsFields` lists each field as its name over its value and gives
+  every long value a scroll area of its own and a Copy tool. Messages, Jobs, Commands, and Plugins show every field of the
+  selected entry that way, each with a top-row tool Details (`data-tool=details`), and say `This entry no longer exists.` when
+  the shown entry leaves the list. `BasePages` names the page ids `MessagesId`, `JobsId`, `CommandsId`, and `PluginsId`.
+- **Pages that fill the window and anchored popovers.** A page root with the class `ni-page-fill` takes the height between the top
+  row and the status bar (the base list pages and the dashboard use it), so a list or a tall widget scrolls inside itself instead
+  of the page. A popover opens at its trigger (`data-popover-trigger`) and moves to stay inside the window.
+- **License table.** The Licenses page shows per group (application, components, runtime, assets, plugins) a table of name,
+  version, license, holder, link, and required by; narrow screens show cards with labelled fields.
+- **Settings page and profiles.** The base page Settings edits every setting and limit: one tab per scope (instance tabs follow
+  their instance), groups with edited counts, search, the shared editors, limit facts with the off switch, an Apply bar per tab,
+  the token row (Show, Copy, Rotate), and profile management; the app menu switches profiles. The sample has counter instances
+  with a `sample.counter.step` setting and the command `sample.instance.end`.
+- **List columns and row heights.** `ListColumn<TItem>` adds a header, columns widened by drag or keys, a sort request the
+  owner handles (`ListSortRequest`), and cards where the columns do not fit; `MeasuredRowHeights` gives rows of different heights.
+  The sample shows four columns, a mixed-height list, a styled-rows variant, and a Ten lists page.
+- **Messages, Jobs, Commands, and Plugins pages.** The base pages list messages (a repeat counts in place; details with the
+  exception and its stack trace, copy, delete, and Clear all in two presses), jobs (progress, Stop, Remove, Clear ended), the command log live
+  with secrets as `***`, and the plugins with the rows `plugins.list` answers (a plugin disabled by its faults turns `failed` in
+  every window at once). The rail badges count unseen Errors and Warnings and pending and running jobs. A flood of messages costs at most ten refreshes per second. The busy pulse is the
+  only animation and stops under reduced motion. `BaseApplicationBuilder.Time` and `DisplayTimeZone` set the clock and the
+  zone of times on screen; `CoreBuilder.Time` is public.
+- **Messages as entries.** Each message is one entry: its type as stripe and word, the text over its source, the instance badge,
+  the count and `first · latest` (one time when both are equal), and the tools Copy and Delete. A hint line, Copy all (one
+  tab-separated line per message, newest first), and Clear all head the list; Clear all arms on its first press and clears on
+  the second, with Cancel beside it, and no longer opens a confirmation. Counts follow within one second while the page shows.
+  A message that arrives again after its entry was deleted starts a new entry marked `new` (`messages.list` answers
+  `returned`). The details add the instance and the exception's stack trace, shortened at `messages.textSize`
+  (`messages.list` answers `stackTrace`); the log file keeps it whole. An empty list says what appears there.
+- **Jobs as entries.** Each job is one entry: pending and running jobs first in the order they were created, then ended jobs
+  newest first; its state as stripe and word, `kind · name`, the instance badge, its status text (a failed job shows its failure
+  reason), a bar with its percent or, without a total, the pulse with `no total`, and the duration. Cancel and Remove sit on the
+  entry with tooltips that say what they do and, when disabled, why (`The job has ended`, `The job is still running`); the
+  selection-based Stop and Remove of the top row are gone. Clear ended arms on its first press and removes the ended jobs on the
+  second, with Cancel beside it, and no longer opens a confirmation; running jobs stay. A hint line states the order, an empty
+  list says what appears there, and the narrow bar narrows Jobs by text, state, and instance. The details show the description,
+  owner, state, end reason, created, started, and ended times, count, rate, and the full failure reason. The sample's demo job
+  `sample.job.count` reports `Counting {k} of {n}` as its status text.
+- **Commands as entries.** Each call of the command log is one entry, newest first, in place of the column table: its origin as
+  stripe and word (`ui`, `rest`, …, each origin group in its own colour), the command name, the target as its instance badge, the
+  outcome as a coloured mark, the error code of a refused or failed call (`InvalidParameters`), and its time and duration. The
+  entry folds out its parameters as indented JSON with a Copy tool that copies the stored text exactly; an entry whose parameters
+  the log shortened says `shortened · 4 KiB of 10 KiB kept · The command ran with its full parameters.` A hint line names the
+  order, `commands.logEntries`, `commands.logEntrySize`, and the current count, and the narrow bar narrows Commands by text,
+  origin, outcome, and instance. The details keep following the selected call when new calls arrive on top.
+- **Dashboard and widgets.** `builder.Widgets` registers widget types with views (`WidgetView<TState>`: `SetStateAsync`,
+  `SetStatus`, `SetBlock`, header tools in `Tools`), the default layout, and the dashboard page; plugins use
+  `AddWidget`. Each widget has a status line of a state (dot and word: idle, busy, live, …) and text parts with tooltips
+  (`WidgetStatus`, `WidgetStatusPart`), one row with an ellipsis, information only: the view sets it with
+  `SetStatus(WidgetStatus)`, the application by widget id with `WidgetStatuses.TrySet` (injectable, `builder.Widgets.Statuses`),
+  agents with `widget.setStatus`, and `dashboard.read` reports `status`; an update repaints only the line in every window, never
+  the body; a type declared with `hasStatusLine: false` has none. The sample's clock shows `live` and the time, its counter
+  `idle · 5 counts`, and `sample.widget.count` sets a counter's line by id while it counts. The dashboard shows the longest prefix of columns that fits and one widget below
+  744 px, with one widget chooser in its top row; header drag, move buttons, divider drag and arrow keys, add (with a creation popup), close, detach, return, and
+  Reset are commands (`dashboard.*`, `widget.*`). A failing widget shows a failure panel with Retry, a failing header tool
+  disappears, a blocked widget offers Close; the layout returns after a restart and keeps the columns of a missing plugin.
+  `CoreComposition.Dashboard` reads the layout; `WidgetRegistry.TryGet` is public. The sample has counter and clock widgets and a
+  Tools ▸ New counter entry. A frame keeps its title first (below 24 rem of header width the widget's own controls fold into a
+  header menu), a bar marks where a dragged widget lands, a double click on a divider gives both neighbors the same width, and a
+  palette colors the frame's top edge (`widget.setColor`, 1 to 10 or none; `dashboard.read` reports `color`; stored as the
+  optional member `color` in `ui-state.json`, a stored color outside the palette restores as none with one Warning). The header's
+  Close asks in a widget popup first unless the profile setting `widgets.confirmClose` is off.
+- **Data palette and the color check.** Ten named, muted colors (blue, green, yellow, orange, red, purple, teal, gray, pink, olive)
+  in both themes as the custom properties `--data-1` to `--data-10`, for marks, badges, series, and widgets; `PaletteColors.All`
+  lists them for application code and `DataPalette.Count` in the core is their number. In the dark theme every palette color,
+  state color, and the accent text keeps a channel spread of at most 128 and a contrast of 4.5:1 to 13:1 to the panel; an
+  application checks its own colors with `PaletteColors.CheckMuted` (for example `#4da3ff: channel spread 178, at most 128
+  allowed …`). The sample's Gallery shows the palette, and its Counter page draws a mark in `var(--data-3)`.
+- **Instance names and colors.** Every instance carries a display name and a palette color (`InstanceFace`), and every target
+  kind a UI name (`AddTargetKind(kind, uiName, owner)`). A name is 1 to 64 letters, digits, spaces, and `. _ - ( ) #`, no space at
+  either end, unique within its kind; REST, MCP, the command line, and code (`TargetRegistry.TrySetName`) refuse a broken name
+  with one sentence (`An instance name may hold letters, digits, spaces, and . _ - ( ) # only.`) and change nothing.
+  `instances.list` answers kind, kind name, name, color, and color name (`DataPalette.NameOf`); `instances.rename` and
+  `instances.setColor` change one, and `TargetRegistry.Changed` lets every window follow at once. `instances.list` is paged like
+  `jobs.list` (`pageSize`, `cursor`; a cursor belongs to its `kind`). An instance added without a face is named by its instance
+  text clipped to 64 characters, with ` (2)`, ` (3)`, … when that name is taken. The sample names counter 1 `Front door`
+  (color 4) and counter 2 `Workshop` (color 7), and its Counter page shows the name.
+- **Jobs and messages name their instance.** `JobRequest.Instance` (`kind:instance`; the jobs library checks only the form and
+  still depends on nothing but the runtime and `NetworkInspector.Limits`) and the message overload
+  `IMessageSink.Emit(type, source, text, instance)`; the same text of two instances is two message entries. `jobs.list` and
+  `messages.list` answer `instance` and `instanceName` (null once the instance ended) and narrow with `instance`; a malformed
+  filter answers `InvalidParameters`, and a cursor belongs to its filter. `jobs.list` takes `JobListParameters` instead of
+  `PageParameters`. The sample's `sample.job.count` takes `counter`, and its job and message name `counter:{n}`.
+- **Instance settings in the application's own manager.** `SettingsService.AddInstanceManager(scope, manager)` hands an
+  instance scope's settings to a manager of the application: the Settings page, the pending values, Apply, and `settings.*` work on
+  it as on a base-owned instance, the base never saves or disposes it, and the returned handle ends the hand-over. When the
+  instance ends or the handle is disposed, the tab goes and its pending values are dropped with one Info. A manager lacking a
+  declared setting is refused naming the key. The sample keeps counter 2 in an in-memory manager of its own (step 5), reads it
+  with `sample.instance.step`, and gives one Info per apply.
+- **Subject menus and actions in menu entries and tools.** An element declares the subject it stands for through
+  `ContextMenuService.RegisterSubject` (the browser sends only the key the window made); its menu holds the owner's entries, the
+  application's actions for the kind, then one submenu per plugin in load order. A disabled action shows its reason in the window
+  language; a throwing check leaves the action out with one Error. `AppMenuEntry.Action` with `Subject` and `Tool.ForAction` take
+  label, icon, tooltip, state, and command from the action; the start refuses an entry that names a missing action. The subject is
+  the call's target when the command runs on its kind. A widget stands for a subject through `WidgetView.Subject`. The sample's
+  Counter page lists its counters, a counter widget can stand for a counter, and `Reset counter 1` and that widget's Reset tool
+  share the action `sample.counter.reset`; `sampleplugin.greet` runs on its counter as target. `ActionState` refuses a disabled
+  state without a reason.
+- **Messages rows stand for their message.** Each row of Messages declares `message:{id}`, so its menu shows the actions the
+  application and plugins define for messages between `Delete` and `Details`.
+- **Context menu parts.** A `ContextMenuEntry` takes a header line (`IsHeader`), a wrapping text block (`TextBlock`), an icon,
+  a trailing detail, and a tooltip. Submenus open on hover, ArrowRight, and a click; from 744 px they fly out to the side and flip
+  to the left (and move up) at the window edge, below 744 px they show inline, indented. The row menu of every list starts with
+  `Row {n}` and `Copy ▸ Text` (detail `{n} ch`, the row text as tooltip). Cards of the virtual list and the entry list offer a
+  More button (`Opens the same menu as a right click`). The Gallery's context menu shows its long value as a text block.
+- **Actions per subject kind.** The base, the application (`builder.Actions.AddAction`, `AddSubjectKind`), and plugins
+  (`AddAction`, `AddSubjectKind` on the plugin builder) define actions: id, label, icon, tooltip, the subject kind or none, the
+  command they run with parameters built from the subject (`Subject`, for example `counter:1`), and a check answering
+  `ActionState` (enabled, or disabled with a reason). The base declares the subject kinds `message`, `job`, `command`, `plugin`,
+  and `widget`, and every target kind is one. The start refuses an undeclared kind (`Subject kind nosuch is not declared.`), a
+  command that does not exist, and a second definition of an id or kind, naming both owners; a plugin that does so is `failed`
+  and keeps none of its contributions. `actions.list` lists them for agents on every surface, paged and narrowed by `kind`
+  (an undeclared kind answers `NotFound`). The sample defines `Reset to 0` for counters (disabled at 0 with `Already 0`);
+  `sample.counter.reset` takes an optional `counter` that must exist. The sample plugin defines `Say hello to this counter`
+  with its new command `sampleplugin.greet`. The base defines `base.jobs.clearEnded` (`Clear ended jobs`, no subject kind), disabled
+  with `No job has ended` while none has. A disabled reason is a `LocalText`, so each window shows it in its language
+  (`Bereits 0`). `ActionRegistry.ForSubject` and `Find` let the web package and applications read the actions of a subject.
+- **Instance badge.** `InstanceBadge` shows an instance as its id in a pill of its palette color, the name beside it from 744 px
+  (cut with an ellipsis), and the tooltip `Counter 1 · Front door`; it follows a rename in every window. The Settings tab of an
+  instance scope and the target of a Commands page entry show it; the tab reads `1 Front door` and its tooltip names the
+  instance on keyboard focus too.
+- **Detached widgets.** Detach opens the widget in its own browser window that follows the shared appearance; the column shows a
+  placeholder with the live status, Show window, and Return; closing the window returns the widget with its state.
+- **Desktop windows.** The new package `NetworkInspector.BaseApp.Desktop` (Avalonia 12.1.6 with the system WebView,
+  `Avalonia.Controls.WebView` 12.1.2) and `builder.UseDesktop()` let `--desktop` show the application in its own maximized window.
+  Closing the main window asks the close question in the page (what closing affects, what would be lost, what is kept); Close
+  ends through `app.exit`.
+  A detached widget opens a desktop window of its own size, and closing it returns the widget. Links to other sites open in the
+  default browser; browser keys and the browser context menu do nothing; copy and paste use the system clipboard. An `IExternalOpener`
+  in `builder.Services` replaces the default handler of external links. Before the first window opens, the shell removes every
+  `WEBVIEW2_*` variable and WebKit's inspector servers from its own process, so no variable set outside the application opens a
+  debugging port into the window or redirects the engine. Without a
+  usable WebView the run continues in the default browser with one Warning naming the runtime. With `--desktop`, `RunAsync`
+  blocks the calling thread for the whole run (call it from `Main` before any `await`); `--desktop` without the package exits 2.
+  On Windows the apphost needs an application manifest with a `supportedOS` list (the sample ships `app.manifest`).
+- **Plugin folders of the application and rail groups.** `PluginKindRegistry.AddApplicationFolder` ships plugin folders with the
+  application: they load by default, before `plugins.paths`, under the same rules, and their rows carry the origin `application`
+  (`PluginRow.Origin`; the Plugins page shows Built in, Application, or Setting). A page may name a rail group
+  (`PageDeclaration.Group`); the rail shows each group's heading once, and `ui.pages` answers each page's `group`.
+- **Debugging guide and the sample's developer page.** `docs/guides/debugging.md` follows each fault kind (a failing page,
+  widget, command, popup, or plugin) from the symptom to its cause with the commands an agent uses. The sample's developer page
+  shows the UI state as `ui.state` returns it, the log file and level, the newest Errors with their exception, plugin faults, and
+  the command log, replays the journal, and links the guide. The sample's Demo page and its Demo group (Lists, Ten lists, Gallery,
+  Developer) let a person try every base feature without code.
+- **Ctrl+Break stops the application** like Ctrl+C.
+- **Guides, register, and quickstarts of the base.** `docs/guides/base-app.md` (every extension point, with the sample's code),
+  `docs/guides/texts.md`, the plugin guide § 14 for plugins of an application on the base, and `docs/limits/base-app.md`, generated
+  by `NetworkInspector.BaseApp.LimitRegisterTool` with the new `LimitRegister.Render` (an application renders its own register with it). Every
+  base package README has a quickstart that runs as a test.
+- **A deep link no longer rebuilds its page.** Typing right after opening `settings?tab=profile` kept the text; before, the page
+  was built again when the shared page arrived in the core's normalized form. The profile fields keep typed text on every input.
+- **A page's Error names its owner.** A page that fails to show is one Error from its owner (a plugin's UI name) with the text
+  `Page {id} failed to show: {reason}`; before, the source was `page {id}` and the text did not name the failure.
+- **A compact size scale chosen by the pointer, not the window width.** With a mouse a one-line list row and the list header are
+  24 px, buttons, inputs, and menu entries 28 px; with touch rows are 36 px and every base control (inputs, tabs, menu entries,
+  the main menu, group heads, row links) is at least 40 × 40 px. Body text is 12.5 px; only count badges are below
+  11 px (10 px).
+- **Every page is on the page rail; the app menu holds commands only** (breaking for UI tests and for code that read
+  `BasePages.AppMenuIds`, which is gone). Welcome leads the rail; the base pages form a fixed lower block that ends with Plugins,
+  Settings, and About (Licenses moves before Plugins, `Order` 35). The rail starts collapsed to icons with tooltips
+  (`ui.menuCollapsed` is on by default; a count badge stays as a mark on the icon) and keeps the person's choice. The Application
+  branch is gone: Profiles is a top-level branch (node keys `profiles/…`), Help holds only the guides and is left out without
+  them, and `Profiles` is a reserved branch name for applications (`Application` is free again).
+- **Every shortened text shows its full value as tooltip.** A list cell, a list header, a title, or any other text cut with an
+  ellipsis now shows its full text on hover and on keyboard focus, without a mark on the element; before, only elements marked
+  `data-tip-overflow` did. Every tooltip shows at most 600 characters and 12 lines and then ends with the note `… the text
+  continues.` (German `… der Text geht weiter.`); line breaks show, a long word breaks, and the tooltip is never higher than half
+  the window. A list row's copy stays whole. The sample's Gallery has a card with texts at and past the bound.
+- **Tooltips computed when they show.** `TipSources.Register(text, owner)` gives an element (`data-tip-source`) a tooltip whose
+  text a function computes at the moment of hovering, and `VirtualList.RowTooltip` gives list rows one, with one attribute on the
+  list and none per row. A function that throws shows no tooltip and writes one Error naming the owner. A focused list shows the
+  tooltip of its active row and follows it with the arrow keys. The sample's Gallery shows the counter's current value as
+  tooltip, and its Lists page gives each synthetic row a tooltip.
+- **Page and widget tools are declared icon buttons that fold by priority.** A page passes `PageTopRow.Tools` and a widget view
+  overrides `WidgetView.Tools`, a list of `Tool` (id, label, icon, tooltip, run, priority, a state check answering `ToolState`:
+  enabled, the reason while disabled, the pressed state of a toggle, and `destructive`); `ToolRow` draws them as icon buttons whose
+  tooltip names the action, or the reason while disabled. When the row lacks room the tools of the lowest priority move into one
+  More menu (`⋮`) that lists them with icon and name, highest first; nothing scrolls sideways. On a widget header below 24 rem the
+  tools are the entries of the header menu. A tool without a label or tooltip is refused when it is built (`Tool follow needs a
+  tooltip.`); a state check that throws leaves that tool out with one Error (`Tool {id} of {owner} failed: …`). Messages and Jobs
+  show Clear all and Clear ended as icon tools now. The sample's Gallery declares six tools (two and More at 390 px), its Lists
+  page a toggle that pauses and resumes adding rows to the growing list, and its counter widget Rename and Reset (disabled at 0 with
+  `Already 0`).
+- **App menu entries with parts.** An `AppMenuEntry` of the application or of a plugin may carry an `Icon`, a `Tooltip`, a check
+  mark (`Checked`, shown as `menuitemcheckbox` with `aria-checked`), an enabled state (`State`, answering `MenuEntryState`: a disabled
+  entry shows its reason as tooltip and runs nothing on click or Enter), and a `Group` (a separator between the groups of one
+  branch). The parts are read each time the menu opens; a check that throws, or a disabled state without a reason, leaves that entry
+  out with one Error (`App menu entry {path} failed: …`). The entries of a plugin that failed to start stay, disabled, with the
+  plugin's disabled text as tooltip. The sample adds `Reset counter 1` (disabled at 0 with `Already 0`) and, in a second group,
+  `Count on start` with an icon, a tooltip, and a check mark bound to the new setting `sample.countOnStart` (on, the sample adds one
+  to the counter when it starts; `sample.countOnStart.toggle` switches it).
+- **App menu entries added and removed while running.** The singleton `AppMenuEntries` (inject it) adds an application entry to
+  every window's menu (`Add`), and the returned handle's `Dispose` removes it again; every window follows without a reload, and
+  `Changed` is raised after each change. An entry whose owner is a plugin's unique name is refused (`Only the application adds app
+  menu entries while running; plugins add theirs at commit.`). The sample's branch Sample ▸ Counters lists one entry per named
+  counter, and the new command `sample.counter.remove` removes a named counter.
+- **One menu node per app menu entry** (breaking for an application or plugin that relied on it). An entry whose path equals
+  another's in any case, or that another entry's path would make a submenu (`Sample/More` next to `Sample/More/Deep`), is refused
+  with a sentence that names both paths, at build, at a plugin's `AddMenuEntry`, and at a live `Add`; before, both rendered
+  under one key.
+- **App menus nest up to 8 submenu levels, and submenus carry parts** (an application path may now hold 2 to 10 segments, a
+  plugin path 1 to 9; before, 2 to 4 and 1 to 3). A deeper path is refused when it is added with `The app menu path '{path}' is 9
+  submenu levels deep; at most 8 are allowed below its branch.`: `ShellBuilder.AddMenuEntry` and `AppMenuEntries.Add` throw, and
+  a plugin's too-deep entry is left out with one Error `Plugin {UiName}: …` in Messages while the plugin keeps its other entries.
+  `ShellBuilder.AddMenuSubmenu` and a plugin builder's `AddMenuSubmenu` declare a submenu's label, `Icon`, and `Tooltip`
+  (`AppMenuSubmenu`); a submenu still shows only while an entry lies under it, and a second declaration of one path is refused.
+  `plugins.list` records a plugin's declaration as the kind `menusubmenu`. The sample gives Sample ▸ Counters an icon and the
+  tooltip `One entry per counter`, and adds `Sample ▸ Demo ▸ Level 2 ▸ Level 3 ▸ Level 4 ▸ Deep entry`; its plugin adds
+  `Plugin demo ▸ Plugin level 2 ▸ Plugin level 3 ▸ Plugin deep entry`.
+- **The phone drawer unfolds the app menu one level at a time, and submenus fly out beside their parent.** The drawer opens with
+  only the top level (Sample, Sample plugin, Profiles, Help, Exit) and every branch closed; a tap, a click, Enter, or ArrowRight
+  opens a branch with its direct children only and closes the other open branch of its level, and each opening of the drawer
+  starts closed again; before, the drawer showed the whole tree open. Each level is indented under its parent, and labels that do
+  not fit are cut with their full text as tooltip. When the application removes the focused entry or branch, the focus moves to
+  the nearest remaining branch above it. From 744 px a submenu stands beside its parent entry (before, below it inside the same
+  list), on its left where the right side lacks room and scrolling where it is taller than the window. A submenu's `Icon` and
+  `Tooltip` show in the menu and in the drawer.
+- **Applications add their own icons, and an unknown icon name shows the neutral icon everywhere** (breaking for code that relied
+  on a `Tool` refusing an icon outside the bundled set, or on a status item's unknown icon showing nothing). `ShellBuilder.AddIcon(name,
+  svg)` adds an SVG icon that every icon place can name like a bundled one: rail pages, app menu entries and submenus, tools,
+  status items, and context menus. It draws inline in the text colour of its place in both themes and needs no network. The name is
+  lower-case letters, digits, and dashes in parts joined by dots, at most 64 characters (`sample.flask`); page and action icon
+  names accept the dots as well. An icon that is not one plain SVG image is refused when it is added, with a sentence naming it
+  and the reason, for example `The icon test.script holds a script element; an icon may hold drawing elements only.`,
+  `… holds the event attribute onload.`, `… links an external reference https://example.com/x.svg.`, `… embeds a document
+  (foreignObject).`, `… uses the colour #ff0000; icons draw in currentColor.`, or `The icon menu is taken: a base icon.`; only the
+  allowed drawing elements and attributes reach a page. A name no one added shows the neutral icon (`file`) at every place:
+  before, a `Tool` threw at its declaration, a context menu entry broke its menu, and a status item showed no icon (its Warning
+  now ends `; the neutral icon is shown.`). An app menu entry of an action whose icon is unknown shows the neutral icon instead of
+  none. The sample adds `sample.flask` and shows it on its Counter page, on New counter, on Sample ▸ Counters (before `hash`),
+  and on the Gallery tool Count to 10 (before `list-checks`).
+- **Agent answers write times as UTC with `Z`** (`2026-11-16T13:05:09Z`); before, an offset form such as `+00:00` was written.
+  Reading accepts both forms.
+- **Plugin licenses from the build.** The four built-in plugins and `Sample.Protocol` embed their license inventory through
+  `NetworkInspector.Licensing.Build`; `ni plugins list` shows their license (`MIT`) and, in its JSON form, every shipped
+  dependency with license, holder, and link.
+
+### Removed
+
+- **`BaseTexts.ShowText`** (breaking for a text set that overrides it). The licenses open in place with their text, so no
+  `Show text` summary is left; remove the override.
+- **`PluginInfo` and `PluginDependency`** (breaking). A plugin's identity is `[PluginEntry(name, uiName, description)]` on its
+  entry type and its version is the assembly's informational version, which must be a semantic version; its licenses are the
+  inventory `NetworkInspector.Licenses.json` that `NetworkInspector.Licensing.Build` embeds. Remove the `Info` property and
+  rebuild the plugin with the build package; a plugin without an inventory is listed with license `not stated`.
+- **The toolbar and the main menu of the shell preview** (breaking for code built on the unreleased base packages).
+  `MainMenuEntry` is renamed `AppMenuEntry` (same members); an application path starts with its own branch (`Sample/New
+  counter`, no longer `Tools/…`), and a plugin path lies inside the plugin's branch (`Say hello`). The roots File, View, and
+  Tools, `ShellBuilder.AddToolbarItem`, `WebPluginBuilder.AddToolbarItem`, the toolbar row, the theme switch, and the profile menu
+  are gone: page tools go into the page's `PageTopRow`, the theme into Settings, and profile switching into the app
+  menu's Profiles branch.
+- **`PageToolbar`** (breaking for code built on the unreleased base packages). A page declares its tools as `Tool`s in
+  `PageTopRow.Tools` instead of placing controls in a `PageToolbar`; the More button's hook is `data-test="tools-more"` and each
+  tool's is `data-tool="{id}"`.
+- **`WidgetHeader` and `WidgetView.HeaderSectionName`** (breaking for code built on the unreleased base packages). A widget view
+  declares its header actions as `Tool`s in `protected override IReadOnlyList<Tool> Tools` instead of placing controls in a
+  `WidgetHeader`; a failing tool is left out with one Error, as a failing header control was.
+- **Test aids from the public API of the base packages** (breaking for code built on the unreleased base packages).
+  `MessageHub.Read()` is internal; an application reads the messages with `MessageHub.View()`. The list's probe output for UI
+  tests (the `data-pending` attribute and the `ni-list-ack` event) is off in an application; only the base's own UI tests turn
+  it on. The `data-test` and other attributes an application's browser tests may rely on are listed in the README of
+  `NetworkInspector.BaseApp` (§ UI test hooks); class names are no contract.
+- **`MasterDetail<TItem>`, the details popup `base.details`, `BasePopups.Details`, and `DetailsParameters`** (breaking for code
+  built on the unreleased base packages). A page shows the details of its selected entry with `DetailsPanel<TItem>` and
+  `DetailsFields` instead; an agent no longer opens a details popup with `ui.popup.open`.
+- **`BaseTexts.ClearMessagesTitle`, `BaseTexts.ClearMessagesStatement`, and `BaseTexts.Clear`** (breaking for code built on
+  the unreleased base packages). Clear all on Messages arms on its first press and clears on the second, so no confirmation uses these texts; an
+  application that overrode them removes the overrides. Its tooltips are `ClearMessagesIdle` and `ClearMessagesArmed`.
+- **`BaseTexts.Stop` and `BaseTexts.SelectRowFirst`** (breaking for code built on the unreleased base packages): Jobs cancels and
+  removes on each entry, so no tool acts on a selection any more; an application that overrode them removes the overrides.
+- **`BaseTexts.ClearEndedTitle` and `BaseTexts.ClearEndedStatement`** (breaking for code built on the unreleased base packages).
+  Clear ended on Jobs arms on its first press and removes on the second, so no confirmation uses these texts; an application that
+  overrode them removes the overrides. Its tooltips are `ClearEndedIdle` and `ClearEndedArmed`. `BaseTexts.NoEndedJobs` now reads
+  `No ended jobs` (German `Keine beendeten Aufträge`), also as the reason of the base action `base.jobs.clearEnded`.
+- **`BaseTexts.RestartNeeded` and `BaseTexts.ResetNeeded`** (breaking for code built on the unreleased base packages). The
+  Settings page shows what an Apply left waiting as window notices with `TakeEffectAfterRestart`, `TakeEffectAfterReset`,
+  `TakeEffectAtNextReset`, and `ResetInstance`; an application that overrode the old texts overrides the new ones.
+
+### Fixed
+
+- ASC, BLF and PCAPNG readers report truncated records and honor strict stops. Source limits are discoverable with compatible legacy options. Generated IPv6 UDP datagrams carry a valid checksum, and sequential TCP generation advances once per frame.
+
+- Several selected rows collapsed to one on a list whose rows are replaced while a person works, so on Messages and Jobs a
+  Ctrl or Shift selection fell back to the keyboard row at the next refresh (every 250 to 500 ms) and Copy copied one line. A
+  replace now keeps every selected item the source still finds at its new row, and a selection of all rows (Ctrl+A) stays all
+  rows of the new count. Selected rows whose items are gone, or were never read (a Shift range far beyond the rows read around
+  the view), leave the selection, and the list's bar says so: `3 selected rows left the list` (German `3 ausgewählte Zeilen sind
+  nicht mehr in der Liste`; new text `BaseTexts.ListSelectionLeft`) until the person selects again.
+- A popover list taller than the window jumped back to its top while it was scrolled (for example the widget chooser with many
+  widgets): every scroll, its own included, placed it again, and the placement dropped its scroll position. Its own scroll no
+  longer places it, and a placement on a page scroll or resize keeps the position.
+- A paste of an empty clipboard said `The browser refused to read the clipboard.`. Every paste button now answers `The clipboard
+  holds no text.` (new text `BaseTexts.ClipboardEmpty`) and pastes nothing.
+- A disabled icon or text button lit up under the pointer like an enabled one (Restore default of a value at its default, Cancel
+  of an ended job, Apply with nothing edited). It now keeps its muted look; its tooltip still gives the reason, and keyboard focus
+  still shows the focus ring.
+- A tooltip stayed on screen after a drawer, popup, or menu closed: when one of them closed after a click or a tap, the focus
+  went back to its button and the button's tooltip showed with no pointer on it (for example `App menu` on a phone) until the
+  focus moved. A tooltip now opens on focus only for keyboard focus or for focus that a press moved.
+- A plugin command cancelled by its caller (an agent request that gave up, a window that cancelled) was answered and logged
+  `failed`, counted as a fault of the plugin on the Plugins page, and reported as an Error on Messages. It now answers
+  `Cancelled` (`<command> was cancelled.`), is logged `cancelled`, leaves the plugin's fault count alone, and writes no Error.
+  A call that the time bound `plugins.callTimeout` ended stays `failed`.
+- Leaving Messages or Jobs while a refresh was on its way could end in the Error "A background task failed without being
+  awaited." on Messages: the late refresh read the cancel source the page had already disposed. Both pages now keep their
+  stop token from the start, and a refresh after the page left does nothing.
+- Two lists of different row types on one page could share an element id (each row type counted on its own), so the active row
+  a screen reader announced, the tooltip of the active row, and the focus return of the row menu could name the other list's
+  row. Every list now takes its id from one counter.
+- A loaded plugin that ships a private library failed at random after the start: nothing kept its collectible load context
+  referenced, so the runtime unloaded it at the next garbage collection, and the first use of the library then threw
+  `AssemblyLoadContext is unloading`. The loader now keeps the context of every file with a loaded plugin for the process.
+- A plugin file whose type nesting forms a cycle ended the application with a stack overflow during the scan, before anybody
+  accepted the file. The scan now walks the nesting with a bound and treats such a file as no plugin assembly.
+- `SettingsManager.ResetChanges`, `ResetAllToDefaults`, and `Unset` met the load guard of a setting half way while a `Load` ran:
+  part of the settings was reset and no `PendingChanged` was raised. They now refuse with `InvalidOperationException` before they
+  change anything.
+- `LimitMessages.HitMessage` kept white space between final periods (`x. .` became `x. . Limit: …`); every trailing period and
+  white space is now dropped, in any order.
+- A paste click while the clipboard read of the previous click still ran started a second read; the two reads overwrote each
+  other's bytes and the paste failed. The paste button now ignores a click until the running paste is handled.
+- A tooltip that keys showed no longer disappears when the page re-renders under a mouse pointer that does not move; only focus
+  leaving, Escape, or a real pointer move onto another target replaces it.
+- A lazy populator registered while the populator table grew after the seal could be lost, and the thread that claimed its
+  container waited for it for ever.
+- `MaterializeAll` and `FieldCount(materialize: true)` called from a populator or an observer before the seal hung the parse.
+- A failed tombstone write after the seal froze every later insert; chunk waiters now stop with a `FieldAppendException` when the
+  chunk owner failed.
+- A failed column append left the columns of a value-cache series out of step; the row limit `valuecache.maxRows` counted values
+  that were skipped; a refused re-registration kept its populator reachable.
+- `TryGetNextField(packet.error)` could return the empty slot of a failed insert instead of the recorded error.
+- `dotnet pack NetworkInspector.slnx -c Release` failed with `NU5026` and `CS0006`: the SDK builds every project before it packs
+  any, so the per-project clean before the pack deleted the fresh build. A solution pack now empties the outputs of every
+  non-test project once, before anything builds.
+- The test run no longer takes the developer's machine: no window, no focus change, no clipboard write, no build in the default
+  run, below-normal priority, bounded processes and memory, and a run guard that fails any test that touches the machine. UI
+  journeys host the sample in the test process, the desktop shell is tested on Avalonia's headless platform, and builds and the
+  real WebView2 window run in the named release gate (README § Build From Source). The sample reads no environment variable.
+- Repeated test runs no longer fill the temporary folder: tests left several hundred folders per run there (about 10 GB in ten
+  days), because a delete fails while a plugin assembly is loaded. Each test process now keeps its folders in its own locked run
+  folder, and the next run deletes the folders of ended processes.
+- The tshark switches of the cross-validation tests are test parameters instead of environment variables:
+  `--test-parameter allow-missing-tshark=true` replaces `NETWORKINSPECTOR_ALLOW_MISSING_TSHARK=1`, and
+  `--test-parameter tshark-dump-folder=<folder>` replaces `NI_TSHARK_DUMP_DIR`.
+- A test start of the sample that should fail passes `--no-browser` too, so a regression can never open the developer's browser.
+  On macOS the run guard reads the process table and detects builds.
+- The `Parse` members of the value types (`IParsable<T>` and `ISpanParsable<T>` of `MacAddress`, `Eui64`, `IPv4Address`,
+  `IPv6Address`, `Uuid`, `Timestamp`) quoted the refused input unchanged in the `FormatException` message, line feeds and
+  terminal escape sequences included, at any length. The message now quotes at most 32 characters, replaces each control
+  character with U+FFFD, and ends a cut quote with `…`.
+- `Timestamp.Subtract(Timestamp, Timestamp)` and `a - b` cut the nanoseconds below 100 (a `TimeSpan` counts 100 ns ticks) while
+  the doc comment promised an exact conversion. The doc now states the cut; `Timestamp.SubtractNanos` returns the exact
+  difference.
+- `Timestamp.TryParse` refused `2023-11-14t22:13:20.000000000z`; it now reads `t` and `z` in either case, as RFC 3339 allows
+  and as every hex parser of the package already did.
+
+### Performance
+
+- `IPv6Address.TryFormat` splits the groups and searches the zero run once per text instead of twice. The `TryFrom*`
+  factories and `TryParse` of `Timestamp` refuse an out-of-range value with a range check in 128 bits instead of a thrown and
+  caught exception.
+- The value cache counts rows with a volatile store instead of a locked add; the chunked stores write slots without a per-slot
+  fence (the published count orders them) and read the sort key of a binary-search probe in place.
+
+### Upgrade notes
+
+| Before (0.22) | Now |
+| --- | --- |
+| `PluginInfo` on a plugin | `[PluginEntry(name, uiName, description)]` on the entry type; the version is the assembly's informational version |
+| `IPlugin.Info` | removed; rebuild the plugin with `NetworkInspector.Licensing.Build` for its licenses |
+| `PluginTier` and tiers | plugin kinds (`IPluginModule<TBuilder>`, `PluginKind<TPlugin, TBuilder>`) |
+| `PluginRegistry` in `NetworkInspector.Plugins.Loader` | `NetworkInspector.Plugins.Registry` (package and namespace) |
+| `new MacAddress(wide)` dropped bits above 47 | mask first: `new MacAddress(wide & 0xFFFF_FFFF_FFFF)` |
+| `IPv4Address.TryParse("010.0.0.1")` gave 10.0.0.1 | refused; strip the leading zeros only when the source means decimal |
+| `ip.ToString("x")`, `$"{ts:O}"` ignored the specifier | throws; drop the specifier |
+| A UI test pressed the app menu entry `data-menu="exit"` | press the Exit control `data-test="rail-exit"` at the foot of the rail, then Close in the close question (`data-test="confirm-ok"`) |
+| A UI test pressed `data-tool="message-copy"`, `message-delete`, `job-cancel`, or `job-remove` on an entry | open the entry's menu with its More `data-test="list-more"`, then pick `Copy ▸ Text`, `Delete`, `Cancel`, or `Remove` in `data-test="context-menu"` |
+| A UI test expected the header `Row {n}` in the menu of an entry list | an entry list's menu starts with `Copy`; a `VirtualList` keeps the header unless it passes `NumberRowsInMenu="false"` |
+| An application overrode `BaseTexts.MessageCopyTip` | removed with the message's own Copy; the list's `Copy ▸ Text` names the line it copies as its tooltip |
+| A UI test tapped a top-level app menu node right after opening the drawer | tap the drawer's Menu node `data-menu="menu"` first |
+| A UI test pressed `data-test="dash-strip"` buttons or `data-test="dash-switch"` | press the chooser `data-test="dash-chooser"`, then the entry `[data-popover=dash-chooser] [data-widget-id='4']` |
+| An application overrode `BaseTexts.HiddenWidgets`, `ShowWidget`, or `SwitcherLabel` | override `ChooserCount`, `ChooserTip`, `NoWidgets`, and `ChooserShown` |
+| `new WidgetType<TState>(id, title, width, stateStored: true, state, owner)` | `new PersistentWidgetType<TState>(id, title, width, state, owner, stateVersion: 1)`; add a `Restore` step when the stored shape changes |
+| `new WidgetType<TState>(id, title, width, stateStored: false, state, owner)` | `new WidgetType<TState>(id, title, width, state, owner)` |
+| `WidgetType.StateStored` | removed; the type is plain (`WidgetType<TState>`) or persistent (`PersistentWidgetType<TState>`) |
+| A UI test pressed `data-test="license-decline"` or the notice `data-notice="licenses-declined"` to reach About before acceptance | read the licenses in the popup's list `[data-test=license-popup] [data-test=license-list]`; About opens after `data-test="license-accept"` |
+| An application overrode `BaseTexts.Decline`, `LicensesDeclined`, or `ShowAgain` | removed with Decline; the popup has Accept only |
+| An application overrode `BaseTexts.GateClosed`, `ReadLicenses`, `NotAccepted`, or `Broken` | removed: no window shows a page before acceptance, so the gate card, its link, the rail's gate tooltip, and About's states before acceptance are gone |
+| A UI test waited for `data-test="gate-closed"` in the page area | wait for the license popup `data-test="license-popup"`; the page area stays empty until `data-test="license-accept"` |
+| A UI test read a license entry's `[data-field=holder]` or `[data-field=link]` only after opening it | both stand in the entry's line (`[role=row]`), open or closed; the opened part holds `requiredBy` and `text` |
+
+---
+
 ## [0.22.0] — Exports write through host targets
 
 Delta since 0.21.0. Version is `0.22.0` in `Directory.Build.props`. Exports write through named streams that the host hands out.

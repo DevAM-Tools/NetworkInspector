@@ -4,7 +4,7 @@ namespace NetworkInspector.Core.Protocols;
 
 /// <summary>
 /// Carries the dispatch table, key, and caller identity that caused the current protocol to be invoked.
-/// Embedded directly inside <see cref="ParseContext"/> and propagated through the parse chain.
+/// The callee's stack-only <see cref="ParseContext"/> refers to this call's table match.
 /// <para>
 /// <b>Write protection:</b> The <c>internal static</c> factory methods
 /// (<see cref="ForU64"/>, <see cref="ForString"/>, <see cref="ForBytes"/>,
@@ -13,7 +13,7 @@ namespace NetworkInspector.Core.Protocols;
 /// read the context via the public properties and <c>TryGet*</c> methods.
 /// </para>
 /// <para>
-/// Layout: ~32 bytes. Embedded as a value type in <see cref="ParseContext"/> (a
+/// Layout: ~32 bytes. Borrowed by <see cref="ParseContext"/> (a
 /// <see langword="readonly ref struct"/>), so no heap allocation occurs. Bytes keys store
 /// their backing <see cref="byte"/> array in <c>_RefKey</c> (already a heap object — no boxing).
 /// The <c>default</c> instance has <see cref="Kind"/> = <see cref="DispatchKeyKind.None"/>
@@ -70,10 +70,10 @@ public readonly struct DispatchContext
         }
 
         Kind = kind;
-        TableId = tableId;
+        _TableId = tableId;
         _NumericKey = numericKey;
         _RefKey = refKey;
-        CallerProtocolId = callerProtocolId;
+        _CallerProtocolId = callerProtocolId;
     }
 
     #endregion
@@ -156,7 +156,12 @@ public readonly struct DispatchContext
     /// The dispatch table that invoked this protocol.
     /// Only meaningful when <see cref="HasDispatch"/> is <see langword="true"/>.
     /// </summary>
-    public ProtocolTableId TableId { get; }
+    public ProtocolTableId TableId => HasDispatch
+        ? _TableId
+        : ProtocolTableId.Invalid;
+
+    /// <summary>The id of the active table dispatch; ignored in an empty context.</summary>
+    private readonly ProtocolTableId _TableId;
 
     /// <summary>
     /// The protocol that triggered this dispatch (i.e., the parent protocol that called
@@ -169,7 +174,12 @@ public readonly struct DispatchContext
     /// register on <c>ip.proto</c>).
     /// </para>
     /// </summary>
-    public ProtocolId CallerProtocolId { get; }
+    public ProtocolId CallerProtocolId => HasDispatch
+        ? _CallerProtocolId
+        : ProtocolId.Invalid;
+
+    /// <summary>The id of the active table dispatch; ignored in an empty context.</summary>
+    private readonly ProtocolId _CallerProtocolId;
 
     #endregion
 

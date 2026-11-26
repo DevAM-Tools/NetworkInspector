@@ -17,7 +17,7 @@ namespace NetworkInspector.Protocols;
 /// │   │   ├── .type .index1 .index2 .n_opt_1 .n_opt_2 .options_referenced
 /// │   │   ├── .serviceid .service.name .instanceid .majorver .ttl
 /// │   │   ├── .minorver | .reserved .initial_events .reserved2 .counter .eventgroupid .eventgroup.name
-/// │   │   └── someip_sd.error.entry_unknown | offer_without_endpoint | subscribe_after_stop
+/// │   │   └── someip_sd.error.entry_unknown | offer_without_endpoint
 /// │   └── someip_sd.entries.raw                     [bytes that are not a whole entry]
 /// ├── someip_sd.options_length
 /// ├── someip_sd.options: Options Array (12 bytes)
@@ -146,6 +146,9 @@ public sealed partial class SomeIpProtocol
     [U64Field("someip_sd.option.type", "Type", IndexGroup = "someipSd.options")]
     private FieldId _SdOptionTypeFieldId;
 
+    [BoolField("someip_sd.option.discardable", "Discardable", IndexGroup = "someipSd.options")]
+    private FieldId _SdOptionDiscardableFieldId;
+
     [U64Field("someip_sd.option.reserved", "Reserved", IndexGroup = "someipSd.options")]
     private FieldId _SdOptionReservedFieldId;
 
@@ -204,6 +207,7 @@ public sealed partial class SomeIpProtocol
     [StringField("someip_sd.error.offer_without_endpoint", "SD Offer Without Endpoint", IndexGroup = "someipSd.error.offerWithoutEndpoint")]
     private FieldId _SdErrorOfferWithoutEndpointFieldId;
 
+    // Retained for saved filters. An adjacent stop and subscribe is valid and never emits this field.
     [StringField("someip_sd.error.subscribe_after_stop", "SD Subscribe After Stop", IndexGroup = "someipSd.error.subscribeAfterStop")]
     private FieldId _SdErrorSubscribeAfterStopFieldId;
 
@@ -248,17 +252,20 @@ public sealed partial class SomeIpProtocol
     /// </summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
+        builder.DeclareProtocolLocalLazyContainer(_SdContainerFieldId);
+        builder.DeclareProtocolLocalLazyContainer(_TpSegmentsFieldId);
+        builder.DeclareProtocolLocalLazyContainer(_TimingFieldId);
         _SdErrorFieldIds =
         [
             _SdErrorTruncatedFieldId, _SdErrorEntriesMalformedFieldId, _SdErrorEntriesEmptyFieldId, _SdErrorEntryUnknownFieldId,
-            _SdErrorOfferWithoutEndpointFieldId, _SdErrorSubscribeAfterStopFieldId, _SdErrorOptionsTruncatedFieldId,
+            _SdErrorOfferWithoutEndpointFieldId, _SdErrorOptionsTruncatedFieldId,
             _SdErrorOptionsBytesLeftFieldId, _SdErrorOptionUnknownFieldId, _SdErrorOptionWrongLengthFieldId,
             _SdErrorL4UnsupportedFieldId, _SdErrorConfigMalformedFieldId, _SdErrorTooManyOptionsFieldId,
         ];
         _SdErrorGroupIds =
         [
             _SomeipSdErrorTruncatedGroupId, _SomeipSdErrorEntriesMalformedGroupId, _SomeipSdErrorEntriesEmptyGroupId,
-            _SomeipSdErrorEntryUnknownGroupId, _SomeipSdErrorOfferWithoutEndpointGroupId, _SomeipSdErrorSubscribeAfterStopGroupId,
+            _SomeipSdErrorEntryUnknownGroupId, _SomeipSdErrorOfferWithoutEndpointGroupId,
             _SomeipSdErrorOptionsTruncatedGroupId, _SomeipSdErrorOptionsBytesLeftGroupId, _SomeipSdErrorOptionUnknownGroupId,
             _SomeipSdErrorOptionWrongLengthGroupId, _SomeipSdErrorL4UnsupportedGroupId, _SomeipSdErrorConfigMalformedGroupId,
             _SomeipSdErrorTooManyOptionsGroupId,
@@ -273,6 +280,10 @@ public sealed partial class SomeIpProtocol
     }
 
     #endregion
+
+    [StringField("someip.sd.learned_endpoint_limit", "Learned endpoint limit", IndexGroup = "someip.sd.endpoint_limit")]
+    private FieldId _EndpointLimitFieldId;
+    private readonly EffectStore<bool> _EndpointEvictions = new();
 
     #region Parse branch
 
@@ -298,7 +309,24 @@ public sealed partial class SomeIpProtocol
             learnedPorts = _LearnedPorts;
         }
 
-        SomeIpSdScan scan = SomeIpSdDecoder.Scan(sd.Span, learnedPorts);
+        long previousEvictions = learnedPorts?.Evictions ?? 0;
+        int vlan = VlanProtocol.TryGetLastVlan(container.Packet, out ushort vlanId) ? vlanId : -1;
+        SomeIpSdScan scan = SomeIpSdDecoder.Scan(sd.Span, learnedPorts, container.Packet.Frame.InterfaceId.Value, vlan);
+        if (container.TryGetEffectLayerKey(sd, out int key))
+        {
+            int id = container.Packet.Id.Value;
+            bool evicted = isReplay ? _EndpointEvictions.TryGet(id, key, out _) : learnedPorts is not null && learnedPorts.Evictions != previousEvictions;
+            if (evicted)
+            {
+                if (!isReplay)
+                {
+                    _EndpointEvictions.Record(id, key, true);
+                }
+                context.RecordGroupPresence(_SomeipSdEndpoint_limitGroupId);
+                container.Append(_EndpointLimitFieldId, FieldValue.NewString(SomeIpLimits.LearnedEndpoints.HitMessage(
+                    "Oldest announced UDP endpoint retired", LimitValue.Of(_LearnedPorts!.Capacity))));
+            }
+        }
         _RecordSdGroups(in context, in scan);
 
         if (!scan.HasContainer)
@@ -308,16 +336,36 @@ public sealed partial class SomeIpProtocol
             return false;
         }
 
-        string containerText = scan.UnicastFlag
-            ? "SOME/IP-SD (unicast)"
-            : "SOME/IP-SD (multicast)";
+        bool? multicast = _SdDestinationIsMulticast(container.Packet);
+        string containerText = multicast switch
+        {
+            true => "SOME/IP-SD (multicast)",
+            false => "SOME/IP-SD (unicast)",
+            null => "SOME/IP-SD",
+        };
         container.AppendLazyWithCustomText(
             _SdContainerFieldId,
             FieldValue.NewBytes(sd),
             new LazyString(containerText),
             _SdPopulator);
-        summary = SomeIpTables.SdSummary(scan.EntryKinds, scan.UnicastFlag);
+        summary = SomeIpTables.SdSummary(scan.EntryKinds, multicast);
         return true;
+    }
+
+    /// <summary>Classifies the enclosing IP destination when one is available.</summary>
+    private static bool? _SdDestinationIsMulticast(Packet packet)
+    {
+        if (ActiveIpLayer.IsIpv6 && IPv6Protocol.TryGetCachedAddresses(packet, out _, out IPv6Address destination6))
+        {
+            return destination6.IsMulticast;
+        }
+
+        if (!ActiveIpLayer.IsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out _, out IPv4Address destination4) && !destination4.IsBroadcast)
+        {
+            return destination4.IsMulticast;
+        }
+
+        return null;
     }
 
     /// <summary>
@@ -359,13 +407,12 @@ public sealed partial class SomeIpProtocol
         SomeIpSdErrors.EntriesEmpty => "The entries array has length zero.",
         SomeIpSdErrors.EntryUnknown => "The entry type is not one of find, offer, subscribe, subscribe acknowledgement.",
         SomeIpSdErrors.OfferWithoutEndpoint => "The offer references no option, so it announces no endpoint.",
-        SomeIpSdErrors.SubscribeAfterStop => "This subscribe directly follows the stop-subscribe of the same service, instance and eventgroup.",
         SomeIpSdErrors.OptionsTruncated => "The options array or an option ends beyond the payload.",
         SomeIpSdErrors.OptionsBytesLeft => "Fewer than three bytes remain after the last option, too few for the next option.",
         SomeIpSdErrors.OptionUnknown => "The option type is not defined.",
         SomeIpSdErrors.OptionWrongLength => "The option has a size that its type does not allow.",
         SomeIpSdErrors.L4Unsupported => "A multicast or service discovery endpoint option names TCP, which cannot be multicast.",
-        SomeIpSdErrors.ConfigMalformed => "A configuration item is longer than the bytes left in the option.",
+        SomeIpSdErrors.ConfigMalformed => "The configuration item list is incomplete or has bytes after its terminator.",
         SomeIpSdErrors.TooManyOptions => "More than 271 options: an entry cannot reference the rest, which is shown as raw bytes.",
         _ => "Service discovery anomaly.",
     };
@@ -620,14 +667,15 @@ public sealed partial class SomeIpProtocol
         private MutField _AppendOptionContainer(int offset, int length, string summary) =>
             _Options.AppendWithCustomText(_Owner._SdOptionFieldId, FieldValue.NewBytes(_Bytes.Slice(offset, length)), new LazyString(summary));
 
-        /// <summary>The fields every option starts with: the length, the type and, when the option has one, the reserved byte.</summary>
+        /// <summary>Appends the option length and type, followed by the discardable flag and reserved bits when present.</summary>
         private readonly void _AppendOptionHead(in MutField field, ReadOnlySpan<byte> option, byte type)
         {
             field.Append(_Owner._SdOptionLengthFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(option)));
             field.AppendWithCustomText(_Owner._SdOptionTypeFieldId, FieldValue.NewU64(type), new LazyString(SomeIpTables.SdOptionType(type)));
             if (option.Length > 3)
             {
-                field.Append(_Owner._SdOptionReservedFieldId, FieldValue.NewU64(option[3]));
+                field.Append(_Owner._SdOptionDiscardableFieldId, FieldValue.NewBool((option[3] & 0x80) != 0));
+                field.Append(_Owner._SdOptionReservedFieldId, FieldValue.NewU64((ulong)(option[3] & 0x7F)));
             }
         }
 

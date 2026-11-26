@@ -16,15 +16,21 @@ public readonly record struct MacAddress :
     /// <summary>Formatted length: "XX:XX:XX:XX:XX:XX" = 17 characters.</summary>
     public const int FormattedLength = 17;
 
+    /// <summary>The 48 bits of a MAC address: the largest valid value and the broadcast address.</summary>
     private const ulong _Mask48 = 0xFFFF_FFFF_FFFF;
 
     #endregion
 
     #region Constructor
 
-    /// <summary>Creates a <see cref="MacAddress"/> from a raw 64-bit value (only lower 48 bits are used).</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public MacAddress(ulong value) => RawValue = value & _Mask48;
+    /// <summary>Creates a <see cref="MacAddress"/> from its 48-bit value.</summary>
+    /// <param name="value">The address in the lower 48 bits; the upper 16 bits must be zero.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is above 0xFFFF_FFFF_FFFF: a wider value is not a MAC address.</exception>
+    public MacAddress(ulong value)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(value, _Mask48);
+        RawValue = value;
+    }
 
     #endregion
 
@@ -79,6 +85,8 @@ public readonly record struct MacAddress :
     #region Factory Methods
 
     /// <summary>Creates a MAC address from a 6-byte big-endian span.</summary>
+    /// <param name="bytes">At least 6 bytes; further bytes are ignored.</param>
+    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 6 bytes are available.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out MacAddress address)
@@ -97,6 +105,8 @@ public readonly record struct MacAddress :
     }
 
     /// <summary>Creates a MAC address from a 6-byte big-endian span.</summary>
+    /// <param name="bytes">At least 6 bytes; further bytes are ignored.</param>
+    /// <returns>The address.</returns>
     /// <exception cref="ArgumentException">Fewer than 6 bytes are available.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static MacAddress FromBytes(ReadOnlySpan<byte> bytes)
@@ -109,9 +119,17 @@ public readonly record struct MacAddress :
         return address;
     }
 
-    /// <summary>Parses a MAC address from "XX:XX:XX:XX:XX:XX" notation (case-insensitive).</summary>
+    /// <summary>
+    /// Parses a MAC address from "XX:XX:XX:XX:XX:XX" notation (case-insensitive); space, tab, CR, and LF around the text are
+    /// ignored.
+    /// </summary>
+    /// <param name="text">Input to parse.</param>
+    /// <param name="result">The parsed address when this method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> for any malformed input.</returns>
     public static bool TryParse(ReadOnlySpan<char> text, out MacAddress result)
     {
+        // Whitespace around a value is never significant; inside it the text stays refused.
+        text = text.Trim(HexDigits.Surrounding);
         result = default;
         if (text.Length != FormattedLength)
         {
@@ -152,7 +170,7 @@ public readonly record struct MacAddress :
     {
         if (!TryParse(s, out MacAddress result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid MAC address."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid MAC address."));
         }
         return result;
     }
@@ -172,7 +190,7 @@ public readonly record struct MacAddress :
         ArgumentNullException.ThrowIfNull(s);
         if (!TryParse(s.AsSpan(), out MacAddress result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid MAC address."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid MAC address."));
         }
         return result;
     }
@@ -181,7 +199,9 @@ public readonly record struct MacAddress :
 
     #region Binary Serialization
 
-    /// <summary>Writes 6-byte big-endian representation into the destination span.</summary>
+    /// <summary>Writes the 6-byte big-endian form into the destination span.</summary>
+    /// <param name="destination">Target buffer of at least 6 bytes.</param>
+    /// <returns>6; 0 when <paramref name="destination"/> is shorter, and nothing is written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int ToBytes(Span<byte> destination)
     {
@@ -199,6 +219,7 @@ public readonly record struct MacAddress :
     }
 
     /// <summary>Returns a new 6-byte array with the big-endian representation.</summary>
+    /// <returns>The 6 bytes; allocates the array.</returns>
     public byte[] ToBytesArray()
     {
         byte[] result = new byte[6];
@@ -215,6 +236,9 @@ public readonly record struct MacAddress :
     /// A plain method (no interface) because every caller names the concrete type. The FrameBuilder headers call
     /// <see cref="ToBytes"/> on their exact-size slice instead, which needs no second length check.
     /// </summary>
+    /// <param name="destination">Target buffer of at least 6 bytes.</param>
+    /// <param name="bytesWritten">6 when the method returns <see langword="true"/>; 0 otherwise.</param>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 6 bytes; nothing is written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -305,6 +329,10 @@ public readonly record struct MacAddress :
     /// Character count of the default text (always 17, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="provider">Not read: the text does not depend on a culture.</param>
+    /// <param name="size">The exact character count of the text.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
     public static bool TryGetStringSize(
         ReadOnlySpan<char> format, IFormatProvider? provider, out int size)
     {
@@ -317,8 +345,9 @@ public readonly record struct MacAddress :
     #region Convenience Formatting
 
     /// <summary>Writes the formatted MAC address into the destination span.</summary>
-    /// <param name="destination">Target buffer; it must be large enough for the whole text.</param>
+    /// <param name="destination">Target buffer of at least <see cref="FormattedLength"/> characters.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -329,11 +358,12 @@ public readonly record struct MacAddress :
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// </remarks>
     /// <param name="hexCase">
     /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
-    /// </remarks>
+    /// <returns>The 17-character text, such as <c>00:1A:2B:3C:4D:5E</c>.</returns>
     public string Format(HexCase hexCase = HexCase.Upper)
     {
         Span<char> buf = stackalloc char[FormattedLength];
@@ -347,6 +377,9 @@ public readonly record struct MacAddress :
     /// <inheritdoc/>
     public override string ToString() => Format();
 
+    /// <summary>Maps a letter case to the format specifier that <see cref="HexDigits.ParseCase"/> reads back.</summary>
+    /// <param name="hexCase">The letter case.</param>
+    /// <returns><c>x</c> for lower case, <c>X</c> otherwise; literals, so nothing is allocated.</returns>
     private static string _Specifier(HexCase hexCase) =>
         hexCase == HexCase.Lower
             ? "x"
@@ -397,6 +430,9 @@ public readonly record struct MacAddress :
 
     #region Private Helpers
 
+    /// <summary>Reads one hex digit in either letter case.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns>0 to 15; -1 when <paramref name="c"/> is no hex digit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _HexDigitValue(char c)
     {

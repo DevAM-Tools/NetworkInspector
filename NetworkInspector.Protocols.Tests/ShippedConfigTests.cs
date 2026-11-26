@@ -54,6 +54,20 @@ internal sealed class ShippedConfigTests
     }
 
     [Test]
+    public async Task SignalSchemaAllowsAMissingOrNullTypeWithoutApplyingFloatRestrictions()
+    {
+        using JsonDocument document = JsonDocument.Parse(ShippedConfigFixture.ReadSchemaText("signal-message-config.schema.json"));
+        JsonElement signal = document.RootElement.GetProperty("$defs").GetProperty("signal");
+        JsonElement type = signal.GetProperty("properties").GetProperty("value_type");
+        await Assert.That(signal.GetProperty("required").EnumerateArray().Any(key => key.GetString() == "value_type")).IsFalse();
+        await Assert.That(type.GetProperty("type").EnumerateArray().Any(kind => kind.GetString() == "null")).IsTrue();
+
+        JsonElement floatCondition = signal.GetProperty("allOf")[0].GetProperty("if");
+        await Assert.That(floatCondition.GetProperty("required").EnumerateArray().Any(key => key.GetString() == "value_type")).IsTrue();
+        await Assert.That(floatCondition.GetProperty("properties").GetProperty("value_type").GetProperty("type").GetString()).IsEqualTo("string");
+    }
+
+    [Test]
     public async Task SomeIpSchemaDefinesTheSevenTypeCategories()
     {
         using JsonDocument document = JsonDocument.Parse(ShippedConfigFixture.ReadSchemaText("someip-config.schema.json"));
@@ -117,6 +131,7 @@ internal sealed class ShippedConfigTests
     [Test]
     [Arguments("can_and_pdu_bindings.json")]
     [Arguments("multiplexed.json")]
+    [Arguments("typed_values.json")]
     public async Task SignalMessageExampleRegistersWithoutAWarning(string fileName)
     {
         using SettingsManager settings = new();
@@ -141,7 +156,7 @@ internal sealed class ShippedConfigTests
         List<MuxGroupConfig> groups = [];
         HashSet<string> tables = new(StringComparer.Ordinal);
         bool mux = false;
-        foreach (string name in new[] { "can_and_pdu_bindings.json", "multiplexed.json" })
+        foreach (string name in new[] { "can_and_pdu_bindings.json", "multiplexed.json", "typed_values.json" })
         {
             using FileStream stream = ShippedConfigFixture.ReadExample("signal-message", name);
             _ = SignalMessageRegistration.TryLoadConfig(stream, out SignalMessagesConfig? config, out _);
@@ -167,6 +182,8 @@ internal sealed class ShippedConfigTests
         await Assert.That(signals.Any(s => s.Factor != 1.0 && s.Offset == 0)).IsTrue();
         await Assert.That(signals.Any(s => s.Offset != 0)).IsTrue();
         await Assert.That(signals.Any(s => s.Unit.Length > 0)).IsTrue();
+        await Assert.That(signals.Any(s => s.ValueType == "signed")).IsTrue();
+        await Assert.That(signals.Any(s => s.ValueType == "float")).IsTrue();
         await Assert.That(signals.Any(s => s.Min is not null && s.Max is not null)).IsTrue();
         await Assert.That(signals.Any(s => s.ValueNames is { Count: > 0 })).IsTrue();
         await Assert.That(tables.Count).IsGreaterThanOrEqualTo(2);
@@ -232,7 +249,7 @@ internal sealed class ShippedConfigTests
             await ProtocolTestHelper.AssertStringField(stack, packet, "someip.service.name", "Climate Control");
             await ProtocolTestHelper.AssertStringField(stack, packet, "someip.method.name", "Set Temperature");
             await ProtocolTestHelper.AssertStringField(stack, packet, "someip.client.name", "CockpitECU");
-            await Assert.That(stack.Settings.GetU64Setting("someip.tp_max_message_size")).IsEqualTo(33554432UL);
+            await Assert.That(stack.Settings.GetLimit("someip.tp_max_message_size")?.Ceiling).IsEqualTo(33554432L);
         }
         finally
         {

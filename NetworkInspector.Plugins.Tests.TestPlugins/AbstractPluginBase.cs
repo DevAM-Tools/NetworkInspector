@@ -2,12 +2,9 @@
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
-/// <summary>An abstract base class: a base, not an entry type; the pre-scan skips it without a record.</summary>
+/// <summary>An abstract base class: a base, not an entry type; the scan skips it without a row.</summary>
 public abstract class AbstractPluginBase : IPlugin
 {
-    /// <inheritdoc/>
-    public abstract PluginInfo Info { get; }
-
     /// <inheritdoc/>
     public virtual void Configure(IPluginBuilder builder)
     {

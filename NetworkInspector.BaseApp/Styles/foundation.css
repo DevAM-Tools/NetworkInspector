@@ -1,0 +1,159 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* Foundation of the base look: every color, length, and duration comes from a token of /_base/tokens.css (StyleValues).
+   The file is embedded and served inside @layer ni-base, so any unlayered rule of the application wins. */
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+/* The target floor of the pointer: target-fine for a mouse, target-coarse for touch. Every control's min-height (and an
+   icon button's min-width) reads it, so this one media rule serves every base sheet. */
+:root {
+  --target: var(--target-fine);
+}
+
+/* The density of the pointer, never the window width: controls and menu entries reach the touch floor through --target. The
+   touch rows and entries (--list-row, --list-entry) switch in the token sheet's last block (StyleSheetWriter.CoarsePointerBlock),
+   because they are tokens of that unlayered sheet, which no normal rule of this layer can override. */
+@media (pointer: coarse) {
+  :root {
+    --target: var(--target-coarse);
+  }
+}
+
+html {
+  font-family: var(--font-stack);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* The window container: layout bands are container queries in rem against it, so they follow the UI scale (a media query's
+   width ignores the root font size). Inline-size containment makes body the containing block of position: fixed; body fills
+   the window at (0, 0), and placePopover measures the containing block's origin, so fixed layers keep their place.
+   Sync: the bands of wwwroot/shell.js (BANDS) and every @container ni-window query of Styles/*.css. */
+body {
+  container: ni-window / inline-size;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-base);
+  line-height: var(--line-height);
+  font-weight: var(--weight-text);
+}
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-width) * -1);
+}
+
+/* Icons: inline SVG drawn with the current text color. */
+.ni-icon {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+}
+
+.ni-icon-large {
+  width: var(--icon-large);
+  height: var(--icon-large);
+}
+
+/* Icon buttons: never below the touch floor of the pointer. */
+.ni-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: max(var(--control), var(--target));
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4);
+  border: var(--border) solid transparent;
+  border-radius: var(--radius-5);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Only a control that can act lights up under the pointer; a disabled one keeps its muted look, and its tooltip gives the reason.
+   :where keeps the specificity of a plain :hover, so the pressed and armed rules below still win over the hover fill. */
+.ni-icon-button:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+.ni-icon-button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.ni-icon-button[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ni-icon-button.ni-destructive {
+  color: var(--bad-text);
+}
+
+/* A disabled destructive tool looks disabled like every other tool: the danger colour belongs to a tool that can act. */
+.ni-icon-button.ni-destructive[aria-disabled="true"] {
+  color: var(--muted);
+}
+
+/* An armed destructive tool (ArmedClear: the first press of Clear all arms it, aria-pressed="true", the second clears): the danger
+   fill says that the next press destroys, more than the plain pressed accent would. on-fill on danger is a checked contrast pair
+   (StyleValues). Sync: Components/Shared/ArmedClear.cs (the pressed, destructive clear tool). */
+.ni-icon-button.ni-destructive[aria-pressed="true"] {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-fill);
+}
+
+/* Text buttons. */
+.ni-button {
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4) var(--space-12);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  background: var(--panel3);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Like an icon button: a disabled text button keeps its look under the pointer, at the specificity of a plain :hover. */
+.ni-button:hover:where(:not([aria-disabled="true"])) {
+  background: var(--hover);
+}
+
+/* A text button is never narrower than the target floor either (a one-letter label). */
+.ni-button {
+  min-width: var(--target);
+}
+
+/* The one tooltip of the document. Line breaks of the text show (pre-line), a long word breaks anywhere, and the box never takes
+   more than half the window's height (a percentage of a fixed box is one of the window); shell.js bounds the text itself
+   (600 characters, 12 lines), so the clip is a last guard. */
+.ni-tip {
+  position: fixed;
+  z-index: var(--layer-tooltip);
+  max-width: var(--tip-width);
+  max-height: 50%;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  padding: var(--space-4) var(--space-8);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-3);
+  background: var(--tip-bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  font-size: var(--font-small);
+  pointer-events: none;
+}
+
+.ni-tip[hidden] {
+  display: none;
+}

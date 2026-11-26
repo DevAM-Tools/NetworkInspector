@@ -168,14 +168,74 @@ internal static class SignalMessageBits
     }
 
     /// <summary>
-    /// Converts an unsigned raw <see cref="ulong"/> to a physical double:
-    /// <c>raw × factor + offset</c>. Raw values above 2^53 are rounded when converted to <see cref="double"/>.
+    /// Converts a raw bit pattern to the physical double <c>value × factor + offset</c>, where <c>value</c> is the
+    /// pattern read as <see cref="SignalInfo.ValueType"/>: unsigned, two's complement, or IEEE 754 (32 or 64 bits).
+    /// Integer values beyond ±2^53 are rounded when converted to <see cref="double"/>; a float NaN or infinity stays
+    /// NaN or infinity.
     /// </summary>
-    /// <param name="raw">Raw unsigned value from <see cref="ExtractRawUnchecked"/>.</param>
-    /// <param name="signal">Signal descriptor providing factor and offset.</param>
+    /// <param name="raw">Raw bit pattern from <see cref="ExtractRawUnchecked"/> (only the low bit-length bits set).</param>
+    /// <param name="signal">Signal descriptor providing value type, bit length, factor, and offset.</param>
+    /// <remarks>
+    /// Perf: one switch on a byte per signal; sign extension is two shifts and the float views are register moves,
+    /// so the signed and float readings cost about as little as the unsigned one.
+    /// Omitted validation: a float signal has a bit length of 32 or 64 (compiler guarantee), so every other float
+    /// length is read as 64 bits.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static double ToPhysical(ulong raw, in SignalInfo signal)
-        => (raw * signal.Factor) + signal.Offset;
+    {
+        double value;
+        switch (signal.ValueType)
+        {
+            case SignalValueType.Signed:
+                value = ToSigned(raw, signal.BitLength);
+                break;
+            case SignalValueType.Float:
+                value = _ToFloat(raw, signal.BitLength);
+                break;
+            default:
+                value = raw;
+                break;
+        }
+
+        return (value * signal.Factor) + signal.Offset;
+    }
+
+    /// <summary>
+    /// Reads the low <paramref name="bitLength"/> bits of <paramref name="raw"/> as a two's complement number
+    /// (sign extension): with 8 bits, <c>0xFF</c> is −1 and <c>0x7F</c> is 127.
+    /// </summary>
+    /// <param name="raw">Bit pattern with only the low <paramref name="bitLength"/> bits set.</param>
+    /// <param name="bitLength">Signal width (1–64); 1 bit holds 0 and −1.</param>
+    /// <returns>The signed value, −2^(bitLength−1) to 2^(bitLength−1) − 1.</returns>
+    /// <remarks>
+    /// Shifting the top signal bit into bit 63 and back with an arithmetic shift copies the sign into every upper bit.
+    /// At 64 bits the shift count is 0 and the pattern is reinterpreted as it is. The casts are bit reinterpretations,
+    /// not range conversions, hence <see langword="unchecked"/>.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static long ToSigned(ulong raw, int bitLength)
+    {
+        int shift = 64 - bitLength;
+        return unchecked((long)(raw << shift)) >> shift;
+    }
+
+    /// <summary>
+    /// Reads a 32-bit pattern as an IEEE 754 single and every other length (64 bits) as an IEEE 754 double.
+    /// </summary>
+    /// <param name="raw">Bit pattern of 32 or 64 bits.</param>
+    /// <param name="bitLength">32 or 64 (compiler guarantee for float signals).</param>
+    /// <returns>The float value widened to <see cref="double"/> (exact for a single).</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static double _ToFloat(ulong raw, int bitLength)
+    {
+        if (bitLength == 32)
+        {
+            return BitConverter.UInt32BitsToSingle((uint)raw);
+        }
+
+        return BitConverter.UInt64BitsToDouble(raw);
+    }
 
     /// <summary>
     /// Little-endian (Intel) unchecked extract: startBit is the LSB position.

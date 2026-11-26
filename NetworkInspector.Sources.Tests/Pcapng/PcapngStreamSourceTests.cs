@@ -483,9 +483,10 @@ internal sealed class PcapngStreamSourceTests
         SourceTestFixture.InitializeAndStartSource(source);
         Frame? frame = source.NextFrame();
 
-        // Initialization failed — source exhausted, no frame, no FrameSkipped event
+        // A partially received SHB produces one truncation diagnostic.
         await Assert.That(frame).IsNull();
-        await Assert.That(errors.Count).IsEqualTo(0);
+        await Assert.That(errors.Count).IsEqualTo(1);
+        await Assert.That(errors[0].Kind).IsEqualTo(FrameReadErrorKind.TruncatedStream);
     }
 
     /// <summary>

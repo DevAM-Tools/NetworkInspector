@@ -1,0 +1,108 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the dashboard journeys and of DashboardPage.razor.js (drag, divider).
+   A widget popup covers the section from header to status line (.ni-widget-popups, Styles/dashboard.css); header, body, and status
+   line are inert below it, the popup is not. *@
+<section class="ni-widget @_ColorClass" aria-label="@_Title" data-widget-id="@_IdText" data-type="@Column.TypeId" data-state="@_FrameState"
+         data-color="@Column.Color" style="@_ColumnStyle">
+    <header class="ni-widget-head" data-drag="@(InDetachedWindow ? "false" : "true")" data-tool-scope inert="@_Covered" data-ctx="@_SubjectKey">
+        @if (!InDetachedWindow)
+        {
+            <span class="ni-widget-grip" aria-hidden="true"><IconView Name="@Icons.Grip" /></span>
+        }
+        <h2 class="ni-widget-title">@_Title</h2>
+        @if (_ShowsBadge)
+        {
+            <Badge Kind="BadgeKind.Owner" Text="@_Owner" />
+        }
+        @* The view's declared tools render here: from 24 rem of header width inline as a tool row, below it as the entries of the
+           header menu, this element being the menu's body while it is open (placed by CSS; Styles/dashboard.css § Header). The menu
+           button stands in for a folded tool's hidden trigger (data-tool-stand-in; wwwroot/shell.js popoverTrigger). *@
+        <div class="ni-widget-own" @ref="_OwnElement" data-popover="@_OwnId" data-open="@(_OwnOpen ? "true" : "false")"
+             role="@(_OwnOpen ? "dialog" : null)" aria-label="@(_OwnOpen ? _T.WidgetMenu(_Title) : null)" @onclick="_OnOwnClick">
+            @_ToolsHost
+        </div>
+        <span class="ni-widget-menu">
+            <IconButton Icon="@Icons.More" Label="@_T.WidgetMenu(_Title)" Pressed="@_OwnOpen" OnClick="_ToggleOwn"
+                        data-popover-trigger="@_OwnId" data-test="widget-menu" data-tool-stand-in />
+        </span>
+        @if (InDetachedWindow)
+        {
+            @* A detached window: Return only (the window stays and shows the notice); no color, move, detach, or close. *@
+            <button type="button" class="ni-button" data-test="widget-detached-return" @onclick="_ReturnAsync">@_T.ReturnWidget</button>
+        }
+        else
+        {
+            @* The palette: a swatch of the current color (no icon of this meaning is in the set), opening the named colors of the data
+               palette and None. *@
+            <button type="button" class="ni-icon-button ni-widget-color-button" aria-label="@_T.WidgetColor" data-tip="@_T.WidgetColor"
+                    aria-pressed="@(_ColorOpen ? "true" : "false")" data-popover-trigger="@_ColorId" data-test="widget-color" @onclick="_ToggleColor">
+                <span class="ni-widget-swatch @SwatchClass(Column.Color)" aria-hidden="true"></span>
+            </button>
+            <Popover Id="@_ColorId" Label="@_T.WidgetColor">
+                <div class="ni-widget-palette" role="group" aria-label="@_T.WidgetColor">
+                    @for (int number = 1; number <= DataPalette.Count; number++)
+                    {
+                        int color = number;
+                        string name = _ColorName(color);
+                        <button type="button" class="ni-icon-button" @key="color" data-color="@color" aria-label="@name" data-tip="@name"
+                                aria-pressed="@(Column.Color == color ? "true" : "false")" @onclick="() => _SetColorAsync(color)">
+                            <span class="ni-widget-swatch @SwatchClass(color)" aria-hidden="true"></span>
+                        </button>
+                    }
+                    <button type="button" class="ni-button ni-widget-color-none" data-color="none" aria-pressed="@(Column.Color is null ? "true" : "false")"
+                            @onclick="() => _SetColorAsync(null)">@_T.ColorNone</button>
+                </div>
+            </Popover>
+            <IconButton Icon="@Icons.MoveLeft" Label="@_T.MoveLeft(_Title)" Disabled="@(Index == 0)" DisabledReason="@(Index == 0 ? _T.AlreadyFirst : null)"
+                        OnClick="_MoveLeftAsync" data-test="widget-move-left" />
+            <IconButton Icon="@Icons.MoveRight" Label="@_T.MoveRight(_Title)" Disabled="@(Index >= Count - 1)"
+                        DisabledReason="@(Index >= Count - 1 ? _T.AlreadyLast : null)" OnClick="_MoveRightAsync" data-test="widget-move-right" />
+            @if (Column.Placement == WidgetPlacement.Docked)
+            {
+                <IconButton Icon="@Icons.Detach" Label="@_T.Detach(_Title)" OnClick="_DetachAsync" data-test="widget-detach" />
+            }
+            <IconButton Icon="@Icons.Close" Label="@_T.CloseWidget(_Title)" OnClick="_CloseFromHeaderAsync" data-test="widget-close" />
+        }
+    </header>
+    <div class="ni-widget-body" inert="@_Covered">
+        @if (Column.Placement == WidgetPlacement.Detached && !InDetachedWindow)
+        {
+            <div class="ni-widget-placeholder" role="status">
+                <p data-test="widget-placeholder-status">@_T.DetachedStatus(_Status)</p>
+                <div class="ni-dialog-buttons">
+                    <button type="button" class="ni-button" data-test="widget-show-window" @onclick="_ShowWindowAsync">@_T.ShowWindow</button>
+                    <button type="button" class="ni-button" data-test="widget-return" @onclick="_ReturnAsync">@_T.ReturnWidget</button>
+                </div>
+            </div>
+        }
+        else if (_Registration is null)
+        {
+            <p class="ni-widget-missing">@_T.WidgetTypeMissing(Column.TypeId)</p>
+        }
+        else
+        {
+            <CascadingValue Value="_Context" IsFixed="true">
+                <WidgetErrorBoundary @ref="_Boundary" OnFailure="_OnFailureAsync" Title="@_Title" OnRetry="_Retry">
+                    <div class="ni-widget-content" inert="@(_Context.BlockReason is not null)">@_Fragment</div>
+                </WidgetErrorBoundary>
+            </CascadingValue>
+            @if (_Context.BlockReason is { } reason)
+            {
+                <div class="ni-widget-block" role="alert">
+                    <p>@reason</p>
+                    <button type="button" class="ni-button" data-test="widget-block-close" @onclick="_CloseAsync">@_T.CloseWidget(_Title)</button>
+                </div>
+            }
+        }
+    </div>
+    @if (_HasStatusLine)
+    {
+        <WidgetStatusLine Widget="@Column.Widget" Covered="@_Covered" />
+    }
+    @if (_ShownPopup is { } popup)
+    {
+        <div class="ni-widget-popups" data-test="widget-popups">
+            <NetworkInspector.BaseApp.Components.Popups.PopupFrame @key="popup.Id.Value" Popup="@popup" Top="true" Scope="PopupScope.Widget" />
+        </div>
+    }
+</section>

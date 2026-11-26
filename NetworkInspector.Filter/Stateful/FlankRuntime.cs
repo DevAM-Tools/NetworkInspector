@@ -29,6 +29,9 @@ internal sealed class FlankRuntime
 {
     #region Fields
 
+    private readonly ComparePredicate _FromTest;
+    private readonly ComparePredicate _ToTest;
+
     // Pairwise slot: the previous sample (value, timestamp in nanoseconds, packet id). Valid only when _HasLast is set.
     private FieldValueData _Last;
     private long _LastNanos;
@@ -70,7 +73,15 @@ internal sealed class FlankRuntime
     {
         Accessor = accessor;
         From = from;
+        if (from is FlankEndpoint departure)
+        {
+            _FromTest = new ComparePredicate(departure.Op, departure.Value);
+        }
         To = to;
+        if (to is FlankEndpoint arrival)
+        {
+            _ToTest = new ComparePredicate(arrival.Op, arrival.Value);
+        }
         By = by;
         IsAnyChange = isAnyChange;
         Window = window;
@@ -140,6 +151,12 @@ internal sealed class FlankRuntime
     /// <returns>True when this sample completes the configured transition within the window.</returns>
     public bool Advance(in FieldValueData current, long nanos, int packetId)
     {
+        // A scoped flank takes its first qualifying anchor in BFS order once per packet.
+        if (_HasLast && packetId == _LastPacketId)
+        {
+            return false;
+        }
+
         bool fired;
         if (IsArmedMode)
         {
@@ -157,7 +174,7 @@ internal sealed class FlankRuntime
             {
                 _ClearArmAndNext();
             }
-            else if (From is FlankEndpoint from && _Matches(from, current))
+            else if (From.HasValue && _FromTest.Test(current))
             {
                 _OfferCandidate(current, nanos, packetId, promoted);
             }
@@ -190,11 +207,9 @@ internal sealed class FlankRuntime
     private static int _PacketDistance(int refId, int nowId) => nowId - refId;
 
     /// <summary>
-    /// Time distance in nanoseconds. Unchecked: capture clocks are not proven to stay inside a
-    /// range where <c>now − ref</c> cannot wrap; a wrap looks like a future reference (keep, do
-    /// not fire), the same outcome as a backwards clock (see <see cref="_IsTooOld"/> and <see cref="_CanFireWindow"/>).
+    /// Widen before subtraction so backwards clocks and distances beyond the signed range retain their direction.
     /// </summary>
-    private static long _TimeElapsed(long refNanos, long nowNanos) => nowNanos - refNanos;
+    private static Int128 _TimeElapsed(long refNanos, long nowNanos) => (Int128)nowNanos - refNanos;
 
     /// <summary>
     /// True only when the reference is strictly older than <see cref="FlankWindow"/>. A negative
@@ -222,7 +237,7 @@ internal sealed class FlankRuntime
             return distance >= 0 && distance <= Window.PacketCount;
         }
 
-        long elapsed = _TimeElapsed(refNanos, nowNanos);
+        Int128 elapsed = _TimeElapsed(refNanos, nowNanos);
         return elapsed >= 0 && elapsed <= Window.Nanoseconds;
     }
 
@@ -272,7 +287,7 @@ internal sealed class FlankRuntime
     /// </summary>
     private bool _TryFireArmed(in FieldValueData current)
     {
-        bool toOk = To is not FlankEndpoint to || _Matches(to, current);
+        bool toOk = !To.HasValue || _ToTest.Test(current);
         bool byOk = By is null || _DeltaMatches(current, _ArmValue);
         return toOk && byOk;
     }
@@ -384,13 +399,12 @@ internal sealed class FlankRuntime
             return _DeltaMatches(current, _Last);
         }
 
-        if (To is FlankEndpoint arrival)
+        if (To.HasValue)
         {
-            return _Matches(arrival, current) && !_Matches(arrival, _Last);
+            return _ToTest.Test(current) && !_ToTest.Test(_Last);
         }
 
-        FlankEndpoint departure = From!.Value;
-        return _Matches(departure, _Last) && !_Matches(departure, current);
+        return _FromTest.Test(_Last) && !_FromTest.Test(current);
     }
 
     #endregion
@@ -469,10 +483,6 @@ internal sealed class FlankRuntime
         number = 0;
         return false;
     }
-
-    /// <summary>True when <paramref name="value"/> satisfies the endpoint comparison.</summary>
-    private static bool _Matches(in FlankEndpoint endpoint, in FieldValueData value) =>
-        FilterCompare.Apply(value, endpoint.Op, endpoint.Value);
 
     #endregion
 }

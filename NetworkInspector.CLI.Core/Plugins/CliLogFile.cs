@@ -6,18 +6,13 @@ namespace NetworkInspector.CLI;
 /// The log file <c>logs/ni.log</c> of the settings base: one line per entry (<c>&lt;UTC time in round-trip format&gt; &lt;level&gt;
 /// &lt;source&gt;: &lt;text&gt;</c>), rotated when it would grow past a size so that at most a given number of files exists.
 /// Appending never throws: an I/O error is reported once to the problem sink and switches the file logging off, so a full disk
-/// or a locked file cannot break a command (the log is best effort; the error writer still gets every line). Thread safety: all
-/// members are guarded by one lock; several processes may append to the same file (shared write access); every write goes to
-/// the current end of the file, so lines of different processes follow each other whole, except when two writes start in the
-/// same instant, which can lose the earlier line.
+/// or a locked file cannot break a command (the log is best effort; the error writer still gets every line).
+/// Independent writers acquire the same path-specific mutex before opening, rotating, or appending to the current file.
 /// </summary>
 internal sealed class CliLogFile : IDisposable
 {
     #region Fields
 
-    // Guards _Stream and _Disabled, and serializes rotation. File I/O under this lock is deliberate: the seek to the end and the
-    // write must form one step, and a rotation must exclude every other writer of this process. Accepted cost: a slow disk
-    // delays the other logging threads of the process; the lines are encoded before the lock is taken to keep it short.
     private readonly Lock _Lock = new();
 
     private readonly string _Path;
@@ -29,8 +24,7 @@ internal sealed class CliLogFile : IDisposable
     // Injected clock, so tests can fix the time stamps.
     private readonly TimeProvider _Time;
 
-    // The open append handle; null after Dispose, after a failed rotation, or once the file logging is switched off.
-    private FileStream? _Stream;
+    private readonly Mutex _WriterMutex;
 
     // Set by the first I/O error: from then on Append does nothing (one report, no flood of repeated errors).
     private bool _Disabled;
@@ -39,13 +33,13 @@ internal sealed class CliLogFile : IDisposable
 
     #region Lifecycle
 
-    private CliLogFile(string path, long maxBytes, int maxFiles, TimeProvider time, FileStream stream)
+    private CliLogFile(string path, long maxBytes, int maxFiles, TimeProvider time, Mutex writerMutex)
     {
         _Path = path;
         _MaxBytes = maxBytes;
         _MaxFiles = maxFiles;
         _Time = time;
-        _Stream = stream;
+        _WriterMutex = writerMutex;
     }
 
     /// <summary>Disposes the file handle; later appends do nothing. Safe to call more than once.</summary>
@@ -53,8 +47,8 @@ internal sealed class CliLogFile : IDisposable
     {
         lock (_Lock)
         {
-            _Stream?.Dispose();
-            _Stream = null;
+            _Disabled = true;
+            _WriterMutex.Dispose();
         }
     }
 
@@ -89,8 +83,31 @@ internal sealed class CliLogFile : IDisposable
         // runs without a file. Only file-system failures are expected here; anything else is a bug and propagates.
         try
         {
+            path = Path.GetFullPath(path);
             Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
-            file = new CliLogFile(path, maxBytes, maxFiles, time, _OpenStream(path));
+            string identity = OperatingSystem.IsWindows() ? path.ToUpperInvariant() : path;
+            byte[] hash = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(identity));
+            Mutex mutex = new(false, "NetworkInspector.CliLog." + Convert.ToHexString(hash));
+            try
+            {
+                _Enter(mutex);
+                try
+                {
+                    using FileStream probe = _OpenStream(path);
+                }
+                finally
+                {
+                    mutex.ReleaseMutex();
+                }
+
+                file = new CliLogFile(path, maxBytes, maxFiles, time, mutex);
+            }
+            catch
+            {
+                mutex.Dispose();
+                throw;
+            }
+
             problem = null;
             return true;
         }
@@ -152,7 +169,7 @@ internal sealed class CliLogFile : IDisposable
     {
         // Build and encode the line before the lock: the critical section then holds only the seek and the write. The time stamp
         // is UTC in the round-trip format ("O").
-        string line =_Time.GetUtcNow().UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + " " + level + " " + source + ": "
+        string line = _Time.GetUtcNow().UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + " " + level + " " + source + ": "
             + SingleLine(text) + Environment.NewLine;
         byte[] bytes = Encoding.UTF8.GetBytes(line);
 
@@ -160,31 +177,29 @@ internal sealed class CliLogFile : IDisposable
         string? problem = null;
         lock (_Lock)
         {
-            if (_Disabled || _Stream is null)
+            if (_Disabled)
             {
                 return;
             }
 
             try
             {
-                FileStream stream = _Stream;
-
-                // FileMode.Append seeks to the end only when the file is opened. Another process may have appended since, so
-                // the end is looked up again before every line. Two processes that write within the same instant can still hit
-                // the same offset; the log is best effort and says so in the class summary.
-                // Rotation test: the line must still fit. "end > 0" keeps an empty file from rotating forever when a single line
-                // is longer than the whole limit: such a line is written to the fresh file as it is.
-                long end = stream.Seek(0, SeekOrigin.End);
-                if (end > 0 && end + bytes.Length > _MaxBytes)
+                _Enter(_WriterMutex);
+                try
                 {
-                    stream = _Rotate();
-                    stream.Seek(0, SeekOrigin.End);
-                }
+                    FileInfo current = new(_Path);
+                    if (current.Exists && current.Length > 0 && current.Length > _MaxBytes - bytes.Length)
+                    {
+                        _Rotate();
+                    }
 
-                // One write per line, so lines of several processes do not interleave inside a line. Flushed after every line,
-                // so the line is in the file when the call returns.
-                stream.Write(bytes);
-                stream.Flush();
+                    using FileStream stream = _OpenStream(_Path);
+                    stream.Write(bytes);
+                }
+                finally
+                {
+                    _WriterMutex.ReleaseMutex();
+                }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
@@ -216,17 +231,10 @@ internal sealed class CliLogFile : IDisposable
 
     /// <summary>
     /// Moves <c>ni.log</c> to <c>ni.1.log</c> and shifts the older files up; the oldest beyond the kept number is deleted.
-    /// The caller holds the lock. The handle is closed first and a new one is opened at the end, because an open handle
-    /// would follow the moved file to its new name. When a step throws, <c>_Stream</c> stays <see langword="null"/> and the
-    /// caller switches the file logging off. Two processes that rotate in the same instant are not coordinated (best effort,
-    /// like the rest of the log).
+    /// The caller owns the path mutex and has no open append handle.
     /// </summary>
-    /// <returns>The stream of the fresh <c>ni.log</c>.</returns>
-    private FileStream _Rotate()
+    private void _Rotate()
     {
-        _Stream?.Dispose();
-        _Stream = null;
-
         string directory = Path.GetDirectoryName(_Path) ?? ".";
         string stem = Path.GetFileNameWithoutExtension(_Path);
         string extension = Path.GetExtension(_Path);
@@ -250,10 +258,21 @@ internal sealed class CliLogFile : IDisposable
 
             File.Move(_Path, Numbered(1), overwrite: true);
         }
+    }
 
-        FileStream reopened = _OpenStream(_Path);
-        _Stream = reopened;
-        return reopened;
+    private static void _Enter(Mutex mutex)
+    {
+        try
+        {
+            if (!mutex.WaitOne(TimeSpan.FromSeconds(5)))
+            {
+                throw new IOException("Timed out waiting for another log writer.");
+            }
+        }
+        catch (AbandonedMutexException)
+        {
+            // A terminated writer released ownership to this thread.
+        }
     }
 
     #endregion

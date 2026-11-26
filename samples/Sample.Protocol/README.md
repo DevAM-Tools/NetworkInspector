@@ -2,7 +2,7 @@
 
 # Sample.Protocol
 
-The tier 1 sample plugin of NetworkInspector. It is small on purpose and uses every part of the core-tier plugin contract
+The sample plugin of the kind `networkinspector`. It is small on purpose and uses every part of the plugin contract
 ([`NetworkInspector.Plugins`](../../NetworkInspector.Plugins/README.md)).
 
 | Contribution | What it shows | File |
@@ -24,8 +24,11 @@ The generated speed pattern gives tests two special values: 254 (error) when the
 dotnet build samples/Sample.Protocol/Sample.Protocol.csproj -c Release
 ```
 
-Copy `Sample.Protocol.dll` (and nothing from NetworkInspector: the application provides the contract and Core) to a folder
-and register the folder with `ni`:
+The build embeds the plugin's license inventory `NetworkInspector.Licenses.json` (`NiLicenseInRepo` and `NiLicenseKind`
+`Plugin` in [`Sample.Protocol.csproj`](Sample.Protocol.csproj)): one `plugin` entry, `Sample.Protocol` 0.1.0 under MIT. The
+contract and Core are a project reference with `Private="false"`: the application provides them at run time, so the
+inventory leaves them out, and the copies the build puts into the output folder are ignored by the loader. Copy
+`Sample.Protocol.dll` to a folder and register the folder with `ni` (a full path):
 
 ```bash
 ni settings set plugins.paths <folder>
@@ -33,5 +36,5 @@ ni plugins list
 ni export SampleGen:count=10 -o out.json
 ```
 
-`ni plugins list` shows the plugin with its tier, state, and contribution counts; `ni settings get sample.greeting` shows
-the plugin's setting.
+`ni plugins list` shows the plugin with its version (`0.1.0`), kind, state, license (`MIT`), and contribution counts;
+`ni settings get sample.greeting` shows the plugin's setting.

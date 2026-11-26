@@ -7,7 +7,7 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](../LICENSE)
 
-Wireshark-style display filters for NetworkInspector packets: `udp.dstport == 53`, `ip.src in {10.0.0.1, 10.0.0.2}`,
+Display filters for NetworkInspector packets, in the syntax common in packet analysis: `udp.dstport == 53`, `ip.src in {10.0.0.1, 10.0.0.2}`,
 `tcp && !tls`. Expressions are compiled once to native code and checked against the protocol stack, so a typo is a
 compile error with a "did you mean" hint, not a silent non-match.
 
@@ -18,13 +18,13 @@ compile error with a "did you mean" hint, not a silent non-match.
 - **Compiled.** Expressions become a tree of typed evaluation nodes, built once per compile without runtime code generation; evaluation short-circuits left to right.
 - **Fast over large captures.** With a `PacketIndex`, a filter prunes the candidate packets with presence bitmaps
   before it evaluates a single packet.
-- **Beyond Wireshark.** Subtree scopes (`$udp { udp.dstport == 53 }`) bind conditions to one protocol instance;
+- **Beyond the classic syntax.** Subtree scopes (`$udp { udp.dstport == 53 }`) bind conditions to one protocol instance;
   `flank(...)` detects value edges across packets within a time or packet window.
 - **Works without a field tree.** A `FilterObserver` evaluates during a skip parse, for high-throughput pipelines.
 - **Editor support.** `Filter.GetCompletions` returns completions at the caret; errors carry position, length, and a
   suggestion.
-- **Safe on untrusted expressions.** Bounded nesting (64) and term count (1024), linear-time regex where possible
-  and a timeout otherwise, errors as values instead of exceptions.
+- **Parser limits.** Bounded nesting (64) and term count (1024), linear-time regex where possible
+  and a timeout for backtracking patterns.
 - **Used everywhere.** Session listeners and both `ni` CLI commands (`--filter`) use this language.
 
 ## Install
@@ -104,8 +104,7 @@ as `&&`, `||`, `!`. Full grammar and semantics: [`FILTER_GUIDE.md`](FILTER_GUIDE
 
 ### Filter Many Packets With The Presence Index
 
-Record a `PacketIndex` during parsing and pass it to the filter; packets that cannot match are rejected from the
-index without evaluating the tree:
+Record a `PacketIndex` during parsing. For each packet, ask whether its presence information rules it out before evaluating field values.
 
 ```csharp
 using NetworkInspector.Core.Index;
@@ -113,10 +112,18 @@ using NetworkInspector.Core.Index;
 PacketIndex index = new(stack);
 ParseOptions indexed = new(index: index);
 // ... Packet.TryParse(..., in indexed, ...) for every frame ...
-filter.TryIsMatch(packet, index, out bool matched, out FilterError? evalError);
+if (filter.TryIsPresenceCandidate(index, (uint)packet.Id.Value, out bool candidate) && !candidate)
+{
+    return;
+}
+if (!filter.TryIsMatch(packet, index, out bool matched, out FilterError? evalError))
+{
+    throw new InvalidOperationException(evalError.ToString());
+}
+Console.WriteLine(matched);
 ```
 
-`TryBuildCandidates(index, out RoaringBitmap? candidates)` returns the whole candidate set at once.
+`TryBuildCandidates(index, out RoaringBitmap? candidates)` returns a candidate set for a stable index. Use it only for packets with complete entries in that index. The per-packet check automatically falls back to evaluation for uncovered IDs. A custom reader must supply complete presence data for each ID on which its bitmaps are used to reject a packet.
 
 ### Offer Completions In An Editor
 
@@ -129,12 +136,13 @@ foreach (FilterCompletionItem item in completions.Items)
 ```
 
 `ReplaceStart` and `ReplaceLength` give the span to replace. Completion is thread-safe and caches one name catalog
-per stack.
+per stack. If the editor buffer exceeds `filter.maxExpressionLength`, `completions.Error` contains the diagnostic.
+The items and prefix are empty, and the replacement span has length zero at the caret.
 
 ### Evaluate During A Skip Parse
 
 `Filter.Compile(expression, stack, in FilterObserverOptions options)` returns a `FilterObserver`. Pass it as a
-parse observer with `FieldTreeMode.Skip` and read `IsMatch` after the parse (`TryReadMatch` for `flank`). Observers
+parse observer with `FieldTreeMode.Skip` and call `TryReadMatch` after the parse to distinguish a non-match from an incomplete observation or a value error. Observers
 reject subtree scopes and protocol presence without a container field (`NeedsFieldTree`).
 
 ## Errors
@@ -144,7 +152,7 @@ prints `[Kind] at P (length L): Message`.
 
 - Compile errors: `LexerError`, `SyntaxError`, `UnknownField` (with a suggestion), `TypeMismatch`, `InvalidValue`,
   `UnsupportedFeature`, `StackRequired`, `NeedsFieldTree`.
-- Evaluation errors poison the filter (fail closed) until `ResetState()` or `TryDerive(newStack, …)`.
+- A reached deferred-string failure or regex timeout poisons the tree filter until `ResetState()` or `TryDerive(newStack, …)`.
 - An empty expression compiles to `Filter.AlwaysMatch` and needs no stack.
 
 ## Limits And Thread-Safety Notes
@@ -154,9 +162,14 @@ prints `[Kind] at P (length L): Message`.
 - Results are cached per `PacketId` by default. Turn the cache off with
   `FilterCompileOptions.EnableMatchCache = false` for forward-only pipelines that never revisit a packet.
 - Stateful filters (`flank`) require ascending packet ids and do not use index pruning.
-- Expressions nest at most 64 levels and hold at most 1024 terms; `matches` patterns that need backtracking run
-  with `RegexTimeout` (default 1 s).
-- Runtime code generation: not compatible with NativeAOT or trimming.
+- The defaults are 65,536 UTF-16 code units of source, 64 nesting levels, 1,024 terms and one second per backtracking
+  regex match. The CLI registers `filter.maxExpressionLength`, `filter.nesting`, `filter.terms` and
+  `filter.regexTimeout` per profile. For example, use `ni settings set filter.terms 512`
+  or `--set filter.terms=512`. Each setting accepts `off`. Library hosts can call `FilterLimits.Register(settings)`
+  before building the stack and report any returned load warnings. Stackless parsing uses the catalog defaults.
+  An explicit `FilterCompileOptions.RegexTimeout` takes precedence.
+- [Filter limits register](../docs/limits/filter.md) covers ownership, configuration, and capture-dependent memory use.
+- The evaluator builds typed .NET objects. The solution targets the regular .NET runtime. See [the build settings](../Directory.Build.props).
 
 ## Learn More
 

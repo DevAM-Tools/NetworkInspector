@@ -160,6 +160,15 @@ internal sealed class HttpBodyBufferTests
             await Assert.That(ProtocolTestHelper.BufferBytes(packet, _TransportBufferCount).AsSpan().SequenceEqual(_Decoded)).IsTrue()
                 .Because("the new buffer holds the inflated body, not the compressed bytes");
 
+            FieldId decodedId = stack.GetFieldId("http.payload.decoded")!.Value;
+            bool alreadyShown = packet.TryGetFieldValue(decodedId, out _, materialize: false);
+            await Assert.That(alreadyShown).IsFalse();
+            bool found = packet.TryGetFieldValue(decodedId, out FieldValue fieldValue, materialize: true);
+            bool bytesFound = fieldValue.Data.TryGetAsBytes(out ReadOnlyMemory<byte> displayed);
+            await Assert.That(found && bytesFound).IsTrue();
+            await Assert.That(displayed.Equals(packet.Buffer(_TransportBufferCount)!.Value)).IsTrue()
+                .Because("dispatch and display must share the same inflated bytes");
+
             BoundSliceProbeProtocol.Observation seen = probe.Observations.Single();
             await Assert.That(seen.IsPacketSlice).IsTrue();
             await Assert.That(seen.BufferIndex).IsEqualTo(_TransportBufferCount);
@@ -342,6 +351,16 @@ internal sealed class HttpBodyBufferTests
             await Assert.That(probe.Observations.Count).IsEqualTo(1).Because("1400 fits, 2800 passes the total, and nothing follows the error");
             await Assert.That(probe.Observations.Single().Bytes.Length).IsEqualTo(1400);
             await Assert.That(_BuffersOfLength(packet, 1400)).IsEqualTo(1);
+            FieldId decoded = stack.GetFieldId("http.payload.decoded")!.Value;
+            int displayed = 0;
+            foreach (Field field in packet.IterFieldsDfs(materialize: true))
+            {
+                if (field.FieldId == decoded)
+                {
+                    displayed++;
+                }
+            }
+            await Assert.That(displayed).IsEqualTo(1);
             await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "packet.error", _TotalSetting).ConfigureAwait(false);
             await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "packet.error", "total per packet").ConfigureAwait(false);
             string effectiveTotal = _TotalFor(frame).ToString(CultureInfo.InvariantCulture);
@@ -361,6 +380,23 @@ internal sealed class HttpBodyBufferTests
             await Assert.That(probe.Observations.Count).IsEqualTo(3);
             await Assert.That(_BuffersOfLength(packet, 1400)).IsEqualTo(3);
             await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "packet.error").ConfigureAwait(false);
+        }
+    }
+
+    [Test]
+    public async Task OpeningUndispatchedEncodedHttpCannotRecreateARefusedRepresentation()
+    {
+        byte[] compressed = _Gzip(new byte[4096]);
+        byte[] frame = _ResponseFrame("Content-Encoding: gzip\r\nContent-Length: " + compressed.Length.ToString(CultureInfo.InvariantCulture) + "\r\n",
+            compressed);
+        (Stack stack, Packet packet, BoundSliceProbeProtocol probe) = _ParseWithSettings(frame, (_TotalSetting, _TotalFor(frame)));
+        using (stack)
+        {
+            await Assert.That(probe.Observations.Count).IsEqualTo(0);
+            await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "packet.error", _TotalSetting).ConfigureAwait(false);
+            packet.MaterializeAll();
+            await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "http.payload.decoded").ConfigureAwait(false);
+            await ProtocolTestHelper.AssertBytesField(stack, packet, "http.payload", compressed).ConfigureAwait(false);
         }
     }
 

@@ -3,11 +3,9 @@
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>A plugin whose name is not an identifier.</summary>
+[PluginEntry("bad name!", "Invalid name", "Invalid name.")]
 public sealed class InvalidInfoPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("bad name!", "1.0.0", "MIT", "Invalid name.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {

@@ -3,11 +3,9 @@
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>A plugin whose settings registration throws when it is tried.</summary>
+[PluginEntry("Test.SettingsThrows", "Settings throws", "Settings registration throws.")]
 public sealed class SettingsThrowsPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.SettingsThrows", "1.0.0", "MIT", "Settings registration throws.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder) =>
         builder.AddSettings(SettingScope.Application, static _ => throw new InvalidOperationException("settings boom"));

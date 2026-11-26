@@ -43,7 +43,7 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
 
     /// <summary>
     /// 1 while every published packet id is at least its predecessor, 0 once one decreased; never goes back to 1
-    /// until <see cref="ClearKeyColumns"/>. Consumers use the flag to binary-search the column instead of scanning it. The
+    /// for the lifetime of this series. Consumers use the flag to binary-search the column instead of scanning it. The
     /// writer clears a flag before it publishes the offending row, so a flag read after <see cref="_Count"/> can only be too
     /// pessimistic (0 although the loaded prefix is still sorted), never too optimistic. Hence <see cref="Handle"/> must
     /// load the count first.
@@ -193,13 +193,26 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
 
     #endregion
 
-    #region Row append and clear
+    #region Row append
 
     /// <summary>Last appended packet id, or -1 when empty. Writer only (FirstOccurrence skip).</summary>
     private protected int LastPacketId => _LastPacketId;
 
-    /// <summary>Drops published rows so this series can be filled again. Writer only.</summary>
-    internal abstract void ClearRows();
+    /// <summary>Single-writer admission before copying values or charging row quota.</summary>
+    internal bool AcceptsOccurrence(int packetId) =>
+        CaptureMode != ValueCaptureMode.FirstOccurrence || packetId != LastPacketId;
+
+
+    /// <summary>
+    /// Makes the next row addressable in the packet-id and timestamp columns (index check, chunk allocation) without writing
+    /// or publishing, so the following <see cref="AppendKeys"/> cannot fail. Writer only; caller holds the series append gate.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The store reached its maximum number of rows.</exception>
+    private protected void PrepareKeyColumns()
+    {
+        _PacketIds.PrepareNextSlot();
+        _Timestamps.PrepareNextSlot();
+    }
 
     /// <summary>
     /// Appends packet-id and timestamp columns and updates monotonic flags. Does not publish
@@ -210,6 +223,7 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     /// <exception cref="InvalidOperationException">The store reached its maximum number of rows.</exception>
     private protected void AppendKeys(int packetId, long timestampNanos)
     {
+        // Precondition: PrepareKeyColumns ran under the same gate hold, so neither append below can fail.
         // Monotonic flags: compare against the previous row only. The published count (not the store count) tells whether
         // a previous row exists. The comparison is made first but the flag is cleared only after the first append succeeded:
         // an index-limit failure must leave the series exactly as it was. The flag is still cleared before the new row is
@@ -242,26 +256,6 @@ public abstract class ValueCacheSeries : IReadOnlyValueCacheSeries
     /// </summary>
     private protected void PublishCount() =>
         _Count = _PacketIds.Count;
-
-    /// <summary>
-    /// Clears packet-id / timestamp stores, count, and monotonic flags. Writer only; the caller holds the series append
-    /// gate. Each store swaps in a fresh generation with one volatile write (see <c>ChunkedSlotStore</c>), so readers never
-    /// observe a half-cleared column. A clear is destructive: a reader that loaded a count before the clear and indexes
-    /// afterwards reads the default values of the fresh generation; only a reader that loads the count after the clear is
-    /// consistent (it sees zero rows).
-    /// </summary>
-    private protected void ClearKeyColumns()
-    {
-        // Publish the empty count before the stores are swapped. In the other order a reader that loads the count between the
-        // swap and the reset would see the old row count over empty columns and read default values for rows that no longer exist.
-        _Count = 0;
-        _PacketIds.Clear();
-        _Timestamps.Clear();
-        _LastPacketId = -1;
-        _LastTimestampNanos = 0;
-        _PacketIdsNonDecreasing = 1;
-        _TimestampsNonDecreasing = 1;
-    }
 
     #endregion
 

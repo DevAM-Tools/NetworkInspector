@@ -138,10 +138,9 @@ internal sealed class TcpTsharkAnalysisTests
             ? _NumberFields
             : [.. _NumberFields, .. extraNumberFields];
 
-        // Debugging aid: with NI_TSHARK_DUMP_DIR set, the reference dissector's full TCP tree of the conversation is written to
-        // <dir>/<scenario>.txt, so a mismatch can be read next to the rule that produced it.
-        string? dumpDirectory = Environment.GetEnvironmentVariable("NI_TSHARK_DUMP_DIR");
-        if (!string.IsNullOrEmpty(dumpDirectory))
+        // Debugging aid: with --test-parameter tshark-dump-folder=<folder>, the reference dissector's full TCP tree of the
+        // conversation is written to <folder>/<scenario>.txt, so a mismatch can be read next to the rule that produced it.
+        if (TestParameters.TryGet(TsharkParameters.DumpFolder, out string? dumpDirectory))
         {
             string tree = TsharkVerifier.RunOnTimedFrames(frames, micros, "-V -O tcp");
             await File.WriteAllTextAsync(Path.Combine(dumpDirectory, Invariant($"{scenario}.txt")), tree).ConfigureAwait(false);

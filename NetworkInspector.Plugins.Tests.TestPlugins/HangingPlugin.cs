@@ -7,6 +7,7 @@ namespace NetworkInspector.Plugins.Tests.TestPlugins;
 /// setting asks for it (<c>test.hanging.start</c>, <c>test.hanging.stop</c>, both false by default). Tests that load the whole
 /// folder therefore stay fast, and the timeout tests switch the setting on. Thread safety: sequential lifecycle calls only.
 /// </summary>
+[PluginEntry("Test.Hanging", "Hanging", "Hangs when its settings say so.")]
 public sealed class HangingPlugin : IPlugin
 {
     #region Fields
@@ -16,9 +17,6 @@ public sealed class HangingPlugin : IPlugin
     #endregion
 
     #region IPlugin
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.Hanging", "1.0.0", "MIT", "Hangs when its settings say so.", []);
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

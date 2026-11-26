@@ -1,0 +1,127 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/pages.css § Licenses (class names, the container query of the table); the hooks of LicenseHooks (NetworkInspector.BaseApp.UiTest):
+   data-test license-headrow with role=columnheader cells and data-column, data-test license-entry with data-license and data-dependency,
+   its line role=row with the cells data-field name, version, license, holder, link, the opened part's data-field requiredBy and text,
+   data-license-group, data-test entry-expand with aria-expanded, license-filter, license-filter-count, license-filter-none,
+   license-filter-clear; BaseTexts.LicenseColumn and LicenseHeading (the field ids). Every inventory text renders as text. *@
+<div class="ni-license-entries">
+    @if (Filter)
+    {
+        <div class="ni-license-filter" role="search" aria-label="@_T.FilterPlaceholder">
+            <input type="search" class="ni-input ni-license-filter-text" data-test="license-filter" maxlength="@NarrowBar.MaxTextLength"
+                   placeholder="@_T.FilterPlaceholder" aria-label="@_T.FilterPlaceholder" value="@_Text" @oninput="_OnFilterInputAsync" />
+            @if (_Applied.Length > 0 && _Matching > 0)
+            {
+                <span class="ni-license-filter-count" data-test="license-filter-count" role="status">@_T.EntriesMatch(_Matching, _Total)</span>
+            }
+            @if (_Text.Length > 0)
+            {
+                <IconButton Icon="@Icons.Close" Label="@_T.NarrowClear" OnClick="_ClearFilter" data-test="license-filter-clear" />
+            }
+        </div>
+        @if (_Applied.Length > 0 && _Matching == 0)
+        {
+            <p class="ni-license-filter-none" data-test="license-filter-none" role="status">@_T.NoEntryMatches(_Applied)</p>
+        }
+    }
+    @* One markup for both forms: a table with one heading row where the columns fit, else a card per entry (pages.css decides by a
+       container query on this list). The ARIA roles keep the table semantics that the display change removes. *@
+    <div class="ni-license-table" role="table" aria-label="@_T.LicenseList">
+        <div class="ni-license-headrow" role="row" data-test="license-headrow">
+            <span class="ni-license-expand" role="columnheader"></span>
+            @foreach (string column in _Columns)
+            {
+                <span role="columnheader" data-column="@column" @key="column">@_T.LicenseHeading(column)</span>
+            }
+        </div>
+        @foreach (LicenseGroup group in _Shown)
+        {
+            <section class="ni-license-group" role="rowgroup" data-license-group="@group.Id" aria-label="@group.Title" @key="group.Id">
+                <h3 class="ni-license-group-title">@group.Title</h3>
+                @foreach (LicenseLine line in group.Lines)
+                {
+                    bool open = _Open.Contains(line.Key);
+                    <div class="ni-license-entry" data-test="license-entry" data-license="@line.Name" data-dependency="@(line.Dependency ? string.Empty : null)"
+                         data-open="@(open ? string.Empty : null)" @key="line.Key">
+                        @* The line: the expander of the entry lists (Show details, Hide details), then name, version, license, holder,
+                           and link. A cut value shows in full as tooltip (shell.js: data-tip-overflow; a plugin's name shows its package id
+                           instead); an opened entry shows every value of its line in full, wrapped. data-label names a value that does
+                           not name itself in the card form. *@
+                        <div class="ni-license-line" role="row">
+                            <span class="ni-license-expand" role="cell">
+                                <IconButton Icon="@(open ? Icons.Collapse : Icons.Expand)" Label="@(open ? _T.EntryHideDetails : _T.EntryShowDetails)"
+                                            OnClick="() => _Toggle(line.Key)" aria-expanded="@(open ? "true" : "false")"
+                                            aria-controls="@(open ? _DetailsId(line) : null)" data-test="entry-expand" />
+                            </span>
+                            @if (line.PackageId is { } packageId)
+                            {
+                                <span class="ni-license-name" role="cell" data-field="name" data-tip="@packageId">@line.Name</span>
+                            }
+                            else
+                            {
+                                <span class="ni-license-name" role="cell" data-field="name" data-tip-overflow>@line.Name</span>
+                            }
+                            <span class="ni-license-version" role="cell" data-field="version" data-label="@_T.LicenseColumn("version")"
+                                  data-tip-overflow>@line.Version</span>
+                            <span class="ni-license-license" role="cell" data-field="license" data-label="@_T.LicenseColumn("license")"
+                                  data-tip-overflow>@line.License</span>
+                            <span class="ni-license-holder" role="cell" data-field="holder" data-label="@_T.LicenseColumn("holder")"
+                                  data-tip-overflow>@(line.Holder ?? DetailsField.Absent)</span>
+                            @if (SafeLink(line.Link) is { } address)
+                            {
+                                @* Security: only an absolute http or https address becomes a link; it opens without opener or referrer. The text is
+                                   the host name, so a long address does not fill the cell; the full address is the tooltip. *@
+                                <span class="ni-license-link-cell" role="cell" data-field="link">
+                                    <a class="ni-license-link" href="@line.Link" target="_blank" rel="noopener noreferrer"
+                                       data-tip="@line.Link">@address.Host</a>
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="ni-license-link-cell" role="cell" data-field="link" data-tip-overflow>@(line.Link ?? DetailsField.Absent)</span>
+                            }
+                        </div>
+                        @if (open)
+                        {
+                            @_Details(line)
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    /// <summary>The opened part of a line: what requires the entry, labelled, then the license text as paragraphs wrapped to the width;
+    /// the line above shows its other values in full meanwhile.</summary>
+    /// <param name="line">The opened line.</param>
+    /// <returns>The opened part.</returns>
+    private RenderFragment _Details(LicenseLine line) => __builder =>
+    {
+        <div class="ni-license-details" id="@_DetailsId(line)">
+            <dl class="ni-license-facts">
+                <div class="ni-license-fact">
+                    <dt>@_T.LicenseColumn("requiredBy")</dt>
+                    <dd data-field="requiredBy">@(line.RequiredBy ?? DetailsField.Absent)</dd>
+                </div>
+            </dl>
+            @{
+                IReadOnlyList<string> paragraphs = _ParagraphsOf(line.Text);
+            }
+            <div class="ni-license-text" data-field="text">
+                @if (paragraphs.Count == 0)
+                {
+                    <p>@DetailsField.Absent</p>
+                }
+                else
+                {
+                    foreach (string paragraph in paragraphs)
+                    {
+                        <p>@paragraph</p>
+                    }
+                }
+            </div>
+        </div>
+    };
+}

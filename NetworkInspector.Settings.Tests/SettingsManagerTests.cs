@@ -266,7 +266,7 @@ internal sealed class SettingsManagerTests
     {
         // A JSON file whose name contains uppercase letters produces an InvalidGroupName warning
         // and its contents are not loaded.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -299,7 +299,7 @@ internal sealed class SettingsManagerTests
     {
         // A JSON value with an incompatible type (boolean stored for a numeric setting)
         // produces a TypeMismatch warning and the setting keeps its default.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -331,7 +331,7 @@ internal sealed class SettingsManagerTests
     {
         // A numeric value from JSON that violates the min/max constraint
         // produces an OutOfRange warning and the setting keeps its default.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -361,7 +361,7 @@ internal sealed class SettingsManagerTests
     public async Task LoadValidSettingsNoWarnings()
     {
         // A well-formed settings file produces no warnings.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -391,7 +391,7 @@ internal sealed class SettingsManagerTests
         // A JSON string value for a Bytes setting that is not valid base64
         // must produce a DeserializationError warning (not TypeMismatch),
         // and the setting keeps its default.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -426,7 +426,7 @@ internal sealed class SettingsManagerTests
     {
         // A JSON number value for a Bytes setting is a TypeMismatch (not DeserializationError)
         // because the JSON type itself is wrong, not the content.
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -457,7 +457,7 @@ internal sealed class SettingsManagerTests
         byte[] expected = [0xDE, 0xAD, 0xBE, 0xEF];
         string base64 = Convert.ToBase64String(expected);
 
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -748,7 +748,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task StoragePathAndGroupCount()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using SettingsManager mgr = new(dir, TestLayout.Default);
         await Assert.That(mgr.StoragePath).IsEqualTo(dir);
         mgr.RegisterGroup("g1", "G1");
@@ -792,7 +792,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task OrphanedEntriesLoadClearAndApplyOnRegister()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -844,7 +844,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task SaveAndLoadAllSettingTypesRoundtrip()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -918,7 +918,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task SaveAndLoadAllArraySettingTypesRoundtrip()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -981,7 +981,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task SaveAndLoadEmptyU64ArrayRoundtrip()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1011,7 +1011,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64ArrayScalarJsonTypeMismatchKeepsDefault()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1037,7 +1037,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64ArrayMixedJsonTypeMismatchKeepsDefault()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1062,7 +1062,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64ArrayNullJsonElementTypeMismatchKeepsDefault()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1088,7 +1088,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64ArrayOutOfRangeElementKeepsDefault()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1114,7 +1114,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadF64ArrayNonFiniteElementTypeMismatchKeepsDefault()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1180,7 +1180,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadEnumByNumericValueReturnsTypeMismatch()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1204,7 +1204,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadNonFiniteF64ReturnsWarning()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1285,7 +1285,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadMissingStorageDirectoryReturnsNoWarnings()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using SettingsManager mgr = new(dir, TestLayout.Default);
         IReadOnlyList<SettingsLoadWarning> warnings = mgr.Load();
         await Assert.That(warnings).IsEmpty();
@@ -1294,7 +1294,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadInvalidRootShapeReturnsWarning()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1315,7 +1315,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadOrphanedValueAppliedWhenSettingRegisteredLater()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1342,7 +1342,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64FromStringAndLongParsesCorrectly()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1371,7 +1371,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadI64FromStringParsesCorrectly()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1396,7 +1396,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadEnumObjectUnknownNumericValueReturnsTypeMismatchWarning()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1432,7 +1432,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadEnumObjectAllNumericFormatsLoad()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1479,7 +1479,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadU64FromJsonLongParsesViaLongCoercion()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1503,7 +1503,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task OrphanedU64NegativeZeroJsonLoadsOnRegister()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1530,7 +1530,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadEnumWithLongJsonValueParses()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1558,7 +1558,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task OrphanedEnumNegativeZeroValueLoadsOnRegister()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1621,9 +1621,9 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedWithOrphanReturnsSuccess()
+    public async Task RegisterAfterLoadWithOrphanReturnsSuccess()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1635,20 +1635,8 @@ internal sealed class SettingsManagerTests
             mgr.Load();
             Setting setting = Setting.Bool("locked.flag", "Flag", string.Empty, false);
 
-            System.Reflection.FieldInfo lockField = typeof(SettingsManager).GetField(
-                "_Lock", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            Lock managerLock = (Lock)lockField.GetValue(mgr)!;
-            System.Reflection.MethodInfo? loadMethod = typeof(SettingsManager).GetMethod(
-                "_TryLoadPersistedValueLocked", BindingFlags.NonPublic | BindingFlags.Instance);
-            await Assert.That(loadMethod).IsNotNull();
-
-            (SettingLoadResult Result, SettingsLoadWarning? Warning) outcome;
-            lock (managerLock)
-            {
-                outcome = ((SettingLoadResult, SettingsLoadWarning?))loadMethod!.Invoke(mgr, [setting])!;
-            }
-
-            await Assert.That(outcome.Result).IsEqualTo(SettingLoadResult.Success);
+            SettingRegistrationResult outcome = mgr.RegisterSetting(setting);
+            await Assert.That(outcome.LoadResult).IsEqualTo(SettingLoadResult.Success);
             await Assert.That(outcome.Warning).IsNull();
 
             setting.Value.TryGetAsBool(out bool value);
@@ -1663,7 +1651,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task OrphanedValueRegisterSettingAppliesPersistedSuccessPath()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1688,18 +1676,18 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedNoOrphanGroupReturnsNoPersistedValue()
+    public async Task RegisterAfterLoadNoOrphanGroupReturnsNoPersistedValue()
     {
         using SettingsManager mgr = new();
         Setting setting = Setting.Bool("orphan.flag", "Flag", "missing.group", false);
-        SettingLoadResult loadResult = _InvokeTryLoadPersistedValueLocked(mgr, setting);
+        SettingLoadResult loadResult = mgr.RegisterSetting(setting).LoadResult;
         await Assert.That(loadResult).IsEqualTo(SettingLoadResult.NoPersistedValue);
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedMissingSettingInGroupReturnsNoPersistedValue()
+    public async Task RegisterAfterLoadMissingSettingInGroupReturnsNoPersistedValue()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1710,7 +1698,7 @@ internal sealed class SettingsManagerTests
             using SettingsManager mgr = new(dir, TestLayout.Default);
             mgr.Load();
             Setting setting = Setting.Bool("missing.flag", "Flag", "test.group", false);
-            SettingLoadResult loadResult = _InvokeTryLoadPersistedValueLocked(mgr, setting);
+            SettingLoadResult loadResult = mgr.RegisterSetting(setting).LoadResult;
             await Assert.That(loadResult).IsEqualTo(SettingLoadResult.NoPersistedValue);
         }
         finally
@@ -1720,9 +1708,9 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedTypeMismatchReturnsTypeMismatch()
+    public async Task RegisterAfterLoadTypeMismatchReturnsTypeMismatch()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1733,7 +1721,7 @@ internal sealed class SettingsManagerTests
             using SettingsManager mgr = new(dir, TestLayout.Default);
             mgr.Load();
             Setting setting = Setting.Bool("typed.flag", "Flag", string.Empty, false);
-            SettingLoadResult loadResult = _InvokeTryLoadPersistedValueLocked(mgr, setting);
+            SettingLoadResult loadResult = mgr.RegisterSetting(setting).LoadResult;
             await Assert.That(loadResult).IsEqualTo(SettingLoadResult.TypeMismatch);
         }
         finally
@@ -1743,9 +1731,9 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedOutOfRangeReturnsOutOfRange()
+    public async Task RegisterAfterLoadOutOfRangeReturnsOutOfRange()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1756,7 +1744,7 @@ internal sealed class SettingsManagerTests
             using SettingsManager mgr = new(dir, TestLayout.Default);
             mgr.Load();
             Setting setting = Setting.U64("test.port", "Port", string.Empty, 8080UL, min: 1024UL, max: 65535UL);
-            SettingLoadResult loadResult = _InvokeTryLoadPersistedValueLocked(mgr, setting);
+            SettingLoadResult loadResult = mgr.RegisterSetting(setting).LoadResult;
             await Assert.That(loadResult).IsEqualTo(SettingLoadResult.OutOfRange);
         }
         finally
@@ -1766,9 +1754,9 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task TryLoadPersistedValueLockedInvalidBase64ReturnsDeserializationError()
+    public async Task RegisterAfterLoadInvalidBase64ReturnsDeserializationError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1779,7 +1767,7 @@ internal sealed class SettingsManagerTests
             using SettingsManager mgr = new(dir, TestLayout.Default);
             mgr.Load();
             Setting setting = Setting.Bytes("test.blob", "Blob", string.Empty, [1]);
-            SettingLoadResult loadResult = _InvokeTryLoadPersistedValueLocked(mgr, setting);
+            SettingLoadResult loadResult = mgr.RegisterSetting(setting).LoadResult;
             await Assert.That(loadResult).IsEqualTo(SettingLoadResult.DeserializationError);
         }
         finally
@@ -1791,7 +1779,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadI64FromJsonNumberParsesDirectNumeric()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1851,7 +1839,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadEnumWrongNameWithValidNumericEmitsNameMismatchWarning()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);
@@ -1966,22 +1954,6 @@ internal sealed class SettingsManagerTests
         await Assert.That(result).IsEqualTo(SettingLoadResult.TypeMismatch);
     }
 
-    private static SettingLoadResult _InvokeTryLoadPersistedValueLocked(SettingsManager mgr, Setting setting)
-    {
-        System.Reflection.FieldInfo lockField = typeof(SettingsManager).GetField(
-            "_Lock", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        Lock managerLock = (Lock)lockField.GetValue(mgr)!;
-        MethodInfo loadMethod = typeof(SettingsManager).GetMethod(
-            "_TryLoadPersistedValueLocked", BindingFlags.NonPublic | BindingFlags.Instance)!;
-
-        lock (managerLock)
-        {
-            (SettingLoadResult Result, SettingsLoadWarning? Warning) outcome =
-                ((SettingLoadResult, SettingsLoadWarning?))loadMethod.Invoke(mgr, [setting])!;
-            return outcome.Result;
-        }
-    }
-
     private static SettingLoadResult _InvokeEnumParseResult(
         MethodInfo parseEnum, JsonNode node, EnumSettingMetadata? metadata)
     {
@@ -1994,7 +1966,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public void LoadWhenAlreadyLoadingThrowsInvalidOperationException()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -2020,7 +1992,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadOversizedFileSkipsWithWarning()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -2049,7 +2021,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task SaveUnrelatedSidecarJsonIsNotDeleted()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string sidecar = Path.Combine(dir, "sidecar.json");
         try
@@ -2088,7 +2060,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task SaveOversizedOwnedManifestDoesNotDeleteSidecar()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string sidecar = Path.Combine(dir, "sidecar.json");
         string manifest = Path.Combine(dir, TestLayout.Default.OwnedManifestFileName);
@@ -2102,7 +2074,12 @@ internal sealed class SettingsManagerTests
 
             using SettingsManager mgr = new(dir, TestLayout.Default, _FileSizeLimit(1024));
             mgr.RegisterSetting(Setting.Bool("test.flag", "Flag", "test", true));
-            mgr.Save();
+            mgr.GetSetting("test.flag")!.SetPendingValue(SettingValue.Bool(false));
+            mgr.ApplyChanges();
+            await Assert.That(mgr.Save).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxFileSize");
+            await Assert.That(() => mgr.SaveChanged(["test.flag"])).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxFileSize");
+            await Assert.That(new FileInfo(manifest).Length).IsEqualTo(1025L);
+            await Assert.That(File.Exists(Path.Combine(dir, "test.json"))).IsFalse();
 
             await Assert.That(File.Exists(sidecar)).IsTrue();
         }
@@ -2113,14 +2090,14 @@ internal sealed class SettingsManagerTests
     }
 
     [Test]
-    public async Task ReadOwnedGroupFilesSharingViolationReturnsEmpty()
+    public async Task LockedManifestStopsFullAndMergedSaveBeforeWritingGroups()
     {
         if (!OperatingSystem.IsWindows())
         {
             return;
         }
 
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string manifest = Path.Combine(dir, TestLayout.Default.OwnedManifestFileName);
         try
@@ -2128,10 +2105,12 @@ internal sealed class SettingsManagerTests
             await File.WriteAllTextAsync(manifest, "test.json\n").ConfigureAwait(false);
             using FileStream locked = new(manifest, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             using SettingsManager mgr = new(dir, TestLayout.Default);
-            MethodInfo read = typeof(SettingsManager).GetMethod(
-                "_ReadOwnedGroupFiles", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            HashSet<string> owned = (HashSet<string>)read.Invoke(mgr, [manifest])!;
-            await Assert.That(owned.Count).IsEqualTo(0);
+            mgr.RegisterSetting(Setting.Bool("test.flag", "Flag", "test", false));
+            mgr.GetSetting("test.flag")!.SetPendingValue(SettingValue.Bool(true));
+            mgr.ApplyChanges();
+            await Assert.That(mgr.Save).Throws<PersistenceSettingsException>();
+            await Assert.That(() => mgr.SaveChanged(["test.flag"])).Throws<PersistenceSettingsException>();
+            await Assert.That(File.Exists(Path.Combine(dir, "test.json"))).IsFalse();
         }
         finally
         {
@@ -2172,7 +2151,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task CtorStoragePathUsesDefaultLimits()
     {
-        using SettingsManager mgr = new(Path.GetTempPath(), TestLayout.Default);
+        using SettingsManager mgr = new(TestRunTemp.Root, TestLayout.Default);
 
         await Assert.That(mgr.Limits).IsEqualTo(SettingsLimitValues.Default);
     }
@@ -2182,7 +2161,7 @@ internal sealed class SettingsManagerTests
     {
         SettingsLimitValues limits = new() { MaxFileSize = LimitValue.Of(4096), MaxJsonDepth = LimitValue.Of(8) };
 
-        using SettingsManager mgr = new(Path.GetTempPath(), TestLayout.Default, limits);
+        using SettingsManager mgr = new(TestRunTemp.Root, TestLayout.Default, limits);
 
         await Assert.That(mgr.Limits.MaxFileSize).IsEqualTo(LimitValue.Of(4096));
         await Assert.That(mgr.ReadOnly.Limits.MaxJsonDepth).IsEqualTo(LimitValue.Of(8));
@@ -2209,7 +2188,7 @@ internal sealed class SettingsManagerTests
         };
 
         ArgumentOutOfRangeException exception = Assert.Throws<ArgumentOutOfRangeException>(
-            () => _ = new SettingsManager(Path.GetTempPath(), TestLayout.Default, limits));
+            () => _ = new SettingsManager(TestRunTemp.Root, TestLayout.Default, limits));
 
         await Assert.That(exception.Message).Contains("settings.");
     }
@@ -2219,10 +2198,10 @@ internal sealed class SettingsManagerTests
     {
         SettingsLimitValues limits = new() { MaxFileSize = default };
 
-        await Assert.That(() => new SettingsManager(Path.GetTempPath(), TestLayout.Default, limits)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, limits)).Throws<ArgumentOutOfRangeException>();
 
         // null! is the input under test
-        await Assert.That(() => new SettingsManager(Path.GetTempPath(), TestLayout.Default, null!)).Throws<ArgumentNullException>();
+        await Assert.That(() => new SettingsManager(TestRunTemp.Root, TestLayout.Default, null!)).Throws<ArgumentNullException>();
     }
 
     [Test]
@@ -2236,7 +2215,7 @@ internal sealed class SettingsManagerTests
             MaxTextLength = LimitValue.Off,
         };
 
-        using SettingsManager mgr = new(Path.GetTempPath(), TestLayout.Default, limits);
+        using SettingsManager mgr = new(TestRunTemp.Root, TestLayout.Default, limits);
 
         await Assert.That(mgr.Limits.MaxFileSize.IsOff).IsTrue();
         await Assert.That(mgr.Limits.MaxJsonDepth.IsOff).IsTrue();
@@ -2346,7 +2325,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadWithoutASizeLimitLoadsANonEmptyFile()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -2370,7 +2349,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadDefaultLimitSparseFileLargerThanDefaultIsSkippedWithTheHitSentence()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -2399,7 +2378,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadJsonDeeperThanTheLimitIsSkipped()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -2422,7 +2401,7 @@ internal sealed class SettingsManagerTests
     [Test]
     public async Task LoadWithoutADepthLimitLoadsADeepObject()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {

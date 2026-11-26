@@ -201,7 +201,22 @@ public static class StorageNames
         try
         {
             File.WriteAllText(temporary, name, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            File.Move(temporary, path, overwrite: true);
+            try
+            {
+                File.Move(temporary, path, overwrite: existing is not null);
+            }
+            catch (IOException) when (existing is null && TryReadName(parentDirectory, storageName, toStorageName, out string? winner)
+                && string.Equals(winner, name, StringComparison.OrdinalIgnoreCase))
+            {
+                if (overwriteCaseOnlyDifference && !string.Equals(winner, name, StringComparison.Ordinal))
+                {
+                    File.Move(temporary, path, overwrite: true);
+                }
+                else
+                {
+                    _DeleteQuietly(temporary);
+                }
+            }
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

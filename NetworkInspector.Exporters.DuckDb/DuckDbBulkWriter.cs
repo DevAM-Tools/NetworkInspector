@@ -127,6 +127,8 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
 
     /// <summary>Set by the first <see cref="Dispose"/>; makes a second call a no-op.</summary>
     private bool _Disposed;
+    private readonly string? _Destination;
+    private readonly string? _Staging;
 
     /// <summary>
     /// Opens a fresh DuckDB file at <paramref name="path"/>, applies the optional resource settings, creates the base
@@ -150,10 +152,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="memoryLimitBytes"/> or <paramref name="threads"/> is negative.</exception>
     /// <remarks>
     /// <paramref name="path"/> is not validated here: <see cref="DuckDbExporter"/> passes the full path it normalized in
-    /// its builder. Security: the constructor deletes the file at <paramref name="path"/> and its <c>.wal</c> sidecar
-    /// (threat: data loss in a caller-chosen location; mitigation: only these two exact paths are deleted, never a
-    /// directory or pattern; rejected alternative: appending into an existing database, which duplicates rows;
-    /// residual risk: an existing, unrelated file at the target path is lost, the same as any overwrite on export).
+    /// its builder. A replacement is written to a unique sibling and published after checkpoint and close.
     /// The path is passed through <see cref="DuckDBConnectionStringBuilder"/>, so characters such as <c>;</c> and quotes
     /// stay part of the file name and cannot add connection options.
     /// </remarks>
@@ -178,7 +177,13 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             : "occurrence";
         _IncludeCustomRepresentation = content.CustomRepresentation;
         _IncludeCustomText = content.CustomText;
-        _DeleteExistingDatabase(path);
+        _CheckNoWal(path);
+        if (File.Exists(path))
+        {
+            _Destination = path;
+            _Staging = Path.Combine(Path.GetDirectoryName(path)!, Invariant($".export-{Guid.NewGuid():N}.duckdb"));
+            path = _Staging;
+        }
 
         // Security: the path is data, not connection-string syntax. Interpolating it into "Data Source={path}" would let a
         // ';' end the data source and turn the rest of the path into connection options (for example access_mode=...),
@@ -193,37 +198,26 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         // through the builder's indexer, so it is quoted like the path and cannot add options.
         connectionString["storage_compatibility_version"] = storageVersionSetting;
         _Connection = new DuckDBConnection(connectionString.ConnectionString);
-        _Connection.Open();
 
         // The caller never receives this instance when the constructor throws, so close the connection here
         // instead of leaking the open database file.
         try
         {
+            _Connection.Open();
             _InitializeDatabase(settingsSql, protocols);
         }
         catch
         {
-            _Connection.Dispose();
+            Dispose();
             throw;
         }
     }
 
-    /// <summary>
-    /// Deletes a prior DuckDB database at <paramref name="path"/> (and its WAL sidecar) so the
-    /// export starts from an empty file. No-op when the path does not exist.
-    /// </summary>
-    /// <param name="path">The database file path; the sidecar is <c>path + ".wal"</c>.</param>
-    private static void _DeleteExistingDatabase(string path)
+    private static void _CheckNoWal(string path)
     {
-        if (File.Exists(path))
+        if (File.Exists(path + ".wal"))
         {
-            File.Delete(path);
-        }
-
-        string walPath = path + ".wal";
-        if (File.Exists(walPath))
-        {
-            File.Delete(walPath);
+            throw new IOException("The destination database has a write-ahead log. Close and checkpoint it before replacing it.");
         }
     }
 
@@ -341,6 +335,7 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
         foreach (SelectedField field in _Content.Fields.Fields)
         {
             _EnsureFieldTables(field.Id.Value, field.FieldType);
+            _Catalog[field.Id.Value] = FieldCatalogEntry.FromSelection(_Content.Fields, field);
         }
 
         // DDL outside a batch transaction is committed at once, so the tables are created for good.
@@ -438,11 +433,19 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             // batches (the exporter alternates between two) can see the same id once as a node without a value and once
             // with one, and the table must stay listed. Done after the commit so a rolled-back batch leaves no catalog row
             // for a table it never created. Sync: ParquetBatchSink.WriteBatch applies the same rule.
-            foreach (KeyValuePair<int, FieldCatalogEntry> entry in batch.Catalog)
+            foreach ((int id, FieldColumnBag bag) in batch.FieldBags)
             {
-                if (!_Catalog.TryGetValue(entry.Key, out FieldCatalogEntry? existing) || existing.TableName is null)
+                if (bag.RowCount > 0)
                 {
-                    _Catalog[entry.Key] = entry.Value;
+                    _Catalog[id] = batch.Catalog[id];
+                }
+            }
+
+            foreach (ref readonly TopologyNode node in batch.TopologySpan)
+            {
+                if (!_Catalog.ContainsKey(node.FieldId) && batch.Catalog.TryGetValue(node.FieldId, out FieldCatalogEntry? metadata))
+                {
+                    _Catalog.Add(node.FieldId, metadata with { FieldType = FieldType.None, TableName = null });
                 }
             }
         }
@@ -1058,6 +1061,9 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
 
     #region Catalog and completion
 
+    /// <summary>Whether publication replaces an existing database.</summary>
+    internal bool IsReplacing => _Staging is not null;
+
     /// <inheritdoc/>
     /// <remarks>
     /// Writes <c>catalog</c> in its own transaction, then runs the explicit <c>CHECKPOINT</c> of the export, which folds the
@@ -1072,9 +1078,22 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             transaction.Commit();
         }
 
-        using DuckDBCommand checkpoint = _Connection.CreateCommand();
-        checkpoint.CommandText = "CHECKPOINT;";
-        checkpoint.ExecuteNonQuery();
+        using (DuckDBCommand checkpoint = _Connection.CreateCommand())
+        {
+            checkpoint.CommandText = "CHECKPOINT;";
+            checkpoint.ExecuteNonQuery();
+        }
+        if (_Staging is not null)
+        {
+            _Connection.Close();
+            // Preflight while the destination is exclusively open. Windows must close this handle before replacing the file.
+            // The caller owns the destination through publication, including on systems with advisory file locking.
+            using (File.Open(_Destination!, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                _CheckNoWal(_Destination!);
+            }
+            File.Move(_Staging, _Destination!, overwrite: true);
+        }
     }
 
     /// <summary>Appends one <c>catalog</c> row per distinct field ID observed; skipped when no field was observed.</summary>
@@ -1109,7 +1128,18 @@ internal sealed class DuckDbBulkWriter : IColumnarBatchSink, IDisposable
             return;
         }
         _Disposed = true;
-        _Connection.Dispose();
+        try
+        {
+            _Connection.Dispose();
+        }
+        finally
+        {
+            if (_Staging is not null)
+            {
+                File.Delete(_Staging + ".wal");
+                File.Delete(_Staging);
+            }
+        }
     }
 
     #endregion

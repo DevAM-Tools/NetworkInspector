@@ -1,0 +1,15 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits PopupView<CounterWidgetState, CounterWidgetState>
+<div class="ni-option-form" data-test="counter-start-popup">
+    <label class="ni-field-label" for="sample-counter-start">@_T.Current.StartValue</label>
+    <input class="ni-input" id="sample-counter-start" type="number" min="0" max="1000000000" data-autofocus data-test="counter-start-value"
+           @bind="_Value" @bind:event="oninput" />
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons">
+        <button type="button" class="ni-button" data-test="counter-start-cancel" @onclick="CancelAsync">@_Base.Current.Cancel</button>
+        <button type="button" class="ni-button ni-primary" data-test="counter-start-ok" @onclick="_OkAsync">OK</button>
+    </div>
+</div>

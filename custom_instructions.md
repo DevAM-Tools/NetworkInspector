@@ -37,14 +37,63 @@ values; the reasons and the rejected options are in [`docs/decisions/limits-poli
 
 - ❗ Produce packages only with `dotnet pack` (project or solution). A build never packs: do not set `GeneratePackageOnBuild`, because `dotnet pack` would then skip its own build and package stale binaries from `bin/<Configuration>`.
 - ❗ Never use `dotnet pack --no-build`; a target in `Directory.Build.targets` rejects it (`NIPACK001`).
-- Keep the clean-before-pack rules in `Directory.Build.targets` (per project: bin and obj of the configuration, own package) and `Directory.Solution.targets` (solution pack: the package folder of the current version).
+- Keep the clean-before-pack rules in `Directory.Build.targets` (pack of one project: its bin and obj of the configuration, its own package) and `Directory.Solution.targets` (solution pack: bin and obj of every non-test project once before anything builds, because the SDK builds every project before it packs any; and the package folder of the current version).
 - Hook a step that must run before the package is written through the SDK property `BeforePack`. A `BeforeTargets="Pack"` hook runs after the package was written, because MSBuild runs `DependsOnTargets` first.
 - Never write `--` inside an XML comment in a props or targets file; MSBuild rejects the file.
 
 ## Invariant text
 
 - Write every interpolated string that formats a number, a GUID, or another culture-dependent value as `Invariant($"…")` from `InvariantStringHelper` (`using static`). The package is a reference of every .NET 6+ project through `Directory.Build.targets`.
-- In `NetworkInspector.Limits` use `string.Create(CultureInfo.InvariantCulture, $"…")`: that package lists no dependency.
+- In a project that sets ReferenceInvariantStringHelper to false (NetworkInspector.Limits, NetworkInspector.Jobs, NetworkInspector.Licensing, NetworkInspector.Licensing.Build) use string.Create(CultureInfo.InvariantCulture, $"…"): those packages list no formatting dependency.
+
+## Test runs
+
+The default run is `dotnet test --solution NetworkInspector.slnx -c Release`. The mechanism (priority, free processors,
+module slots, run guard) lives in [`NetworkInspector.Testing.TestRun/`](NetworkInspector.Testing.TestRun/); the reasons are in
+[`docs/decisions/test-run-isolation.md`](docs/decisions/test-run-isolation.md); the commands are in the
+[README](README.md#build-from-source).
+
+- ❗ Build every test of the default run so the machine stays usable and the run can repeat any number of times while the
+  person works. The test does not show a window, take the focus, change the clipboard, play a sound, build or restore a
+  project, start a browser with a window, read or set an environment variable, change a machine setting, or leave a file
+  outside the build output and `artifacts/` after the run. The run guard fails a test that shows a window, takes the foreground, changes the
+  clipboard, starts a build, or raises the priority. The other rules have no guard: check them in review.
+- Build a new test without a window first: in the test process, on the headless Avalonia platform
+  (`NetworkInspector.BaseApp.Desktop.Tests`), or in headless Edge (`NetworkInspector.BaseApp.UiTest`).
+- Pass a test setting as a test parameter (`--test-parameter name=value`, read with `TestParameters.TryGet`), never as an
+  environment variable.
+- Create temporary folders in tests only with `TestRunTemp.CreateFolder(prefix)`, and use `TestRunTemp.Root` where a test
+  needs the temporary folder; never `Directory.CreateTempSubdirectory`, `Path.GetTempPath()`, or `Path.GetTempFileName()`
+  (`TestCodeHygieneTests` fails on them).
+- Start every application process of a test with `CreateNoWindow = true`, `UseShellExecute = false`, its own `--settings-path`,
+  and `--no-browser` for a start.
+- ❗ Put a test that cannot follow the default-run rule into a gate tier: `[Explicit]`, `[Property("Gate", "release")]`, a
+  `<remarks>` that names what disturbs, and a row in the trigger table below. Never weaken the default-run rule to keep such a
+  test in the default run.
+
+| Tier | What it does to the machine | Who starts it |
+|------|-----------------------------|---------------|
+| Default run | Nothing the person notices | The agent, at every `Verify` |
+| Build gate | `dotnet build`, `restore`, or a project created from packed packages: takes processors and memory for minutes, no window | The agent, on demand, without asking |
+| Window gate | A real desktop window with WebView2 takes the screen and the focus | ❗ Only after the person says go in that moment; ask in chat first |
+
+- ❗ When a change touches a trigger path, run the gated classes of that row on demand before ✅, one class at a time:
+  `dotnet test --project <test project> -c Release --treenode-filter "/*/*/<Class>/*"`. Do not wait for the release for
+  this run. A window gate the person has not cleared yet goes under **Needs you** in the run report, with the command.
+- Run every gated class at the release: `--treenode-filter "/**[Gate=release]"` (README § Build From Source).
+- Pass the test options (`--treenode-filter`, `--report-trx`, `--results-directory`, `--test-parameter`) straight after
+  `dotnet test --project … -c Release`, without a `--` before them; this overrides the command forms of `tech-tunit.md` and
+  `tech-playwright.md`. With `--`, `dotnet test --project NetworkInspector.BaseApp.UiTest/…` stops before the run with
+  `Specifying a directory for 'dotnet test' should be via '--project' or '--solution'` (German SDK: `Die Angabe eines
+  Verzeichnisses …`).
+
+| Change touches | Run | Tier |
+|----------------|-----|------|
+| `NetworkInspector.BaseApp.Desktop/**`, `samples/Sample.Application/app.manifest`, the Avalonia or WebView2 version in `Directory.Packages.props` | `RealWebViewTests`, `StateLocationDesktopTests` (`NetworkInspector.BaseApp.UiTest`) | Window |
+| `NetworkInspector.Licensing/**`, `NetworkInspector.Licensing.Build/**`, `NetworkInspector.Licensing.Tests/Fixtures/**` | `LicenseBuildTests`, `SampleInventoryTests` (`NetworkInspector.Licensing.Tests`) | Build |
+| `NetworkInspector.BaseApp.Core/Texts/**`, `NetworkInspector.BaseApp.Core.Tests/Fixtures/TypedTexts/**` | `TypedTextsBuildTests` (`NetworkInspector.BaseApp.Core.Tests`) | Build |
+| `docs/plugins/guide.md` § 14, `samples/Sample.Application.Plugin/**`, `samples/Sample.Application.Plugin.Greeting/**` | `PluginGuideTests` (`NetworkInspector.BaseApp.Tests`) | Build |
+| `NetworkInspector.BaseApp/README.md` § Quickstart, `Directory.Build.targets`, `Directory.Solution.targets`, `Directory.Packages.props`, the `.csproj` of a packed base project | `PackagesGateTests` (`NetworkInspector.BaseApp.UiTest`), after `dotnet pack NetworkInspector.slnx -c Release` | Build |
 
 ## Line length
 

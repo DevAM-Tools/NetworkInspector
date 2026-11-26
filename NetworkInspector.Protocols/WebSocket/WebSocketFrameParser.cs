@@ -111,6 +111,25 @@ public sealed partial class WebSocketProtocol
     /// available count makes the (int) cast safe (the second operand is at most <see cref="int.MaxValue"/>) and implements
     /// the "show what was captured" behaviour for a frame cut by the end of the TCP segment.
     /// </summary>
+    internal static PduBoundaryResult FrameBoundary(ReadOnlySpan<byte> data)
+    {
+        int offset = 0;
+        if (!_TryReadFrameHeader(data, ref offset, out FrameHeader header))
+        {
+            return PduBoundaryResult.Incomplete;
+        }
+        if (header.PayloadLength > (ulong)(int.MaxValue - offset))
+        {
+            return PduBoundaryResult.Invalid;
+        }
+        int length = offset + (int)header.PayloadLength;
+        if (data.Length < length)
+        {
+            return PduBoundaryResult.Incomplete;
+        }
+        return PduBoundaryResult.Complete(length);
+    }
+
     private static int _ClampPayloadLength(ulong declaredLength, int available) =>
         (int)Math.Min(declaredLength, (ulong)available);
 
@@ -118,146 +137,65 @@ public sealed partial class WebSocketProtocol
 
     #region Frame-field population (_PopulateWebSocketFields + _ParseClosePayload)
 
-    /// <summary>
-    /// Populates all WebSocket frame fields from the stored data.
-    /// Handles variable-length header (2–14 bytes) and XOR unmasking.
-    /// Processes consecutive frames while sufficient bytes remain in the buffer.
-    /// </summary>
-    /// <remarks>
-    /// <para><b>Algorithm.</b> The method walks <paramref name="container"/>'s raw bytes
-    /// in a <c>while</c> loop, consuming one RFC 6455 frame per iteration:</para>
-    /// <list type="number">
-    ///   <item>Read the frame header (<c>_TryReadFrameHeader</c>: base header, extended length, masking key).</item>
-    ///   <item>If masked, XOR-unmask the payload.</item>
-    ///   <item>Append frame sub-fields and the opcode-specific descriptive fields (no dispatch, see below).</item>
-    ///   <item>Advance <c>offset</c> by the payload length and repeat.</item>
-    /// </list>
-    /// <para>The loop exits early when a frame header is truncated (no extended length or masking key to read)
-    /// rather than producing partial output. A truncated payload is not an exit: the payload is clamped to the
-    /// bytes that are present and shown (<c>websocket.payload_length</c> keeps the declared length), because a frame
-    /// cut by the end of the TCP segment is the normal case for large messages.</para>
-    /// <para>Sub-protocol dispatch of text and binary payloads is done eagerly in <c>Parse</c> by
-    /// <c>_DispatchWebSocketPayloads</c>, which walks the same frames through the same header reader and also records the
-    /// index groups of every field emitted here; the two must stay in step.</para>
-    /// </remarks>
-    private ParseResult _PopulateWebSocketFields(in MutField container)
+    private ParseResult _PopulateFrame(in MutField frameContainer, FrameHeader header, ReadOnlyMemory<byte> raw, FrameMessage message)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> wsData))
+        string opcodeText = WebSocketDisplayTables.GetOpcodeDisplayText(header.Opcode);
+        frameContainer.Append(_FinFieldId, FieldValue.NewBool(header.Fin));
+        frameContainer.Append(_RsvFieldId, FieldValue.NewU64(header.Rsv));
+        frameContainer.AppendWithCustomText(_OpcodeFieldId, FieldValue.NewU64(header.Opcode), opcodeText);
+        frameContainer.Append(_MaskFieldId, FieldValue.NewBool(header.Masked));
+        frameContainer.Append(_PayloadLengthFieldId, FieldValue.NewU64(header.PayloadLength));
+
+        // Masking key (if masked)
+        if (header.Masked)
         {
-            return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
-        }
-        ReadOnlySpan<byte> span = wsData.Span;
-        int offset = 0;
-
-        // Process frames while there's enough data
-        while (_TryReadFrameHeader(span, ref offset, out FrameHeader header))
-        {
-            string opcodeText = WebSocketDisplayTables.GetOpcodeDisplayText(header.Opcode);
-
-            // Frame container
-            MutField frameContainer = container.AppendWithCustomText(
-                _FrameFieldId, FieldValue.None,
-                opcodeText, header.Fin ? " [FIN]" : "", ", Length: ", header.PayloadLength);
-
-            frameContainer.Append(_FinFieldId, FieldValue.NewBool(header.Fin));
-            frameContainer.Append(_RsvFieldId, FieldValue.NewU64(header.Rsv));
-            frameContainer.AppendWithCustomText(_OpcodeFieldId, FieldValue.NewU64(header.Opcode), opcodeText);
-            frameContainer.Append(_MaskFieldId, FieldValue.NewBool(header.Masked));
-            frameContainer.Append(_PayloadLengthFieldId, FieldValue.NewU64(header.PayloadLength));
-
-            // Masking key (if masked)
-            if (header.Masked)
-            {
-                frameContainer.AppendWithCustomText(_MaskingKeyFieldId,
-                    FieldValue.NewU64(header.MaskingKey),
-                    "0x", new UpperHex8(header.MaskingKey));
-            }
-
-            // RSV1 = Per-Message Compressed (RFC 7692)
-            if (header.IsCompressed)
-            {
-                frameContainer.Append(_PmcFieldId, FieldValue.NewBool(true));
-            }
-
-            // Payload, clamped to the bytes present.
-            int payloadLen = _ClampPayloadLength(header.PayloadLength, span.Length - offset);
-            if (payloadLen > 0)
-            {
-                ReadOnlyMemory<byte> payloadData;
-                if (header.Masked)
-                {
-                    // Unmask the payload using the shared 4-byte cyclic XOR helper. This allocates a copy: the packet
-                    // memory is the captured frame and must not be modified, so unmasking in place is not an option.
-                    // Unmasked frames (server to client) skip the copy and reference the packet memory directly.
-                    payloadData = _UnmaskPayload(span.Slice(offset, payloadLen), header.MaskingKey);
-                }
-                else
-                {
-                    payloadData = wsData.Slice(offset, payloadLen);
-                }
-
-                frameContainer.Append(_PayloadFieldId, FieldValue.NewBytes(payloadData));
-
-                // RFC 7692: Decompress per-message compressed payload (RSV1 set on first frame).
-                // The compressed data uses raw DEFLATE with an appended 0x00 0x00 0xFF 0xFF trailer.
-                // This repeats the inflate that _DispatchWebSocketPayloads already did for text/binary frames of the same
-                // packet: the lazy populator has no place to keep that result without retaining one decoded payload per
-                // packet, so a compressed frame is inflated once per walk (each inflate is bounded by the limit).
-                // effectivePayload is what the text field shows; the raw bytes stay in websocket.payload.
-                // Each frame with RSV1 is inflated on its own with a fresh inflater (see _DecompressPermessageDeflate for the
-                // consequences for fragmented messages and context takeover).
-                ReadOnlyMemory<byte> effectivePayload = payloadData;
-                if (header.IsCompressed)
-                {
-                    DecompressionStatus status = _DecompressPermessageDeflate(payloadData, out ReadOnlyMemory<byte> decompressed);
-                    if (status == DecompressionStatus.Succeeded)
-                    {
-                        effectivePayload = decompressed;
-                        frameContainer.Append(_DecompressedPayloadFieldId, FieldValue.NewBytes(effectivePayload));
-                    }
-                    else if (status == DecompressionStatus.LimitExceeded)
-                    {
-                        // Name the setting so the user knows which limit to raise; the payload stays undecoded, never truncated.
-                        frameContainer.Append(_DecompressedPayloadLimitFieldId, FieldValue.NewString(_DecompressLimitText()));
-                    }
-                    else
-                    {
-                        // Decompression failed on a non-empty compressed payload — surface the error
-                        // so callers can detect the failure rather than silently receiving no field.
-                        frameContainer.Append(_DecompressedPayloadErrorFieldId, FieldValue.NewString("Decompression failed"));
-                    }
-                }
-
-                // Append opcode-specific descriptive fields. Sub-protocol dispatch for text
-                // (opcode 1) and binary (opcode 2) frames is performed eagerly in Parse() with
-                // the real index-carrying context, so it is not repeated here.
-                switch (header.Opcode)
-                {
-                    case 0: // Continuation frame — mark as continuation
-                        frameContainer.Append(_ContinuationFieldId, FieldValue.NewBool(true));
-                        break;
-                    case 1: // Text frame — decode UTF-8 for display (dispatch happens eagerly in Parse). The lenient decoder
-                            // replaces invalid sequences with U+FFFD; it allocates one string of the (decompressed) size.
-                        frameContainer.Append(_PayloadTextField,
-                            FieldValue.NewString(System.Text.Encoding.UTF8.GetString(effectivePayload.Span)));
-                        break;
-                    case 2: // Binary frame — raw payload already appended; dispatch happens eagerly in Parse
-                        break;
-                    case 8: // Close frame — parse status code and reason
-                        _ParseClosePayload(in frameContainer, payloadData);
-                        break;
-                    case 9: // Ping
-                        frameContainer.Append(_PingPayloadFieldId, FieldValue.NewBytes(payloadData));
-                        break;
-                    case 10: // Pong
-                        frameContainer.Append(_PongPayloadFieldId, FieldValue.NewBytes(payloadData));
-                        break;
-                }
-            }
-
-            offset += payloadLen;
+            frameContainer.AppendWithCustomText(_MaskingKeyFieldId,
+                FieldValue.NewU64(header.MaskingKey),
+                "0x", new UpperHex8(header.MaskingKey));
         }
 
+        // RSV1 = Per-Message Compressed (RFC 7692)
+        if (header.IsCompressed)
+        {
+            frameContainer.Append(_PmcFieldId, FieldValue.NewBool(true));
+        }
+
+
+        if (!raw.IsEmpty)
+        {
+            frameContainer.Append(_PayloadFieldId, FieldValue.NewBytes(raw));
+            switch (header.Opcode)
+            {
+                case 0:
+                    frameContainer.Append(_ContinuationFieldId, FieldValue.NewBool(true));
+                    break;
+                case 8:
+                    _ParseClosePayload(in frameContainer, raw);
+                    break;
+                case 9:
+                    frameContainer.Append(_PingPayloadFieldId, FieldValue.NewBytes(raw));
+                    break;
+                case 10:
+                    frameContainer.Append(_PongPayloadFieldId, FieldValue.NewBytes(raw));
+                    break;
+            }
+        }
+        switch (message.Inflate)
+        {
+            case DecompressionStatus.Succeeded:
+                frameContainer.Append(_DecompressedPayloadFieldId, FieldValue.NewBytes(message.Payload));
+                break;
+            case DecompressionStatus.LimitExceeded:
+                frameContainer.Append(_DecompressedPayloadLimitFieldId, FieldValue.NewString(_DecompressLimitText()));
+                break;
+            case DecompressionStatus.Failed:
+                frameContainer.Append(_DecompressedPayloadErrorFieldId, FieldValue.NewString("Decompression failed"));
+                break;
+        }
+        if (message.Opcode == 1)
+        {
+            frameContainer.Append(_PayloadTextField, FieldValue.NewString(Encoding.UTF8.GetString(message.Payload.Span)));
+        }
         return 0;
     }
 

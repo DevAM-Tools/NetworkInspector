@@ -58,4 +58,19 @@ internal sealed class DtlsBasicTests
             await ProtocolTestHelper.AssertU64Field(stack, packet, "dtls.handshake.fragment_offset", 0).ConfigureAwait(false);
         }
     }
+    [Test]
+    public async Task ARecordProjectsBothHandshakeTypesInWireOrder()
+    {
+        byte[] record = Convert.FromHexString("16FEFD0000000000000000001B0B00000300010000000000030000000E0000000002000000000000");
+        byte[] wire = FrameBuilderTestExtensions.WrapRawUdp(record, 40000, 443);
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(wire);
+        using (stack)
+        {
+            packet.MaterializeAll();
+            ulong[] types = [.. packet.IterFieldsDfs(true)
+                .Where(field => field.FieldInfo?.Name == "dtls.handshake.type")
+                .Select(field => field.Value.Data.TryGetAsU64(out ulong value) ? value : ulong.MaxValue)];
+            await Assert.That(types.SequenceEqual(new ulong[] { 11, 14 })).IsTrue();
+        }
+    }
 }

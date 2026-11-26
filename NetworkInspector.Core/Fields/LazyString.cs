@@ -8,21 +8,21 @@ namespace NetworkInspector.Core.Fields;
 /// <para><b>Why this exists:</b> protocol parsers create far more display text than anyone reads. A lazy text costs one
 /// small box at parse time and the string only when a field tree, an exporter, or a UI reads it.</para>
 /// <para>Wraps a single <c>object?</c>: <c>null</c> = absent, <see cref="string"/> = direct value (or the cached result),
-/// <c>ILazyTextFormat</c> = deferred text (<see cref="Lazy"/> wraps its delegate, <see cref="FormatLazy{TState}"/> its state).</para>
-/// <para><b>Thread safety:</b> concurrent first reads are safe. Each member evaluates a deferred value at most once; the
-/// result is cached, so a second read inside one member returns the same string. The result replaces the deferred object
+/// <c>ILazyTextFormat</c> = deferred text, or a private marker for a failed formatter. An ordinary string can contain any text.</para>
+/// <para><b>Thread safety:</b> concurrent first reads are safe. A single call takes one snapshot of the deferred value.
+/// The result replaces the deferred object
 /// through <see cref="Interlocked.CompareExchange{T}(ref T, T, T)"/>. The first publisher wins and every concurrent reader
 /// returns that one string, so a loser discards its own result. A factory may therefore run more than once and must tolerate
 /// concurrent calls. Do not mutate captured factory state unsafely.</para>
 /// <para><b>Storage:</b> the evaluated string is cached in the storage location that was read, replacing the deferred
 /// object (which then releases its captured state). This is a readonly struct, so evaluating a copy caches into the copy and
 /// leaves the original holding the deferred object. Read through a <see langword="ref"/> (array element, field, or the box that
-/// <see cref="FieldValueData"/> keeps) to drop the deferred object where the text lives.</para>
-/// <para><b>Built once:</b> the deferred object itself remembers the string it built (see <c>ILazyTextFormat</c>), so copies
-/// share one build: the first copy that is read runs the formatter, every other copy (and the original) gets the same string
-/// instance without running it again. A copy therefore costs a compare-exchange on its own location at most, never a second
-/// build, and there is no need to pass a text by reference to avoid building it twice. Consequence: the first read freezes the
-/// text for every copy, so a text that a dissector completes later in the parse must not be read before the parse ended.</para>
+/// <see cref="FieldValueData"/> keeps) to drop the deferred object where the text lives. Never keep a deferred text in a
+/// <see langword="static"/> <see langword="readonly"/> field: a read writes the cached string into the field after type
+/// initialization, which the JIT may have folded into a constant. Use a plain string there.</para>
+/// <para><b>Shared result:</b> a successful formatter stores its winning string on the shared deferred object.
+/// Later reads of any copy reuse it. Simultaneous first readers can evaluate concurrently; a fault is retained
+/// in the particular storage location that was evaluated. Read a text completed late by a parser after the parse ends.</para>
 /// </summary>
 [StructLayout(LayoutKind.Auto)]
 public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyString>
@@ -36,6 +36,7 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     /// The one wrapped reference: <see langword="null"/> is an absent text; a <see cref="string"/> is a direct value or the
     /// cached result of an evaluated deferred text; an <c>ILazyTextFormat</c> is a deferred text (<c>LazyTextFunc</c> from
     /// <see cref="Lazy"/>, <c>LazyTextFormat&lt;TState&gt;</c> from <see cref="FormatLazy{TState}"/>) that remembers its string.
+    /// A cached failure holds the private marker.
     /// </summary>
     /// <remarks>
     /// A single field keeps the struct the size of a pointer and lets the cache replace the deferred object atomically
@@ -112,14 +113,14 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     }
 
     /// <summary>Rebuilds a lazy text from <see cref="RawValue"/>; for union-style storage that cannot hold the struct itself.</summary>
-    /// <param name="value">A value read from <see cref="RawValue"/>: <see langword="null"/>, a string, or a deferred text object.</param>
+    /// <param name="value">An opaque value read from <see cref="RawValue"/>, including a cached failure.</param>
     /// <returns>A lazy text that wraps <paramref name="value"/>; absent for <see langword="null"/>.</returns>
     /// <exception cref="ArgumentException"><paramref name="value"/> is not a value <see cref="RawValue"/> can return.</exception>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static LazyString FromRawValue(object? value)
     {
         // Only what RawValue hands out round-trips; anything else would read as an empty text silently.
-        if (value is not (null or string or ILazyTextFormat))
+        if (value is not (null or string or ILazyTextFormat or FormatterFailure))
         {
             throw new ArgumentException("A raw lazy text must be null, a string, or a value read from RawValue.", nameof(value));
         }
@@ -132,7 +133,7 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     #region Reading and combining the text
 
     /// <summary>The wrapped reference, for union-style storage that cannot hold the struct itself.</summary>
-    /// <remarks>Returns <see langword="null"/> (absent), a string, or a deferred text object; hand it back to <see cref="FromRawValue"/>.</remarks>
+    /// <remarks>Returns an opaque state that round-trips through <see cref="FromRawValue"/>, including cached failures.</remarks>
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public object? RawValue
     {
@@ -141,8 +142,24 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     }
 
     /// <summary>
+    /// The text a deferred text shows when its formatter threw. Fixed and short, so a fault is visible in every display without
+    /// exposing exception text; <see cref="TryGetString(out string, out LazyStringError)"/> returns the exception message.
+    /// </summary>
+    public const string FormatFailedText = "<text unavailable: formatter failed>";
+
+    // Separate state from display text: a successful formatter can return the very same interned string.
+    private sealed class FormatterFailure
+    {
+        internal static readonly FormatterFailure Instance = new();
+    }
+
+    /// <summary>The error message of a read that finds the text failed by an earlier read (the formatter's own message is not kept).</summary>
+    private const string _EarlierFaultMessage = "The formatter of this text failed in an earlier read.";
+
+    /// <summary>
     /// The text; <see cref="string.Empty"/> when absent. Builds and caches on first read; concurrent first readers of the
-    /// same storage location all return the one cached string reference.
+    /// same storage location all return the one cached string reference. Never throws: a deferred text whose formatter threw
+    /// reads as <see cref="FormatFailedText"/>, which is cached like any other result.
     /// </summary>
     public string AsString
     {
@@ -155,39 +172,83 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
             return observed switch
             {
                 string s => s,
-                ILazyTextFormat => _EvaluateAndCache(observed),
+
+                // A formatter is dissector code: its fault is contained and cached as FormatFailedText (the error policy of every
+                // parse boundary, see Packet.MaterializeLazyField), so ToString, exporters, and UIs never see its exception.
+                // Deferred texts run after the parse, outside every boundary, which is why the containing happens here.
+                ILazyTextFormat => _EvaluateContained(observed),
+                FormatterFailure => FormatFailedText,
                 _ => string.Empty,
             };
         }
     }
 
     /// <summary>Tries to get the text without throwing; forwards to <see cref="TryGetString(out string, out LazyStringError)"/>.</summary>
-    /// <param name="result">The cached string afterwards; <see cref="string.Empty"/> if absent or if this call's factory faulted and won.</param>
-    /// <returns><see langword="true"/> if this call obtained the string without a factory fault.</returns>
+    /// <param name="result">
+    /// The cached string afterwards; <see cref="string.Empty"/> if absent, <see cref="FormatFailedText"/> if this call's factory
+    /// faulted and won.
+    /// </param>
+    /// <returns><see langword="true"/> if the text was obtained without a formatter fault (see the overload with <c>error</c>).</returns>
     public bool TryGetString(out string result) => TryGetString(out result, out _);
 
     /// <summary>
     /// Tries to get the text without throwing. A direct string or an absent value succeeds at once; a deferred text is
-    /// evaluated safely: on success the result is cached, on a factory exception an empty string is cached so the fault is
-    /// not retried forever and <paramref name="error"/> carries the message.
+    /// evaluated safely: on success the result is cached, on a factory exception <see cref="FormatFailedText"/> is cached so
+    /// the fault is not retried forever and <paramref name="error"/> carries the message.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// <paramref name="result"/> is always the string cached afterwards; when another thread cached first, that is the other
-    /// thread's string. The return value and <paramref name="error"/> describe only this call's own factory run.
+    /// thread's string.
+    /// </para>
+    /// <para>
+    /// <b>A failed text stays failed.</b> The method returns <see langword="false"/> for a text whose formatter threw, on the
+    /// call that ran the formatter (<paramref name="error"/> carries its message) and on every later read of the same storage
+    /// location (the cached text is <see cref="FormatFailedText"/>; <paramref name="error"/> then says that an earlier read
+    /// failed, because the message is not kept). So a reader that needs to know cannot miss a fault that <see cref="AsString"/>
+    /// or a display line of another reader already contained. Rejected: reporting only this call's own run, which would let the
+    /// first reader hide the fault from every later one.
+    /// </para>
     /// </remarks>
-    /// <param name="result">The cached string; <see cref="string.Empty"/> if absent or if this call's factory faulted and won.</param>
-    /// <param name="error">Failure detail when this call's own factory run threw; otherwise default.</param>
-    /// <returns><see langword="true"/> if this call obtained the string without a factory fault; <see langword="false"/> if its own factory threw.</returns>
+    /// <param name="result">
+    /// The cached string; <see cref="string.Empty"/> if absent, <see cref="FormatFailedText"/> if the text failed.
+    /// </param>
+    /// <param name="error">Failure detail when the text failed; otherwise default.</param>
+    /// <returns><see langword="true"/> if the text was obtained without a formatter fault; <see langword="false"/> if its formatter threw.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetString(out string result, out LazyStringError error)
     {
-        // Single read of the field; the helper evaluates only this observed object (see AsString).
+        // Single read of the field; the helper evaluates only this observed object (see AsString). Hot path of the exporters: a
+        // built or direct text is answered here, without a call (the method is inlined into the caller); only a deferred text, the
+        // marker of an earlier fault, and an absent text take the out-of-line path.
         object? observed = _ReadValue();
+        if (observed is string s)
+        {
+            result = s;
+            error = default;
+            return true;
+        }
+
+        return _TryGetStringSlow(observed, out result, out error);
+    }
+
+    /// <summary>
+    /// The cases of <see cref="TryGetString(out string, out LazyStringError)"/> that are not a built text: an absent text, the
+    /// marker of an earlier fault, and a deferred text.
+    /// </summary>
+    /// <param name="observed">The wrapped reference as the caller read it.</param>
+    /// <param name="result">The text, or the marker for a failed text.</param>
+    /// <param name="error">The fault of a failed text; otherwise default.</param>
+    /// <returns><see langword="false"/> when the text failed.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool _TryGetStringSlow(object? observed, out string result, out LazyStringError error)
+    {
         switch (observed)
         {
-            case string s:
-                result = s;
-                error = default;
-                return true;
+            case FormatterFailure:
+                result = FormatFailedText;
+                error = new LazyStringError(LazyStringErrorCode.FactoryFaulted, _EarlierFaultMessage);
+                return false;
             case ILazyTextFormat:
                 return _TryEvaluateAndCache(observed, out result, out error);
             default:
@@ -219,10 +280,13 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     /// <summary>Length of the text (0 if absent). Evaluates a deferred text.</summary>
     public int Length => AsString.Length;
 
-    /// <summary>Whether this wraps a deferred text that has not been evaluated yet.</summary>
+    /// <summary>
+    /// Whether this storage location still holds the deferred object (not its cached string). Says nothing about the cost of a
+    /// read: another copy may have built the string already, then a read here returns the memo without running the formatter.
+    /// </summary>
     public bool IsLazy => _Value is ILazyTextFormat;
 
-    /// <summary>Whether the value is a direct string, absent, or the cached result of an evaluated text.</summary>
+    /// <summary>Whether this storage location holds a string or nothing (the opposite of <see cref="IsLazy"/>).</summary>
     public bool IsEvaluated => _Value is not ILazyTextFormat;
 
     /// <summary>The text as a character span. Evaluates a deferred text.</summary>
@@ -378,7 +442,7 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
     /// Reads the wrapped value once with acquire semantics. <see cref="AsString"/> and <see cref="TryGetString(out string, out LazyStringError)"/>
     /// call this exactly once per call and hand the observed object to the helpers; the helpers never read the field again.
     /// </summary>
-    /// <returns>The wrapped reference as it was when read: null, a string, or a deferred text object.</returns>
+    /// <returns>The wrapped reference as it was when read: null, a string, a deferred text object, or a cached failure token.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private object? _ReadValue() => Volatile.Read(ref Unsafe.AsRef(in _Value));
 
@@ -394,20 +458,18 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
         : throw new UnreachableException("LazyString evaluation requires a deferred object.");
 
     /// <summary>
-    /// Publishes <paramref name="evaluated"/> in place of <paramref name="deferred"/> and returns the string that is cached
-    /// afterwards. Winner takes all: if this compare-exchange wins, the own result is cached and returned; otherwise the
-    /// string another thread cached first is returned and the own result is discarded. If the location holds neither the
-    /// deferred object nor a string (the storage was reassigned), the own result is returned and nothing is persisted.
+    /// Publishes a completed string or the private failure marker in place of the observed deferred object. Concurrent
+    /// readers return the winning reference. If the caller reassigned the storage, this operation leaves it alone.
     /// </summary>
     /// <param name="deferred">The deferred object that the caller observed; the only object the compare-exchange may replace.</param>
-    /// <param name="evaluated">The string this call built from <paramref name="deferred"/>.</param>
-    /// <returns>The string that is cached afterwards: <paramref name="evaluated"/> on a win, the other thread's string on a loss.</returns>
+    /// <param name="evaluated">The string or failure marker produced by this call.</param>
+    /// <returns>The published string or failure marker.</returns>
     /// <remarks>
     /// <c>Unsafe.AsRef</c> on the readonly field is sound here: the write is one reference-sized atomic store, and the
     /// compare-exchange compares against the object this call observed, so it can only replace that exact deferred object
     /// and never overwrites a string that was cached in the meantime.
     /// </remarks>
-    private string _Publish(object deferred, string evaluated)
+    private object _Publish(object deferred, object evaluated)
     {
         object? prior = Interlocked.CompareExchange(ref Unsafe.AsRef(in _Value), evaluated, deferred);
         if (ReferenceEquals(prior, deferred))
@@ -416,54 +478,82 @@ public readonly struct LazyString : IEquatable<LazyString>, IComparable<LazyStri
         }
 
         // Lost the race: hand out the string that is cached, not the own result.
-        string? cached = prior as string;
-        return cached
-            ?? evaluated;
+        return prior is string or FormatterFailure
+            ? prior
+            : evaluated;
     }
 
     /// <summary>
-    /// Evaluates the deferred object the caller observed and caches the result (see <see cref="_Publish"/>). The factory may
-    /// run on several threads at once; all of them return the same cached string. Kept out of line so the cached read
-    /// path of <see cref="AsString"/> stays small enough to inline.
+    /// Evaluates the deferred object the caller observed and caches the result (see <see cref="_Publish"/>); a fault is cached
+    /// as <see cref="FormatFailedText"/>. The factory may run on several threads at once; all of them return the same cached
+    /// string. Kept out of line so the cached read path of <see cref="AsString"/> stays small enough to inline.
     /// </summary>
     /// <param name="deferred">The deferred object that the caller observed.</param>
     /// <returns>The one cached string.</returns>
+    /// <remarks>
+    /// Perf: lean on purpose. The first read of a deferred text runs here once per text, and an export or a tree walk reads nearly
+    /// every text of every packet, so this is a hot path. It keeps only the try block around the formatter and the publish; the
+    /// result structure and the flags of <see cref="_TryEvaluateAndCache"/> (which serves the Try members) cost a measured 3 to 4 %
+    /// of the JSON tree export when this path used it. Sync: <see cref="_TryEvaluateAndCache"/> (the same containment rule).
+    /// </remarks>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private string _EvaluateAndCache(object deferred) => _Publish(deferred, _Run(deferred));
+    private string _EvaluateContained(object deferred)
+    {
+        object evaluated;
+        try
+        {
+            evaluated = _Run(deferred);
+        }
+        catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
+        {
+            evaluated = FormatterFailure.Instance;
+        }
+
+        // Publish after the try block so the compare-exchange itself is never covered by the catch.
+        return _Publish(deferred, evaluated) as string
+            ?? FormatFailedText;
+    }
 
     /// <summary>
     /// Evaluates the observed deferred object for <see cref="TryGetString(out string, out LazyStringError)"/>. A fault is
-    /// turned into a cached empty string so it is not retried forever; <paramref name="result"/> is always the string cached
-    /// afterwards, while the return value and <paramref name="error"/> describe only this call's own factory run.
+    /// turned into a cached <see cref="FormatFailedText"/> so it is not retried forever; <paramref name="result"/> is always
+    /// the visible string. This call reports its own exception or a failure that another reader published first.
     /// </summary>
     /// <param name="deferred">The deferred object that the caller observed.</param>
     /// <param name="result">The string cached afterwards.</param>
     /// <param name="error">The fault of this call's own factory run, or default.</param>
-    /// <returns><see langword="true"/> when this call's own factory run did not throw.</returns>
+    /// <returns>Whether the formatter succeeded here and the published result is a string.</returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private bool _TryEvaluateAndCache(object deferred, out string result, out LazyStringError error)
     {
-        // Run the factory first; a fault is recorded for this call and turned into an empty string to cache.
+        // Lean like _EvaluateContained (the exporters reach this path for the first read of every text): the try block covers
+        // only the formatter, and the success path assigns the two results once. A fault is turned into the fixed marker text to
+        // cache, so every display of the field shows that its text failed instead of an unexplained empty text.
         string evaluated;
-        bool succeeded;
-        LazyStringError ownError;
         try
         {
             evaluated = _Run(deferred);
-            succeeded = true;
-            ownError = default;
         }
         catch (Exception ex) when (ex is not (OutOfMemoryException or StackOverflowException))
         {
-            evaluated = string.Empty;
-            succeeded = false;
-            ownError = new LazyStringError(LazyStringErrorCode.FactoryFaulted, ex.Message);
+            // Publish after the catch block so the compare-exchange itself is never covered by it.
+            result = _Publish(deferred, FormatterFailure.Instance) as string ?? FormatFailedText;
+            error = new LazyStringError(LazyStringErrorCode.FactoryFaulted, ex.Message);
+            return false;
         }
 
-        // Publish after the try block so the compare-exchange itself is never covered by the catch.
-        result = _Publish(deferred, evaluated);
-        error = ownError;
-        return succeeded;
+        object published = _Publish(deferred, evaluated);
+        result = published as string ?? FormatFailedText;
+
+        // Another thread cached its own fault first: this call reads the marker, so the text is failed for it as well.
+        if (published is FormatterFailure)
+        {
+            error = new LazyStringError(LazyStringErrorCode.FactoryFaulted, _EarlierFaultMessage);
+            return false;
+        }
+
+        error = default;
+        return true;
     }
 
     #endregion

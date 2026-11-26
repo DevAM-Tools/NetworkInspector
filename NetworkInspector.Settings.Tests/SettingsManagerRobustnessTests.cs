@@ -13,7 +13,7 @@ internal sealed class SettingsManagerRobustnessTests
 
     private static string _NewDirectory()
     {
-        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(directory);
         return directory;
     }
@@ -122,6 +122,54 @@ internal sealed class SettingsManagerRobustnessTests
         await Assert.That(result.LoadResult).IsEqualTo(SettingLoadResult.Success);
         await Assert.That(setting.Value).IsEqualTo(SettingValue.Bool(true));
         await Assert.That(manager.GetSetting("future.flag")).IsNotNull();
+    }
+
+    /// <summary>
+    /// While a load runs, each bulk member refuses before it changes anything: the pending values stay, no event is raised, and
+    /// <c>Unset</c> writes no file. Catches a member that resets half of the settings and then meets the load guard of one.
+    /// The load is simulated through the flag, as the neighbors do, because a real load cannot be held open without a seam.
+    /// </summary>
+    [Test]
+    [Arguments("ResetChanges")]
+    [Arguments("ResetChangesNamed")]
+    [Arguments("ResetAllToDefaults")]
+    [Arguments("Unset")]
+    public async Task ABulkChangeWhileALoadRunsThrowsAndChangesNothing(string member)
+    {
+        using SettingsTempFolder folder = new();
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        Setting first = Setting.I64("g.a", "A", "g", 1);
+        Setting second = Setting.I64("g.b", "B", "g", 2);
+        _ = manager.RegisterSetting(first);
+        _ = manager.RegisterSetting(second);
+        _ = first.SetPendingValue(SettingValue.I64(10));
+        _ = second.SetPendingValue(SettingValue.I64(20));
+        int events = 0;
+        manager.PendingChanged += (_, _) => Interlocked.Increment(ref events);
+        System.Reflection.FieldInfo loading = typeof(SettingsManager).GetField(
+            "_IsLoading", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+        Action call = member switch
+        {
+            "ResetChanges" => manager.ResetChanges,
+            "ResetChangesNamed" => () => manager.ResetChanges(["g.a", "g.b"]),
+            "ResetAllToDefaults" => manager.ResetAllToDefaults,
+            _ => () => manager.Unset("g.a"),
+        };
+
+        loading.SetValue(manager, 1);
+        try
+        {
+            await Assert.That(call).Throws<InvalidOperationException>();
+        }
+        finally
+        {
+            loading.SetValue(manager, 0);
+        }
+
+        await Assert.That(first.PendingValue).IsEqualTo(SettingValue.I64(10));
+        await Assert.That(second.PendingValue).IsEqualTo(SettingValue.I64(20));
+        await Assert.That(events).IsEqualTo(0);
+        await Assert.That(Directory.EnumerateFiles(folder.Path).Any()).IsFalse();
     }
 
     [Test]

@@ -47,8 +47,18 @@ internal sealed class BlfDecompressionFaultTests
     {
         BlfSource source = BlfSource.FromData(_BuildFile(), "fault.blf", new BlfSourceOptions { ScanMode = ScanMode.Full, CacheBudget = 0 });
         SourceTestFixture.InitializeAndStartSource(source);
-        _Field<SemaphoreSlim>(source, "_DecompressionSemaphore").Dispose();
+        _Field<BlfSource.DecompressionGate>(source, "_DecompressionSemaphore").Close();
         return source;
+    }
+
+    [Test]
+    public async Task LazyScanUsesTheSourceDecompressionGate()
+    {
+        using BlfSource source = BlfSource.FromData(_BuildFile(), "lazy.blf", new BlfSourceOptions { ScanMode = ScanMode.Lazy });
+        SourceTestFixture.InitializeAndStartSource(source);
+        _Field<BlfSource.DecompressionGate>(source, "_DecompressionSemaphore").Close();
+
+        await Assert.That(() => source.NextFrame()).Throws<ObjectDisposedException>();
     }
 
     [Test]

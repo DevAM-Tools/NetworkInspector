@@ -5,7 +5,8 @@ namespace NetworkInspector.Exporters;
 /// <summary>
 /// A target whose named entries are files below one folder: <c>fields/field_12.parquet</c> becomes
 /// <c>{root}/fields/field_12.parquet</c>. Folders are created on the first open that needs them, so a target that opens nothing
-/// leaves no folder. Each entry opens once; an existing file is truncated.
+/// leaves no folder. Each entry opens once; an existing file is truncated. The caller controls the directory throughout the export.
+/// Linked entries and linked subdirectories are refused.
 /// <para>
 /// <b>Thread safety:</b> thread-safe. The set of opened names is guarded by a <see cref="Lock"/> whose section holds no I/O; the
 /// file system arbitrates the opens themselves.
@@ -91,6 +92,15 @@ public sealed class DirectoryExportTarget : IExportTarget
 
         try
         {
+            // Check each existing path component before creating directories or truncating the entry.
+            EnsureUnlinked(new DirectoryInfo(RootPath));
+            int separator = path.IndexOf(Path.DirectorySeparatorChar, _RootWithSeparator.Length);
+            while (separator >= 0)
+            {
+                EnsureUnlinked(new DirectoryInfo(path[..separator]));
+                separator = path.IndexOf(Path.DirectorySeparatorChar, separator + 1);
+            }
+            EnsureUnlinked(new FileInfo(path));
             Directory.CreateDirectory(Path.GetDirectoryName(path)!); // Invariant: path lies below the root, so it has a parent.
             stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None);
             failure = string.Empty;
@@ -107,6 +117,15 @@ public sealed class DirectoryExportTarget : IExportTarget
 
             failure = exception.Message;
             return false;
+        }
+    }
+
+    /// <summary>Rejects symbolic links, dangling links and other reparse points at a target boundary.</summary>
+    internal static void EnsureUnlinked(FileSystemInfo entry)
+    {
+        if (entry.LinkTarget is not null || (entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+        {
+            throw new IOException(Invariant($"Linked dataset entry '{entry.FullName}' cannot be used for export."));
         }
     }
 

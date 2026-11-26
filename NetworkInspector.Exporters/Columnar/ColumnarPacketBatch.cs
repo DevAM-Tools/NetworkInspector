@@ -73,6 +73,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <summary>Estimated-size flush threshold (bytes) reported by <see cref="AddPacket"/>; bounds the memory of one block.</summary>
     private long _MaxBlockSize { get; }
 
+    private readonly ExporterLimits? _Limits;
+
     /// <summary>Whether packets are added in non-decreasing timestamp order; sinks may use it to declare a sorted column.</summary>
     internal bool IsTimestampSorted { get; }
 
@@ -85,12 +87,13 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     /// <param name="maxPacketsPerBlock">Maximum packets before <see cref="AddPacket"/> signals a flush.</param>
     /// <param name="maxBlockSize">Maximum estimated size (bytes) before <see cref="AddPacket"/> signals a flush.</param>
     /// <param name="isTimestampSorted">Whether the caller guarantees packets are added in non-decreasing timestamp order.</param>
+    /// <param name="limits">Optional live exporter limits.</param>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is null.</exception>
     internal ColumnarPacketBatch(
         ExportContent content,
         int maxPacketsPerBlock,
         long maxBlockSize,
-        bool isTimestampSorted)
+        bool isTimestampSorted, ExporterLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         Content = content;
@@ -102,6 +105,7 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         _IncludeTopology = content.Shape == ExportShape.Hierarchy;
         _MaxPacketsPerBlock = maxPacketsPerBlock;
         _MaxBlockSize = maxBlockSize;
+        _Limits = limits;
         IsTimestampSorted = isTimestampSorted;
 
         // A selected-fields export lists every selected field in the catalog, also those that never occur, and every format
@@ -172,16 +176,8 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
                 continue;
             }
 
-            FieldInfo? info = selection.Stack.GetField(selected.Id);
             _ = _RegisterBag(fieldIdValue, selected.FieldType, selection.Stack.FieldCount);
-            _Catalog[fieldIdValue] = new(
-                fieldIdValue,
-                selected.Name,
-                info?.UiName ?? selected.Name,
-                selected.FieldType,
-                info?.ProtocolId.Value ?? -1,
-                Invariant($"field_{fieldIdValue}"),
-                info?.Description);
+            _Catalog[fieldIdValue] = FieldCatalogEntry.FromSelection(selection, selected);
         }
     }
 
@@ -304,7 +300,7 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         // Optional columns: each is read only when its content flag is set, so a disabled column costs neither time nor memory.
         if (_IncludeInfo)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             _Infos.Add(info);
             _BatchEstimatedSize += info.Length * 2; // UTF-16: two bytes per char
         }
@@ -458,9 +454,20 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
             // restarting at 0 for every packet, so a parent's node id is always smaller than its children's ids.
             Field root = packet.RootField();
             int nodeCounter = 0;
-            foreach (Field child in root.Children(materialize: true))
+            _ParentNodes.Clear();
+            FieldTreeCursor tree = new(root);
+            while (tree.MoveNext())
             {
-                _EncodeField(packet, child, parentNodeId: -1, ref nodeCounter);
+                if (tree.Leaving)
+                {
+                    _ParentNodes.RemoveAt(_ParentNodes.Count - 1);
+                    continue;
+                }
+                int parent = _ParentNodes.Count == 0
+                    ? -1
+                    : _ParentNodes[^1];
+                _ParentNodes.Add(nodeCounter);
+                _EncodeField(packet, tree.Node, parent, ref nodeCounter);
             }
         }
         catch
@@ -474,9 +481,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         return ShouldFlush;
     }
 
+    private readonly List<int> _ParentNodes = [];
+
     /// <summary>
-    /// Adds one field (topology row and, when it carries a value, a column row) and then its children recursively.
-    /// Recursion depth equals the nesting depth of the packet's field tree, which is bounded by the protocol nesting.
+    /// Adds the topology and value rows for one field in pre-order.
     /// </summary>
     /// <param name="packet">Owning packet.</param>
     /// <param name="field">Field to encode.</param>
@@ -537,10 +545,6 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
         }
 
         // Children(materialize: true) expands a lazy container itself and yields nothing for a leaf.
-        foreach (Field child in field.Children(materialize: true))
-        {
-            _EncodeField(packet, child, nodeId, ref nodeCounter);
-        }
     }
 
     /// <summary>
@@ -1300,7 +1304,10 @@ internal sealed class ColumnarPacketBatch : IExportBatch, IFieldStage
     public long EstimatedSizeBytes => _BatchEstimatedSize + _FieldBagsEstimatedSize;
 
     /// <summary>Whether a flush bound is reached (packet count or estimated size); the exporter reads it after every packet.</summary>
-    internal bool ShouldFlush => PacketCount >= _MaxPacketsPerBlock || EstimatedSizeBytes >= _MaxBlockSize;
+    internal long RetainedBatchBytes => EstimatedSizeBytes + _Bytes.SupersededBytes + (long)_Topology.Count * Unsafe.SizeOf<TopologyNode>();
+
+    internal bool ShouldFlush => PacketCount >= (_Limits?.Packets?.Ceiling ?? _MaxPacketsPerBlock)
+            || RetainedBatchBytes >= (_Limits?.Bytes?.Ceiling ?? _MaxBlockSize);
 
     /// <summary>
     /// Clears all row-level state (packets, topology, and field bag rows) for reuse by the next

@@ -1,6 +1,5 @@
 // Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
-using SomeIpLimitDefinition = NetworkInspector.Protocols.SomeIp.SomeIpLimitDefinition;
 using SomeIpLimits = NetworkInspector.Protocols.SomeIp.SomeIpLimits;
 
 namespace NetworkInspector.Protocols.Tests;
@@ -347,8 +346,8 @@ internal sealed class SomeIpConfigLoaderTests
     [Test]
     public async Task TheSizeLimitsDefaultToTheValuesOfTheLimitDefinitions()
     {
-        await Assert.That(SomeIpLimits.ConfigMaxServices.Default).IsEqualTo(10_000UL);
-        await Assert.That(SomeIpLimits.ConfigMaxTypes.Default).IsEqualTo(1_000_000UL);
+        await Assert.That(SomeIpLimits.ConfigMaxServices.Default).IsEqualTo(10_000L);
+        await Assert.That(SomeIpLimits.ConfigMaxTypes.Default).IsEqualTo(1_000_000L);
         await Assert.That(SomeIpLimits.ConfigMaxServices.Key).IsEqualTo("someip.config_max_services");
         await Assert.That(SomeIpLimits.ConfigMaxTypes.Key).IsEqualTo("someip.config_max_types");
     }
@@ -356,8 +355,13 @@ internal sealed class SomeIpConfigLoaderTests
     [Test]
     public async Task EveryLimitIsCompleteAndInRange()
     {
-        await Assert.That(SomeIpLimits.All.Count).IsEqualTo(11);
-        foreach (SomeIpLimitDefinition limit in SomeIpLimits.All)
+        await Assert.That(LimitCatalog.Check(SomeIpLimits.All).Count).IsEqualTo(0);
+        await Assert.That(SomeIpLimits.MigratedLimits.Count).IsEqualTo(11);
+        // The shared LimitDefinition validates all seven texts on construction. Retain the expected TCP range and default.
+        await Assert.That(SomeIpLimits.TcpMaxMessageSize.Minimum).IsEqualTo(1024L);
+        await Assert.That(SomeIpLimits.TcpMaxMessageSize.Default).IsEqualTo(16L << 20);
+        await Assert.That(SomeIpLimits.TcpMaxMessageSize.Maximum).IsEqualTo(1L << 30);
+        foreach (LimitDefinition limit in SomeIpLimits.MigratedLimits)
         {
             await Assert.That(limit.Key.StartsWith("someip.", StringComparison.Ordinal)).IsTrue();
             await Assert.That(limit.Minimum <= limit.Default && limit.Default <= limit.Maximum).IsTrue();

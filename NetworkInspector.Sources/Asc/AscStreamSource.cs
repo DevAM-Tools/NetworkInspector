@@ -19,6 +19,12 @@ namespace NetworkInspector.Sources.Asc;
 /// to the first time each (busType, channel) combination is seen.
 /// </para>
 /// <para>
+/// Limits: the same declarations as <see cref="AscSource"/>, read once from <see cref="AscSourceOptions"/>:
+/// <see cref="AscSource.MaxLineLengthLimit"/> for every line (the line splitter is the one of the disk scan) and
+/// <see cref="AscSource.MaxEthernetRecordSizeLimit"/> for a packet and its continuation lines; a hit gives the same sentence
+/// as in the file reader. The stream has no wait limit: the caller owns the stream and its timeouts.
+/// </para>
+/// <para>
 /// Thread safety: not thread-safe. <see cref="NextFrame"/> and <see cref="Start"/> must be called from one thread at a
 /// time; the latches that <see cref="IsRunning"/> and <see cref="Dispose"/> use are volatile, but the line reader, the
 /// running clock and the interface map are plain single-threaded state. Unlike <see cref="AscSource"/> there is no
@@ -50,6 +56,9 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
 
     /// <summary>Whether the header has been parsed.</summary>
     private bool _Initialized;
+    private readonly record struct EthernetContinuation(long Offset, long Nanos, int FirstLength,
+        int Kept, long Measured, LimitValue Limit);
+    private EthernetContinuation? _ResumeEthernet;
 
     /// <summary>
     /// A frame parsed from the first data line during <see cref="_Initialize"/>.
@@ -62,40 +71,27 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>Sequential frame counter for <see cref="FrameId"/> assignment.</summary>
     private int _FrameIndex;
 
-    // ── Byte-based line reader state ──────────────────────────────────────────
+    /// <summary>
+    /// Cuts the lines out of 4 MiB read chunks (the splitter of the disk scan of <see cref="AscSource"/>): lines are handed to
+    /// the parsers as spans, and every line is held to <see cref="_MaxLineLength"/> wherever it lies in the chunks.
+    /// </summary>
+    private readonly AscChunkLineReader _Lines;
+
+    /// <summary>The value of <see cref="AscSource.MaxLineLengthLimit"/> the source was created with; read once.</summary>
+    private readonly AscSourceOptions _ReaderOptions;
+    private LimitValue _MaxLineLength => _Lines.LineLimit;
+
+    /// <summary>The value of <see cref="AscSource.MaxEthernetRecordSizeLimit"/> the source was created with; read once.</summary>
+    private LimitValue _MaxEthernetRecordSize => _ReaderOptions.MaxEthernetRecordSize;
 
     /// <summary>
-    /// Raw read buffer — bytes are read from the stream in chunks to avoid per-line allocations: lines are handed to the
-    /// parsers as spans into this buffer. 4 MiB (like the disk scan of <see cref="AscSource"/>) keeps the number of
-    /// <see cref="Stream.Read(byte[], int, int)"/> calls low for files and pipes; allocated once per source.
+    /// True when <see cref="_TryReadNextLine"/> skipped an over-long line before the line it returned: such a line ends an
+    /// open Ethernet packet, as in the file reader.
     /// </summary>
-    private readonly byte[] _ReadBuffer = new byte[AscSourceOptions.DiskReadBufferSize];
-
-    /// <summary>Number of valid bytes currently in <see cref="_ReadBuffer"/>.</summary>
-    private int _BufferFilled;
-
-    /// <summary>Read cursor within <see cref="_ReadBuffer"/>.</summary>
-    private int _BufferPos;
-
-    /// <summary>
-    /// Carry-over buffer: bytes belonging to an incomplete line that started near the end
-    /// of the previous chunk and did not fit entirely into <see cref="_ReadBuffer"/>. Fixed at
-    /// <see cref="AscSourceOptions.MaxLineLength"/>: a line that outgrows it while it straddles chunks is discarded, so memory
-    /// stays bounded however long a line is. A line that lies wholly inside one chunk is not carried and is not limited.
-    /// </summary>
-    private readonly byte[] _CarryBuffer = new byte[AscSourceOptions.MaxLineLength];
-
-    /// <summary>Number of valid bytes in <see cref="_CarryBuffer"/>.</summary>
-    private int _CarryLen;
-
-    /// <summary>
-    /// When <c>true</c>, the current line already overflowed <see cref="_CarryBuffer"/>.
-    /// Its bytes are discarded until the next \n.
-    /// </summary>
-    private bool _CarryTooLong;
+    private bool _SkippedLongLine;
 
     /// <summary>Parsed ASC file header.</summary>
-    private AscHeader _Header = new();
+    private readonly AscHeader _Header;
 
     /// <summary>
     /// Timezone applied when interpreting the ASC <c>date</c> header. See
@@ -115,21 +111,24 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <summary>
     /// One physical line pushed back because it was not an Ethernet continuation. The reader's span is only valid until
     /// its next call, so the line is copied here (see <see cref="_PushBack"/>); the buffer is reused and grows only when
-    /// a longer line is pushed.
+    /// a longer line is pushed (at most the line limit).
     /// </summary>
     private byte[]? _Pushback;
 
     /// <summary>Valid length of <see cref="_Pushback"/>.</summary>
     private int _PushbackLength;
 
+    /// <summary>Stream offset of the line in <see cref="_Pushback"/>.</summary>
+    private long _PushbackOffset;
+
     /// <summary>When true, the next line read returns <see cref="_Pushback"/>.</summary>
     private bool _HasPushback;
 
     /// <summary>
-    /// Reusable buffer for an Ethernet packet plus its continuation lines, joined with LF. Sized
-    /// <see cref="AscEthernetParser.MaxRecordBytes"/>, the record limit of both backends, so no packet allocates a buffer.
+    /// Reusable buffer for an Ethernet packet plus its continuation lines, joined with LF. Grows on demand, by doubling, up
+    /// to the record limit (<see cref="_MaxEthernetRecordSize"/>) and no further; most files never need more than a few KB.
     /// </summary>
-    private readonly byte[] _EthernetRecord = new byte[AscEthernetParser.MaxRecordBytes];
+    private byte[] _EthernetRecord = [];
 
     #endregion
 
@@ -166,15 +165,24 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
 
     #region Construction
 
-    private AscStreamSource(Stream stream, string uiName, bool leaveOpen,
-        ErrorToleranceMode errorTolerance, TimeZoneInfo timestampTimeZone, int frameSlabSize)
+    /// <summary>Creates the source; see <see cref="FromStream"/>.</summary>
+    /// <param name="stream">The readable stream.</param>
+    /// <param name="uiName">The display name.</param>
+    /// <param name="leaveOpen">Whether <see cref="Dispose"/> leaves the stream open.</param>
+    /// <param name="options">The options; the limit values are read once here.</param>
+    private AscStreamSource(Stream stream, string uiName, bool leaveOpen, AscSourceOptions options)
     {
-        _Slabs = FrameSlabAllocator.CreateOrNull(frameSlabSize);
+        _Slabs = FrameSlabAllocator.CreateOrNull(options.FrameSlabSize);
         _Stream = stream;
         UiName = uiName;
         _LeaveOpen = leaveOpen;
-        ErrorTolerance = errorTolerance;
-        _TimestampTimeZone = timestampTimeZone;
+        ErrorTolerance = options.ErrorTolerance;
+        _TimestampTimeZone = options.TimestampTimeZone;
+        _Header = new AscHeader { TimestampTimeZone = _TimestampTimeZone };
+        _ReaderOptions = options;
+
+        // The stream has no offsets of its own: the splitter counts the bytes it read, so reports name the line offset.
+        _Lines = new AscChunkLineReader((buffer, _) => stream.Read(buffer, 0, buffer.Length), options);
     }
 
     /// <summary>
@@ -187,7 +195,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// </param>
     /// <param name="options">
     /// Optional ASC source options; <c>null</c> uses defaults
-    /// (UTC timestamp interpretation, tolerant error mode).
+    /// (UTC timestamp interpretation, tolerant error mode, the default limits).
     /// </param>
     /// <returns>A new <see cref="AscStreamSource"/> ready for <see cref="Start"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="stream"/> is null.</exception>
@@ -202,9 +210,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             throw new ArgumentException("Stream must be readable.", nameof(stream));
         }
 
-        ErrorToleranceMode tolerance = options?.ErrorTolerance ?? ErrorToleranceMode.Tolerant;
-        TimeZoneInfo timestampTimeZone = options?.TimestampTimeZone ?? TimeZoneInfo.Utc;
-        return new AscStreamSource(stream, uiName, leaveOpen, tolerance, timestampTimeZone, options?.FrameSlabSize ?? 0);
+        return new AscStreamSource(stream, uiName, leaveOpen, options ?? new AscSourceOptions());
     }
 
     #endregion
@@ -247,6 +253,12 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// <inheritdoc />
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
+
         ArgumentNullException.ThrowIfNull(registry);
         _SourceId = sourceId;
         _Registry = registry;
@@ -280,9 +292,9 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
         {
             try
             {
-                _Initialize();
+                _Initialize(cancellationToken);
             }
-            catch
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 // Match the PCAP/BLF stream-source contract: a failed deferred
                 // initialization permanently exhausts the source and rethrows
@@ -307,7 +319,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             }
         }
 
-        return _ReadNextFrame();
+        return _ReadNextFrame(cancellationToken);
     }
 
     #endregion
@@ -345,16 +357,23 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Parses the ASC file header from the byte line reader (no <see cref="StreamReader"/>, so no string per line).
     /// If the first non-header line is a data line (files without "Begin Triggerblock"),
     /// it is parsed immediately and stored in <see cref="_PendingFirstFrame"/> so it is not lost.
+    /// A stream that never leaves the header reports one event (no data line), as the file reader does.
     /// </summary>
-    private void _Initialize()
+    private void _Initialize(CancellationToken cancellationToken)
     {
-        _Header = new AscHeader { TimestampTimeZone = _TimestampTimeZone };
+
 
         while (true)
         {
-            if (!_TryReadNextLine(out ReadOnlySpan<byte> lineBytes))
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_TryReadNextLine(out ReadOnlySpan<byte> lineBytes, out long lineOffset, cancellationToken))
             {
-                // Stream exhausted before or during header parsing
+                // Stream exhausted before or during header parsing (or a Strict stop on an over-long line).
+                if (!_Exhausted)
+                {
+                    _ReportNoDataLine();
+                }
+
                 _Exhausted = true;
                 break;
             }
@@ -374,12 +393,13 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
                 _RunningOffset = seed;
             }
 
+            _Initialized = true;
             if (!trimmed.IsEmpty)
             {
                 AscLineType firstLineType = AscLineClassifier.Classify(trimmed);
                 if (_IsFrameProducingType(firstLineType))
                 {
-                    _PendingFirstFrame = _ParseLine(trimmed, firstLineType);
+                    _PendingFirstFrame = _ParseLine(lineBytes, trimmed, firstLineType, lineOffset, cancellationToken);
                 }
                 else
                 {
@@ -391,126 +411,70 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
         }
     }
 
-    /// <summary>
-    /// Reads the next newline-terminated line from the stream into a span backed by an
-    /// internal buffer.  The returned span is valid only until the next call to this method.
-    /// Returns <c>false</c> when the stream is exhausted.
-    /// Lines that exceed <see cref="AscSourceOptions.MaxLineLength"/> are silently skipped;
-    /// the method continues reading until it finds a shorter line or the stream ends.
-    /// </summary>
-    private bool _TryReadNextLine(out ReadOnlySpan<byte> line)
+    /// <summary>Reports a stream without data lines: one event, counted as an error (nothing was skipped).</summary>
+    private void _ReportNoDataLine()
     {
+        AscScanProblem problem = new(0, AscScanProblemKind.NoDataLine, 0, 0);
+        _ErrorCount.Increment();
+        FrameSkipped?.Invoke(this, new FrameReadErrorEventArgs
+        {
+            FrameIndex = 0,
+            FileOffset = 0,
+            Kind = AscReadProblems.Kind(problem.Kind),
+            Message = AscReadProblems.Message(in problem),
+        });
+    }
+
+    /// <summary>
+    /// Reads the next line (without LF and one trailing CR) into a span backed by an internal buffer. The returned span is
+    /// valid only until the next call to this method. Returns <c>false</c> when the stream is exhausted, or when Strict mode
+    /// stopped the read at an over-long line.
+    /// A line above <see cref="AscSource.MaxLineLengthLimit"/> is skipped and reported with the hit sentence (counted as a
+    /// skip), and the method goes on with the next line; <see cref="_SkippedLongLine"/> tells the caller that it did.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="lineOffset">Stream offset of the line.</param>
+    /// <param name="cancellationToken">Checked before each physical line.</param>
+    private bool _TryReadNextLine(out ReadOnlySpan<byte> line, out long lineOffset, CancellationToken cancellationToken = default)
+    {
+        _SkippedLongLine = false;
         if (_HasPushback)
         {
             _HasPushback = false;
             line = _Pushback.AsSpan(0, _PushbackLength);
+            lineOffset = _PushbackOffset;
             return true;
         }
 
         while (true)
         {
-            // Scan from the current buffer position for a \n byte
-            for (int i = _BufferPos; i < _BufferFilled; i++)
+            cancellationToken.ThrowIfCancellationRequested();
+            AscLineRead read = _Lines.Next(out line, out lineOffset, out long value, cancellationToken);
+            if (read == AscLineRead.Line)
             {
-                if (_ReadBuffer[i] != (byte)'\n')
-                {
-                    continue;
-                }
-
-                // \n found at index i
-                ReadOnlySpan<byte> inBufChunk = _ReadBuffer.AsSpan(_BufferPos, i - _BufferPos);
-
-                ReadOnlySpan<byte> rawLine;
-                if (_CarryLen > 0 && !_CarryTooLong)
-                {
-                    int needed = _CarryLen + inBufChunk.Length;
-                    if (needed <= _CarryBuffer.Length)
-                    {
-                        inBufChunk.CopyTo(_CarryBuffer.AsSpan(_CarryLen));
-                        _CarryLen = needed;
-                        rawLine = _CarryBuffer.AsSpan(0, _CarryLen);
-                    }
-                    else
-                    {
-                        // Line too long — discard and skip until next \n
-                        _CarryLen = 0;
-                        _CarryTooLong = false;
-                        _BufferPos = i + 1;
-                        // Continue outer while to look for the next \n
-                        goto nextLine;
-                    }
-                }
-                else if (_CarryTooLong)
-                {
-                    // Line was already marked too long — discard remainder
-                    _CarryLen = 0;
-                    _CarryTooLong = false;
-                    _BufferPos = i + 1;
-                    goto nextLine;
-                }
-                else
-                {
-                    rawLine = inBufChunk;
-                }
-
-                // Strip trailing \r (CRLF files)
-                if (!rawLine.IsEmpty && rawLine[rawLine.Length - 1] == (byte)'\r')
-                {
-                    rawLine = rawLine[..^1];
-                }
-
-                _CarryLen = 0;
-                _CarryTooLong = false;
-                _BufferPos = i + 1;
-                line = rawLine;
                 return true;
-
-            nextLine:
-                ;
             }
 
-            // \n not found in the current buffer window — accumulate tail into carry
-            ReadOnlySpan<byte> tail = _ReadBuffer.AsSpan(_BufferPos, _BufferFilled - _BufferPos);
-            if (!tail.IsEmpty && !_CarryTooLong)
+            if (read == AscLineRead.End)
             {
-                int needed = _CarryLen + tail.Length;
-                if (needed <= _CarryBuffer.Length)
-                {
-                    tail.CopyTo(_CarryBuffer.AsSpan(_CarryLen));
-                    _CarryLen = needed;
-                }
-                else
-                {
-                    _CarryTooLong = true;
-                    _CarryLen = 0;
-                }
-            }
-
-            // Refill the buffer
-            int bytesRead = _Stream.Read(_ReadBuffer, 0, _ReadBuffer.Length);
-            if (bytesRead == 0)
-            {
-                // Stream exhausted — flush carry-over as the last (unterminated) line
-                if (_CarryLen > 0 && !_CarryTooLong)
-                {
-                    ReadOnlySpan<byte> finalLine = _CarryBuffer.AsSpan(0, _CarryLen);
-                    if (!finalLine.IsEmpty && finalLine[finalLine.Length - 1] == (byte)'\r')
-                    {
-                        finalLine = finalLine[..^1];
-                    }
-
-                    _CarryLen = 0;
-                    line = finalLine;
-                    return true;
-                }
-
-                _CarryLen = 0;
-                line = default;
                 return false;
             }
 
-            _BufferFilled = bytesRead;
-            _BufferPos = 0;
+            // Over the line limit (or, with the limit off, beyond one buffer): the line was consumed, not kept.
+            _SkippedLongLine = true;
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex,
+                FileOffset = lineOffset,
+                Kind = FrameReadErrorKind.Other,
+                Message = read == AscLineRead.TooLong
+                    ? AscReadProblems.LineTooLong(lineOffset, value, _MaxLineLength)
+                    : AscReadProblems.LineBeyondBuffer(lineOffset),
+            });
+            if (_Exhausted)
+            {
+                return false;
+            }
         }
     }
 
@@ -522,13 +486,23 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Reads lines from the stream until a valid frame is produced or the stream is exhausted.
     /// Lines are classified once and the classified type is forwarded to avoid redundant work.
     /// </summary>
-    private Frame? _ReadNextFrame()
+    private Frame? _ReadNextFrame(CancellationToken cancellationToken)
     {
         while (!_Exhausted)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ArrayIndexIdRange.ThrowIfInvalidNextIndex(_FrameIndex, "frame");
+            if (_ResumeEthernet is { } resume)
+            {
+                Frame? continued = _ParseLine([], [], AscLineType.EthernetPacket, resume.Offset, cancellationToken);
+                if (continued.HasValue)
+                {
+                    return continued;
+                }
+                continue;
+            }
 
-            if (!_TryReadNextLine(out ReadOnlySpan<byte> lineBytes))
+            if (!_TryReadNextLine(out ReadOnlySpan<byte> lineBytes, out long lineOffset, cancellationToken))
             {
                 _Exhausted = true;
                 return null;
@@ -549,7 +523,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
                 continue;
             }
 
-            Frame? frame = _ParseLine(trimmed, lineType);
+            Frame? frame = _ParseLine(lineBytes, trimmed, lineType, lineOffset, cancellationToken);
             if (frame.HasValue)
             {
                 return frame.Value;
@@ -572,20 +546,29 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// one skip via <see cref="_HandleSkip"/> and return <c>null</c>. Callers must not report
     /// an additional skip on a <c>null</c> result.
     /// </summary>
+    /// <param name="line">The line without LF and CR, blanks kept (an Ethernet record measures it).</param>
     /// <param name="span">Trimmed ASC line content.</param>
     /// <param name="lineType">Pre-classified line type.</param>
-    private Frame? _ParseLine(ReadOnlySpan<byte> span, AscLineType lineType)
+    /// <param name="lineOffset">Stream offset of the line (reports).</param>
+    /// <param name="cancellationToken">Checked between physical lines.</param>
+    private Frame? _ParseLine(ReadOnlySpan<byte> line, ReadOnlySpan<byte> span, AscLineType lineType, long lineOffset,
+        CancellationToken cancellationToken)
     {
         // Fold the clock before parsing so a later successful frame still sees this line's delta.
-        if (!AscTimestamp.TryFold(ref _RunningOffset, _RelativeClock, span, out AscTimestamp clock)
-            || !AscTimestamp.TryToUnixNanos(_Header.StartUnixNanos, clock, out long absoluteNanos))
+        long absoluteNanos;
+        if (_ResumeEthernet is { } resume)
+        {
+            absoluteNanos = resume.Nanos;
+        }
+        else if (!AscTimestamp.TryFold(ref _RunningOffset, _RelativeClock, span, out AscTimestamp clock)
+            || !AscTimestamp.TryToUnixNanos(_Header.StartUnixNanos, clock, out absoluteNanos))
         {
             _HandleSkip(new FrameReadErrorEventArgs
             {
                 FrameIndex = _FrameIndex,
-                FileOffset = -1,
+                FileOffset = lineOffset,
                 Kind = FrameReadErrorKind.Other,
-                Message = Invariant($"Failed to parse {lineType} line."),
+                Message = AscReadProblems.UnusableClock(lineType, lineOffset, _FrameIndex),
             });
             return null;
         }
@@ -599,25 +582,40 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
         AscBusType busType;
         LinkType linkType;
         ReadOnlySpan<byte> parseSpan = span;
-        if (lineType == AscLineType.EthernetPacket)
+        ReadOnlySpan<byte> trimmedFirstLine = span;
+
+        // A packet whose header parses from its own line collects its continuation lines; one whose header does not is parsed
+        // from its line alone (it fails), and its next lines are read as lines of their own, as in the file reader.
+        if (lineType == AscLineType.EthernetPacket && (_ResumeEthernet.HasValue || AscEthernetParser.HeaderFitsLine(span, _Header.NumericBase)))
         {
-            int recordLength = _CollectEthernetRecord(span, out bool recordTruncated);
-            if (recordTruncated)
+            int firstLength = _ResumeEthernet?.FirstLength ?? line.Length;
+            if (!_TryCollectEthernetRecord(line, lineOffset, absoluteNanos, firstLength, cancellationToken,
+                    out int recordLength, out long recordSize, out bool beyondBuffer, out LimitValue limit))
             {
-                // The packet text is longer than the record limit, which is derived from the largest legal packet: report the
-                // packet as skipped and name the limit, instead of parsing half of it (or losing the rest unseen).
+                // The packet text is longer than the record limit: report the packet as skipped and name the limit, instead
+                // of parsing half of it (or losing the rest unseen). Its continuation lines were consumed.
                 _HandleSkip(new FrameReadErrorEventArgs
                 {
                     FrameIndex = _FrameIndex,
-                    FileOffset = -1,
+                    FileOffset = lineOffset,
                     Kind = FrameReadErrorKind.Other,
-                    Message = Invariant(
-                        $"Ethernet packet text exceeds the record limit of {AscEthernetParser.MaxRecordBytes} bytes; the packet was skipped."),
+                    Message = beyondBuffer
+                        ? AscReadProblems.RecordBeyondBuffer(lineOffset)
+                        : AscReadProblems.RecordTooLarge(lineOffset, recordSize, limit),
                 });
                 return null;
             }
 
+            // A Strict stop on an over-long continuation line ends the read; the packet is not parsed.
+            if (_Exhausted)
+            {
+                return null;
+            }
+
+            // Invariant: the reads of the continuation lines reused the reader's buffers, so the packet line is taken from
+            // its copy at the start of the record from here on (the failure description reads its channel token).
             parseSpan = _EthernetRecord.AsSpan(0, recordLength);
+            trimmedFirstLine = AscTokenizerBytes.TrimAscii(_EthernetRecord.AsSpan(0, firstLength));
         }
 
         switch (lineType)
@@ -681,9 +679,10 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             _HandleSkip(new FrameReadErrorEventArgs
             {
                 FrameIndex = _FrameIndex,
-                FileOffset = -1,
+                FileOffset = lineOffset,
                 Kind = FrameReadErrorKind.Other,
-                Message = Invariant($"Failed to parse {lineType} line."),
+                Message = AscSource.DescribeParseFailure(
+                    trimmedFirstLine, lineType, _Header.NumericBase, lineOffset, _FrameIndex),
             });
             return null;
         }
@@ -697,7 +696,19 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
             return null;
         }
 
-        FrameInterfaceId interfaceId = _GetOrRegisterInterface(registry, busType, channel, linkType);
+        // A refused registration (the interface limit of the stack) skips the frame with the registry's sentence.
+        if (!_TryGetOrRegisterInterface(
+                registry, busType, channel, linkType, out FrameInterfaceId interfaceId, out string? problem))
+        {
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = _FrameIndex,
+                FileOffset = lineOffset,
+                Kind = FrameReadErrorKind.UnresolvedInterface,
+                Message = problem,
+            });
+            return null;
+        }
 
         int frameId = _FrameIndex++;
         ParseResult<Frame> result = Frame.Create(
@@ -718,7 +729,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
         _HandleSkip(new FrameReadErrorEventArgs
         {
             FrameIndex = frameId,
-            FileOffset = -1,
+            FileOffset = lineOffset,
             Kind = FrameReadErrorKind.Other,
             Message = Invariant($"Frame creation failed for {lineType} (frame {frameId})."),
         });
@@ -759,26 +770,46 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     /// Single-threaded; no locking required. The registry is the caller's snapshot of <c>_Registry</c>, so a concurrent
     /// <see cref="Dispose"/> cannot null it between the check and the use.
     /// </summary>
-    private FrameInterfaceId _GetOrRegisterInterface(
-        FrameInterfaceRegistry registry, AscBusType busType, int channel, LinkType linkType)
+    /// <param name="registry">The registry snapshot.</param>
+    /// <param name="busType">Bus of the interface.</param>
+    /// <param name="channel">Channel, inside the range of its bus (the parsers refuse others).</param>
+    /// <param name="linkType">Link type.</param>
+    /// <param name="id">The id on success; <see cref="FrameInterfaceId.Invalid"/> otherwise.</param>
+    /// <param name="problem">The registry's sentence when it refused the interface (names <c>frames.maxInterfaces</c>).</param>
+    /// <returns>False when the registry is full; the frame is then skipped, nothing escapes <see cref="NextFrame"/>.</returns>
+    private bool _TryGetOrRegisterInterface(
+        FrameInterfaceRegistry registry, AscBusType busType, int channel, LinkType linkType, out FrameInterfaceId id,
+        [NotNullWhen(false)] out string? problem)
     {
+        problem = null;
         (AscBusType, int) key = (busType, channel);
-        if (_InterfaceMap.TryGetValue(key, out FrameInterfaceId existingId))
+        if (_InterfaceMap.TryGetValue(key, out id))
         {
-            return existingId;
+            return true;
         }
 
         string displayName = busType.ToDisplayName();
-        FrameInterfaceId id = registry.Register(
-            _SourceId, Invariant($"{displayName} {channel}"), null, linkType,
-            new Dictionary<string, object>
-            {
-                [AscInterfacePropertyKeys.Channel] = (long)channel,
-                [AscInterfacePropertyKeys.BusType] = displayName,
-            });
+        try
+        {
+            id = registry.Register(
+                _SourceId, Invariant($"{displayName} {channel}"), null, linkType,
+                new Dictionary<string, object>
+                {
+                    [AscInterfacePropertyKeys.Channel] = (long)channel,
+                    [AscInterfacePropertyKeys.BusType] = displayName,
+                });
+        }
+        catch (InvalidOperationException full)
+        {
+            // The registry signals a full table with an exception (a setup call for it); here the interface comes from the
+            // stream, so a full table is an expected per-frame result.
+            id = FrameInterfaceId.Invalid;
+            problem = full.Message;
+            return false;
+        }
 
         _InterfaceMap[key] = id;
-        return id;
+        return true;
     }
 
     #endregion
@@ -786,73 +817,112 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
     #region Helpers
 
     /// <summary>
-    /// Copies the Ethernet packet line and any following continuation lines into <see cref="_EthernetRecord"/>.
-    /// A later logging event is pushed back so the next <see cref="NextFrame"/> call still sees it.
+    /// Copies the Ethernet packet line and the following blank and hex continuation lines into <see cref="_EthernetRecord"/>,
+    /// joined by LF, with the rule of <see cref="AscEthernetParser.TryFindRecord"/>: the record ends at the first line for
+    /// which <see cref="AscEthernetParser.EndsPacket"/> is true (pushed back, so the next <see cref="NextFrame"/> call still
+    /// sees it), at a skipped over-long line, or at the end of the stream.
     /// </summary>
-    /// <param name="firstLine">The packet's first line (the header and the start of the hex).</param>
-    /// <param name="truncated">
-    /// True when the packet does not fit <see cref="AscEthernetParser.MaxRecordBytes"/> bytes: the first line alone is
-    /// longer, or a continuation line would overflow the buffer. The remaining hex continuation lines of the packet are
-    /// read and dropped, so they can neither be taken for lines of their own nor leave the packet half read.
+    /// <param name="firstLine">The packet line without LF and CR (the header and the start of the hex).</param>
+    /// <param name="recordLength">Bytes written to <see cref="_EthernetRecord"/>.</param>
+    /// <param name="recordSize">
+    /// The record measure (lengths plus one per joining LF); on refusal, the measure at the first line that crossed the limit,
+    /// the number the file reader names too.
     /// </param>
-    /// <returns>The bytes written to <see cref="_EthernetRecord"/>; 0 when the first line alone exceeds the buffer.</returns>
-    private int _CollectEthernetRecord(ReadOnlySpan<byte> firstLine, out bool truncated)
+    /// <param name="beyondBuffer">True when the limit is off and the record outgrew one array.</param>
+    /// <returns>
+    /// False when the record is larger than <see cref="AscSource.MaxEthernetRecordSizeLimit"/>. The remaining continuation lines
+    /// of the packet are read and dropped, so they can neither be taken for lines of their own nor leave the packet half read.
+    /// </returns>
+    /// <param name="offset">Capture offset of the first line.</param>
+    /// <param name="nanos">Timestamp already folded for this packet.</param>
+    /// <param name="firstLength">Bytes in the original first line.</param>
+    /// <param name="cancellationToken">Checked between input lines.</param>
+    /// <param name="limit">The value sampled at the start of this packet, retained across cancellation.</param>
+    private bool _TryCollectEthernetRecord(
+        ReadOnlySpan<byte> firstLine, long offset, long nanos, int firstLength, CancellationToken cancellationToken,
+        out int recordLength, out long recordSize, out bool beyondBuffer, out LimitValue limit)
     {
-        truncated = false;
-
-        // The record is capped at MaxRecordBytes (the same cap as the random-access backend); a longer first line is not copied.
-        // The caller still has to drop the continuation lines of this packet, so it goes through the drain loop below.
-        int written = 0;
-        if (firstLine.Length > _EthernetRecord.Length)
+        EthernetContinuation? resume = _ResumeEthernet;
+        _ResumeEthernet = null;
+        limit = resume?.Limit ?? _MaxEthernetRecordSize;
+        long maxRecordSize = limit.Ceiling;
+        int capacity = (int)Math.Min(maxRecordSize, Array.MaxLength);
+        beyondBuffer = false;
+        recordLength = resume?.Kept ?? 0;
+        recordSize = resume?.Measured ?? firstLine.Length;
+        bool refused = recordSize > maxRecordSize || recordSize > capacity;
+        if (!refused && !resume.HasValue)
         {
-            truncated = true;
-        }
-        else
-        {
-            // The first line is the packet header; the loop below appends hex continuation lines, separated by LF as the
-            // parser expects them in a multi-line window.
+            _EnsureRecordCapacity(firstLine.Length, capacity);
             firstLine.CopyTo(_EthernetRecord);
-            written = firstLine.Length;
+            recordLength = firstLine.Length;
         }
 
-        while (true)
+        try
         {
-            if (!_TryReadNextLine(out ReadOnlySpan<byte> next))
+            while (_TryReadNextLine(out ReadOnlySpan<byte> next, out long nextOffset, cancellationToken))
             {
-                return written;
-            }
+                // A forward-only stream cannot seek back: the first line that ends the packet was already consumed from the
+                // reader, so it is kept (_PushBack) and returned by the next _TryReadNextLine. A skipped over-long line ends the
+                // packet as well (the file reader stops its walk there).
+                if (_SkippedLongLine || AscEthernetParser.EndsPacket(next) == true)
+                {
+                    _PushBack(next, nextOffset);
+                    break;
+                }
 
-            // A forward-only stream cannot seek back: the first line that is not a continuation was already consumed
-            // from the reader, so it is kept (_PushBack) and returned by the next _TryReadNextLine.
-            ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(next);
-            if (AscEthernetParser.IsNewLoggingEvent(trimmed)
-                || !AscEthernetParser.IsHexContinuation(trimmed))
-            {
-                _PushBack(next);
-                return written;
-            }
+                // Security: once refused, the rest of the packet is consumed and counted, not kept, so its memory stays bounded.
+                if (refused)
+                {
+                    continue;
+                }
 
-            // The continuation would overflow the record buffer. Its bytes cannot be part of a valid packet (the buffer is
-            // derived from the largest legal packet), and pushing the line back would only let it be read as a line of its
-            // own and vanish, leaving a silently cut packet. Remember the overflow and keep reading to drop the rest of
-            // the packet's continuation lines; the caller reports the skip.
-            if (truncated || written + 1 + next.Length > _EthernetRecord.Length)
-            {
-                truncated = true;
-                continue;
-            }
+                long size = recordSize + 1 + next.Length;
+                if (size > maxRecordSize || size > capacity)
+                {
+                    recordSize = size;
+                    refused = true;
+                    continue;
+                }
 
-            _EthernetRecord[written] = (byte)'\n';
-            written++;
-            next.CopyTo(_EthernetRecord.AsSpan(written));
-            written += next.Length;
+                recordSize = size;
+                _EnsureRecordCapacity((int)size, capacity);
+                _EthernetRecord[recordLength] = (byte)'\n';
+                next.CopyTo(_EthernetRecord.AsSpan(recordLength + 1));
+                recordLength = (int)size;
+            }
         }
+        catch (OperationCanceledException)
+        {
+            _ResumeEthernet = new EthernetContinuation(offset, nanos, firstLength, recordLength, recordSize, limit);
+            throw;
+        }
+
+        // Only reachable with the limit off: the record fits the limit but not one array.
+        beyondBuffer = refused && recordSize <= maxRecordSize;
+        return !refused;
+    }
+
+    /// <summary>Grows <see cref="_EthernetRecord"/> by doubling to hold <paramref name="needed"/> bytes.</summary>
+    /// <param name="needed">Bytes the buffer must hold; at most <paramref name="capacity"/> (callers checked it).</param>
+    /// <param name="capacity">The largest size: the record limit, at most <see cref="Array.MaxLength"/>.</param>
+    private void _EnsureRecordCapacity(int needed, int capacity)
+    {
+        if (needed <= _EthernetRecord.Length)
+        {
+            return;
+        }
+
+        long grown = Math.Max(4096, (long)_EthernetRecord.Length * 2);
+        Array.Resize(ref _EthernetRecord, (int)Math.Min(capacity, Math.Max(needed, grown)));
     }
 
     /// <summary>
     /// Keeps one line so the next read returns it. The span from the reader is only valid until the next read.
     /// </summary>
-    private void _PushBack(ReadOnlySpan<byte> line)
+    /// <param name="line">The line.</param>
+    /// <param name="lineOffset">Its stream offset.</param>
+    private void _PushBack(ReadOnlySpan<byte> line, long lineOffset)
     {
         if (_Pushback is null || _Pushback.Length < line.Length)
         {
@@ -861,6 +931,7 @@ public sealed class AscStreamSource : IFrameSource, IErrorTolerantFrameSource
 
         line.CopyTo(_Pushback);
         _PushbackLength = line.Length;
+        _PushbackOffset = lineOffset;
         _HasPushback = true;
     }
 

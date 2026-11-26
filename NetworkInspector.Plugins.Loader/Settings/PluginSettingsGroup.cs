@@ -4,12 +4,12 @@ namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
 /// The shared settings group <c>plugins</c> of the loader's application settings, so that <see cref="PluginPathsSetting"/> and
-/// <see cref="PluginTimeoutSettings"/> register it once whichever runs first. Stateless; the check and the registration are
+/// <see cref="PluginLimits"/> register it once whichever runs first. Stateless; the check and the registration are
 /// two calls on the manager, so call it from one thread per manager (the loading thread).
 /// </summary>
 internal static class PluginSettingsGroup
 {
-    #region Internal API
+    #region Group registration
 
     /// <summary>Registers the group when it is missing.</summary>
     /// <param name="applicationSettings">The application settings manager.</param>

@@ -189,6 +189,12 @@ public readonly ref struct SettingsRegistrar
         return _Manager.RegisterSetting(setting);
     }
 
+    /// <summary>Registers a legacy numeric option whose explicitly supplied default also overrides the profile.</summary>
+    public SettingRegistrationResult RegisterI64Alias(string name, string uiName, string groupName, long defaultValue,
+        long? min = null, long? max = null, string? description = null)
+        => _Manager.RegisterSetting(Setting.CreateI64(name, uiName, groupName, defaultValue, min, max, description,
+            SettingActivation.Immediate, preserveExplicitDefault: true));
+
     /// <summary>Creates a byte array setting and registers it; the default array is copied.</summary>
     /// <param name="name">The setting name, a dot-separated ASCII identifier.</param>
     /// <param name="uiName">The text a user interface shows; non-empty, no control character.</param>
@@ -361,6 +367,23 @@ public readonly ref struct SettingsRegistrar
         Setting setting = Setting.FromLimit(definition, activation);
         return _Manager.RegisterSetting(setting);
     }
+
+    /// <summary>Registers a limit that previously used an unsigned base-unit setting. Old typed preloads remain valid.</summary>
+    /// <param name="definition">The migrated definition with the existing key, unit and range.</param>
+    /// <param name="activation">When the consumer samples the setting.</param>
+    /// <returns>The result of registration and validation of the stored value.</returns>
+    public SettingRegistrationResult RegisterMigratedUnsignedLimit(LimitDefinition definition, SettingActivation activation)
+        => _Manager.RegisterSetting(Setting.FromConfiguredLimit(definition, activation, preserveExplicitDefault: false, acceptUnsignedPreload: true));
+
+    /// <summary>
+    /// Registers a limit whose default is inherited by consumers that have no own policy. An explicit value, including
+    /// the same number as the default, also constrains consumers with a local policy. Reset restores inheritance.
+    /// </summary>
+    /// <param name="definition">The limit to expose in the settings manager.</param>
+    /// <param name="activation">When consumers use changes to this policy.</param>
+    /// <returns>The registration result, including a refusal of an invalid stored override.</returns>
+    public SettingRegistrationResult RegisterInheritedLimit(LimitDefinition definition, SettingActivation activation)
+        => _Manager.RegisterSetting(Setting.FromConfiguredLimit(definition, activation, preserveExplicitDefault: true));
 
     /// <summary>
     /// Registers a limit as a request option of a source or format: name = local name (<see cref="LimitDefinition.LocalName"/>),

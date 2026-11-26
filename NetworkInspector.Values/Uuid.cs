@@ -19,11 +19,21 @@ public readonly record struct Uuid :
     #region Constructor
 
     /// <summary>Creates a <see cref="Uuid"/> from two 64-bit halves.</summary>
+    /// <param name="high">The first 8 bytes of the text, most significant first.</param>
+    /// <param name="low">The last 8 bytes of the text, most significant first.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Uuid(ulong high, ulong low)
     {
         High = high;
         Low = low;
+    }
+
+    /// <summary>Creates a UUID from its 128-bit value; the most significant byte is the first byte of the text.</summary>
+    /// <param name="value">The 128-bit value.</param>
+    public Uuid(UInt128 value)
+        // The casts keep 64 bits each on purpose: the upper and the lower half of the value.
+        : this(unchecked((ulong)(value >> 64)), unchecked((ulong)value))
+    {
     }
 
     #endregion
@@ -35,11 +45,19 @@ public readonly record struct Uuid :
     /// <summary>The lower 64 bits.</summary>
     public ulong Low { get; }
 
+    /// <summary>The 128-bit value; <see cref="High"/> holds its upper 64 bits.</summary>
+    public UInt128 RawValue => new(High, Low);
+
+    /// <summary>True if all 128 bits are zero (the nil UUID).</summary>
+    public bool IsZero => High == 0 && Low == 0;
+
     #endregion
 
     #region Factory Methods
 
     /// <summary>Creates a UUID from a 16-byte big-endian span.</summary>
+    /// <param name="bytes">At least 16 bytes in text order; further bytes are ignored.</param>
+    /// <param name="uuid">The UUID when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 16 bytes are available.</returns>
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out Uuid uuid)
     {
@@ -56,6 +74,8 @@ public readonly record struct Uuid :
     }
 
     /// <summary>Creates a UUID from a 16-byte big-endian span.</summary>
+    /// <param name="bytes">At least 16 bytes in text order; further bytes are ignored.</param>
+    /// <returns>The UUID.</returns>
     /// <exception cref="ArgumentException">Fewer than 16 bytes are available.</exception>
     public static Uuid FromBytes(ReadOnlySpan<byte> bytes)
     {
@@ -68,13 +88,16 @@ public readonly record struct Uuid :
     }
 
     /// <summary>
-    /// Parses a UUID from canonical form "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" (case-insensitive).
+    /// Parses a UUID from canonical form "XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" (case-insensitive); space, tab, CR, and LF
+    /// around the text are ignored.
     /// </summary>
-    /// <param name="text">Input to parse; must be exactly 36 characters.</param>
+    /// <param name="text">Input to parse; exactly 36 characters after the surrounding whitespace.</param>
     /// <param name="result">The parsed UUID when this method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> for any malformed input.</returns>
     public static bool TryParse(ReadOnlySpan<char> text, out Uuid result)
     {
+        // Whitespace around a value is never significant; inside it the text stays refused.
+        text = text.Trim(HexDigits.Surrounding);
         result = default;
         if (text.Length != FormattedLength) { return false; }
         // Validate dash positions: 8, 13, 18, 23
@@ -138,7 +161,7 @@ public readonly record struct Uuid :
     {
         if (!TryParse(s, out Uuid result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid UUID."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid UUID."));
         }
         return result;
     }
@@ -158,7 +181,7 @@ public readonly record struct Uuid :
         ArgumentNullException.ThrowIfNull(s);
         if (!TryParse(s.AsSpan(), out Uuid result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid UUID."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid UUID."));
         }
         return result;
     }
@@ -167,7 +190,9 @@ public readonly record struct Uuid :
 
     #region Binary Serialization
 
-    /// <summary>Writes 16-byte big-endian representation into the destination span.</summary>
+    /// <summary>Writes the 16-byte big-endian form into the destination span.</summary>
+    /// <param name="destination">Target buffer of at least 16 bytes.</param>
+    /// <returns>16; 0 when <paramref name="destination"/> is shorter, and nothing is written then.</returns>
     public int ToBytes(Span<byte> destination)
     {
         if (destination.Length < 16)
@@ -179,6 +204,15 @@ public readonly record struct Uuid :
         return 16;
     }
 
+    /// <summary>Returns a new 16-byte array with the big-endian representation.</summary>
+    /// <returns>The 16 bytes.</returns>
+    public byte[] ToBytesArray()
+    {
+        byte[] result = new byte[16];
+        ToBytes(result);
+        return result;
+    }
+
     #endregion
 
     #region Binary Write
@@ -188,6 +222,9 @@ public readonly record struct Uuid :
     /// A plain method (no interface) because every caller names the concrete type. The FrameBuilder headers call
     /// <see cref="ToBytes"/> on their exact-size slice instead, which needs no second length check.
     /// </summary>
+    /// <param name="destination">Target buffer of at least 16 bytes.</param>
+    /// <param name="bytesWritten">16 when the method returns <see langword="true"/>; 0 otherwise.</param>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -284,6 +321,10 @@ public readonly record struct Uuid :
     /// Character count of the default text (always 36, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="provider">Not read: the text does not depend on a culture.</param>
+    /// <param name="size">The exact character count of the text.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
     public static bool TryGetStringSize(
         ReadOnlySpan<char> format, IFormatProvider? provider, out int size)
     {
@@ -296,8 +337,9 @@ public readonly record struct Uuid :
     #region Convenience Formatting
 
     /// <summary>Writes the formatted UUID into the destination span.</summary>
-    /// <param name="destination">Target buffer; it must be large enough for the whole text.</param>
+    /// <param name="destination">Target buffer of at least <see cref="FormattedLength"/> characters.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -308,11 +350,12 @@ public readonly record struct Uuid :
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// </remarks>
     /// <param name="hexCase">
     /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
-    /// </remarks>
+    /// <returns>The 36-character text, such as <c>01020304-0506-0708-090A-0B0C0D0E0F10</c>.</returns>
     public string Format(HexCase hexCase = HexCase.Upper)
     {
         Span<char> buf = stackalloc char[FormattedLength];
@@ -326,6 +369,9 @@ public readonly record struct Uuid :
     /// <inheritdoc/>
     public override string ToString() => Format();
 
+    /// <summary>Maps a letter case to the format specifier that <see cref="HexDigits.ParseCase"/> reads back.</summary>
+    /// <param name="hexCase">The letter case.</param>
+    /// <returns><c>x</c> for lower case, <c>X</c> otherwise; literals, so nothing is allocated.</returns>
     private static string _Specifier(HexCase hexCase) =>
         hexCase == HexCase.Lower
             ? "x"
@@ -385,6 +431,9 @@ public readonly record struct Uuid :
 
     #region Private Helpers
 
+    /// <summary>Reads one hex digit in either letter case.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns>0 to 15; -1 when <paramref name="c"/> is no hex digit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _HexDigitValue(char c)
     {

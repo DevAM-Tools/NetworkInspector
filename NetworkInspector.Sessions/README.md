@@ -39,7 +39,8 @@ dotnet add package NetworkInspector.Sessions
 dotnet add package NetworkInspector.Protocols
 ```
 
-`NetworkInspector.Core`, `NetworkInspector.Sources`, and `NetworkInspector.Filter` come in as dependencies.
+`NetworkInspector.Core`, `NetworkInspector.Sources`, `NetworkInspector.Filter`, and `NetworkInspector.Jobs` (every session job runs
+on its job manager) come in as dependencies.
 `NetworkInspector.Protocols` provides the standard dissectors.
 
 ## Quick Start
@@ -166,7 +167,7 @@ Typical flow:
 | `StackView` | The current stack together with its generation, immutable (`IsCurrent`) |
 | `RestartOptions` / `RestartJobPolicy` | Caller choice for running jobs (`CancelNow`, `WaitThenCancel`, `Refuse`) and the wait bound |
 | `RestartReport` / `RestartNotification` | What a restart did; what `Restarted` delivers |
-| `JobStackBinding` / `JobEndReason` / `JobContext` | Whether a job depends on the stack, why it ended, what its work receives |
+| `JobStackBinding` / `JobEndReason` / `JobContext` | Whether a job depends on the stack, why it ended, what its work receives and the progress it reports |
 | `ISessionListener` | Pull-based notification callbacks (`.Listeners`) |
 | `ListenerInfo` / `JobInfo` | Public views of a listener subscription and a job |
 | `ValueCacheRequest` | Name-based request for an ingest or runtime value cache |
@@ -181,7 +182,8 @@ Typical flow:
 
 Unless noted, types are in `NetworkInspector.Sessions`. Stream sources are wrapped in `CachedFrameSource` so their
 frames stay readable after `NextFrame`; random-access sources are wrapped only with
-`FrameSourceAddOptions.CacheRandomAccess`. The wrap holds the inner `Frame` and does not copy payload bytes.
+`FrameSourceAddOptions.CacheRandomAccess`. The wrap holds the inner `Frame` and does not copy payload bytes. The live setting `frames.maxCachedPayload` defaults to 4 GiB per cached source.
+The first frame that would exceed the budget ends the source job with a diagnostic. Earlier frames remain readable.
 
 ## Pull-Based Listeners
 
@@ -312,6 +314,8 @@ sealed class UdpPortCacheListener : IValueCacheListener
     private int _RowWatermark;
 
     public string UiName => "udp src ports";
+
+    public void OnStackChanged(ISessionReader session) => _RowWatermark = 0;
 
     public void OnNewRows(ISessionReader session, ReadOnlyValueCache cache, int fromIndex, int toIndexExclusive)
     {
@@ -444,8 +448,7 @@ lock, so concurrent adds lose no entry, exactly one `TryStart` caller wins, and 
 `GetJobs()`, `GetListeners()`, `GetFrameSources()`, and `GetValueCaches()` return read-only views of such a snapshot
 (not the snapshot array); a view never changes, a later change gives a new one.
 
-A user job (`TryAddJob`) must observe its token and must not call `Shutdown`, `TryRestart`, or `WaitForCompletion` once
-shutdown has begun: `Shutdown` waits for the job while it holds the lifecycle lock those calls need.
+A user job must observe its cancellation token. Calling `Shutdown` from a job that shutdown joins would wait for the calling job itself. A restart attempted during shutdown is refused.
 
 Each listener filter is single-threaded: `Matching` reads and restart re-binding share that listener's filter gate,
 `All` reads do not take it.

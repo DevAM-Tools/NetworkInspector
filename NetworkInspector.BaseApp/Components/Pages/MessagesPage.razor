@@ -1,0 +1,25 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the Messages journeys (messages-page, messages-removed,
+   messages-hint; the tools messages-copy-all, messages-clear, messages-clear-cancel; the entry
+   hooks of Lists/EntryList.razor; the narrow bar's hooks and the facet ids type, source, instance of NarrowingTests). *@
+<div class="ni-list-page ni-page-fill" data-test="messages-page">
+    <PageTopRow Tools="@_Tools" />
+    @if (_Counts.Removed > 0)
+    {
+        <p class="ni-note" data-test="messages-removed">@_T.RemovedNote(_Counts.Removed, _Keep)</p>
+    }
+    <NarrowBar PageId="@BasePages.MessagesId" Facets="_Facets" Hidden="_Source.Hidden" NarrowChanged="_OnNarrowAsync" />
+    @* The hint line takes the muted note look of the list pages (Styles/listpages.css .ni-note); ni-hint names its role. *@
+    <p class="ni-note ni-hint" data-test="messages-hint">@_T.MessagesHint</p>
+    <div class="ni-list-page-list">
+        <DetailsPanel TItem="MessageEntry" @ref="_Details" PageId="@BasePages.MessagesId" Selected="_Selected" Gone="_SelectedGone"
+                      DetailsTitle="_ => _T.MessageDetails" OpenChanged="_OnDetailsOpenChanged">
+            <List>
+                <EntryList TItem="MessageEntry" @ref="_List" Source="_Source" AccessibleName="@_T.MessagesTitle" Entry="_EntryOf"
+                           EmptyText="@_EmptyText" CopyText="_CopyLine" ContextMenu="_RowMenu" FactTips="_FactTips"
+                           FactNames="_FactNames" Table="_Table" SelectionChanged="_OnSelectionAsync" OnEnter="_OnEnterAsync" />
+            </List>
+            <Details Context="entry"><DetailsFields Fields="DetailsOf(entry, _T, _Zone.Zone, _InstanceText(entry))" /></Details>
+        </DetailsPanel>
+    </div>
+</div>

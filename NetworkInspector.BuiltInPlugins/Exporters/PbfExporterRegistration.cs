@@ -55,6 +55,7 @@ internal static class PbfExporterRegistration
             description: "standard: row-oriented blocks; columnar: column-oriented blocks.");
         ExportContentOptions.RegisterContent(options, PbfExporter.DefaultContent, _Members);
         ExportContentOptions.RegisterBatching(options);
+        options.RegisterLimitOption(ExporterLimits.NestingDepth);
         options.RegisterBoolSetting(_CompressedOption, "Compressed", "", true, description: "Compress the blocks with LZ4.");
         options.RegisterBoolSetting(_TrailerOption, "Trailer index", "", true,
             description: "Write the block index at the end of the file for random access.");
@@ -98,6 +99,7 @@ internal static class PbfExporterRegistration
                 .WithWriteMode(batching.WriteMode)
                 .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
                 .WithMaxBlockSize(batching.MaxBatchBytes)
+                .WithLimits(ExportContentOptions.ReadLimits(values, nesting: true))
                 .WithCompressed(compressed)
                 .WithTrailerIndex(trailer)
                 .WithTimestampSorted(sorted)

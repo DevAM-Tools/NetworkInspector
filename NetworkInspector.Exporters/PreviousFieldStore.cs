@@ -114,6 +114,26 @@ internal sealed class PreviousFieldStore
 
     #region Comparison and update
 
+    /// <summary>Reusable exporter-owned storage for byte values, indexed by field.</summary>
+    private readonly Dictionary<int, byte[]> _OwnedBytes = [];
+
+    private FieldValue _Snapshot(int id, FieldValue value)
+    {
+        if (!value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> bytes))
+        {
+            return value;
+        }
+
+        if (!_OwnedBytes.TryGetValue(id, out byte[]? storage) || storage.Length < bytes.Length)
+        {
+            storage = new byte[bytes.Length];
+            _OwnedBytes[id] = storage;
+        }
+
+        bytes.Span.CopyTo(storage);
+        return FieldValue.NewBytes(storage.AsMemory(0, bytes.Length));
+    }
+
     /// <summary>
     /// Computes same-as-previous flags using typed value and <see cref="LazyString"/> custom text, then stores the current
     /// occurrence as the new previous one.
@@ -156,7 +176,7 @@ internal sealed class PreviousFieldStore
         {
             flags |= SameFlags.FieldSameValue;
         }
-        _DenseValues[fieldIdValue] = currentValue;
+        _DenseValues[fieldIdValue] = _Snapshot(fieldIdValue, currentValue);
         _DenseHasValue[fieldIdValue] = true;
 
         if (_DenseHasValueCustomText![fieldIdValue]
@@ -206,7 +226,7 @@ internal sealed class PreviousFieldStore
         {
             flags |= SameFlags.FieldSameValue;
         }
-        _OverflowValues[fieldIdValue] = currentValue;
+        _OverflowValues[fieldIdValue] = _Snapshot(fieldIdValue, currentValue);
         _OverflowHasValue[fieldIdValue] = true;
 
         if (_OverflowValueCustomTexts.TryGetValue(fieldIdValue, out LazyString prevVct)
@@ -247,7 +267,7 @@ internal sealed class PreviousFieldStore
         {
             flags |= SameFlags.FieldSameValue;
         }
-        _SparseValues![fieldIdValue] = currentValue;
+        _SparseValues![fieldIdValue] = _Snapshot(fieldIdValue, currentValue);
         _SparseHasValue[fieldIdValue] = true;
 
         if (_SparseValueCustomTexts!.TryGetValue(fieldIdValue, out LazyString prevVct)
@@ -276,7 +296,7 @@ internal sealed class PreviousFieldStore
     private static LazyString _Settled(LazyString text) =>
         text.IsNull
             ? text
-            : new LazyString(text.AsString);
+            : new LazyString(ExportTextReader.Read(in text));
 
     /// <summary>Reads back the stored previous texts of a field id (for tests that prove what the store retains).</summary>
     /// <param name="fieldIdValue">The field ID.</param>
@@ -314,6 +334,7 @@ internal sealed class PreviousFieldStore
     /// <summary>Resets all stored previous values, forgetting every earlier occurrence.</summary>
     internal void Reset()
     {
+        _OwnedBytes.Clear();
         if (_DenseValues is not null)
         {
             Array.Clear(_DenseValues);

@@ -84,16 +84,16 @@ internal sealed class SegmentBuffer
     /// <summary>Optional heuristic that finds the next plausible PDU start after an invalid detection.</summary>
     private readonly IResyncHeuristic? _ResyncHeuristic;
 
-    /// <summary>Largest PDU a detector may report (copied from the configuration).</summary>
-    private readonly int _MaxPduSize;
+    /// <summary>Resolved stream limits and their diagnostic keys, fixed for the lifetime of this direction.</summary>
+    private readonly StreamReassemblyConfig _Config;
 
     /// <summary>
-    /// Set when a limit dropped buffered bytes, until <see cref="TakeLimitHit"/> reads it. Deliberately a pending flag and
-    /// not a counter: the caller reports the event once per packet, on the packet that caused it.
+    /// Holds the cause and effective ceiling until the owner attaches them to the triggering packet and its replay effect.
+    /// Success leaves this reference null and allocates no diagnostic.
     /// </summary>
-    private bool _LimitHit;
+    private string? _LimitMessage;
 
-    /// <summary>Bytes dropped by the pending limit event (valid while <see cref="_LimitHit"/> is set).</summary>
+    /// <summary>Bytes dropped by the pending event, accumulated until its diagnostic has been collected.</summary>
     private int _LimitDiscardedBytes;
 
     /// <summary>
@@ -116,7 +116,7 @@ internal sealed class SegmentBuffer
     {
         _Detector = config.BoundaryDetector;
         _ResyncHeuristic = config.ResyncHeuristic;
-        _MaxPduSize = config.MaxPduSize;
+        _Config = config;
         _Stream = new SequenceStreamBuffer(config);
     }
 
@@ -166,7 +166,7 @@ internal sealed class SegmentBuffer
             }
         }
 
-        if (_Stream.TryAppend(sequence, payload, packetId))
+        if (_Stream.TryAppend(sequence, payload, packetId, out StreamAppendRefusal refusal))
         {
             // A rebase put earlier bytes in FRONT of the prefix a stateful detector already inspected, so its position
             // into the prefix is stale. Dropping the detector state makes it start over on the rebuilt prefix.
@@ -179,7 +179,7 @@ internal sealed class SegmentBuffer
             return true;
         }
 
-        // The sequence buffer refused the segment because it would exceed the per-direction cap (MaxBufferSize). That is
+        // The sequence buffer refused a byte admission or an additional rebase. Either is
         // an expected failure for a stalled peer, a hole that is never filled or a message larger than the cap, and it is
         // handled so the connection survives: the message in progress is lost, not the connection. The held bytes are
         // dropped and counted, the detector forgets the stream, and the current segment starts a new prefix that the
@@ -188,26 +188,66 @@ internal sealed class SegmentBuffer
         TotalDiscarded += discarded;
         _Stream.Clear();
         ResetDetector(context.StreamId);
-        _LimitHit = true;
-        _LimitDiscardedBytes = discarded;
+        bool rebase = refusal == StreamAppendRefusal.RebaseLimit;
+        if (!rebase && _Config.BufferHeadroomAboveProtocolPdu > 0)
+        {
+            // The stored setting is a message size. Identify its exact value and the derived buffer size separately.
+            int messageSize = _Config.MaxBufferSize - _Config.BufferHeadroomAboveProtocolPdu;
+            string reason = _Config.BufferLimitDefinition.HitMessage(
+                Invariant($"TCP exceeded its {_Config.MaxBufferSize}-byte buffer including framing headroom; {discarded} buffered bytes dropped"),
+                LimitValue.Of(messageSize));
+            _RecordLimit(reason, discarded);
+        }
+        else
+        {
+            _NoteLimit(rebase ? CoreLimits.MaxStreamRebases : _Config.BufferLimitDefinition,
+                rebase ? _Config.MaxRebases : _Config.MaxBufferSize, discarded);
+        }
 
         // A segment that is larger than the whole cap on its own is refused again here; the buffer stays usable.
         return _Stream.TryAppend(sequence, payload, packetId);
     }
 
     /// <summary>
-    /// Reports and clears the pending limit event: <see langword="true"/> once after bytes were dropped because a limit was
-    /// hit. The caller shows it on the packet that caused it, which is why it is read right after the append or the extract.
+    /// Transfers the pending reasons and discarded length to the triggering packet. Reading clears both so that
+    /// subsequent segments cannot inherit an earlier loss.
     /// </summary>
     /// <param name="discardedBytes">Number of buffered bytes the event dropped; 0 when there was no event.</param>
-    /// <returns>Whether a limit event was pending.</returns>
-    internal bool TakeLimitHit(out int discardedBytes)
+    /// <returns>The diagnostic for this admission, or null if no limit was reached.</returns>
+    internal string? TakeLimitHit(out int discardedBytes)
     {
-        discardedBytes = _LimitHit ? _LimitDiscardedBytes : 0;
-        bool hit = _LimitHit;
-        _LimitHit = false;
+        discardedBytes = _LimitDiscardedBytes;
+        string? message = _LimitMessage;
+        _LimitMessage = null;
         _LimitDiscardedBytes = 0;
-        return hit;
+        return message;
+    }
+
+    /// <summary>A wire length cannot be changed in settings. Preserve that distinction in the recorded diagnostic.</summary>
+    private void _NotePduLimit(int discarded)
+    {
+        if (_Config.PduLimitedByWireFormat)
+        {
+            string reason = Invariant($"TCP reassembly exceeded the wire-format maximum of {_Config.MaxPduSize} bytes; {discarded} bytes dropped");
+            _RecordLimit(reason, discarded);
+            return;
+        }
+        _NoteLimit(_Config.PduLimitDefinition, _Config.MaxPduSize, discarded);
+    }
+
+    /// <summary>Freezes the effective setting and loss at the decision so replay never consults a later setting.</summary>
+    private void _NoteLimit(LimitDefinition definition, int maximum, int discarded)
+    {
+        string reason = definition.HitMessage(Invariant($"TCP reassembly limit reached; {discarded} buffered bytes dropped"),
+            LimitValue.Of(maximum));
+        _RecordLimit(reason, discarded);
+    }
+
+    /// <summary>Accumulates the reasons and retained byte count of refusals in this segment.</summary>
+    private void _RecordLimit(string reason, int discarded)
+    {
+        _LimitMessage = _LimitMessage is null ? reason : string.Concat(_LimitMessage, " ", reason);
+        _LimitDiscardedBytes += discarded;
     }
 
     /// <summary>
@@ -275,6 +315,19 @@ internal sealed class SegmentBuffer
             ? streamDetector.Detect(view, in context)
             : _Detector.Detect(view);
 
+        // A length-prefixed unit can announce its size before the body arrives. Enforce the direction's own
+        // policy immediately and preserve its source, including when a global cap is tighter than the protocol's.
+        if (result.MinimumLength > _Config.MaxPduSize)
+        {
+            int discarded = _Stream.BufferedLength;
+            _NotePduLimit(discarded);
+            TotalDiscarded += discarded;
+            _Stream.Clear();
+            ResetDetector(context.StreamId);
+            State = SegmentBufferState.Error;
+            return false;
+        }
+
         if (result.IsComplete)
         {
             // A complete PDU must consume at least one byte. A detector that reports length 0 would hand the
@@ -283,7 +336,7 @@ internal sealed class SegmentBuffer
             // allocation: not above the configured PDU cap and not beyond the bytes actually held. Violations end the
             // stream (Error) instead of clamping, because a wrong length means the framing is lost.
             int pduLength = result.Length;
-            if (pduLength <= 0 || pduLength > _MaxPduSize || pduLength > _Stream.ContiguousLength)
+            if (pduLength <= 0 || pduLength > _Stream.ContiguousLength)
             {
                 State = SegmentBufferState.Error;
                 return false;
@@ -339,7 +392,7 @@ internal sealed class SegmentBuffer
         if (State == SegmentBufferState.Synchronized && _Stream.ContiguousLength > 0)
         {
             int length = _Stream.ContiguousLength;
-            if (!discard && length <= _MaxPduSize)
+            if (!discard && length <= _Config.MaxPduSize)
             {
                 byte[] owned = new byte[length];
                 _Stream.ContiguousSpan.CopyTo(owned);
@@ -352,8 +405,7 @@ internal sealed class SegmentBuffer
                 // More bytes than one PDU may hold: the tail cannot be delivered. This is the PDU limit, reported like the
                 // buffer limit, never a silent truncation.
                 TotalDiscarded += length;
-                _LimitHit = true;
-                _LimitDiscardedBytes = length;
+                _NotePduLimit(length);
             }
             else
             {
@@ -387,7 +439,7 @@ internal sealed class SegmentBuffer
     {
         _Stream.Clear();
         TotalDiscarded = 0;
-        _LimitHit = false;
+        _LimitMessage = null;
         _LimitDiscardedBytes = 0;
         _ResyncSkipped = 0;
         State = _Detector != null ? SegmentBufferState.Initial : SegmentBufferState.Error;

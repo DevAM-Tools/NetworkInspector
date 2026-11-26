@@ -202,7 +202,11 @@ public sealed partial class TcpProtocol
         bool Forward,
         bool ReassemblyLimitHit,
         int ReassemblyLimitDiscardedBytes,
-        int ResyncSkippedBytes = 0);
+        int ResyncSkippedBytes = 0)
+    {
+        /// <summary>The admission-time diagnostic. Replays retain the actual key and ceiling across later settings edits.</summary>
+        public string? LimitMessage { get; init; }
+    }
 
     /// <summary>Combined TCP effects of one layer, recorded once at the end of its first parse.</summary>
     private readonly record struct TcpLayerEffect(AnalysisEffect Analysis, PayloadDispatchEffect Dispatch);
@@ -277,9 +281,9 @@ public sealed partial class TcpProtocol
                     preferredPort,
                     hasPreferredPort,
                     forward,
-                    outcome.LimitHit,
+                    outcome.LimitMessage is not null,
                     outcome.LimitDiscardedBytes,
-                    outcome.ResyncSkippedBytes)));
+                    outcome.ResyncSkippedBytes) { LimitMessage = outcome.LimitMessage }));
     }
 
     /// <summary>

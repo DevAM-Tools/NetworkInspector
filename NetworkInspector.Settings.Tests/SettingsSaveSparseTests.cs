@@ -129,4 +129,44 @@ internal sealed class SettingsSaveSparseTests
     }
 
     #endregion
+
+    [Test]
+    public async Task FullSaveCapturesOneBulkApplyOfBothKeys()
+    {
+        using SettingsTempFolder folder = new();
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        Setting left = Setting.I64("app.left", "Left", "pair", -1);
+        Setting right = Setting.I64("app.right", "Right", "pair", -1);
+        manager.RegisterSetting(left);
+        manager.RegisterSetting(right);
+        left.SetPendingValue(SettingValue.I64(0));
+        right.SetPendingValue(SettingValue.I64(0));
+        manager.ApplyChanges();
+        using CancellationTokenSource stop = new();
+        Task updating = Task.Run(() =>
+        {
+            long next = 0;
+            while (!stop.IsCancellationRequested)
+            {
+                next ^= 1;
+                left.SetPendingValue(SettingValue.I64(next));
+                right.SetPendingValue(SettingValue.I64(next));
+                manager.ApplyChanges();
+            }
+        });
+        try
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                manager.Save();
+                JsonObject pair = folder.ReadJson("pair.json");
+                await Assert.That(pair["app.left"]!.GetValue<long>()).IsEqualTo(pair["app.right"]!.GetValue<long>());
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await updating;
+        }
+    }
 }

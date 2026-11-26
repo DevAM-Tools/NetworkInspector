@@ -3,12 +3,13 @@
 namespace NetworkInspector.Plugins;
 
 /// <summary>
-/// Collects the contributions of one plugin while it is configured. Using the builder after <see cref="IPlugin.Configure"/>
+/// Collects the contributions of one plugin while it is configured. Using the builder after <see cref="IPluginModule{TBuilder}.Configure"/>
 /// returned (and the higher tier methods ran) throws <see cref="InvalidOperationException"/>. Every violation of a
 /// registration rule throws inside the configure call, so that the plugin is marked as failed and the application continues
-/// without it. Thread safety: single-threaded; called on the loading thread only.
+/// without it. Staging: nothing is visible before <see cref="IPluginBuilderStage.Commit"/>; <see cref="IPluginBuilderStage.Discard"/>
+/// drops it. Thread safety: single-threaded; called on the loading thread only.
 /// </summary>
-public interface IPluginBuilder
+public interface IPluginBuilder : IPluginBuilderStage
 {
     /// <summary>Name of the plugin being configured.</summary>
     string PluginName { get; }

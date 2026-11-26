@@ -21,36 +21,38 @@ namespace NetworkInspector.Plugins.Loader;
 /// </summary>
 public static class PluginLifecycle
 {
-    #region Public API
+    #region Start and stop
 
     /// <summary>
-    /// Starts every Loaded plugin with the context of its tier, each bounded by <paramref name="startTimeout"/> (the setting
-    /// <c>plugins.startTimeoutSeconds</c>). A throw or a timeout logs one error through the plugin's context, calls
+    /// Starts every Loaded plugin with its context, each bounded by <paramref name="startTimeout"/> (<c>PluginLimits.TimeoutOf</c> of
+    /// the live <c>plugins.startTimeout</c>). A throw or a timeout logs one error through the plugin's context, calls
     /// <paramref name="disable"/> with the plugin name and the reason <c>plugin &lt;Name&gt; failed to start</c>, and turns the
     /// record into Failed; a failed plugin is not stopped later. A plugin that ignores its token and never completes, or that
     /// blocks the thread it was started on, does not block the others: the wait ends at the timeout (the plugin's task keeps
     /// running until the process ends). A context that cannot be made fails that plugin only.
     /// </summary>
     /// <param name="report">The load report; it is not changed.</param>
-    /// <param name="disable">Refuses the contributions of a plugin (usually <see cref="PluginRegistry.Disable"/>).</param>
+    /// <param name="disable">Refuses the contributions of a plugin (usually <c>PluginRegistry.Disable</c> of the Network Inspector registry).</param>
     /// <param name="contextFor">
-    /// Creates or finds the context of a plugin's tier. It must return the same context for the same plugin on every call:
+    /// Creates or finds the context of a plugin. It must return the same context for the same plugin on every call:
     /// the <c>Stopping</c> token handed over at the start is the one that the stop signal cancels, and the stop looks the
     /// context up again.
     /// </param>
-    /// <param name="startTimeout">Longest start time per plugin; positive.</param>
+    /// <param name="startTimeout">Longest start time per plugin; positive, or <see cref="Timeout.InfiniteTimeSpan"/> (the limit is off).</param>
+    /// <param name="texts">The hit sentences (the start time limit).</param>
     /// <param name="cancellationToken">Cancels the whole start (the application is shutting down).</param>
     /// <returns>A new report in which failed plugins have state Failed.</returns>
     /// <exception cref="ArgumentNullException">A reference argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="startTimeout"/> is zero or negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="startTimeout"/> is zero or negative and not infinite.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public static async ValueTask<PluginLoadReport> StartAsync(PluginLoadReport report, Action<string, string> disable,
-        Func<PluginRecord, IPluginContext> contextFor, TimeSpan startTimeout, CancellationToken cancellationToken)
+        Func<PluginRecord, IPluginContext> contextFor, TimeSpan startTimeout, PluginLimitTexts texts, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(disable);
         ArgumentNullException.ThrowIfNull(contextFor);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(startTimeout, TimeSpan.Zero);
+        ArgumentNullException.ThrowIfNull(texts);
+        PluginCalls.CheckTimeout(startTimeout);
 
         // Work on a copy: the result is a new report and the caller's report stays unchanged (records are replaced by index).
         PluginRecord[] records = [.. report.Plugins];
@@ -59,7 +61,7 @@ public static class PluginLifecycle
             // A cancelled start (the application is shutting down) stops before the next plugin begins.
             cancellationToken.ThrowIfCancellationRequested();
             PluginRecord record = records[index];
-            if (record.State != PluginLoadState.Loaded || record.Instance is null)
+            if (record.State != PluginState.Loaded || record.Instance is null)
             {
                 continue;
             }
@@ -74,7 +76,7 @@ public static class PluginLifecycle
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                reason = "context could not be created: " + PluginActivator.Describe(ex);
+                reason = "context could not be created: " + PluginFailures.Describe(ex);
                 failure = ex;
             }
 
@@ -82,18 +84,18 @@ public static class PluginLifecycle
             // the plugins before it.
             if (context is not null)
             {
-                (reason, failure) = await _StartOneAsync(record.Name, record.Instance, context, startTimeout, cancellationToken)
+                (reason, failure) = await _StartOneAsync(record.Identity.Name, record.Instance, context, startTimeout, texts, cancellationToken)
                     .ConfigureAwait(false);
             }
 
             if (reason is not null)
             {
                 // The contributions are refused first, so a failing log cannot leave a failed plugin's source or format usable.
-                disable(record.Name, Invariant($"plugin {record.Name} failed to start"));
+                disable(record.Identity.Name, Invariant($"plugin {record.Identity.Name} failed to start"));
 
                 // One error entry through the plugin's own log; the stack trace is not part of the text.
                 _TryLog(context, reason, failure);
-                records[index] = record with { State = PluginLoadState.Failed, Reason = reason, Instance = null };
+                records[index] = record with { State = PluginState.Failed, Reason = reason, Instance = null };
             }
         }
 
@@ -102,29 +104,32 @@ public static class PluginLifecycle
 
     /// <summary>
     /// Shutdown: signals <see cref="PluginContext.SignalStopping"/> (for contexts of that type) of every Loaded plugin, then
-    /// stops them in reverse load order, each bounded by <paramref name="stopTimeout"/> (the setting
-    /// <c>plugins.stopTimeoutSeconds</c>). A throw or a timeout logs one error entry; the shutdown always continues with the
+    /// stops them in reverse load order, each bounded by <paramref name="stopTimeout"/> (<c>PluginLimits.TimeoutOf</c> of the live
+    /// <c>plugins.stopTimeout</c>). A throw or a timeout logs one error entry; the shutdown always continues with the
     /// next plugin. Plugins that failed to start or were never loaded are not stopped. A context that cannot be found costs the
     /// stop signal and the log line of that plugin, not its stop.
     /// </summary>
     /// <param name="report">The report returned by <see cref="StartAsync"/>.</param>
-    /// <param name="contextFor">Creates or finds the context of a plugin's tier; the same context as at the start.</param>
-    /// <param name="stopTimeout">Longest stop time per plugin; positive.</param>
+    /// <param name="contextFor">Creates or finds the context of a plugin; the same context as at the start.</param>
+    /// <param name="stopTimeout">Longest stop time per plugin; positive, or <see cref="Timeout.InfiniteTimeSpan"/> (the limit is off).</param>
+    /// <param name="texts">The hit sentences (the stop time limit).</param>
     /// <returns>A task that completes when every plugin was stopped or timed out.</returns>
     /// <exception cref="ArgumentNullException">A reference argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stopTimeout"/> is zero or negative.</exception>
-    public static async ValueTask StopAsync(PluginLoadReport report, Func<PluginRecord, IPluginContext> contextFor, TimeSpan stopTimeout)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="stopTimeout"/> is zero or negative and not infinite.</exception>
+    public static async ValueTask StopAsync(PluginLoadReport report, Func<PluginRecord, IPluginContext> contextFor, TimeSpan stopTimeout,
+        PluginLimitTexts texts)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(contextFor);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(stopTimeout, TimeSpan.Zero);
+        ArgumentNullException.ThrowIfNull(texts);
+        PluginCalls.CheckTimeout(stopTimeout);
 
         // 1. Every plugin hears "stopping" before the first StopAsync runs, so cooperative loops can end early. Only contexts of
-        //    the loader's own type are signaled here; a context of another type (host, app) is not touched by this method.
-        List<(PluginRecord Record, IPlugin Instance)> running = [];
+        //    the loader's own type are signaled here; a context of another type (an application's own) is not touched by this method.
+        List<(PluginRecord Record, IPluginModule Instance)> running = [];
         foreach (PluginRecord record in report.Plugins)
         {
-            if (record.State == PluginLoadState.Loaded && record.Instance is not null)
+            if (record.State == PluginState.Loaded && record.Instance is not null)
             {
                 running.Add((record, record.Instance));
                 if (_TryContext(contextFor, record) is PluginContext context)
@@ -137,30 +142,33 @@ public static class PluginLifecycle
         // 2. Reverse load order: a plugin may depend on the plugins that were loaded before it.
         for (int index = running.Count - 1; index >= 0; index--)
         {
-            (PluginRecord record, IPlugin instance) = running[index];
-            await _StopOneAsync(record.Name, instance, _TryContext(contextFor, record), stopTimeout).ConfigureAwait(false);
+            (PluginRecord record, IPluginModule instance) = running[index];
+            await _StopOneAsync(record.Identity.Name, instance, _TryContext(contextFor, record), stopTimeout, texts).ConfigureAwait(false);
         }
     }
 
     #endregion
 
-    #region Private helpers
+    #region Stopping one plugin
 
     /// <summary>Starts one plugin. Returns the reason and the exception when it failed, or (null, null) when it started.</summary>
     /// <param name="name">Name of the plugin, for the timeout text.</param>
     /// <param name="instance">The plugin object.</param>
-    /// <param name="context">The context handed to <see cref="IPlugin.StartAsync"/>.</param>
+    /// <param name="context">The context handed to <see cref="IPluginModule.StartAsync"/>.</param>
     /// <param name="startTimeout">Longest start time.</param>
+    /// <param name="texts">The hit sentences.</param>
     /// <param name="cancellationToken">Cancels the whole start; the plugin sees it through its token.</param>
     /// <returns>The failure reason and exception, or (null, null) on success.</returns>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
-    private static async ValueTask<(string? Reason, Exception? Failure)> _StartOneAsync(string name, IPlugin instance, IPluginContext context,
-        TimeSpan startTimeout, CancellationToken cancellationToken)
+    private static async ValueTask<(string? Reason, Exception? Failure)> _StartOneAsync(string name, IPluginModule instance, IPluginContext context,
+        TimeSpan startTimeout, PluginLimitTexts texts, CancellationToken cancellationToken)
     {
         // The timeout token is cancelled by hand (see _Cancel) and not by CancelAfter: a timer would run the callbacks that the
         // plugin registered on its token on a timer thread, where a throwing callback ends the process. It is linked to the
         // application's token, so a shutdown during the start also reaches the plugin.
-        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        // Not a using: an abandoned call may still register on the token, and a disposed source would make that throw inside
+        // plugin code. The finally block hands it to _DisposeWhenDone after the cancel below ran, so dispose and cancel never meet.
+        CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
 
         // Task.Run is deliberate: the call into the plugin starts on a thread-pool thread, so a plugin that blocks its thread
         // before it returns a task (sync-over-async, a lock, Thread.Sleep) cannot block the application. The token reaches
@@ -171,7 +179,7 @@ public static class PluginLifecycle
         Task pluginTask = Task.Run(() => instance.StartAsync(context, timeout.Token).AsTask(), CancellationToken.None);
         try
         {
-            if (await _TryAwaitWithinAsync(pluginTask, startTimeout, cancellationToken).ConfigureAwait(false))
+            if (await PluginCalls.WaitWithinAsync(pluginTask, startTimeout, cancellationToken).ConfigureAwait(false))
             {
                 return (null, null);
             }
@@ -182,7 +190,7 @@ public static class PluginLifecycle
             // contained there.
             _Abandon(pluginTask, "StartAsync", context);
             _Cancel(timeout, context);
-            return (LimitMessages.StartTimeout(name, startTimeout), null);
+            return (texts.StartTimeout(name, startTimeout), null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -194,7 +202,11 @@ public static class PluginLifecycle
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Plugin code: whatever it throws marks that plugin as failed and nothing else.
-            return ("StartAsync failed: " + PluginActivator.Describe(ex), ex);
+            return ("StartAsync failed: " + PluginFailures.Describe(ex), ex);
+        }
+        finally
+        {
+            _DisposeWhenDone(pluginTask, timeout);
         }
     }
 
@@ -203,70 +215,38 @@ public static class PluginLifecycle
     /// <param name="instance">The plugin object.</param>
     /// <param name="context">The context for the log entries; <see langword="null"/> when none could be found.</param>
     /// <param name="stopTimeout">Longest stop time.</param>
-    private static async ValueTask _StopOneAsync(string name, IPlugin instance, IPluginContext? context, TimeSpan stopTimeout)
+    /// <param name="texts">The hit sentences.</param>
+    private static async ValueTask _StopOneAsync(string name, IPluginModule instance, IPluginContext? context, TimeSpan stopTimeout,
+        PluginLimitTexts texts)
     {
         // The stop token is not linked to anything: it is cancelled only at the timeout (the shutdown signal itself is the
-        // context's Stopping token). The wait has no cancellation token either: the shutdown must run to its end.
-        using CancellationTokenSource timeout = new();
+        // context's Stopping token). The wait has no cancellation token either: the shutdown must run to its end. Not a using,
+        // for the reason given in _StartOneAsync.
+        CancellationTokenSource timeout = new();
 
         // Same pool-thread start as at the start, for the same reason: a StopAsync that blocks before it returns a task must not
         // block the shutdown.
         Task pluginTask = Task.Run(() => instance.StopAsync(timeout.Token).AsTask(), CancellationToken.None);
         try
         {
-            if (!await _TryAwaitWithinAsync(pluginTask, stopTimeout, CancellationToken.None).ConfigureAwait(false))
+            if (!await PluginCalls.WaitWithinAsync(pluginTask, stopTimeout, CancellationToken.None).ConfigureAwait(false))
             {
                 // A timeout is known from the wait and not from the exception type: a TimeoutException that the plugin throws
                 // itself is a failure of the plugin (the catch below).
                 _Abandon(pluginTask, "StopAsync", context);
                 _Cancel(timeout, context);
-                _TryLog(context, LimitMessages.StopTimeout(name, stopTimeout), null);
+                _TryLog(context, texts.StopTimeout(name, stopTimeout), null);
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // Plugin code: the shutdown continues whatever one plugin throws.
-            _TryLog(context, "StopAsync failed: " + PluginActivator.Describe(ex), ex);
+            _TryLog(context, "StopAsync failed: " + PluginFailures.Describe(ex), ex);
         }
-    }
-
-    /// <summary>
-    /// Waits for a plugin call for at most <paramref name="timeout"/> and tells a timeout from a failure of the plugin by what
-    /// the wait itself saw, not by the type of an exception: <c>Task.WaitAsync</c> would throw the same <c>TimeoutException</c>
-    /// for its own timer and for a plugin that throws one, and the plugin would then be reported as too slow although it
-    /// failed.
-    /// </summary>
-    /// <param name="pluginTask">The running plugin call.</param>
-    /// <param name="timeout">Longest wait.</param>
-    /// <param name="cancellationToken">Cancels the wait (the application is shutting down).</param>
-    /// <returns>
-    /// <see langword="true"/> when the call finished within the timeout, <see langword="false"/> when the timeout ended the wait.
-    /// A failure of the plugin is not returned but thrown, as the exception of the plugin.
-    /// </returns>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled, or the plugin was cancelled.</exception>
-    private static async ValueTask<bool> _TryAwaitWithinAsync(Task pluginTask, TimeSpan timeout, CancellationToken cancellationToken)
-    {
-        // The timer is linked to the caller's token, so a cancelled wait ends the timer as well. It is cancelled by hand when the
-        // call finishes first, so that no timer outlives the wait.
-        using CancellationTokenSource timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        Task delay = Task.Delay(timeout, timer.Token);
-        Task finished = await Task.WhenAny(pluginTask, delay).ConfigureAwait(false);
-
-        // A call that finishes in the same moment as the timer wins: it was in time, and its outcome is not thrown away.
-        if (!ReferenceEquals(finished, pluginTask) && !pluginTask.IsCompleted)
+        finally
         {
-            // The timer ends the wait either because the application cancelled it (the cancellation continues to the caller) or
-            // because the time is up.
-            cancellationToken.ThrowIfCancellationRequested();
-            return false;
+            _DisposeWhenDone(pluginTask, timeout);
         }
-
-        await timer.CancelAsync().ConfigureAwait(false);
-
-        // Awaiting the finished call rethrows what the plugin threw, exactly as it was thrown (a TimeoutException of the plugin
-        // stays a failure of the plugin).
-        await pluginTask.ConfigureAwait(false);
-        return true;
     }
 
     /// <summary>
@@ -289,7 +269,7 @@ public static class PluginLifecycle
                 Exception? failure = task.Exception?.GetBaseException();
                 if (failure is not null)
                 {
-                    _TryLog(context, label + " failed after its call was abandoned: " + PluginActivator.Describe(failure), failure);
+                    _TryLog(context, label + " failed after its call was abandoned: " + PluginFailures.Describe(failure), failure);
                 }
             },
             CancellationToken.None,
@@ -314,10 +294,20 @@ public static class PluginLifecycle
             // Cancel runs every callback and then reports the failures together; one entry per failure keeps them readable.
             foreach (Exception inner in ex.InnerExceptions)
             {
-                _TryLog(context, "A cancellation callback failed: " + PluginActivator.Describe(inner), inner);
+                _TryLog(context, "A cancellation callback failed: " + PluginFailures.Describe(inner), inner);
             }
         }
     }
+
+    /// <summary>Disposes the token source of one plugin call when the plugin's task ends, whatever its outcome.</summary>
+    /// <param name="pluginTask">The task of the plugin call.</param>
+    /// <param name="source">The source that backs the plugin's token.</param>
+    /// <remarks>An abandoned call keeps running and may still register on its token; a source disposed earlier would make that
+    /// registration throw inside plugin code. Called after the lifecycle's own cancel, so the two never overlap. A call that
+    /// ended in time disposes its source at once (a continuation of a completed task runs synchronously).</remarks>
+    private static void _DisposeWhenDone(Task pluginTask, CancellationTokenSource source) =>
+        _ = pluginTask.ContinueWith(static (_, state) => ((CancellationTokenSource)state!).Dispose(), // Non-null: the source is passed.
+            source, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>The context of a record, or <see langword="null"/> when the application cannot give one; the caller then goes on without it.</summary>
     /// <param name="contextFor">The application's context factory.</param>

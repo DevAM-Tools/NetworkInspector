@@ -76,6 +76,10 @@ public sealed class FieldInfo
         get;
     }
 
+    /// <summary>Whether every lazy callback attached to this field produces descendants owned by the same protocol.
+    /// Core may also append its standard error field on callback failure. The stack builder sets this before publication.</summary>
+    public bool HasProtocolLocalLazyOutput { get; internal set; }
+
     /// <summary>Optional description text.</summary>
     public string? Description
     {

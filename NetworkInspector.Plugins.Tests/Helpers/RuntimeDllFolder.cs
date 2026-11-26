@@ -27,7 +27,7 @@ internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
     /// <returns>A completed task.</returns>
     public Task InitializeAsync()
     {
-        _Root = Directory.CreateTempSubdirectory("ni-runtime-dlls-").FullName;
+        _Root = TestRunTemp.CreateFolder("ni-runtime-dlls-").FullName;
         List<(string Path, long Length)> managed = [];
         foreach (string path in Directory.EnumerateFiles(RuntimeEnvironment.GetRuntimeDirectory(), "*.dll"))
         {
@@ -59,7 +59,7 @@ internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The operating system cleans the temp area; a held file must not fail the session.
+            // The next run's sweep (TestRunTemp) removes what stays; a held file must not fail the session.
         }
 
         return ValueTask.CompletedTask;
@@ -72,7 +72,10 @@ internal sealed class RuntimeDllFolder : IAsyncInitializer, IAsyncDisposable
     /// <summary>Number of files a copy contains (two folders of 100).</summary>
     internal static int FileCount => _FilesPerFolder * 2;
 
-    /// <summary>Copies the 200 files (folders <c>a/</c> and <c>b/</c>) into <paramref name="target"/>.</summary>
+    /// <summary>
+    /// Copies the 200 files (folders <c>a/</c> and <c>b/</c>) into <paramref name="target"/>; a scan lists both folders
+    /// (folders are searched directly only).
+    /// </summary>
     /// <param name="target">Per-test folder.</param>
     internal void CopyTo(string target)
     {

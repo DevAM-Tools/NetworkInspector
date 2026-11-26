@@ -1,0 +1,136 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The one app menu. In the rail: one WAI-ARIA menubar with one root button (data-test=app-menu) that opens the tree; its submenus fly
+   out beside their parent (ni-menu-flyout, placed by shell.js), each branch ending in a chevron that points to the side. In the drawer
+   (InDrawer): the tree inline, no root button, its top level under the one closed node Menu and every branch closed, each branch
+   leading with the chevron pair of the base's expanders (closed Icons.Expand, open Icons.Collapse). Every branch renders closed
+   (aria-expanded false, its list hidden): shell.js opens and closes them, one per level, and a re-render with the same values leaves that state alone. Keys and submenus are shell.js; the root
+   button's opening waits here for the rebuilt tree (data-menu-defer, openMenuRoot), and a leaf's click runs its command here.
+   Sync: Styles/shell.css (.ni-app-menu, .ni-app-menu-button, .ni-menu-inline, .ni-menu-flyout, .ni-menu-icon, .ni-menu-chevron,
+   .ni-menu-chevron-closed, .ni-menu-chevron-open, .ni-menu-separator),
+   wwwroot/shell.js (initMenu: the inline toggle, the focus keeper, and the walk into the drawer's pages; placeSubmenu), the UI tests
+   (data-test=app-menu, data-menu keys, data-icon, data-tip, role=separator). *@
+@if (InDrawer)
+{
+    @* One branch, Menu (data-menu="menu", a key no node of the tree can have: every other key starts with app/, plugin/, profiles, or
+       help), holds the top level, so the drawer shows the menu closed above the pages. It is the drawer trap's first focus and the
+       only tab stop of the tree; shell.js opens it like every branch. *@
+    <div class="ni-app-menu ni-app-menu-inline">
+        <ul class="ni-menu-list ni-menu-inline" role="menu" aria-label="@_T.AppMenu" data-menu-inline @ref="_Root">
+            <li role="none">
+                <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="0"
+                        data-menu="@_DrawerMenuKey">
+                    <span class="ni-menu-chevron">
+                        <span class="ni-menu-chevron-closed"><IconView Name="@Icons.Expand" /></span>
+                        <span class="ni-menu-chevron-open"><IconView Name="@Icons.Collapse" /></span>
+                    </span>
+                    <span class="ni-menu-item-label">@_T.Menu</span>
+                </button>
+                <ul class="ni-menu-list" role="menu" aria-label="@_T.Menu" hidden>
+                    @foreach (MenuNode node in _Top)
+                    {
+                        @_Node(node, false)
+                    }
+                </ul>
+            </li>
+        </ul>
+    </div>
+}
+else
+{
+    <div class="ni-app-menu">
+        <ul class="ni-app-menubar" role="menubar" aria-label="@_T.AppMenu" @ref="_Root">
+            <li role="none" class="ni-menubar-root">
+                @* The accessible name holds the visible display name and then "App menu" (label in name); collapsed, only the
+                   hidden part names it. *@
+                @* A click or an opening key rebuilds the tree, so the entries' check marks and enabled states are read at each
+                   opening; data-menu-defer makes shell.js leave the opening to this component, which opens the menu only after
+                   the rebuilt tree rendered (never the tree of an earlier opening). *@
+                <button type="button" class="ni-app-menu-button" role="menuitem" aria-haspopup="menu" aria-expanded="false"
+                        data-tip="@_T.AppMenu" tabindex="0" data-test="app-menu" data-menu-defer @onclick="_Reopen" @onkeydown="_ReopenByKey">
+                    <IconView Name="@Icons.Menu" />
+                    <span class="ni-app-menu-name">@_Composition.Identity.DisplayName</span>
+                    <span class="ni-visually-hidden">@_T.AppMenu</span>
+                </button>
+                <ul class="ni-menu-list" role="menu" aria-label="@_T.AppMenu" hidden>
+                    @foreach (MenuNode node in _Top)
+                    {
+                        @_Node(node, false)
+                    }
+                </ul>
+            </li>
+        </ul>
+    </div>
+}
+
+@code {
+    /// <summary>One node: a branch with its children (closed until shell.js opens it), a separator between two groups, or a leaf that runs its
+    /// command; a disabled leaf shows its reason as tooltip and runs nothing.</summary>
+    private RenderFragment _Node(MenuNode node, bool tabStop) => __builder =>
+    {
+        if (node.Role == MenuItemRole.Separator)
+        {
+            @* No menu item inside: shell.js's arrow keys move between items only, so they pass over the line. *@
+            <li role="separator" class="ni-menu-separator" @key="node.Key"></li>
+        }
+        else if (node.Role == MenuItemRole.Submenu)
+        {
+            @* A branch starts closed in the menu and in the drawer; its icon and tooltip are those of its declaration
+               (AppMenuSubmenu), and one without an icon keeps no room for it. *@
+            <li role="none" @key="node.Key">
+                <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false"
+                        tabindex="@(tabStop ? "0" : "-1")" data-menu="@node.Key" data-tip="@node.Tooltip">
+                    @if (InDrawer)
+                    {
+                        @* The drawer's branch opens in place, so its chevron stands first in its line, as every expander of the base does.
+                           shell.js opens and closes the branch and sets aria-expanded without a render here, so both icons of the pair
+                           render and the stylesheet shows the one that matches aria-expanded (Styles/shell.css, .ni-menu-chevron). *@
+                        <span class="ni-menu-chevron">
+                            <span class="ni-menu-chevron-closed"><IconView Name="@Icons.Expand" /></span>
+                            <span class="ni-menu-chevron-open"><IconView Name="@Icons.Collapse" /></span>
+                        </span>
+                    }
+                    @if (node.Icon is { } icon)
+                    {
+                        <span class="ni-menu-icon" data-icon="@icon"><IconView Name="@icon" /></span>
+                    }
+                    <span class="ni-menu-item-label">@node.Label</span>
+                    @if (node.PluginMark is { } plugin)
+                    {
+                        <Badge Kind="BadgeKind.Plugin" Text="@plugin" />
+                    }
+                    @if (!InDrawer)
+                    {
+                        @* The menu's submenu flies out beside its parent, not in place: its chevron points to the side and ends the line. *@
+                        <IconView Name="@Icons.Expand" />
+                    }
+                </button>
+                <ul class="@(InDrawer ? "ni-menu-list" : "ni-menu-list ni-menu-flyout")" role="menu" aria-label="@node.Label" hidden>
+                    @foreach (MenuNode child in node.Children)
+                    {
+                        @_Node(child, false)
+                    }
+                </ul>
+            </li>
+        }
+        else
+        {
+            <li role="none" @key="node.Key">
+                <button type="button" class="ni-menu-item" role="@_RoleOf(node)" aria-checked="@_CheckedOf(node)"
+                        aria-disabled="@(node.Enabled ? null : "true")" data-tip="@_TipOf(node)" tabindex="@(tabStop ? "0" : "-1")"
+                        data-menu="@node.Key" @onclick="() => _RunAsync(node)">
+                    <span class="ni-menu-check">
+                        @if (node.Checked)
+                        {
+                            <IconView Name="@Icons.Check" />
+                        }
+                    </span>
+                    @if (node.Icon is { } icon)
+                    {
+                        <span class="ni-menu-icon" data-icon="@icon"><IconView Name="@icon" /></span>
+                    }
+                    <span class="ni-menu-item-label">@node.Label</span>
+                </button>
+            </li>
+        }
+    };
+}

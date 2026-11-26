@@ -1,0 +1,41 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the Commands journeys (commands-page, commands-hint, dd[data-field] of the
+   details with parameters, parameters-shortened, the tool command-copy-parameters, the JsonTree hooks; the entry hooks of
+   Lists/EntryList.razor; the narrow bar's hooks and the facet ids origin, outcome, instance of NarrowingTests) and of Styles/lists.css
+   (ni-command-parameters, ni-command-shortened). *@
+<div class="ni-list-page ni-page-fill" data-test="commands-page">
+    <PageTopRow Tools="@_Tools" />
+    <NarrowBar PageId="@BasePages.CommandsId" Facets="_Facets" Hidden="_Source.Hidden" NarrowChanged="_OnNarrowAsync" />
+    @* The hint line takes the muted note look of the list pages (Styles/listpages.css .ni-note); ni-hint names its role. *@
+    <p class="ni-note ni-hint" data-test="commands-hint">@_Hint</p>
+    <div class="ni-list-page-list">
+        <DetailsPanel TItem="CommandLogEntry" @ref="_Details" PageId="@BasePages.CommandsId" Selected="_Selected" Gone="_SelectedGone"
+                      DetailsTitle="_ => _T.CommandDetails" OpenChanged="_OnDetailsOpenChanged">
+            <List>
+                <EntryList TItem="CommandLogEntry" @ref="_List" Source="_Source" AccessibleName="@_T.CommandsTitle" Entry="_EntryOf"
+                           EmptyText="@_EmptyText" CopyText="_CopyLine" ContextMenu="_RowMenu" FactNames="_FactNames" Table="_Table"
+                           SelectionChanged="_OnSelectionAsync" OnEnter="_OnEnterAsync" />
+            </List>
+            <Details Context="entry">
+                <DetailsFields Fields="DetailsOf(entry, _T, _Zone.Zone)" />
+                @* The parameters as the last field, in the form of DetailsFields (Styles/listpages.css): the shortened mark first (it
+                   changes how to read what follows), the stored text as a structure with folds (JsonTree renders every name and value
+                   as text, so an agent's markup shows as characters; a text that is no JSON shows as it is), and Copy for the stored
+                   text exactly. *@
+                <dl class="ni-details-fields">
+                    <div class="ni-details-field">
+                        <dt>@_T.Column("parameters")</dt>
+                        <dd class="ni-command-parameters" data-field="parameters">
+                            @if (entry.ParametersShortened)
+                            {
+                                <p class="ni-note ni-command-shortened" data-test="parameters-shortened">@_ShortenedText(entry)</p>
+                            }
+                            <JsonTree Json="@entry.ParametersJson" />
+                            <ToolRow AccessibleName="@_T.Column("parameters")" Tools="@_ParameterTools(entry)" Owner="@_T.CommandsTitle" />
+                        </dd>
+                    </div>
+                </dl>
+            </Details>
+        </DetailsPanel>
+    </div>
+</div>

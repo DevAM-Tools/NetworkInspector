@@ -44,6 +44,9 @@ internal sealed class FrameFormatConfig
     /// <summary>The frame exporter registration.</summary>
     internal ExporterRegistration<IFrameListener> Registration { get; }
 
+    /// <summary>An empty extension declares a dataset directory.</summary>
+    internal bool IsDirectoryOutput => Registration.FileExtension.Length == 0;
+
     /// <summary>The option texts in the order given.</summary>
     internal IReadOnlyList<KeyValuePair<string, string>> OptionTexts { get; }
 
@@ -137,7 +140,7 @@ internal sealed class FrameFormatConfig
     /// <returns><see langword="true"/> when <paramref name="listener"/> is set.</returns>
     internal bool TryCreate(string fullPath, IStack stack, Func<string, LimitValue?> storedLimit, Action<PluginError> onIgnoredStoredValue,
         [NotNullWhen(true)] out IFrameListener? listener, [NotNullWhen(false)] out PluginError? error, CancellationToken cancellationToken) =>
-        FormatSpec.TryCreate(Registration, OptionTexts, fullPath, false, stack, storedLimit, onIgnoredStoredValue, out listener, out error,
+        FormatSpec.TryCreate(Registration, OptionTexts, fullPath, IsDirectoryOutput, stack, storedLimit, onIgnoredStoredValue, out listener, out error,
             cancellationToken);
 
     #endregion

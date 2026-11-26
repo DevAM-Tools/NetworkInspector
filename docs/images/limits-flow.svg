@@ -1,0 +1,25 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 511 308" role="img" aria-labelledby="title desc">
+  <title id="title">limits flow</title>
+  <desc id="desc">LimitDefinition declares unit, range and default. TryParse checks the input. LimitWriter.TrySet publishes an accepted value. Limit.Value captures the effective value. Compare its Ceiling and report with HitMessage. Failed parsing or publication stops the update.</desc>
+  <style>
+    svg { --ink: #24344b; --box: #eef4fb; --line: #56718e; }
+    @media (prefers-color-scheme: dark) { svg { --ink: #f1f4fa; --box: #253548; --line: #a3bad1; } }
+    text { font: 15px system-ui, sans-serif; fill: var(--ink); }
+    rect { fill: var(--box); stroke: var(--line); }
+    .edge { fill: none; stroke: var(--line); stroke-width: 1.3; marker-end: url(#arrow); }
+  </style>
+  <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+    <path d="M0 0L10 5L0 10Z" fill="var(--line)"/>
+  </marker></defs>
+  <rect x="8" y="14" width="482" height="34" rx="5"/><text x="18" y="36">LimitDefinition declares unit, range and default</text>
+  <rect x="8" y="68" width="482" height="34" rx="5"/><text x="18" y="90">TryParse checks the input</text>
+  <path class="edge" d="M247 48 V68"/>
+  <rect x="8" y="122" width="482" height="34" rx="5"/><text x="18" y="144">LimitWriter.TrySet publishes an accepted value</text>
+  <path class="edge" d="M247 102 V122"/>
+  <rect x="8" y="176" width="482" height="34" rx="5"/><text x="18" y="198">Limit.Value captures the effective value</text>
+  <path class="edge" d="M247 156 V176"/>
+  <rect x="8" y="230" width="482" height="34" rx="5"/><text x="18" y="252">Compare its Ceiling and report with HitMessage</text>
+  <path class="edge" d="M247 210 V230"/>
+  <text x="8" y="296">A refused update stops before the live value changes.</text>
+</svg>

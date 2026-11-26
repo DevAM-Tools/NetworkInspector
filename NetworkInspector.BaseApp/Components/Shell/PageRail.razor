@@ -1,0 +1,48 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/shell.css (.ni-rail-group, .ni-rail-divider, .ni-rail-base) and the UI tests (the rail's children in order: data-page,
+   .ni-rail-group; the base block data-test=rail-base). *@
+<div class="ni-menu-entries">
+    @foreach (RailEntry item in _Entries)
+    {
+        @if (item.Group is { } group)
+        {
+            @* One element in both states: the collapsed rail shows it as a divider without text (hidden from assistive technology).
+               Keyed by the group and its first page: a group that both owner blocks name heads each block once. *@
+            <div class="@(_Divider ? "ni-rail-group ni-rail-divider" : "ni-rail-group")" role="presentation" aria-hidden="@(_Divider ? "true" : null)"
+                 data-group="@item.GroupKey" @key="@("group:" + item.GroupKey + ":" + item.Page.Id)">@(_Divider ? null : _TextOf(group))</div>
+        }
+        @_EntryView(item.Page)
+    }
+</div>
+@* The base pages: the fixed lower block below the working pages (it never scrolls away); in the drawer it follows them after a line. *@
+<div class="ni-menu-entries ni-rail-base" data-test="rail-base">
+    @foreach (PageDeclaration entry in _BaseEntries)
+    {
+        @_EntryView(entry)
+    }
+</div>
+
+@code {
+    /// <summary>One rail entry, the same markup in both lists: a link to the page with its icon, its title (the tooltip and the
+    /// accessible name while collapsed), the plugin badge of a plugin page, and a count badge (a mark on the icon while collapsed; at
+    /// most <c>999+</c>, the exact count as its tooltip).</summary>
+    /// <param name="entry">The page.</param>
+    /// <returns>The entry's markup.</returns>
+    private RenderFragment _EntryView(PageDeclaration entry) => __builder =>
+    {
+        <a class="ni-menu-entry" href="@_Href(entry)" data-page="@entry.Id" aria-current="@(_IsOpen(entry) ? "page" : null)"
+           aria-disabled="@(_Enabled(entry) ? null : "true")" data-tip="@_TipFor(entry)" aria-label="@_NameFor(entry)" @key="entry"
+           @onclick="@(e => _OnEntryClickAsync(e, entry))">
+            <IconView Name="@_IconFor(entry)" />
+            <span class="ni-menu-label" data-tip-overflow>@_TitleOf(entry)</span>
+            @if (_PluginName(entry) is string plugin)
+            {
+                <Badge Kind="BadgeKind.Plugin" Text="@plugin" />
+            }
+            @if (_BadgeOf(entry) is { Text: { Length: > 0 } badge } shown)
+            {
+                <Badge Kind="BadgeKind.Count" Text="@badge" Tip="@shown.Tip" />
+            }
+        </a>
+    };
+}

@@ -104,6 +104,9 @@ public sealed class StackBuilder : IStackBuilder
     /// <summary>The live holders of the limits of Core, created from the settings the builder registered them in.</summary>
     private readonly CoreLimitSet _Limits;
 
+    /// <summary>Stored settings refused during catalog registration, preserved for the host's build diagnostics.</summary>
+    private readonly List<BuildDiagnostic> _RegistrationDiagnostics = [];
+
     /// <summary>Stream reassembly configs keyed by protocol id.</summary>
     private readonly Dictionary<ProtocolId, StreamReassemblyConfig> _ReassemblyConfigs = [];
 
@@ -217,14 +220,21 @@ public sealed class StackBuilder : IStackBuilder
             SettingActivation activation = definition.Group == "reassembly"
                 ? SettingActivation.SessionReset
                 : SettingActivation.Immediate;
-            _ = registrar.RegisterLimit(definition, activation);
+            bool inherited = definition == CoreLimits.MaxStreamPduSize || definition == CoreLimits.MaxStreamBufferSize
+                || definition == CoreLimits.MaxStreamRebases;
+            SettingRegistrationResult registered = inherited
+                ? registrar.RegisterInheritedLimit(definition, activation)
+                : registrar.RegisterLimit(definition, activation);
+            if (!registered.WasLoaded && !registered.IsDefault)
+            {
+                // Preloaded typed values carry a result code; a refused value from disk also carries a repair hint.
+                string detail = registered.Warning?.Message
+                    ?? Invariant($"Stored value refused ({registered.LoadResult}); the default is in effect.");
+                _RegistrationDiagnostics.Add(new BuildSettingWarning(definition.Key, registered.LoadResult, detail));
+            }
         }
 
         _Limits = CoreLimitSet.FromSettings(_SettingsManager.ReadOnly);
-
-        // The registry may be shared by several stacks (one registry per host): the stack that is built last decides the limit
-        // of the registry, which is the limit its own settings hold.
-        FrameInterfaceRegistry.BindInterfaceLimit(_Limits.MaxInterfaces);
     }
 
     #endregion
@@ -659,6 +669,15 @@ public sealed class StackBuilder : IStackBuilder
     #endregion
 
     #region Field Registration
+
+    /// <inheritdoc/>
+    public void DeclareProtocolLocalLazyContainer(FieldId containerId)
+    {
+        _ThrowIfBuilt();
+        FieldInfo field = GetField(containerId) ?? throw new ArgumentOutOfRangeException(nameof(containerId));
+        field.HasProtocolLocalLazyOutput = true;
+    }
+
 
     /// <inheritdoc/>
     public FieldId RegisterField(
@@ -1234,7 +1253,8 @@ public sealed class StackBuilder : IStackBuilder
         _ThrowIfUnknownProtocol(protocolId, "Stream reassembly config");
 
         // A PDU larger than the buffer can never complete: the buffer refuses its bytes first. Refuse the pair here, once.
-        if (config.MaxBufferSize < config.MaxPduSize)
+        if (config.ProtocolBufferLimit is null && config.ProtocolPduLimit is null && config.WirePduMaximum is null
+            && config.MaxBufferSize < config.MaxPduSize)
         {
             throw new ArgumentException(
                 Invariant($"MaxBufferSize ({config.MaxBufferSize}) must be at least MaxPduSize ({config.MaxPduSize})."), nameof(config));
@@ -1408,8 +1428,8 @@ public sealed class StackBuilder : IStackBuilder
 
         _Built = true;
 
-        // Collect unresolved deferred callbacks as structured warnings
-        List<BuildDiagnostic> diagnostics = [];
+        // Collect registration diagnostics and unresolved callbacks before the immutable stack is published.
+        List<BuildDiagnostic> diagnostics = [.. _RegistrationDiagnostics];
         _CollectUnresolvedCallbacks(_DeferredProtocol, BuildCallbackWarningKind.Protocol, diagnostics);
         _CollectUnresolvedCallbacks(_DeferredField, BuildCallbackWarningKind.Field, diagnostics);
         _CollectUnresolvedCallbacks(_DeferredTable, BuildCallbackWarningKind.ProtocolTable, diagnostics);
@@ -1502,6 +1522,11 @@ public sealed class StackBuilder : IStackBuilder
             reassemblyConfigs,
             fieldAliasGroups, fieldAliasGroupNameMap,
             _Limits);
+
+        // The stack now exists. Its startup callbacks and later captures share this policy until another built stack
+        // takes ownership. Preparing a replacement builder cannot affect an active capture.
+        FrameInterfaceRegistry.BindInterfaceLimit(_Limits.MaxInterfaces);
+        FrameInterfaceRegistry.CachedPayloadLimit = _Limits.MaxCachedPayload;
 
         // Start protocols in registration order. A failing OnStart (protocols may come from plugins) is recorded as a
         // diagnostic and the build continues: one broken protocol must not take down the whole stack, and the host decides

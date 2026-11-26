@@ -114,25 +114,18 @@ internal sealed class FieldCustomTextTests
         // Dedicated threads, not pool tasks: all eight must be alive at the barrier at the same time, so the first reads race on
         // the one slot of the sealed packet.
         using Barrier barrier = new(readerCount);
-        Thread[] readers = new Thread[readerCount];
+        Task[] readers = new Task[readerCount];
         for (int i = 0; i < readerCount; i++)
         {
             int slot = i;
-            readers[i] = new Thread(() =>
+            readers[i] = DedicatedTestWorker.Start("field-text-reader", () =>
             {
                 barrier.SignalAndWait();
                 seen[slot] = field.CustomText.AsString;
-            })
-            {
-                Name = "field-text-reader",
-            };
-            readers[i].Start();
+            });
         }
 
-        foreach (Thread reader in readers)
-        {
-            reader.Join();
-        }
+        await Task.WhenAll(readers);
 
         await Assert.That(lazyBefore).IsTrue();
         await Assert.That(seen.All(text => ReferenceEquals(text, seen[0]))).IsTrue();

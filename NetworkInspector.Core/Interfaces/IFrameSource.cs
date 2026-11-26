@@ -67,6 +67,8 @@ public interface IFrameSource : IDisposable
     /// <param name="registry">
     /// The frame interface registry for registering capture interfaces (e.g., "eth0", "wlan0").
     /// </param>
+    /// <exception cref="InvalidOperationException">The source has already started. Create a fresh source for another capture.</exception>
+    /// <exception cref="ObjectDisposedException">The source has been disposed.</exception>
     void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry);
 
     /// <summary>

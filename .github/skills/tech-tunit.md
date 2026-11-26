@@ -33,12 +33,12 @@ Common agent mistakes — **do not** port xUnit/NUnit habits:
 
 **`global.json` (repo root):**
 
-- SDK `10.0.100` with `"rollForward": "latestFeature"` (an exact pin fails on machines that only have a later feature band)
+- SDK `10.0.100` with `"rollForward": "latestMajor"`: `10.0.100` is the minimum, and every later SDK is accepted, including `11.0.100` and newer majors. Never use `latestFeature` or `latestPatch`: they stay inside `10.0.x` and reject `11.x`. An exact pin fails on machines that only have a later SDK.
 - `"test": { "runner": "Microsoft.Testing.Platform" }`
 
 ```json
 {
-  "sdk": { "version": "10.0.100", "rollForward": "latestFeature" },
+  "sdk": { "version": "10.0.100", "rollForward": "latestMajor" },
   "test": { "runner": "Microsoft.Testing.Platform" }
 }
 ```
@@ -74,11 +74,38 @@ await Assert.That(async () => await sut.PairAsync(path)).Throws<IOException>();
 
 ## Fixtures and parallelism
 
+- In Windows projects with deliberate crash tests, verify dialog-free exit in the target runner before unattended runs.
+  Check each process the suite deliberately crashes in that runner.
+
 - `[Before(Test)]` / `[After(Test)]` for per-test setup.
 - `[Before(Class)]` / `[After(Class)]` for class resources.
 - `IAsyncDisposable` on test classes holding resources.
 - Parallel-safe by default; no shared mutable statics.
 - `[NotInParallel]` only when required. Document the reason in XML.
+- ❗ Cap tests that start processes or browsers once per test project (`{App}.UiTest`, process-level integration tests), at assembly level (`tech-test.md` § Resource budget):
+
+```csharp
+[assembly: ParallelLimiter<HostProcessLimit>]
+
+/// <summary>
+/// Caps how many tests that start processes or browsers run at once, so a test run leaves the machine
+/// responsive. Thread safety: stateless.
+/// </summary>
+internal sealed class HostProcessLimit : IParallelLimit
+{
+    /// <summary>Half the logical cores, at least one.</summary>
+    public int Limit { get; } = Math.Max(1, Environment.ProcessorCount / 2);
+}
+```
+
+- ❗ Mark an approved Visible, Global, or Heavy test (`tech-test.md` § Host safety) `[Explicit]`: an unfiltered `dotnet test` skips it. Name the effect and the run command in its XML doc:
+
+```csharp
+/// <summary>Writes the real system clipboard and restores it in teardown.
+/// Run: dotnet test path/App.Tests.csproj -c Release -- --treenode-filter "/*/*/ClipboardAdapterTests/*"</summary>
+[Explicit]
+public sealed class ClipboardAdapterTests
+```
 
 ## Coverage
 
@@ -91,19 +118,33 @@ await Assert.That(async () => await sut.PairAsync(path)).Throws<IOException>();
 
 ## Commands
 
-Run tests with `dotnet test`. When the full project is not required, pass a treenode filter for the class or test that covers the change. Run the project with no filter when the change can break tests you cannot name (`tech-test.md`).
+- Run `dotnet test` with a quoted `--treenode-filter` for the classes or tests that cover the change.
+- Run the whole project when the change can break tests you cannot name ([Test runs](tech-test.md#runs)).
+- Address all four levels in `/Assembly/Namespace/Class/Test`. Use `*` to match names within one level.
+- Group alternative names with `(A|B)` inside one path segment. Never join whole paths with `|`.
+- Reserve square brackets for property filters such as `[Category=Fast]`. Never use them to list names.
 
-The tree path is `/Assembly/Namespace/Class/Test`. A filter must address every level; `*` matches within one level only.
+```text
+Wrong: "/*/*/[ClassA|ClassB]/*"
+Wrong: "(/*/*/ClassA/*)|(/*/*/ClassB/*)"
+Right: "/*/*/(ClassA|ClassB)/*"
+```
 
 ```bash
 # One class
-dotnet test path/Proj.Tests.csproj -c Release -- --treenode-filter "/*/*/ClassName/*"
+dotnet test --project path/Proj.Tests.csproj -c Release --treenode-filter "/*/*/ClassName/*"
+# Multiple classes
+dotnet test --project path/Proj.Tests.csproj -c Release --treenode-filter "/*/*/(ClassA|ClassB)/*"
 # One test
-dotnet test path/Proj.Tests.csproj -c Release -- --treenode-filter "/*/*/ClassName/TestName"
+dotnet test --project path/Proj.Tests.csproj -c Release --treenode-filter "/*/*/ClassName/TestName"
+# Multiple tests in one class
+dotnet test --project path/Proj.Tests.csproj -c Release --treenode-filter "/*/*/ClassName/(TestA|TestB)"
 # Whole project
-dotnet test path/Proj.Tests.csproj -c Release
+dotnet test --project path/Proj.Tests.csproj -c Release
 ```
 
-❗ Exit code 8 means zero tests ran: the filter is wrong. That is a failed `Verify`, not a pass.
+- ❗ For `Unhandled exception` in `TreeNodeFilter.ParseFilter`, correct the filter syntax before retrying.
+  Skip product-code debugging for this error. Never repeat the unchanged command.
+- ❗ Treat MTP exit code 8 as a failed `Verify`: zero tests ran. Check the selected project, names and skipped tests.
 
 MTP is the runner (`global.json`). Do not pass VSTest-style `--filter FullyQualifiedName~…`.

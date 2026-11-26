@@ -322,19 +322,7 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
     /// </remarks>
     public void Complete()
     {
-        _PacketsWriter?.Dispose();
-        _PacketsWriter = null;
-        _BuffersWriter?.Dispose();
-        _BuffersWriter = null;
-        _TopologyWriter?.Dispose();
-        _TopologyWriter = null;
-
-        foreach (FieldWriterState state in _FieldWriters.Values)
-        {
-            state.Complete();
-        }
-        _FieldWriters.Clear();
-
+        _CloseWriters();
         _WriteCatalog();
     }
 
@@ -351,17 +339,39 @@ internal sealed class ParquetBatchSink : IColumnarBatchSink, IDisposable
         }
         _Disposed = true;
 
-        _PacketsWriter?.Dispose();
+        _CloseWriters();
+    }
+
+    private void _CloseWriters()
+    {
+        List<Exception> failures = [];
+        Close(_PacketsWriter);
         _PacketsWriter = null;
-        _BuffersWriter?.Dispose();
+        Close(_BuffersWriter);
         _BuffersWriter = null;
-        _TopologyWriter?.Dispose();
+        Close(_TopologyWriter);
         _TopologyWriter = null;
-        foreach (FieldWriterState state in _FieldWriters.Values)
+        foreach (FieldWriterState field in _FieldWriters.Values)
         {
-            state.Dispose();
+            Close(field);
         }
         _FieldWriters.Clear();
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Closing Parquet dataset entries failed.", failures);
+        }
+
+        void Close(IDisposable? writer)
+        {
+            try
+            {
+                writer?.Dispose();
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                failures.Add(ex);
+            }
+        }
     }
 
     #endregion
@@ -837,7 +847,7 @@ internal sealed class FieldWriterState : IDisposable
     /// <summary>The optional <c>custom_text</c> column.</summary>
     private readonly DataField _CustomTextField = new DataField<string?>("custom_text");
 
-    /// <summary>Writer of the field file; <see langword="null"/> until the first row group and after <see cref="Complete"/>.</summary>
+    /// <summary>Writer of the field file; <see langword="null"/> until the first row group and after <see cref="Dispose"/>.</summary>
     private ParquetFileWriter? _Writer;
 
     /// <summary>The writer options (codec and level) of the dataset; the sink's object, read-only, passed to the file writer.</summary>
@@ -1172,18 +1182,12 @@ internal sealed class FieldWriterState : IDisposable
 
     #region Completion
 
-    /// <summary>Closes the field's data file (writes its footer).</summary>
-    internal void Complete()
-    {
-        _Writer?.Dispose();
-        _Writer = null;
-    }
-
     /// <inheritdoc/>
     public void Dispose()
     {
-        _Writer?.Dispose();
+        ParquetFileWriter? writer = _Writer;
         _Writer = null;
+        writer?.Dispose();
     }
 
     #endregion

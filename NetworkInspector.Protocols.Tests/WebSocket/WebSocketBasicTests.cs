@@ -442,4 +442,29 @@ internal sealed class WebSocketBasicTests
     }
 
     #endregion
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task NegotiatedWindowAndFragmentedTextAreDirectional(bool noTakeover)
+    {
+        using Stack stack = ProtocolTestHelper.BuildStack();
+        TcpTestConversation flow = new(80);
+        flow.Handshake();
+        string parameter = noTakeover ? "; server_no_context_takeover" : "";
+        flow.ServerSend(Encoding.ASCII.GetBytes(_Http101Response[..^2] + "Sec-WebSocket-Extensions: permessage-deflate" + parameter + "\r\n\r\n"));
+        byte[] first = Convert.FromHexString("ca48cdc9c95748cecf2d284a2d2ececccf5348c94c2ec9cccf4b2caa540400");
+        flow.ServerSend([0xc1, (byte)first.Length, .. first]);
+        byte[] second = noTakeover ? first : Convert.FromHexString("cac0270900");
+        flow.ServerSend([0x41, 2, .. second[..2]]);
+        flow.ServerSend([0x89, 1, 7]);
+        flow.ServerSend([0x80, (byte)(second.Length - 2), .. second[2..]]);
+        flow.ClientSend([0x01, 0x81, 1, 2, 3, 4, 0xc2]);
+        flow.ClientSend([0x80, 0x81, 5, 6, 7, 8, 0xac]);
+        Packet[] packets = flow.ParseAll(stack);
+        await ProtocolTestHelper.AssertStringField(stack, packets[^3], "websocket.payload.text", "hello compression dictionary!");
+        await ProtocolTestHelper.AssertStringField(stack, packets[^1], "websocket.payload.text", "é");
+        int id = packets.Length - 3;
+        Packet replay = ProtocolTestHelper.ParseFrame(stack, flow.Frames[id], id, Timestamp.FromMillis(id));
+        await PacketFieldComparer.AssertFieldIdentical(stack, packets[id], replay);
+    }
 }

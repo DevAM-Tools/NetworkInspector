@@ -110,7 +110,7 @@ public sealed class UnitWordSet
     }
 
     /// <summary>Adds a word that is larger than every word of the set.</summary>
-    /// <param name="word">The word: 1 to 16 ASCII letters, <c>%</c>, or <c>/</c>; not starting with <c>e</c>; not equal to another word ignoring case.</param>
+    /// <param name="word">One to 16 ASCII letters, %, or /; cannot start with e or match an accepted or reserved spelling ignoring case.</param>
     /// <param name="factor">Base units per word; above the factor of the last word; exactly 1 for the first word of a set.</param>
     /// <returns>A new set; this set is unchanged.</returns>
     /// <exception cref="ArgumentException">The word or its factor breaks a rule; the message names the word.</exception>
@@ -119,6 +119,13 @@ public sealed class UnitWordSet
         ArgumentNullException.ThrowIfNull(word);
 
         _CheckWord(word, factor);
+        foreach (RefusedSpelling reserved in _Refused)
+        {
+            if (string.Equals(reserved.Text, word, StringComparison.OrdinalIgnoreCase))
+            {
+                throw _Invalid(word, "the spelling is reserved for a unit correction");
+            }
+        }
 
         UnitWord[] words = new UnitWord[_Words.Length + 1];
         Array.Copy(_Words, words, _Words.Length);

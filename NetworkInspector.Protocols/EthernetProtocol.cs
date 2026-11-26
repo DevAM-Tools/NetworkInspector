@@ -198,43 +198,43 @@ public sealed partial class EthernetProtocol : IProtocol
             context.RecordGroupPresence(_EthLenGroupId);
         }
 
-        // Eagerly parse MAC addresses (12-byte memory copy) — the ToString()
-        // formatting is still deferred (custom-text fragments) until the summary is displayed.
-        MacAddress src = MacAddress.FromBytes(span[6..12]);
-        MacAddress dst = MacAddress.FromBytes(span[..6]);
-        ReadOnlyMemory<byte> hdrBytes = data[.._HeaderSize];
-        string summaryPrefix = typeOrLen >= _MinEtherType
-            ? "Ethernet II, Src: "
-            : "IEEE 802.3, Src: ";
-
-        // Create protocol container field with BytesField value and custom summary text.
-        // CustomRepresentation shows the header byte count alongside the field value.
-        FieldValue headerValue = FieldValue.NewBytes(hdrBytes)
-            .WithCustomRepresentation(new LazyString("14 bytes"));
-        MutField ethContainer = parentField.AppendWithCustomText(
-            _ProtocolFieldId, headerValue, summaryPrefix, src, ", Dst: ", dst);
-
-        // Eagerly append eth.dst, eth.src, and eth.type/eth.len so these key identifier
-        // fields are present in the field tree during the initial parse pass.
-        // The alias group "eth.addr" is metadata-only (registered in _RegisterFieldsCustom).
-        // CustomText combines the MAC address with its I/G+L/G annotation; the custom-text fragments defer
-        // string allocation until the value is actually rendered.
-        ethContainer.AppendWithCustomText(_DstFieldId, FieldValue.NewMacAddress(dst), dst, " (", _FormatMacAddressBits(dst), ")");
-        ethContainer.AppendWithCustomText(_SrcFieldId, FieldValue.NewMacAddress(src), src, " (", _FormatMacAddressBits(src), ")");
-        if (typeOrLen >= _MinEtherType)
+        // Only field values and display text need the MAC addresses. Link dispatch and index groups use the type below.
+        bool emitFields = parentField.HasFieldConsumers;
+        if (emitFields)
         {
-            ethContainer.AppendWithCustomText(_TypeFieldId, FieldValue.NewU64(typeOrLen),
-                DisplayTables.GetEtherTypeDisplayText(typeOrLen));
-        }
-        else
-        {
-            ethContainer.Append(_LenFieldId, FieldValue.NewU64(typeOrLen));
-        }
+            // Eagerly parse MAC addresses (12-byte memory copy) — the ToString()
+            // formatting is still deferred (custom-text fragments) until the summary is displayed.
+            MacAddress src = MacAddress.FromBytes(span[6..12]);
+            MacAddress dst = MacAddress.FromBytes(span[..6]);
+            ReadOnlyMemory<byte> hdrBytes = data[.._HeaderSize];
+            string summaryPrefix = typeOrLen >= _MinEtherType
+                ? "Ethernet II, Src: "
+                : "IEEE 802.3, Src: ";
 
-        // Cache the Ethernet MAC addresses in a [ThreadStatic] slot (see _ThreadCache) so downstream protocols can read
-        // them without walking the field tree. Currently no protocol in this assembly reads it. It must be written before
-        // the payload is dispatched, because the readers run inside that dispatch.
-        SetCachedAddresses(parentField.Packet.Id, src, dst);
+            // Create protocol container field with BytesField value and custom summary text.
+            // CustomRepresentation shows the header byte count alongside the field value.
+            FieldValue headerValue = FieldValue.NewBytes(hdrBytes)
+                .WithCustomRepresentation(new LazyString("14 bytes"));
+            MutField ethContainer = parentField.AppendWithCustomText(
+                _ProtocolFieldId, headerValue, summaryPrefix, src, ", Dst: ", dst);
+
+            // Eagerly append eth.dst, eth.src, and eth.type/eth.len so these key identifier
+            // fields are present in the field tree during the initial parse pass.
+            // The alias group "eth.addr" is metadata-only (registered in _RegisterFieldsCustom).
+            // CustomText combines the MAC address with its I/G+L/G annotation; the custom-text fragments defer
+            // string allocation until the value is actually rendered.
+            ethContainer.AppendWithCustomText(_DstFieldId, FieldValue.NewMacAddress(dst), dst, " (", _FormatMacAddressBits(dst), ")");
+            ethContainer.AppendWithCustomText(_SrcFieldId, FieldValue.NewMacAddress(src), src, " (", _FormatMacAddressBits(src), ")");
+            if (typeOrLen >= _MinEtherType)
+            {
+                ethContainer.AppendWithCustomText(_TypeFieldId, FieldValue.NewU64(typeOrLen),
+                    DisplayTables.GetEtherTypeDisplayText(typeOrLen));
+            }
+            else
+            {
+                ethContainer.Append(_LenFieldId, FieldValue.NewU64(typeOrLen));
+            }
+        }
 
         // Dispatch to next protocol on parentField (sibling dispatch)
         // If FCS is assumed present, strip the last 4 bytes before dispatch. Captures normally do not contain the FCS
@@ -269,12 +269,19 @@ public sealed partial class EthernetProtocol : IProtocol
             _ = dispatchResult.TryGetConsumed(out childConsumed);
         }
 
-        _AppendPaddingAndTrailer(parentField, data, typeOrLen, childConsumed, hasFcs, in context);
+        if (emitFields || context.HasIndex)
+        {
+            _AppendPaddingAndTrailer(parentField, data, typeOrLen, childConsumed, hasFcs, in context);
+        }
 
         // Append FCS fields after padding/trailer (at the very end of the frame)
         if (hasFcs)
         {
             context.RecordGroupPresence(_EthFcsGroupId);
+            if (!emitFields)
+            {
+                return data.Length;
+            }
             ReadOnlySpan<byte> fcsBytes = data.Span[^FcsSize..];
             uint fcsValue = BinaryPrimitives.ReadUInt32BigEndian(fcsBytes);
 
@@ -370,7 +377,7 @@ public sealed partial class EthernetProtocol : IProtocol
         {
             if (key == etherType)
             {
-                return parentField.CallProtocol(id, payload, in context);
+                return parentField.CallCachedProtocolU64(id, _EtherTypeTableId, etherType, payload, in context);
             }
         }
 
@@ -379,40 +386,5 @@ public sealed partial class EthernetProtocol : IProtocol
     }
     #endregion
 
-    #region Thread-Local Address Cache
 
-    /// <summary>
-    /// Per-thread cache for the current packet's Ethernet src/dst MAC addresses.
-    /// Written by <see cref="IProtocol.Parse"/> before dispatching; available to downstream
-    /// protocols (ARP, 802.1X). Null means no data cached yet on this thread.
-    /// </summary>
-    [ThreadStatic]
-    private static (int PacketId, MacAddress Src, MacAddress Dst)? _ThreadCache;
-
-    /// <summary>Caches the Ethernet src/dst addresses for the current packet on this thread.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetCachedAddresses(PacketId packetId, MacAddress src, MacAddress dst)
-        => _ThreadCache = (packetId.Value, src, dst);
-
-    /// <summary>
-    /// Attempts to read the cached Ethernet MAC addresses for the specified packet.
-    /// Returns <see langword="false"/> if no data is cached or the packet ID
-    /// does not match.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool TryGetCachedAddresses(PacketId packetId, out MacAddress src, out MacAddress dst)
-    {
-        (int PacketId, MacAddress Src, MacAddress Dst)? c = _ThreadCache;
-        if (c.HasValue && c.Value.PacketId == packetId.Value)
-        {
-            src = c.Value.Src;
-            dst = c.Value.Dst;
-            return true;
-        }
-        src = default;
-        dst = default;
-        return false;
-    }
-
-    #endregion
 }

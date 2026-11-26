@@ -1,0 +1,23 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Version>1.0.0</Version>
+    <Copyright>Copyright (c) Ni Fixture</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <IsPackable>false</IsPackable>
+    <!-- The fixtures restore from a private feed only; the tool project needs nuget.org packages, so it is not referenced. -->
+    <NiLicensingReferenceTool>false</NiLicensingReferenceTool>
+  </PropertyGroup>
+
+  <!-- A test run puts obj and bin of every fixture under its own temporary folder. -->
+  <PropertyGroup Condition="'$(NiFixtureOutputRoot)' != ''">
+    <BaseIntermediateOutputPath>$(NiFixtureOutputRoot)obj/$(MSBuildProjectName)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(NiFixtureOutputRoot)bin/$(MSBuildProjectName)/</BaseOutputPath>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)../../NetworkInspector.Licensing.Build/NiLicensingInRepo.props" />
+</Project>

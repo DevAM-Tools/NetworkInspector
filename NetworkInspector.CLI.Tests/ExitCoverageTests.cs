@@ -8,6 +8,35 @@ namespace NetworkInspector.CLI.Tests;
 internal sealed class ExitCoverageTests
 {
     [Test]
+    public async Task AbandoningAStagedReplacementPreservesOriginalBytes()
+    {
+        using CliSandbox sandbox = new();
+        string path = sandbox.Combine("capture.json");
+        File.WriteAllText(path, "original");
+        using (CliOutputPublication output = new(false, true, TextWriter.Null))
+        {
+            string stage = output.Begin(path);
+            File.WriteAllText(stage, "unfinished");
+        }
+
+        await Assert.That(File.ReadAllText(path)).IsEqualTo("original");
+    }
+
+    [Test]
+    public async Task ConcurrentPublicationsWithoutOverwritePreserveTheFirstResult()
+    {
+        using CliSandbox sandbox = new();
+        string path = sandbox.Combine("capture.json");
+        using CliOutputPublication first = new(false, false, TextWriter.Null);
+        using CliOutputPublication second = new(false, false, TextWriter.Null);
+        File.WriteAllText(first.Begin(path), "first");
+        File.WriteAllText(second.Begin(path), "second");
+        first.Publish();
+        await Assert.That(second.Publish).Throws<IOException>();
+        await Assert.That(File.ReadAllText(path)).IsEqualTo("first");
+    }
+
+    [Test]
     public async Task GetNextArg_NullElement_ThrowsArgumentException()
     {
         string[] args = ["--output", null!];
@@ -83,23 +112,19 @@ internal sealed class ExitCoverageTests
     }
 
     [Test]
-    public async Task RoundRobin_MoveToNextActive_UnreachableEnd_CoveredViaReflection()
+    public async Task RoundRobin_RemovingMiddleSourcePreservesOrderAcrossWrap()
     {
-        using EmptyFrameSource source = new();
-        RoundRobinSourceIterator iterator = new([source]);
-        System.Reflection.FieldInfo activeField = typeof(RoundRobinSourceIterator)
-            .GetField("_Active", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        System.Reflection.FieldInfo countField = typeof(RoundRobinSourceIterator)
-            .GetField("_ActiveCount", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        bool[] active = (bool[])activeField.GetValue(iterator)!;
-        active[0] = false;
-        countField.SetValue(iterator, 1);
-
-        System.Reflection.MethodInfo move = typeof(RoundRobinSourceIterator)
-            .GetMethod("_MoveToNextActive", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-        move.Invoke(iterator, null);
-
-        await Assert.That(iterator.HasActive).IsTrue();
+        using EmptyFrameSource first = new();
+        using EmptyFrameSource middle = new();
+        using EmptyFrameSource last = new();
+        RoundRobinSourceIterator iterator = new([first, middle, last]);
+        iterator.Advance();
+        iterator.MarkCurrentExhaustedAndAdvance();
+        await Assert.That(iterator.Current).IsSameReferenceAs(last);
+        iterator.Advance();
+        await Assert.That(iterator.Current).IsSameReferenceAs(first);
+        iterator.Advance();
+        await Assert.That(iterator.Current).IsSameReferenceAs(last);
     }
 
     private sealed class ThrowingDisposeSource : IFrameSource

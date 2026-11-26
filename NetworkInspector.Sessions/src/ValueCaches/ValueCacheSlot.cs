@@ -63,6 +63,8 @@ internal sealed class ValueCacheSlot : IDisposable
     private Job _Job { get; }
 
     // Wakes the slot thread. Manual-reset so a Set between the thread's flag check and its Wait is not lost.
+    private int _DispatchGeneration;
+    private int _LastCompletedGeneration = -1;
     private readonly ManualResetEventSlim _Wake = new(initialState: false);
 
     // The cache this slot fills (PullFill) or observes (NotifyOnly). Written by the slot thread on a stack change and by
@@ -98,7 +100,8 @@ internal sealed class ValueCacheSlot : IDisposable
         Func<Stack, ValueCache> rebuild,
         Func<ValueCache?> getIngestWriter,
         TryLeaseStack tryLeaseStack,
-        Action<Job, JobStatus> onStatusChanged)
+        Action<Job, JobStatus> onStatusChanged,
+        GenericJobManager jobs)
     {
         ArgumentNullException.ThrowIfNull(listener);
         ArgumentNullException.ThrowIfNull(sessionReader);
@@ -107,9 +110,11 @@ internal sealed class ValueCacheSlot : IDisposable
         ArgumentNullException.ThrowIfNull(rebuild);
         ArgumentNullException.ThrowIfNull(getIngestWriter);
         ArgumentNullException.ThrowIfNull(tryLeaseStack);
+        ArgumentNullException.ThrowIfNull(jobs);
 
         _Listener = listener;
         _SessionReader = sessionReader;
+        _DispatchGeneration = sessionReader.Generation;
         _Request = request;
         _Writer = writer;
         _FillMode = fillMode;
@@ -126,8 +131,9 @@ internal sealed class ValueCacheSlot : IDisposable
                 : Invariant($"ValueCache: {listener.UiName}"),
             JobStackBinding.Independent,
             generation: -1,
-            _RunLoop,
-            onStatusChanged);
+            context => _RunLoop(context.Cancellation),
+            onStatusChanged,
+            jobs);
         Info = new JobInfo(_Job);
     }
 
@@ -369,6 +375,7 @@ internal sealed class ValueCacheSlot : IDisposable
         {
             _RebindAfterStackChange();
             _PacketCursor = 0;
+            _DispatchGeneration = _SessionReader.Generation;
             _Listener.OnStackChanged(_SessionReader);
         }
 
@@ -404,7 +411,12 @@ internal sealed class ValueCacheSlot : IDisposable
 
         if ((notify & NotifyFlags.AllSourcesCompleted) != 0)
         {
-            _Listener.OnAllSourcesCompleted(_SessionReader);
+            int generation = _SessionReader.Generation;
+            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase != SessionPhase.Restarting)
+            {
+                _LastCompletedGeneration = generation;
+                _Listener.OnAllSourcesCompleted(_SessionReader);
+            }
         }
 
         if ((notify & (NotifyFlags.JobAdded | NotifyFlags.JobStatusChanged | NotifyFlags.JobRemoved)) != 0)

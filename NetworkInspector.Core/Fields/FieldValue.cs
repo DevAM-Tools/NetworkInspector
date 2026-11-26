@@ -175,7 +175,7 @@ public readonly struct FieldValue : IEquatable<FieldValue>, IComparable<FieldVal
 
     /// <summary>
     /// Creates a <see cref="FieldType.String"/> field value whose content is deferred until
-    /// first access via <see cref="FieldValueData.TryGetAsString"/> or <see cref="ToString()"/>.
+    /// first access via <see cref="FieldValueData.TryGetAsString(out string)"/> or <see cref="ToString()"/>.
     /// The <see cref="LazyString"/> wrapper holds the factory on the heap, so the
     /// evaluated result is cached in-place and shared across all copies of this
     /// <see cref="FieldValue"/>.
@@ -311,7 +311,10 @@ public readonly struct FieldValue : IEquatable<FieldValue>, IComparable<FieldVal
     /// Returns the default string representation of the value: the custom representation if present, otherwise the formatted
     /// data value. It is the value part of the default display line of a field (see <see cref="Field.ToString()"/>).
     /// </summary>
-    /// <returns>The text; numbers use the invariant culture. A deferred custom representation is evaluated and cached.</returns>
+    /// <returns>
+    /// The text; numbers use the invariant culture. A deferred custom representation is evaluated and cached; one whose formatter
+    /// threw reads as <see cref="LazyString.FormatFailedText"/>, so this method does not throw for it.
+    /// </returns>
     public override string ToString()
     {
         if (!CustomRepresentation.IsNull)

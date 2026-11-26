@@ -215,6 +215,30 @@ internal sealed class ChunkedSlotStore<T>
     }
 
     /// <summary>
+    /// Makes the next append slot addressable: checks the index range and allocates its chunk into the tail cache, without
+    /// writing or publishing. After it returns, an <see cref="AppendOwned"/> of the same generation cannot throw.
+    /// </summary>
+    /// <remarks>
+    /// Why: an owner that appends several stores as one row (value-cache series: packet ids, timestamps, values) calls this on
+    /// every store first, so an allocation failure or an index-limit failure happens before the first store changes and the
+    /// columns never get out of step. The caller serializes it with every append and clear, like <see cref="AppendOwned"/>.
+    /// Cost: one generation read and one compare when the tail chunk exists (the common case).
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The store reached <see cref="Ids.ArrayIndexIdRange.MaxValue"/> entries.</exception>
+    internal void PrepareNextSlot()
+    {
+        Generation generation = _Current;
+        int index = generation.Count;
+        Ids.ArrayIndexIdRange.ThrowIfInvalidNextIndex(index, "entry");
+        int chunkIndex = index >> _ChunkShift;
+        if (generation.Tail is null || generation.TailChunkIndex != chunkIndex)
+        {
+            generation.Tail = generation.Outer.GetOrAllocateChunk(chunkIndex, _ChunkFactory);
+            generation.TailChunkIndex = chunkIndex;
+        }
+    }
+
+    /// <summary>
     /// Appends all values as one publish: a reader sees either none or all of them. Single writer, like
     /// <see cref="Append"/>. An empty span is a no-op.
     /// </summary>
@@ -309,19 +333,9 @@ internal sealed class ChunkedSlotStore<T>
             int run = Math.Min(outer.ChunkSize - slotIdx, values.Length - offset);
             ReadOnlySpan<T> slice = values.Slice(offset, run);
 
-            // Bulk memmove only for plain 1/2/4/8-byte values; every other T is written element by element through
-            // _WriteSlot so reference and large-struct slots get the same store semantics as a single Append.
-            if (_CanBulkCopy())
-            {
-                slice.CopyTo(chunk.AsSpan(slotIdx, run));
-            }
-            else
-            {
-                for (int i = 0; i < run; i++)
-                {
-                    _WriteSlot(ref chunk[slotIdx + i], slice[i]);
-                }
-            }
+            // One bulk copy for every T: slots are plain stores, because the count published after the range orders them
+            // (see _WriteLiveSlot).
+            slice.CopyTo(chunk.AsSpan(slotIdx, run));
 
             offset += run;
         }
@@ -362,6 +376,32 @@ internal sealed class ChunkedSlotStore<T>
         }
 
         return ref _ItemRefUnchecked(generation, index, count);
+    }
+
+    /// <summary>Captures the generation before checking its published count. A clear detaches its slots without rewriting them.</summary>
+    internal ref T PublishedSlotOrNull(int index)
+    {
+        Generation generation = _Current;
+        int count = generation.Count;
+        if ((uint)index >= (uint)count)
+        {
+            return ref Unsafe.NullRef<T>();
+        }
+
+        return ref _ItemRefUnchecked(generation, index, count);
+    }
+
+    /// <summary>Reads the count and its final slot from a single retained directory. A clear may replace the
+    /// directory while this call is running. A size from one generation must never select a row in the next.</summary>
+    internal ref readonly T PublishedTailOrNull()
+    {
+        Generation generation = _Current;
+        int count = generation.Count;
+        if (count == 0)
+        {
+            return ref Unsafe.NullRef<T>();
+        }
+        return ref _ItemRefUnchecked(generation, count - 1, count);
     }
 
     /// <summary>
@@ -414,13 +454,17 @@ internal sealed class ChunkedSlotStore<T>
 
             // A missing chunk below the published count cannot happen for an intact generation; treat it as a miss
             // instead of reading garbage.
-            if (!_TryReadPublishedUnchecked(generation, mid, out T published))
+            (int chunkIdx, int slotIdx) = generation.Outer.DecomposeIndex(mid);
+            T[]? chunk = generation.Outer.GetChunk(chunkIdx);
+            if (chunk is null)
             {
                 found = -1;
                 break;
             }
 
-            int midKey = getSortKey(in published);
+            // Perf: read the key in place; the slot is below the count loaded above, so it is fully written (no copy of the
+            // entry, which for an effect row is a payload-sized struct per probe).
+            int midKey = getSortKey(in chunk[slotIdx]);
             if (midKey == sortKey)
             {
                 found = mid;
@@ -593,116 +637,12 @@ internal sealed class ChunkedSlotStore<T>
             generation.TailChunkIndex = chunkIndex;
         }
 
-        _WriteSlot(ref chunk[index & (_ChunkSize - 1)], value);
-    }
-
-    /// <summary>
-    /// Whether <typeparamref name="T"/> is a reference-free value type of 1, 2, 4, or 8 bytes, i.e. one of the shapes
-    /// <see cref="_WriteSlot"/> stores as a single primitive. The JIT evaluates these checks per instantiation, so the
-    /// call folds to a constant.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool _CanBulkCopy()
-    {
-        if (!typeof(T).IsValueType || RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-        {
-            return false;
-        }
-
-        int size = Unsafe.SizeOf<T>();
-        return size is 1 or 2 or 4 or 8;
-    }
-
-    /// <summary>
-    /// Stores one value with the strongest ordering the shape of <typeparamref name="T"/> allows. Reference types and
-    /// reference-free 1/2/4/8-byte values are stored with a single <see cref="Volatile"/> write of one primitive of the same size (release);
-    /// reference-containing structs and larger structs fall back to a plain copy, which is why concurrent readers of
-    /// those need a count gate: a reader may read such a slot only below a count it loaded before the read (see the public
-    /// type remarks). The branches are resolved per instantiation by the JIT, so only one remains in the compiled method.
-    /// </summary>
-    /// <param name="slot">Destination slot.</param>
-    /// <param name="value">Value to store.</param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _WriteSlot(ref T slot, T value)
-    {
-        if (!typeof(T).IsValueType)
-        {
-            Volatile.Write(ref Unsafe.As<T, object?>(ref slot), Unsafe.As<T, object?>(ref value));
-            return;
-        }
-
-        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-        {
-            slot = value;
-            return;
-        }
-
-        switch (Unsafe.SizeOf<T>())
-        {
-            case 1:
-                Volatile.Write(ref Unsafe.As<T, byte>(ref slot), Unsafe.As<T, byte>(ref value));
-                return;
-            case 2:
-                Volatile.Write(ref Unsafe.As<T, short>(ref slot), Unsafe.As<T, short>(ref value));
-                return;
-            case 4:
-                Volatile.Write(ref Unsafe.As<T, int>(ref slot), Unsafe.As<T, int>(ref value));
-                return;
-            case 8:
-                Volatile.Write(ref Unsafe.As<T, long>(ref slot), Unsafe.As<T, long>(ref value));
-                return;
-            default:
-                slot = value;
-                return;
-        }
-    }
-
-    /// <summary>
-    /// Counterpart of <see cref="_WriteSlot"/>: a single <see cref="Volatile"/> read (acquire) for the shapes that were
-    /// stored with one, a plain read otherwise. The value is reinterpreted through a same-size primitive local, which
-    /// avoids boxing and keeps the access a single primitive load.
-    /// </summary>
-    /// <param name="slot">Source slot.</param>
-    /// <returns>The value of the slot, read with acquire ordering when the shape of <typeparamref name="T"/> allows it.</returns>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static T _ReadSlot(ref T slot)
-    {
-        if (!typeof(T).IsValueType)
-        {
-            object? boxed = Volatile.Read(ref Unsafe.As<T, object?>(ref slot));
-            return Unsafe.As<object?, T>(ref boxed);
-        }
-
-        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-        {
-            return slot;
-        }
-
-        switch (Unsafe.SizeOf<T>())
-        {
-            case 1:
-            {
-                byte bits = Volatile.Read(ref Unsafe.As<T, byte>(ref slot));
-                return Unsafe.As<byte, T>(ref bits);
-            }
-            case 2:
-            {
-                short bits = Volatile.Read(ref Unsafe.As<T, short>(ref slot));
-                return Unsafe.As<short, T>(ref bits);
-            }
-            case 4:
-            {
-                int bits = Volatile.Read(ref Unsafe.As<T, int>(ref slot));
-                return Unsafe.As<int, T>(ref bits);
-            }
-            case 8:
-            {
-                long bits = Volatile.Read(ref Unsafe.As<T, long>(ref slot));
-                return Unsafe.As<long, T>(ref bits);
-            }
-            default:
-                return slot;
-        }
+        // Plain store. Every reader reads a slot only below a count it loaded with acquire semantics, and the writer publishes
+        // that count with a release store after this call, so the count orders the slot; a per-slot fence would pay one barrier
+        // per appended element on ARM64 (a store-release instruction) for an ordering the count already provides. A reference
+        // store is atomic by the CLR guarantee, so a reader never sees a torn reference. Fields written after the publish
+        // (ItemRef mutation) are the caller's ordering; see ReadVolatileRefField.
+        chunk[index & (_ChunkSize - 1)] = value;
     }
 
     /// <summary>Reads a published slot of <paramref name="generation"/>; the caller checked the index against its count.</summary>
@@ -721,7 +661,8 @@ internal sealed class ChunkedSlotStore<T>
             return false;
         }
 
-        value = _ReadSlot(ref chunk[slotIdx]);
+        // Plain load: the caller loaded the count with acquire semantics first (see _WriteLiveSlot).
+        value = chunk[slotIdx];
         return true;
     }
 

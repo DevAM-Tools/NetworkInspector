@@ -1,0 +1,7 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits CounterView
+<dl class="ni-rows" data-test="sample-about">
+    <div class="ni-row"><dt>@Texts.Current.CounterTitle</dt><dd>@Value</dd></div>
+    @* An external link: in the desktop window it leaves for the default browser while the window keeps the shell. *@
+    <div class="ni-row"><dt>@Texts.Current.ProjectSite</dt><dd><a class="ni-row-link" href="https://github.com" target="_blank" rel="noopener" data-test="sample-project-link">github.com</a></dd></div>
+</dl>

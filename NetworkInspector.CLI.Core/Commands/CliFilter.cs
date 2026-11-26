@@ -13,17 +13,6 @@ internal static class CliFilter
     #region Public API
 
     /// <summary>
-    /// <see langword="true"/> when <paramref name="expression"/> asks for actual filtering. An
-    /// absent or blank expression leaves a command on its unfiltered path, which for
-    /// <c>ni convert</c> means no frame is ever parsed: the conversion stays at frame level (the stack is built anyway, because the
-    /// exporter request carries it).
-    /// </summary>
-    /// <param name="expression">The value of <c>--filter</c>, or <see langword="null"/> when the option was not given.</param>
-    /// <returns><see langword="true"/> when the expression is not blank.</returns>
-    internal static bool IsActive([NotNullWhen(true)] string? expression) =>
-        !string.IsNullOrWhiteSpace(expression);
-
-    /// <summary>
     /// Compiles <paramref name="expression"/> against <paramref name="stack"/>. On failure the compile error is written as one line to
     /// <paramref name="error"/> and <see langword="false"/> is returned, so the caller can exit with <see cref="ExitCode.ArgumentError"/>.
     /// Commands compile before they open any source or output, so a bad expression costs nothing and touches no file.

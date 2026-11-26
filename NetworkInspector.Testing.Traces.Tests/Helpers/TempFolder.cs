@@ -11,7 +11,7 @@ internal sealed class TempFolder : IDisposable
     /// <param name="topic">Short topic used in the folder name.</param>
     internal TempFolder(string topic)
     {
-        Path = Directory.CreateTempSubdirectory("ni-" + topic + "-").FullName;
+        Path = TestRunTemp.CreateFolder("ni-" + topic + "-").FullName;
     }
 
     /// <summary>Deletes the folder with everything in it; a scanner may hold a file briefly, so a failure is ignored.</summary>
@@ -23,7 +23,7 @@ internal sealed class TempFolder : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The operating system cleans the temp area; a leftover folder is harmless.
+            // The folder lies below the run folder of TestRunTemp: the next run's sweep removes what stays.
         }
     }
 

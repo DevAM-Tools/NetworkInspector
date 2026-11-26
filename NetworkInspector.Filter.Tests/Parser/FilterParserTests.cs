@@ -16,7 +16,8 @@ internal sealed class FilterParserTests
             throw new InvalidOperationException(Invariant($"Lexing '{source}' failed: {tokens.Error}"));
         }
 
-        FilterParser parser = new(tokenList, source, callback, FilterBinder.DefaultRegexTimeout);
+        FilterParser parser = new(tokenList, source, callback, FilterBinder.DefaultRegexTimeout,
+            FilterLimits.Nesting.DefaultValue, FilterLimits.Terms.DefaultValue);
         FilterResult<FilterProgram> program = parser.Parse();
         if (!program.TryGetValue(out FilterProgram? parsed))
         {
@@ -34,7 +35,8 @@ internal sealed class FilterParserTests
             return tokens.Error;
         }
 
-        FilterParser parser = new(tokenList, source, callback, FilterBinder.DefaultRegexTimeout);
+        FilterParser parser = new(tokenList, source, callback, FilterBinder.DefaultRegexTimeout,
+            FilterLimits.Nesting.DefaultValue, FilterLimits.Terms.DefaultValue);
         FilterResult<FilterProgram> program = parser.Parse();
         if (program.IsSuccess)
         {

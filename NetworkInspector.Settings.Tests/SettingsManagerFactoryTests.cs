@@ -30,7 +30,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathExplicitSettingsPathNullProfileReturnsSettingsPath()
     {
         // Arrange
-        string basePath = Path.GetTempPath();
+        string basePath = TestRunTemp.Root;
 
         // Act
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, null);
@@ -58,7 +58,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathExplicitSettingsPathEmptyProfileReturnsSettingsPath()
     {
         // Arrange
-        string basePath = Path.GetTempPath();
+        string basePath = TestRunTemp.Root;
 
         // Act
         string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, basePath, string.Empty);
@@ -75,7 +75,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathValidProfileCombinesBaseAndProfile()
     {
         // Arrange
-        string basePath = Path.GetTempPath();
+        string basePath = TestRunTemp.Root;
         string profile = "profileA";
 
         // Act
@@ -89,7 +89,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathProfileWithHyphenAndUnderscoreIsAccepted()
     {
         // Arrange
-        string basePath = Path.GetTempPath();
+        string basePath = TestRunTemp.Root;
         string profile = "my-profile_123";
 
         // Act
@@ -124,7 +124,7 @@ internal sealed class SettingsManagerFactoryTests
     {
         // Act / Assert
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), "a/b"));
+            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, "a/b"));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -134,7 +134,7 @@ internal sealed class SettingsManagerFactoryTests
     {
         // Act / Assert
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), "a\\b"));
+            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, "a\\b"));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -144,7 +144,7 @@ internal sealed class SettingsManagerFactoryTests
     {
         // Act / Assert
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), ".."));
+            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, ".."));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -153,9 +153,9 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathProfileWithInnerDotsIsAnOrdinaryFolderName()
     {
         // "x..y" is not a path traversal: only a whole ".." component is, and the leading dot is refused by the profile rule.
-        string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), "x..y");
+        string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, "x..y");
 
-        await Assert.That(result).IsEqualTo(Path.Combine(Path.GetTempPath(), "x..y"));
+        await Assert.That(result).IsEqualTo(Path.Combine(TestRunTemp.Root, "x..y"));
     }
 
     [Test]
@@ -166,7 +166,7 @@ internal sealed class SettingsManagerFactoryTests
     {
         // Act / Assert
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), profile));
+            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, profile));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -192,7 +192,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathAcceptedProfileNamesDoNotThrow(string profile)
     {
         // Act / Assert — should not throw
-        string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), profile);
+        string result = SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, profile);
         await Assert.That(result).IsNotNull();
     }
 
@@ -203,7 +203,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task ResolvePathProfileWithDisallowedCharactersThrowsArgumentException(string profile)
     {
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, Path.GetTempPath(), profile));
+            () => SettingsManagerFactory.ResolvePath(TestLayout.Default, TestRunTemp.Root, profile));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -226,7 +226,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task CreateWithExplicitSettingsPathReturnsSettingsManager()
     {
         // Arrange
-        string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(null, CultureInfo.InvariantCulture));
+        string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString(null, CultureInfo.InvariantCulture));
 
         // Act
         using SettingsManager manager = SettingsManagerFactory.Create(TestLayout.Default, tempPath);
@@ -239,7 +239,7 @@ internal sealed class SettingsManagerFactoryTests
     public async Task CreateWithValidProfileReturnsSettingsManager()
     {
         // Arrange
-        string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString(null, CultureInfo.InvariantCulture));
+        string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString(null, CultureInfo.InvariantCulture));
 
         // Act
         using SettingsManager manager = SettingsManagerFactory.Create(TestLayout.Default, tempPath, "myprofile");
@@ -253,7 +253,7 @@ internal sealed class SettingsManagerFactoryTests
     {
         // Act / Assert
         ArgumentException ex = Assert.Throws<ArgumentException>(
-            () => SettingsManagerFactory.Create(TestLayout.Default, Path.GetTempPath(), "bad/profile"));
+            () => SettingsManagerFactory.Create(TestLayout.Default, TestRunTemp.Root, "bad/profile"));
 
         await Assert.That(ex.ParamName).IsEqualTo("profileName");
     }
@@ -261,7 +261,7 @@ internal sealed class SettingsManagerFactoryTests
     [Test]
     public async Task CreateOmittingLimitsUsesTheSecureDefaults()
     {
-        string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using SettingsManager manager = SettingsManagerFactory.Create(TestLayout.Default, tempPath);
 
         await Assert.That(manager.Limits).IsEqualTo(SettingsLimitValues.Default);
@@ -270,7 +270,7 @@ internal sealed class SettingsManagerFactoryTests
     [Test]
     public async Task CreateRefusesAZeroLimit()
     {
-        string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         SettingsLimitValues limits = new() { MaxFileSize = LimitValue.Of(0) };
 
         await Assert.That(() => SettingsManagerFactory.Create(TestLayout.Default, tempPath, "p", limits)).Throws<ArgumentOutOfRangeException>();
@@ -279,7 +279,7 @@ internal sealed class SettingsManagerFactoryTests
     [Test]
     public async Task CreateCustomLimitsAreForwardedToTheManager()
     {
-        string tempPath = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string tempPath = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         SettingsLimitValues limits = new() { MaxFileSize = LimitValue.Of(4096), MaxJsonDepth = LimitValue.Off };
 
         using SettingsManager manager = SettingsManagerFactory.Create(TestLayout.Default, tempPath, "p", limits);

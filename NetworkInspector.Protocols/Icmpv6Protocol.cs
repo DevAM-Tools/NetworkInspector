@@ -190,6 +190,12 @@ public sealed partial class Icmpv6Protocol : IProtocol
     [U64Field("icmpv6.orig_ipv6.hlim", "Hop Limit", IndexGroup = "icmpv6.orig_ipv6")]
     private FieldId _OrigIpv6HlimFieldId;
 
+    [U64Field("icmpv6.orig_ipv6.echo_identifier", "Echo Identifier", IndexGroup = "icmpv6.orig_ipv6.echo")]
+    private FieldId _OrigEchoIdFieldId;
+
+    [U64Field("icmpv6.orig_ipv6.echo_sequence", "Echo Sequence", IndexGroup = "icmpv6.orig_ipv6.echo")]
+    private FieldId _OrigEchoSeqFieldId;
+
     [U64Field("icmpv6.orig_ipv6.srcport", "Source Port", IndexGroup = "icmpv6.orig_ipv6.ports")]
     private FieldId _OrigIpv6SrcPortFieldId;
 
@@ -480,6 +486,12 @@ public sealed partial class Icmpv6Protocol : IProtocol
     /// <summary>MLD field IDs struct populated in _OnStartCustom.</summary>
     private Icmpv6MldFieldIds _MldFieldIds;
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     /// <summary>
     /// Resolves the cross-protocol field ids for the checksum lookup, creates the shared populator delegate and
     /// bundles the NDP and MLD field ids. Runs once, single-threaded, before any packet is parsed; the results are
@@ -603,8 +615,43 @@ public sealed partial class Icmpv6Protocol : IProtocol
     /// populator.
     /// </summary>
     /// <param name="quoted">Bytes after the 8-byte ICMPv6 error header; must satisfy <see cref="_HasQuotedIpv6Header"/>.</param>
-    private static bool _HasQuotedPorts(ReadOnlySpan<byte> quoted) =>
-        quoted[6] is _ProtocolTcp or _ProtocolUdp && quoted.Length >= _Ipv6HeaderSize + _QuotedPortsLength;
+    /// <param name="protocol">Upper-layer protocol reached by the extension chain.</param>
+    private static ReadOnlySpan<byte> _QuotedTransport(ReadOnlySpan<byte> quoted, out byte protocol)
+    {
+        protocol = quoted[6];
+        int declared = BinaryPrimitives.ReadUInt16BigEndian(quoted[4..]);
+        ReadOnlySpan<byte> data = quoted.Slice(_Ipv6HeaderSize, Math.Min(declared, quoted.Length - _Ipv6HeaderSize));
+        for (int depth = 0; IPv6Protocol.IsExtensionHeader(protocol); depth++)
+        {
+            if (data.Length < 2 || depth >= IPv6Protocol.MaxExtensionHeaders || protocol == IPv6Protocol.NhEsp)
+            {
+                return default;
+            }
+            int length = (data[1] + 1) * 8;
+            if (protocol == IPv6Protocol.NhFragment)
+            {
+                if (data.Length < 8 || (BinaryPrimitives.ReadUInt16BigEndian(data[2..]) & 0xfff8) != 0)
+                {
+                    return default;
+                }
+                length = 8;
+            }
+            else if (protocol == IPv6Protocol.NhAh)
+            {
+                length = (data[1] + 2) * 4;
+            }
+            if (length > data.Length)
+            {
+                return default;
+            }
+            protocol = data[0];
+            data = data[length..];
+        }
+        return data;
+    }
+
+    private static bool _QuotedEcho(byte protocol, ReadOnlySpan<byte> data) =>
+        protocol == 58 && data.Length >= 8 && data[0] is 128 or 129 && data[1] == 0;
 
     /// <summary>
     /// Tells whether a message carries an undecoded payload after the first eight bytes that is shown as
@@ -781,10 +828,14 @@ public sealed partial class Icmpv6Protocol : IProtocol
             _OrigIpv6NxtFieldId, FieldValue.NewU64(nextHeader), new LazyString(DisplayTables.GetIpProtocolDisplayText(nextHeader)));
         ipContainer.Append(_OrigIpv6HlimFieldId, FieldValue.NewU64(quoted[7]));
 
-        if (_HasQuotedPorts(quoted))
+        ReadOnlySpan<byte> ports = _QuotedTransport(quoted, out byte protocol);
+        if (_QuotedEcho(protocol, ports))
         {
-            // The ports are the first two 16-bit words of the quoted TCP or UDP header, directly behind the 40 bytes.
-            ReadOnlySpan<byte> ports = quoted.Slice(_Ipv6HeaderSize, _QuotedPortsLength);
+            ipContainer.Append(_OrigEchoIdFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(ports[4..])));
+            ipContainer.Append(_OrigEchoSeqFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(ports[6..])));
+        }
+        if (protocol is _ProtocolTcp or _ProtocolUdp && ports.Length >= _QuotedPortsLength)
+        {
             ipContainer.Append(_OrigIpv6SrcPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(ports[..2])));
             ipContainer.Append(_OrigIpv6DstPortFieldId, FieldValue.NewU64(BinaryPrimitives.ReadUInt16BigEndian(ports[2..4])));
         }
@@ -887,7 +938,12 @@ public sealed partial class Icmpv6Protocol : IProtocol
         if (message.Length > _HeaderSize && _HasQuotedIpv6Header(message[_HeaderSize..]))
         {
             context.RecordGroupPresence(_Icmpv6Orig_ipv6GroupId);
-            if (_HasQuotedPorts(message[_HeaderSize..]))
+            ReadOnlySpan<byte> transport = _QuotedTransport(message[_HeaderSize..], out byte protocol);
+            if (_QuotedEcho(protocol, transport))
+            {
+                context.RecordGroupPresence(_Icmpv6Orig_ipv6EchoGroupId);
+            }
+            if (protocol is _ProtocolTcp or _ProtocolUdp && transport.Length >= _QuotedPortsLength)
             {
                 context.RecordGroupPresence(_Icmpv6Orig_ipv6PortsGroupId);
             }
@@ -931,7 +987,7 @@ public sealed partial class Icmpv6Protocol : IProtocol
         // Residual risk, accepted: an ICMPv6 message directly behind an IPv4 header (invalid, but the protocol table is shared)
         // inside an IPv6 tunnel would see the outer IPv6 hop limit here, while the populator finds the IPv4 container and
         // emits nothing; only malformed input can make the index announce a group without a field.
-        if (IPv6Protocol.TryGetCachedHopLimit(parentField.Packet.Id, out byte hopLimit)
+        if (IPv6Protocol.TryGetCachedHopLimit(parentField.Packet, out byte hopLimit)
             && hopLimit != _NdpRequiredHopLimit)
         {
             context.RecordGroupPresence(_Icmpv6NdErrorGroupId);
@@ -1125,7 +1181,7 @@ public sealed partial class Icmpv6Protocol : IProtocol
         // misses it and takes the sibling walk below; the fast path serves eager materialization only. The cache
         // matches only while it still holds this packet's id. The upper-layer length of the pseudo header (RFC 8200
         // section 8.1) is the ICMPv6 message length; the sum of message plus pseudo header is 0 when valid.
-        if (IPv6Protocol.TryGetCachedAddresses(container.Packet.Id, out IPv6Address src, out IPv6Address dst))
+        if (IPv6Protocol.TryGetCachedAddresses(container.Packet, out IPv6Address src, out IPv6Address dst))
         {
             // The pseudo header carries a 32-bit upper-layer length (RFC 8200 section 8.1); a 16-bit cast would wrap for a
             // message of 64 KiB or more. A span length is never negative, so the conversion to uint is exact.

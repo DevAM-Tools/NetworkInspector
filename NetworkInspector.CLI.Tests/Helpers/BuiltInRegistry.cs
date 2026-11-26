@@ -8,19 +8,37 @@ namespace NetworkInspector.CLI.Tests;
 /// </summary>
 internal sealed class BuiltInRegistry : IDisposable
 {
+    /// <summary>The folder of the scan cache.</summary>
     private readonly string _Folder;
 
-    /// <summary>Loads the built-in plugins into a new registry.</summary>
-    internal BuiltInRegistry()
+    /// <summary>Creates the registry and the folder; <see cref="CreateAsync"/> loads the built-ins into it.</summary>
+    /// <param name="folder">The scan cache folder.</param>
+    private BuiltInRegistry(string folder)
     {
-        _Folder = Directory.CreateTempSubdirectory("ni-registry-").FullName;
+        _Folder = folder;
         Registry = new();
-        new PluginLoader(new PluginLoaderOptions(Path.Combine(_Folder, "cache.json"), NetworkInspectorBuiltIns.CreateAll()))
-            .Load(PluginTier.Core, [], Registry, CancellationToken.None);
     }
 
     /// <summary>The registry with the built-in sources and exporters.</summary>
     internal PluginRegistry Registry { get; }
+
+    /// <summary>Loads the given built-in entry types (default: the four of <c>ni</c>) into a new registry.</summary>
+    /// <param name="builtIns">The built-in entry types.</param>
+    /// <returns>The registry holder and the load report.</returns>
+    internal static async Task<(BuiltInRegistry Holder, PluginLoadReport Report)> LoadAsync(IReadOnlyList<Type> builtIns)
+    {
+        BuiltInRegistry holder = new(TestRunTemp.CreateFolder("ni-registry-").FullName);
+        PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(holder._Folder, "cache.json"), "Network Inspector",
+            new SemanticVersion(1, 0, 0), [NetworkInspectorPlugins.Kind(holder.Registry)], builtIns,
+            new PluginLoaderLimits(new LimitWriter(PluginLimits.MetadataSize).Limit, new LimitWriter(PluginLimits.CallTimeout).Limit),
+            PluginLimitTexts.WithChangeHint(static _ => "Change it in the test.")));
+        PluginLoadReport report = await loader.LoadAsync(loader.Scan([], CancellationToken.None), CancellationToken.None);
+        return (holder, report);
+    }
+
+    /// <summary>Loads the four built-in plugins into a new registry.</summary>
+    /// <returns>The registry holder.</returns>
+    internal static async Task<BuiltInRegistry> CreateAsync() => (await LoadAsync(NetworkInspectorBuiltIns.Types)).Holder;
 
     /// <summary>Disposes the registry and deletes the cache folder.</summary>
     public void Dispose()
@@ -32,7 +50,7 @@ internal sealed class BuiltInRegistry : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // The operating system cleans the temp area; a leftover folder is harmless.
+            // The folder lies below the run folder of TestRunTemp: the next run's sweep removes what stays.
         }
     }
 }

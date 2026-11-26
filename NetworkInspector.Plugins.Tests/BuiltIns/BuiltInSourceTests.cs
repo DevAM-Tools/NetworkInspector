@@ -438,6 +438,27 @@ internal sealed class BuiltInSourceTests
     }
 
     [Test]
+    public async Task ExplicitLegacyDefaultAndInlineLimitTakePrecedenceOverTheProfile()
+    {
+        LimitDefinition limit = BlfSource.MaxContainerSizeLimit;
+        using SettingsManager profile = RegistrationOptions.CreateDefaults(r => r.RegisterLimit(limit));
+        using SettingsManager options = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create().RegisterOptions,
+            _ => null, out _);
+        SourceRequest request = new([], options.ReadOnly, profile.ReadOnly);
+
+        await Assert.That(ReferenceEquals(FileSourceOptions.GetLiveLimit(request, limit), profile.ReadOnly.GetLiveLimit(limit.Key))).IsTrue();
+        Setting inline = Expect.NotNull(options.GetSetting(limit.LocalName));
+        inline.SetPendingValue(SettingValue.Limit(limit.DefaultValue));
+        inline.Apply();
+        await Assert.That(ReferenceEquals(FileSourceOptions.GetLiveLimit(request, limit), inline.LiveLimit)).IsTrue();
+
+        Setting alias = Expect.NotNull(options.GetSetting("maxContainerBytes"));
+        alias.SetPendingValue(alias.DefaultValue);
+        alias.Apply();
+        await Assert.That(FileSourceOptions.GetLiveLimit(request, limit)).IsNull();
+    }
+
+    [Test]
     public async Task OptionListsMatchTheCoreSourceOptions()
     {
         using SettingsManager blf = RegistrationOptions.CreateDefaults(BlfSourceRegistration.Create().RegisterOptions);
@@ -445,14 +466,15 @@ internal sealed class BuiltInSourceTests
         using SettingsManager asc = RegistrationOptions.CreateDefaults(AscSourceRegistration.Create().RegisterOptions);
 
         await Assert.That(blf.AllSettings.Select(static s => s.Name).Order().ToArray()).IsEquivalentTo(
-            ["cacheBudgetBytes", "errorTolerance", "frameSlabBytes", "maxContainerBytes", "maxDecompressionConcurrency",
-                "preloadBudgetBytes", "scanMode", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
+            ["cacheBudgetBytes", "containerCacheSize", "errorTolerance", "frameSlabBytes", "maxChannelNameLength", "maxContainerBytes",
+                "maxContainerSize", "maxDecompressionConcurrency", "maxParallelDecompressions", "maxPreloadSize", "maxReportedSkips", "preloadBudgetBytes", "scanMode", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
         await Assert.That(pcapng.AllSettings.Select(static s => s.Name).Order().ToArray()).IsEquivalentTo(
-            ["errorTolerance", "frameSlabBytes", "preloadBudgetBytes", "scanMode", "uiName"], CollectionOrdering.Matching);
+            ["errorTolerance", "frameSlabBytes", "maxBlockSize", "maxInterfaces", "maxPreloadSize", "maxRecordSize", "maxRecordSizeWithoutSnapLength",
+                "maxReportedSkips", "preloadBudgetBytes", "scanMode", "uiName"], CollectionOrdering.Matching);
 
         // ASC always scans completely, so it offers no scan mode.
         await Assert.That(asc.AllSettings.Select(static s => s.Name).Order().ToArray()).IsEquivalentTo(
-            ["errorTolerance", "frameSlabBytes", "preloadBudgetBytes", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
+            ["errorTolerance", "frameSlabBytes", "maxEthernetRecordSize", "maxLineLength", "maxPreloadSize", "preloadBudgetBytes", "timestampTimeZone", "uiName"], CollectionOrdering.Matching);
         await Assert.That(blf.GetI64Setting("preloadBudgetBytes")).IsEqualTo(new BlfSourceOptions().PreloadBudget);
         await Assert.That(asc.GetI64Setting("preloadBudgetBytes")).IsEqualTo(AscSourceOptions.DefaultPreloadBudget);
     }
@@ -467,7 +489,7 @@ internal sealed class BuiltInSourceTests
         using LoaderHarness harness = new("src-registry");
         string pluginFolder = Path.Combine(harness.Folder.Path, "plugins");
         TestPluginFiles.CopyInto(TestPluginFiles.Sample, pluginFolder);
-        harness.Load([pluginFolder], NetworkInspectorBuiltIns.CreateAll());
+        await harness.LoadAsync([pluginFolder], NetworkInspectorBuiltIns.Types);
         PluginRegistry registry = harness.Registry;
 
         await Assert.That(registry.Sources.Select(static source => source.Kind).ToArray())

@@ -447,7 +447,14 @@ internal sealed class FieldStringRepresentationTests
                 _Named(stack, packet, "disptest.deferred"),
             ];
 
-            long allocated = _MeasureFormatAllocations(fields, rounds: 1_000);
+            // GC counts every allocation on this thread. Warm the complete loop and measure on the same
+            // dedicated worker so test-runner work and first-use runtime setup stay outside the measured interval.
+            long allocated = -1;
+            await DedicatedTestWorker.Start("field-format-allocations", () =>
+            {
+                _ = _MeasureFormatAllocations(fields, rounds: 1_000);
+                allocated = _MeasureFormatAllocations(fields, rounds: 1_000);
+            });
 
             await Assert.That(allocated).IsEqualTo(0L);
         }
@@ -467,27 +474,20 @@ internal sealed class FieldStringRepresentationTests
             // Dedicated threads, not pool tasks: all eight must be alive at the barrier together, so the first reads of the one
             // deferred text race on the sealed packet.
             using Barrier barrier = new(readerCount);
-            Thread[] readers = new Thread[readerCount];
+            Task[] readers = new Task[readerCount];
             for (int i = 0; i < readerCount; i++)
             {
                 int slot = i;
-                readers[i] = new Thread(() =>
+                readers[i] = DedicatedTestWorker.Start("field-line-reader", () =>
                 {
                     barrier.SignalAndWait();
                     seen[slot] = (slot % 2 == 0)
                         ? field.ToString(null, CultureInfo.InvariantCulture)
                         : _FormatAllPaths(field).Chars;
-                })
-                {
-                    Name = "field-line-reader",
-                };
-                readers[i].Start();
+                });
             }
 
-            foreach (Thread reader in readers)
-            {
-                reader.Join();
-            }
+            await Task.WhenAll(readers);
 
             await Assert.That(seen.All(line => line == "Deferred: 42")).IsTrue();
         }

@@ -57,6 +57,86 @@ internal sealed class SignalMessageBitsTests
     }
 
     [Test]
+    [Arguments(0x0UL, 1, 0L)]
+    [Arguments(0x1UL, 1, -1L)]
+    [Arguments(0x7FUL, 8, 127L)]
+    [Arguments(0x80UL, 8, -128L)]
+    [Arguments(0xFFUL, 8, -1L)]
+    [Arguments(0xFFFUL, 12, -1L)]
+    [Arguments(0x7FFUL, 12, 2047L)]
+    [Arguments(0x8000UL, 16, -32768L)]
+    [Arguments(0x8000000000000000UL, 64, long.MinValue)]
+    [Arguments(0xFFFFFFFFFFFFFFFFUL, 64, -1L)]
+    [Arguments(0x7FFFFFFFFFFFFFFFUL, 64, long.MaxValue)]
+    public async Task ToSignedSignExtendsTheTopBitOfTheWidth(ulong raw, int bitLength, long expected)
+    {
+        await Assert.That(SignalMessageBits.ToSigned(raw, bitLength)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task ToPhysicalReadsSignedPatternAsTwosComplementBeforeScaling()
+    {
+        // 12-bit 0xFFF is −1; × 0.1 + 0 → −0.1. Unsigned it would be 409.5.
+        SignalInfo signal = _Make(0, 12, bigEndian: false, factor: 0.1, offset: 0, SignalValueType.Signed);
+
+        double phys = SignalMessageBits.ToPhysical(0xFFFUL, in signal);
+
+        await Assert.That(phys).IsEqualTo(-0.1);
+    }
+
+    [Test]
+    public async Task ToPhysicalReadsSignedPositivePatternUnchanged()
+    {
+        SignalInfo signal = _Make(0, 16, bigEndian: false, factor: 0.25, offset: 100, SignalValueType.Signed);
+
+        double phys = SignalMessageBits.ToPhysical(0x0100UL, in signal);
+
+        await Assert.That(phys).IsEqualTo(164.0);
+    }
+
+    [Test]
+    [Arguments(0x42C80000UL, 100.0)]
+    [Arguments(0xC0200000UL, -2.5)]
+    [Arguments(0x00000000UL, 0.0)]
+    public async Task ToPhysicalReadsA32BitFloatPatternAsSingle(ulong raw, double expected)
+    {
+        SignalInfo signal = _Make(0, 32, bigEndian: false, factor: 1, offset: 0, SignalValueType.Float);
+
+        await Assert.That(SignalMessageBits.ToPhysical(raw, in signal)).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task ToPhysicalReadsA64BitFloatPatternAsDoubleAndScalesIt()
+    {
+        SignalInfo signal = _Make(0, 64, bigEndian: true, factor: 2, offset: 1, SignalValueType.Float);
+
+        double phys = SignalMessageBits.ToPhysical((ulong)BitConverter.DoubleToInt64Bits(100.25), in signal);
+
+        await Assert.That(phys).IsEqualTo(201.5);
+    }
+
+    [Test]
+    public async Task ToPhysicalKeepsFloatNaNAndInfinity()
+    {
+        SignalInfo signal = _Make(0, 32, bigEndian: false, factor: 1, offset: 0, SignalValueType.Float);
+
+        await Assert.That(double.IsNaN(SignalMessageBits.ToPhysical(0x7FC00000UL, in signal))).IsTrue();
+        await Assert.That(SignalMessageBits.ToPhysical(0x7F800000UL, in signal)).IsEqualTo(double.PositiveInfinity);
+    }
+
+    [Test]
+    public async Task BigEndianFloatExtractionFeedsToPhysical()
+    {
+        // Motorola float32 at start bit 7: bytes 0..3 hold 0x42C80000 most significant byte first = 100.0f.
+        byte[] data = [0x42, 0xC8, 0x00, 0x00];
+        SignalInfo signal = _Make(7, 32, bigEndian: true, factor: 1, offset: 0, SignalValueType.Float);
+
+        ulong raw = SignalMessageBits.ExtractRawUnchecked(data, in signal);
+
+        await Assert.That(SignalMessageBits.ToPhysical(raw, in signal)).IsEqualTo(100.0);
+    }
+
+    [Test]
     public async Task ExtractRawUnchecked_BigEndian_ByteAligned()
     {
         // Motorola: start_bit 7 = MSB of byte0; 8 bits → value of byte0 with MSB-first packing.
@@ -148,13 +228,17 @@ internal sealed class SignalMessageBitsTests
         byte bitLength,
         bool bigEndian,
         double factor,
-        double offset)
+        double offset,
+        SignalValueType valueType = SignalValueType.Unsigned)
         => new(
             startBit,
             bitLength,
             bigEndian,
+            valueType,
             factor,
             offset,
+            ResolutionDecimals: 0,
+            SignificantDigits: SignalInfo.AutomaticDigits,
             SignalFieldId: FieldId.Invalid,
             RawFieldId: FieldId.Invalid,
             EnumFieldId: FieldId.Invalid,

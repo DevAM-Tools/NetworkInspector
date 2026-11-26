@@ -1,0 +1,9 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Security: the drawing is placed as raw markup (MarkupString). Threat: markup of an application icon could carry script, an event
+   handler, or a remote reference into every page. Mitigation: a drawing is either one of the bundled set of Icons (an embedded asset of
+   this assembly whose every drawing passes ApplicationIconCheck in the tests) or the output of ApplicationIconCheck, which parsed the
+   application's SVG and re-serialized only allow-listed elements and attributes with escaped values (IconCatalog holds nothing
+   else); the viewBox is an attribute value, escaped by the renderer. Rejected: building elements
+   from parsed path data (needless cost). Residual risk: none known while drawings come only from Icons and ApplicationIconCheck. *@
+<svg class="ni-icon @(Large ? "ni-icon-large" : null)" viewBox="@_Drawing.ViewBox" fill="none" stroke="currentColor" stroke-width="2"
+     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">@((MarkupString)_Drawing.Inner)</svg>

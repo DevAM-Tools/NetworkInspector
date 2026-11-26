@@ -57,5 +57,29 @@ public sealed class ValueCacheRequest
     /// </summary>
     public int ChunkShift { get; init; } = 12;
 
+    /// <summary>Captures the settings and name lists used for registration and every later restart.</summary>
+    internal ValueCacheRequest Snapshot()
+    {
+        if (FieldNames is null || GroupNames is null || Fields is null)
+        {
+            throw new SessionException(SessionErrorCode.ValueCacheInvalidRequest, "Value-cache request lists must be present.");
+        }
+        ValueCacheFieldRequest[] fields = [.. Fields];
+        if (Array.IndexOf(fields, null!) >= 0)
+        {
+            throw new SessionException(SessionErrorCode.ValueCacheInvalidRequest, "Value-cache field entries must be present.");
+        }
+        return new ValueCacheRequest
+        {
+            RecordAllFields = RecordAllFields,
+            RecordContainerPresence = RecordContainerPresence,
+            DefaultCaptureMode = DefaultCaptureMode,
+            ChunkShift = ChunkShift,
+            FieldNames = [.. FieldNames],
+            GroupNames = [.. GroupNames],
+            Fields = fields,
+        };
+    }
+
     #endregion
 }

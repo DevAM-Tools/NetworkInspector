@@ -1,0 +1,16 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <Description>A console tool without UI that composes the base application core, accepts the licenses, and lists the messages; the core tests start it as a process.</Description>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core\NetworkInspector.BaseApp.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- A hand-written inventory: the tool is a test fixture, not a shipped application. -->
+    <EmbeddedResource Include="NetworkInspector.Licenses.json" LogicalName="NetworkInspector.Licenses.json" />
+  </ItemGroup>
+</Project>

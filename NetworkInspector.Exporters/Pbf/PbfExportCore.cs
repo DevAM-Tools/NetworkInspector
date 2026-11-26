@@ -173,14 +173,14 @@ internal sealed class PbfExportCore : ColumnarExportCore<PbfBlock>
 
         // The event names the block's first packet: the truncated subtrees belong to some packet of this block, and the block is the
         // unit that is written (tolerant) or dropped (strict).
-        int firstItemIndex = PacketCount - block.PacketCount;
+        int firstItemIndex = BatchFirstIndex;
         if (HandleSkip(new ExportErrorEventArgs
         {
             ItemIndex = firstItemIndex,
             Kind = ExportErrorKind.MalformedData,
-            Message = Invariant($"{truncated} field subtree(s) in the block starting at packet {firstItemIndex} were dropped because the")
-                + Invariant($" protocol tree exceeded the maximum nesting depth ({truncated} root(s) at depth >= {StandardBlockBuilder.MaxNestingDepth}).")
-                + " The block was written with incomplete field data."
+            Message = ExporterLimits.NestingDepth.HitMessage(
+                Invariant($"{truncated} field subtree(s) exceeded the maximum nesting depth in the block starting at packet {firstItemIndex}"),
+                LimitValue.Of(block.Standard!.TruncatedAtDepth), "Change the maxNestingDepth export setting.")
         }))
         {
             return true;

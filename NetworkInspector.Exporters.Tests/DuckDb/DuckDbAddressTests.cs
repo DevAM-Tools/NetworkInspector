@@ -111,7 +111,7 @@ internal sealed class DuckDbAddressTests
         _Export(path, factory, [values]);
 
         using DuckDBConnection connection = _Open(path);
-        await Assert.That(DuckDbReadBack.Text(connection, Invariant($"SELECT value FROM {factory.TableOf("adp.ipv4")}"))).IsEqualTo("3232235777"); // 0xC0A80101
+        await Assert.That(DuckDbReadBack.Text(connection, Invariant($"SELECT value FROM {factory.TableOf("adp.ipv4")}"))).IsEqualTo("3232235777");
         await Assert.That(DuckDbReadBack.Text(connection, Invariant($"SELECT value FROM {factory.TableOf("adp.mac")}")))
             .IsEqualTo(values.Mac.RawValue.ToString(CultureInfo.InvariantCulture));
         await Assert.That(DuckDbReadBack.Text(connection, Invariant($"SELECT value FROM {factory.TableOf("adp.eui64")}")))

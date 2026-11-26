@@ -1,0 +1,17 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@if (_Session.Notices.Count > 0)
+{
+    <div class="ni-notice-strip" role="status" aria-live="polite" data-test="notices">
+        @foreach (ShellNotice notice in _Session.Notices)
+        {
+            <div class="ni-notice" data-notice="@notice.Id" @key="notice.Id">
+                <span class="ni-notice-text">@notice.Text</span>
+                @if (notice.ActionLabel is { } action && notice.Action is { } run)
+                {
+                    <button type="button" class="ni-button" @onclick="run">@action</button>
+                }
+                <IconButton Icon="@Icons.Close" Label="@_Texts.Current.Close" OnClick="() => _Session.RemoveNotice(notice.Id)" />
+            </div>
+        }
+    </div>
+}

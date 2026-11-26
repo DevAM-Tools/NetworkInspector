@@ -137,6 +137,29 @@ internal sealed class SessionSkipFieldTreeTests
     #endregion
 
     [Test]
+    [Arguments(127, 1)]
+    [Arguments(128, 2)]
+    [Arguments(-1, 2)]
+    public async Task AutomaticStreamCacheChecksTheLiveLimitBeforePublication(int bytes, int expected)
+    {
+        using SettingsManager manager = new();
+        StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+        builder.RegisterStandardProtocols();
+        using Stack stack = builder.Build();
+        using Session session = new(stack);
+        session.TryAddFrameSource(new ForwardOnlyUdpSource(2), out _, out _);
+        Setting limit = manager.GetSetting("frames.maxCachedPayload")!;
+        limit.SetPendingValue(SettingValue.Limit(bytes < 0 ? NetworkInspector.Limits.LimitValue.Off : NetworkInspector.Limits.LimitValue.Of(bytes)));
+        limit.Apply();
+        session.TryStart(out _);
+        session.WaitForCompletion();
+        await Assert.That(session.PacketCount).IsEqualTo(expected);
+        await Assert.That(session.TryGetFrame(expected - 1, out _, out _)).IsTrue();
+        JobStatus expectedStatus = expected == 2 ? JobStatus.Completed : JobStatus.Failed;
+        await Assert.That(session.GetJobs().Single().Status).IsEqualTo(expectedStatus);
+    }
+
+    [Test]
     public async Task IngestUdpSrcPort_RowsMatchFrameCountAndTryGetPacketBuildsTree()
     {
         const int frameCount = 4;
@@ -385,7 +408,7 @@ internal sealed class SessionSkipFieldTreeTests
     {
         const int frameCount = 6;
         using Stack stack = TestHarness.CreateStack();
-        using BlockingTestFrameSource source = new(frameCount);
+        GatedRandomAccessSource source = new(freeFrames: frameCount, totalFrames: frameCount + 1);
         RecordingValueCacheListener listener = new();
         using Session session = new(stack);
         session.TryAddFrameSource(source, out _, out _);
@@ -394,13 +417,13 @@ internal sealed class SessionSkipFieldTreeTests
 
         bool added = session.TryAddValueCache(listener, _UdpPortRequest(), out _, out _);
         await Assert.That(added).IsTrue();
-        WaitHelper.WaitUntil(() => listener.RowsSeen >= session.PacketCount);
+        source.ReleaseNextFrame();
+        session.WaitForCompletion();
+        WaitHelper.WaitUntil(() => listener.RowsSeen == frameCount + 1);
 
         int packetCount = session.PacketCount;
         int seriesCount = listener.SeriesCount;
         await Assert.That(seriesCount).IsEqualTo(packetCount);
-        source.Release();
-        session.WaitForCompletion();
 
         session.Shutdown();
     }

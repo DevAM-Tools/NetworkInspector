@@ -36,15 +36,15 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     private readonly FlankRuntime? _Flank;
     private readonly int _WhenRoot;
     private readonly int _FlankLeaf;
-    private readonly bool[] _FlankByFieldId;
+    private readonly int[] _FlankRank;
     private readonly int[] _SlotByFieldId;
 
     private FieldWatch? _ExtractionWatch;
     private ParseDemand? _ParseDemand;
     private FilterError? _Failure;
-    private bool _SampleTaken;
+    private int _SampleRank;
     private bool _FlankCommitted;
-    private bool _IgnoreFurtherLeafTests;
+
     private FieldValueData _Sample;
     private PacketId _PacketId;
     private Timestamp _Timestamp;
@@ -58,10 +58,12 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         Expression = string.Empty;
         IsAlwaysMatch = true;
         Watch = FieldWatch.None;
+        _ExtractionWatch = FieldWatch.None;
+        _ParseDemand = ParseDemand.FramesOnly;
         _LeafIndexes = [];
         _Leaves = [];
         _Nodes = [];
-        _FlankByFieldId = [];
+        _FlankRank = [];
         _SlotByFieldId = [];
         _WhenRoot = -1;
         _FlankLeaf = -1;
@@ -79,7 +81,7 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         FlankRuntime? flank,
         int whenRoot,
         int flankLeaf,
-        bool[] flankByFieldId,
+        int[] flankRank,
         int[] slotByFieldId)
     {
         _FlankLeaf = flankLeaf;
@@ -92,7 +94,7 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         _Root = root;
         _Flank = flank;
         _WhenRoot = whenRoot;
-        _FlankByFieldId = flankByFieldId;
+        _FlankRank = flankRank;
         _SlotByFieldId = slotByFieldId;
         HasFlank = flank is not null;
     }
@@ -136,7 +138,7 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
                     "FilterObserver.IsMatch is not defined for flank filters. Call TryReadMatch.");
             }
 
-            return _Failure is null && (IsAlwaysMatch || _Eval(_Root));
+            return TryReadMatch(out bool matched, out _) && matched;
         }
     }
 
@@ -167,7 +169,10 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         // A frame the caller did not read still has to update flank state. Commit it
         // before the per-frame bits and the sample slot are cleared. The commit uses the id and timestamp of the frame
         // that is ending, so it must run before they are overwritten below.
-        _CommitFlank();
+        if (HasFlank && !_FlankCommitted && _Failure is null)
+        {
+            _ = _Eval(_Root);
+        }
         _PacketId = id;
         _Timestamp = timestamp;
         _ClearFrame();
@@ -184,11 +189,6 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         // Flank samples must still be captured even when the boolean tree is already decided.
         _CaptureFlank(visit.FieldId, visit.Value.Data);
 
-        if (_IgnoreFurtherLeafTests)
-        {
-            return;
-        }
-
         int slot = _Slot(visit.FieldId);
         if (slot < 0)
         {
@@ -200,41 +200,27 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         // are a struct array accessed by ref so the large struct is not copied per value.
         int[] indexes = _LeafIndexes[slot];
         FieldValueData data = visit.Value.Data;
-        bool anyNewHit = false;
         for (int i = 0; i < indexes.Length; i++)
         {
             ref Leaf leaf = ref _Leaves[indexes[i]];
-            if (leaf.Hit)
+            if (leaf.Hit || leaf.Failure is not null)
             {
                 continue;
             }
 
-            if (_Test(ref leaf, data))
-            {
-                leaf.Hit = true;
-                anyNewHit = true;
-            }
-
-            if (_Failure is not null)
-            {
-                return;
-            }
-        }
-
-        // Hits only go false→true in a frame. Once the root is permanently decided, further
-        // leaf tests cannot change the boolean verdict. Flank observers keep testing: the
-        // when-gate shares the leaf table and must still latch before commit.
-        if (anyNewHit && !HasFlank && _IsPermanentlyDecided(_Root))
-        {
-            _IgnoreFurtherLeafTests = true;
+            leaf.Hit = _Test(ref leaf, data);
         }
     }
 
     /// <inheritdoc />
     public void EndPacket(PacketId id, bool complete)
     {
-        // Why empty: the verdict is latched during OnField and committed by the first TryReadMatch or the next BeginPacket,
-        // so the end of the packet has no staged state to close here. The complete flag does not change the verdict.
+        if (!complete && !IsAlwaysMatch)
+        {
+            _Failure = FilterError.Runtime("Incomplete field observation.");
+            _SampleRank = 0;
+            _FlankCommitted = true;
+        }
     }
 
     /// <summary>
@@ -259,14 +245,13 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
             return false;
         }
 
-        // The flank leaf is only known after the commit; every other leaf already latched during the parse.
-        if (HasFlank)
-        {
-            _CommitFlank();
-        }
-
         matched = _Eval(_Root);
-        failure = null;
+        failure = _Failure;
+        if (failure is not null)
+        {
+            matched = false;
+            return false;
+        }
         return true;
     }
 
@@ -279,11 +264,10 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     /// expression sees: <see cref="FieldWatch.ForExtraction"/> over the observed fields (the observed fields plus every field
     /// of their owning protocols).
     /// <para>
-    /// A field-tree lookup that misses materializes every pending lazy container of the target field's protocol
-    /// (<c>Packet.TryGetNextField</c> with <c>materialize: true</c>). Without a tree, a lazy container expands during the parse
-    /// only when the watch accepts the container or a field of its index group. Accepting all fields of the owning protocols
-    /// makes the parse expand exactly those protocols' containers, so a container outside an index group cannot hide a field
-    /// from this observer. Extra fields reach <see cref="OnField"/> and are ignored there.
+    /// Tree lookups and extraction watches consider both the owning protocol and containers supplied by extensions
+    /// whose output is undeclared. A protocol-local container can stay closed when the expression asks only for fields
+    /// of another protocol. For example, an HTTP header filter can leave a JSON body's details unopened. Extra fields
+    /// delivered by the watch are ignored by <see cref="OnField"/>.
     /// </para>
     /// <para>
     /// Built once on first read and kept. The field is filled on the compiling or first-reading thread; a filter observer is
@@ -313,9 +297,8 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         {
             if (_ParseDemand is null)
             {
-                _ParseDemand = ExtractionWatch.IsNone
-                    ? ParseDemand.FramesOnly
-                    : ParseDemand.Fields(new ParseObserver { Observer = this, Watch = ExtractionWatch });
+                // Compiled constants still need a verdict for each frame (for example !root rejects every frame).
+                _ParseDemand = ParseDemand.Fields(new ParseObserver { Observer = this, Watch = ExtractionWatch });
             }
 
             return _ParseDemand.Value;
@@ -353,36 +336,35 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     private void _ClearFrame()
     {
         _Failure = null;
-        _SampleTaken = false;
+        _SampleRank = 0;
         _FlankCommitted = false;
-        _IgnoreFurtherLeafTests = false;
         _Sample = default;
         for (int i = 0; i < _Leaves.Length; i++)
         {
             _Leaves[i].Hit = false;
+            _Leaves[i].Failure = null;
         }
     }
 
     private void _CaptureFlank(FieldId fieldId, in FieldValueData data)
     {
-        if (_Flank is null || _SampleTaken)
+        if (_Flank is null || _SampleRank == 1)
         {
             return;
         }
 
         int raw = fieldId.Value;
-        if ((uint)raw >= (uint)_FlankByFieldId.Length || !_FlankByFieldId[raw])
+        if ((uint)raw >= (uint)_FlankRank.Length)
         {
             return;
         }
 
-        if (!_Flank.Accessor.TryTransform(data, out FieldValueData sample))
+        int rank = _FlankRank[raw];
+        if (rank > 0 && (_SampleRank == 0 || rank < _SampleRank))
         {
-            return;
+            _Sample = data;
+            _SampleRank = rank;
         }
-
-        _Sample = sample;
-        _SampleTaken = true;
     }
 
     /// <summary>
@@ -399,18 +381,19 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
 
         _FlankCommitted = true;
         bool fired = false;
-        if (_SampleTaken && (_WhenRoot < 0 || _Eval(_WhenRoot)))
+        if ((_WhenRoot < 0 || _Eval(_WhenRoot)) && _Failure is null && _SampleRank > 0
+            && _Flank.Accessor.TryRead(_Sample, out FieldValueData sample, out _Failure))
         {
-            fired = _Flank.Advance(_Sample, _Timestamp.AsNanos, _PacketId.Value);
+            fired = _Flank.Advance(sample, _Timestamp.AsNanos, _PacketId.Value);
         }
 
         _Leaves[_FlankLeaf].Hit = fired;
     }
 
-    private bool _Test(ref Leaf leaf, in FieldValueData data)
+    private static bool _Test(ref Leaf leaf, in FieldValueData data)
     {
         FieldValueData input = data;
-        if (leaf.Accessor is not null && !leaf.Accessor.TryTransform(data, out input))
+        if (leaf.Accessor is not null && !leaf.Accessor.TryRead(data, out input, out leaf.Failure))
         {
             return false;
         }
@@ -419,20 +402,18 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         // allocation), so an observer and a Filter of one expression cannot disagree. The null-forgiving operators below
         // rely on the observer compiler setting exactly the member that belongs to leaf.Kind.
         // A regex timeout is stored instead of thrown: OnField runs inside the parse, and the failure is delivered by
-        // TryReadMatch; the stored failure also stops all further leaf tests of the frame.
+        // TryReadMatch; later occurrences of this leaf cannot supersede its first fault.
         try
         {
             switch (leaf.Kind)
             {
                 case LeafKind.Compare:
                 case LeafKind.Transform:
-                    return FilterCompare.Apply(input, leaf.Op, leaf.Literal);
+                    return leaf.Compare.Test(input);
                 case LeafKind.Set:
-                    SetPredicate set = new(leaf.Set!);
-                    return set.Test(input);
+                    return leaf.Set.Test(input);
                 case LeafKind.Range:
-                    RangePredicate range = new(leaf.Literal, leaf.LiteralHigh);
-                    return range.Test(input);
+                    return leaf.Range.Test(input);
                 case LeafKind.Presence:
                     return true;
                 case LeafKind.Contains:
@@ -447,8 +428,7 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         }
         catch (RegexMatchTimeoutException ex)
         {
-            _Failure = FilterError.Runtime(
-                string.Create(CultureInfo.InvariantCulture, $"Regular expression timed out: {ex.Message}"));
+            leaf.Failure = FilterLimits.TimeoutError(ex);
             return false;
         }
     }
@@ -469,10 +449,14 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
     /// </summary>
     private bool _Eval(int index)
     {
+        if (_Failure is not null)
+        {
+            return false;
+        }
         ref BitNode node = ref _Nodes[index];
         return node.Op switch
         {
-            BitOp.Leaf => _Leaves[node.LeafIndex].Hit,
+            BitOp.Leaf => _ReadLeaf(node.LeafIndex),
             BitOp.Not => !_Eval(node.Left),
             BitOp.And => _Eval(node.Left) && _Eval(node.Right),
             BitOp.Or => _Eval(node.Left) || _Eval(node.Right),
@@ -480,41 +464,18 @@ public sealed class FilterObserver : IFieldObserver, IParseDemandSource
         };
     }
 
-    /// <summary>
-    /// Whether further leaf hits cannot change the root verdict.
-    /// Hits only rise during a frame, so a permanently true OR/AND root stays true, and a
-    /// permanently false AND (for example via <c>!hit</c>) stays false.
-    /// </summary>
-    private bool _IsPermanentlyDecided(int index) =>
-        _IsPermanentlyTrue(index) || _IsPermanentlyFalse(index);
-
-    private bool _IsPermanentlyTrue(int index)
+    /// <summary>Commits state and surfaces occurrence faults only for leaves reached by the boolean expression.</summary>
+    private bool _ReadLeaf(int index)
     {
-        ref BitNode node = ref _Nodes[index];
-        return node.Op switch
+        if (index == _FlankLeaf)
         {
-            BitOp.Leaf => _Leaves[node.LeafIndex].Hit,
-            BitOp.Not => _IsPermanentlyFalse(node.Left),
-            BitOp.And => _IsPermanentlyTrue(node.Left) && _IsPermanentlyTrue(node.Right),
-            BitOp.Or => _IsPermanentlyTrue(node.Left) || _IsPermanentlyTrue(node.Right),
-            BitOp.Const => node.LeafIndex != 0,
-            _ => false,
-        };
-    }
-
-    private bool _IsPermanentlyFalse(int index)
-    {
-        ref BitNode node = ref _Nodes[index];
-        return node.Op switch
+            _CommitFlank();
+        }
+        else
         {
-            // A miss is not permanent — a later occurrence can still hit.
-            BitOp.Leaf => false,
-            BitOp.Not => _IsPermanentlyTrue(node.Left),
-            BitOp.And => _IsPermanentlyFalse(node.Left) || _IsPermanentlyFalse(node.Right),
-            BitOp.Or => _IsPermanentlyFalse(node.Left) && _IsPermanentlyFalse(node.Right),
-            BitOp.Const => node.LeafIndex == 0,
-            _ => false,
-        };
+            _Failure = _Leaves[index].Failure;
+        }
+        return _Leaves[index].Hit;
     }
 
     #endregion
@@ -554,20 +515,16 @@ internal struct Leaf
     /// <summary>Whether any occurrence passed.</summary>
     public bool Hit;
 
+    /// <summary>The first evaluation fault before a successful occurrence, delivered when this leaf is read.</summary>
+    public FilterError? Failure;
+
     /// <summary>Which test to run.</summary>
     public LeafKind Kind;
 
-    /// <summary>Comparison operator for <see cref="LeafKind.Compare"/> and <see cref="LeafKind.Transform"/>.</summary>
-    public CompareOp Op;
-
-    /// <summary>Literal, or the low end of a range.</summary>
-    public FieldValueData Literal;
-
-    /// <summary>High end of a range.</summary>
-    public FieldValueData LiteralHigh;
-
-    /// <summary>Set members. Not copied per field.</summary>
-    public FieldValueData[]? Set;
+    /// <summary>Bound comparison and membership predicates, prepared once at compilation.</summary>
+    public ComparePredicate Compare;
+    public SetPredicate Set;
+    public RangePredicate Range;
 
     /// <summary>Substring needle.</summary>
     public string? Needle;

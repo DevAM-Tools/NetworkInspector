@@ -23,6 +23,7 @@
     <ProjectReference Include="..\NetworkInspector.Exporters\NetworkInspector.Exporters.csproj" />
     <ProjectReference Include="..\NetworkInspector.Exporters.DuckDb\NetworkInspector.Exporters.DuckDb.csproj" />
     <ProjectReference Include="..\NetworkInspector.Plugins.Loader\NetworkInspector.Plugins.Loader.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Plugins.Registry\NetworkInspector.Plugins.Registry.csproj" />
     <ProjectReference Include="..\NetworkInspector.BuiltInPlugins\NetworkInspector.BuiltInPlugins.csproj" />
   </ItemGroup>
 </Project>

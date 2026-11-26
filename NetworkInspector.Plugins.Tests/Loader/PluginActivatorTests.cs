@@ -3,36 +3,10 @@
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The one-line description of plugin exceptions, and the containment of a plugin exception that cannot even be described.
+/// The containment of a plugin exception that cannot even be described (the description itself: PluginFailuresTests).
 /// </summary>
 internal sealed class PluginActivatorTests
 {
-    #region Describe
-
-    [Test]
-    public async Task DescribeGivesTheShortTypeNameAndTheMessage()
-    {
-        string text = PluginActivator.Describe(new InvalidOperationException("boom"));
-
-        await Assert.That(text).IsEqualTo("InvalidOperationException: boom");
-    }
-
-    [Test]
-    public async Task DescribeFallsBackToTheTypeNameWhenTheMessageGetterThrows()
-    {
-        string text = PluginActivator.Describe(new HostileException());
-
-        await Assert.That(text).IsEqualTo("HostileException: (the message could not be read)");
-    }
-
-    [Test]
-    public async Task DescribeRefusesNull()
-    {
-        await Assert.That(() => PluginActivator.Describe(null!)).Throws<ArgumentNullException>(); // deliberate null: proves the guard
-    }
-
-    #endregion
-
     #region Containment
 
     [Test]
@@ -42,12 +16,12 @@ internal sealed class PluginActivatorTests
         ScriptedPlugin hostile = new("Hostile.Configure", static _ => throw new HostileException());
         ScriptedPlugin healthy = new("Healthy.Configure", static _ => { });
 
-        PluginLoadReport report = harness.Load([], [hostile, healthy]);
+        PluginLoadReport report = await harness.LoadAsync([], [hostile, healthy]);
 
-        PluginRecord failed = report.Plugins.Single(static record => record.Name == "Hostile.Configure");
-        await Assert.That(failed.State).IsEqualTo(PluginLoadState.Failed);
-        await Assert.That(failed.Reason).IsEqualTo("Configure failed: HostileException: (the message could not be read)");
-        await Assert.That(report.Plugins.Single(static record => record.Name == "Healthy.Configure").State).IsEqualTo(PluginLoadState.Loaded);
+        PluginRecord failed = report.Plugins.Single(static record => record.Identity.Name == "Hostile.Configure");
+        await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
+        await Assert.That(failed.Reason).IsEqualTo("Configure (networkinspector) failed: HostileException: (the message could not be read)");
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Healthy.Configure").State).IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -55,21 +29,21 @@ internal sealed class PluginActivatorTests
     {
         using LoaderHarness harness = new("activator-hostile-start");
         using LifecycleContexts contexts = new();
-        PluginLoadReport loaded = harness.Load([], [new HostileStartPlugin(), new LifePlugin("Life.After", [])]);
+        PluginLoadReport loaded = await harness.LoadAsync([], [new HostileStartPlugin(), new LifePlugin("Life.After", [])]);
 
         PluginLoadReport started = await PluginLifecycle.StartAsync(loaded, harness.Registry.Disable, contexts.For, TimeSpan.FromSeconds(5),
-            CancellationToken.None);
+            LoaderHarness.Texts, CancellationToken.None);
 
-        PluginRecord failed = started.Plugins.Single(static record => record.Name == "Hostile.Start");
-        await Assert.That(failed.State).IsEqualTo(PluginLoadState.Failed);
+        PluginRecord failed = started.Plugins.Single(static record => record.Identity.Name == "Hostile.Start");
+        await Assert.That(failed.State).IsEqualTo(PluginState.Failed);
         await Assert.That(failed.Reason).IsEqualTo("StartAsync failed: HostileException: (the message could not be read)");
-        await Assert.That(started.Plugins.Single(static record => record.Name == "Life.After").State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Life.After").State).IsEqualTo(PluginState.Loaded);
     }
 
     // A plugin whose start throws the hostile exception.
-    private sealed class HostileStartPlugin : IPlugin
+    private sealed class HostileStartPlugin : INamedTestPlugin
     {
-        public PluginInfo Info => new("Hostile.Start", "1.0.0", "MIT", "Throws a hostile exception at start.", []);
+        public string Name => "Hostile.Start";
 
         public void Configure(IPluginBuilder builder)
         {

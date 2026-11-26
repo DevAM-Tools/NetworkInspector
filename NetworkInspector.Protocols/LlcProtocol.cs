@@ -244,7 +244,7 @@ public sealed partial class LlcProtocol : IProtocol
         {
             if (key == etherType)
             {
-                return parentField.CallProtocol(id, payload, in context);
+                return parentField.CallCachedProtocolU64(id, _EtherTypeTableId, etherType, payload, in context);
             }
         }
 

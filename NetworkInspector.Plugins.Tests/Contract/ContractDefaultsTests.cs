@@ -10,11 +10,9 @@ internal sealed class ContractDefaultsTests
 {
     #region Test doubles
 
-    /// <summary>A plugin that implements only the two required members; the lifecycle defaults must be enough.</summary>
+    /// <summary>A plugin that implements only <c>Configure</c>; the lifecycle defaults must be enough.</summary>
     private sealed class MinimalPlugin : IPlugin
     {
-        public PluginInfo Info { get; } = new("Test.Minimal", "1.0.0", "MIT", "Minimal plugin.", []);
-
         public void Configure(IPluginBuilder builder)
         {
         }
@@ -130,16 +128,10 @@ internal sealed class ContractDefaultsTests
     [Test]
     public async Task RecordsWithEqualMembersAreEqual()
     {
-        PluginInfo first = new("A.B", "1", "MIT", "d", []);
-        PluginInfo second = new("A.B", "1", "MIT", "d", first.Dependencies);
         PluginError errorA = new(PluginErrorCode.Failed, "x", "opt");
         PluginError errorB = new(PluginErrorCode.Failed, "x", "opt");
-        PluginDependency dependencyA = new("D", "1", "MIT", "Holder", "https://example.invalid", "text");
-        PluginDependency dependencyB = new("D", "1", "MIT", "Holder", "https://example.invalid", "text");
 
-        await Assert.That(first).IsEqualTo(second);
         await Assert.That(errorA).IsEqualTo(errorB);
-        await Assert.That(dependencyA).IsEqualTo(dependencyB);
     }
 
     #endregion
@@ -152,8 +144,8 @@ internal sealed class ContractDefaultsTests
         string[] expected =
         [
             "ExporterCreation", "ExporterCreation`1", "ExporterRegistration`1", "FileExporterCreate`1", "FileExportRequest",
-            "IPlugin", "IPluginBuilder", "IPluginContext", "IPluginLog", "PluginDependency", "PluginError", "PluginErrorCode",
-            "PluginInfo", "SourceCreate", "SourceRegistration", "SourceRequest", "StreamExporterCreate`1", "StreamExportRequest",
+            "IPlugin", "IPluginBuilder", "PluginError", "PluginErrorCode",
+            "SourceCreate", "SourceRegistration", "SourceRequest", "StreamExporterCreate`1", "StreamExportRequest",
         ];
 
         string[] exported = [.. typeof(IPlugin).Assembly.GetExportedTypes().Select(static type => type.Name).Order(StringComparer.Ordinal)];
@@ -187,9 +179,9 @@ internal sealed class ContractDefaultsTests
         ];
 
         // The contract exposes settings types (the builder registers settings, the context reads them), so it references the settings
-        // library and, through it, the limits library; nothing else of NetworkInspector.
+        // library and, through it, the limits library, and it stands on the generic plugin contract; nothing else of NetworkInspector.
         await Assert.That(references.All(static name => name is "NetworkInspector.Core" or "NetworkInspector.Values" or "NetworkInspector.Settings"
-            or "NetworkInspector.Limits")).IsTrue();
+            or "NetworkInspector.Limits" or "NetworkInspector.Plugins.Abstractions")).IsTrue();
     }
 
     #endregion

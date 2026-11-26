@@ -1,0 +1,38 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@typeparam TItem where TItem : class
+@* Sync: classes and data-* hooks ↔ Styles/listpages.css (.ni-details-*, data-maximized) and DetailsPanel.razor.js (data-open,
+   --details-share, .ni-details-list, .ni-details-divider); data-test hooks ↔ DetailsPanelTests and DetailsPanelGripTests. The inline
+   style sets one custom property only (the stored share), never layout. data-maximized is written only while maximized, so the
+   closed form stays one attribute shorter. *@
+<div class="ni-details-split" data-test="details-split" data-open="@(_Open ? "true" : "false")"
+     data-maximized="@(_Maximized ? "true" : null)" @ref="_Root" style="--details-share: @_ShareCss">
+    <div class="ni-details-list">@List</div>
+    @if (_Open)
+    {
+        <div class="ni-details-divider" role="separator" aria-orientation="horizontal" tabindex="0" data-test="details-divider"
+             aria-label="@_T.DetailsResize" aria-valuemin="@_PercentMin" aria-valuemax="@_PercentMax" aria-valuenow="@_SharePercent"
+             data-tip="@_T.DetailsResizeTip"></div>
+        <aside class="ni-details-panel" data-test="details-panel" aria-label="@_Title">
+            <div class="ni-details-head">
+                <span class="ni-details-title">@_Title</span>
+                <IconButton Icon="@_MaximizeIcon" Label="@_MaximizeLabel" Pressed="_Maximized" OnClick="_ToggleMaximizedAsync"
+                            data-test="details-maximize" />
+                <IconButton Icon="@Icons.Close" Label="@_T.DetailsClose" OnClick="CloseAsync" data-test="details-close" />
+            </div>
+            <div class="ni-details-body">
+                @if (Selected is { } item)
+                {
+                    @Details(item)
+                }
+                else if (Gone)
+                {
+                    <p class="ni-reading" data-test="details-gone">@_T.DetailsGone</p>
+                }
+                else
+                {
+                    <p class="ni-reading" data-test="details-none">@_T.DetailsNone</p>
+                }
+            </div>
+        </aside>
+    }
+</div>

@@ -245,18 +245,9 @@ public static XxxSource Open(string path, XxxSourceOptions? options = null)
 
 ### 8.1 State Machine
 
-```
-  ┌──────────┐     Open()      ┌───────────┐    Start()     ┌─────────┐
-  │ (created)│ ──────────────► │  Opened    │ ────────────► │ Running │
-  └──────────┘                 └───────────┘                └────┬────┘
-                                                                 │
-                                          NextFrame() returns null │
-                                            or Dispose() called   │
-                                                                 ▼
-                                                           ┌──────────┐
-                                                           │ Disposed │
-                                                           └──────────┘
-```
+Opening a source prepares its backend. Call `Start` once to register its interfaces and begin reading.
+When `NextFrame` returns `null` at EOF, an indexed source still serves frames by ID. Call `Dispose` to release
+its resources, including when capture stops early. Replaying a capture sequentially requires a fresh source.
 
 ### 8.2 Start()
 
@@ -491,8 +482,7 @@ flowchart TD
   shutdown with a timeout disposes sources whose read loop may still run. There is no accessor pool.
 - **Empty file:** a zero-length file cannot be mapped, so the PCAPNG and BLF mapped backends serve it from an empty in-memory
   array. The format check then reports it exactly like a preloaded empty file (`PcapException` / `BlfException`), not as a
-  mapping error. `MmapPool` itself throws an `IOException` for an empty file and releases the stream, the mapping, and the
-  view on every failure.
+  mapping error. `MmapPool` itself throws an `IOException` for an empty file and releases any mapping or view acquired before a failure. The capture guard owns the file handle.
 - **Disk backend (ASC):** the index stores byte offsets per frame line (both backends, §11.6) and, per group of 64
   frames, one byte with the shift of a power-of-two read window. The open-time scan sizes that window to cover every
   record of the group: the line through its LF, and for Ethernet the continuation lines plus the whole line that ends the
@@ -506,9 +496,9 @@ flowchart TD
 
 | Context | Default | Source |
 |---------|---------|--------|
-| PreloadBudget | 256 MiB (64-bit) / 64 MiB (32-bit) | All file sources |
+| PreloadBudget | 256 MiB | All file sources |
 | MaxUncompressedContainerSize | 128 MiB (`BlfSourceOptions.DefaultMaxUncompressedContainerSize`; `0` disables) | BlfSource, BlfStreamSource |
-| MaxDecompressionConcurrency | `ProcessorCount` | BlfSource |
+| MaxDecompressionConcurrency | 8 | BlfSource |
 | Disk read buffer | 4 MiB | AscSource, AscStreamSource |
 | Container cache (2Q) | 32 MiB | BlfSource |
 | Stream read buffer | 64 KiB `BufferedStream` (unless the stream is a `MemoryStream` / `BufferedStream`) | All stream sources |

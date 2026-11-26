@@ -2,13 +2,11 @@
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
-/// <summary>A generic class: the pre-scan finds it and reports that it must not be generic.</summary>
+/// <summary>A generic class: the scan finds it and reports that it must not be generic.</summary>
 /// <typeparam name="T">Makes the class generic.</typeparam>
+[PluginEntry("Test.Generic", "Generic", "Generic.")]
 public sealed class GenericPlugin<T> : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.Generic", "1.0.0", "MIT", "Generic.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {

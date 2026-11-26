@@ -122,8 +122,10 @@ internal sealed class PcapngHardeningTests
     {
         using TempCaptureFile file = new([], ".pcapng");
 
-        await Assert.That(() => new MmapPool(file.Path)).Throws<IOException>();
+        using CaptureFileGuard guard = CaptureFileGuard.Open(file.Path);
+        await Assert.That(() => new MmapPool(guard)).Throws<IOException>();
 
+        guard.Dispose();
         // A FileStream that was left open (FileShare.Read) would make this delete fail on Windows.
         File.Delete(file.Path);
         await Assert.That(File.Exists(file.Path)).IsFalse();
@@ -133,7 +135,8 @@ internal sealed class PcapngHardeningTests
     public async Task MmapPoolStillMapsANonEmptyFile()
     {
         using TempCaptureFile file = new([1, 2, 3, 4], ".bin");
-        using MmapPool pool = new(file.Path);
+        using CaptureFileGuard guard = CaptureFileGuard.Open(file.Path);
+        using MmapPool pool = new(guard);
 
         byte[] bytes = pool.GetPrimarySpan(1, 2).ToArray();
 

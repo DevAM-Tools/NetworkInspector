@@ -96,6 +96,46 @@ internal sealed class ValueCacheParseTests
 
     #endregion
 
+    [Test]
+    public async Task JsonNullIsRecordedAcrossGroupsAndRootPresenceAgrees()
+    {
+        using SettingsManager manager = new();
+        StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+        JsonProtocol json = new();
+        ProtocolId protocol = builder.RegisterProtocol(json);
+        json.RegisterFields(builder, protocol);
+        using Stack stack = builder.Build();
+        FieldId nullField = stack.GetFieldId("json.value.null")!.Value;
+        FieldId root = stack.RootFieldId;
+        Frame frame = Frame.Create(0, Timestamp.FromSecs(0), "[null,null]"u8.ToArray(),
+            LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        ValueCacheFieldConfig[] selection = [new(nullField, ValueCaptureMode.AllOccurrences), new(root)];
+
+        foreach (FieldTreeMode mode in new[] { FieldTreeMode.Build, FieldTreeMode.Skip })
+        {
+            ValueCache push = new(stack, selection);
+            ParseOptions options = new(mode, push, firstProtocol: protocol);
+            int packetId = mode == FieldTreeMode.Build
+                ? 0
+                : 1;
+            bool parsed = Packet.TryParse(packetId, stack, frame, in options, out _, out ParseFailure _);
+            await Assert.That(parsed).IsTrue();
+            await Assert.That(push.GetSeries<byte>(nullField).Count).IsEqualTo(2);
+            await Assert.That(push.GetSeries<byte>(root).Count).IsEqualTo(1);
+        }
+
+        // A fresh pull must open its own producer. Reusing the Build-push packet would exercise an already expanded tree.
+        ParseOptions unrecorded = new(FieldTreeMode.Build, firstProtocol: protocol);
+        bool built = Packet.TryParse(2, stack, frame, in unrecorded, out Packet? packet, out ParseFailure _);
+        await Assert.That(built).IsTrue();
+        await Assert.That(packet!.HasUnpopulatedLazyFields).IsTrue();
+        ValueCache pull = new(stack, selection);
+        pull.RecordPacket(packet);
+        await Assert.That(pull.GetSeries<byte>(nullField).Count).IsEqualTo(2);
+        await Assert.That(pull.GetSeries<byte>(root).Count).IsEqualTo(1);
+        await Assert.That(pull.Series.Count).IsEqualTo(2);
+    }
+
     #region Parity and order
 
     [Test]

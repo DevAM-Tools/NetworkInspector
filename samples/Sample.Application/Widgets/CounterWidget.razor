@@ -1,0 +1,7 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits WidgetView<CounterWidgetState>
+<div class="sample-counter-widget" data-test="counter-widget" data-renders="@_CountRender()">
+    <h3 class="sample-counter-widget-name" data-test="counter-widget-name">@_Name</h3>
+    <p class="sample-counter-widget-value" data-test="counter-widget-value">@_T.Current.CounterValue(_ShownValue)</p>
+    <IconButton Icon="@Icons.Add" Label="@_T.Current.AddOne" OnClick="_AddAsync" data-test="counter-widget-add" />
+</div>

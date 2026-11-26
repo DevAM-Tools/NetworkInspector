@@ -38,6 +38,61 @@ internal sealed class BlfContainerHardeningTests
     }
 
     [Test]
+    public async Task StrictStreamStopsInsideContainerBeforeTheFollowingOuterFrame()
+    {
+        BlfCaptureBuilder inner = _InnerCanFrames(1).AddRawObject(BlfConstants.ObjTypeCanMessage, 2_000_000, [1, 0, 0, 8]);
+        byte[] capture = new BlfCaptureBuilder().AddLogContainer(BlfConstants.CompressionNone, inner)
+            .AddCanFrame(1, _CanFrame, 3_000_000).Build();
+        using BlfStreamSource source = BlfStreamSource.FromStream(new MemoryStream(capture),
+            options: new BlfSourceOptions { ErrorTolerance = ErrorToleranceMode.Strict });
+        SourceTestFixture.InitializeAndStartSource(source);
+
+        await Assert.That(source.NextFrame()).IsNotNull();
+        await Assert.That(source.NextFrame()).IsNull();
+        await Assert.That(source.SkippedFrameCount).IsEqualTo(1);
+        await Assert.That(source.NextFrame()).IsNull();
+    }
+
+    [Test]
+    public async Task TrailingPartialObjectInAContainerIsReportedOnceAcrossReaders()
+    {
+        byte[] data = new BlfCaptureBuilder().AddCorruptLogContainer(BlfConstants.CompressionNone, 2, "LO"u8.ToArray()).Build();
+        using BlfSource lazy = BlfSource.FromData(data, "partial.blf");
+        using BlfSource full = BlfSource.FromData(data, "partial.blf", options: new BlfSourceOptions { ScanMode = ScanMode.Full });
+        using BlfStreamSource stream = BlfStreamSource.FromStream(new MemoryStream(data));
+        foreach (IErrorTolerantFrameSource source in new IErrorTolerantFrameSource[] { lazy, full, stream })
+        {
+            int reports = 0;
+            source.FrameSkipped += (_, _) => reports++;
+            SourceTestFixture.InitializeAndStartSource(source);
+            await Assert.That(source.NextFrame()).IsNull();
+            await Assert.That(source.NextFrame()).IsNull();
+            await Assert.That(reports).IsEqualTo(1);
+        }
+    }
+
+    [Test]
+    public async Task ScanMarksCanBeReleasedBetweenBatches()
+    {
+        BlfCaptureBuilder builder = new();
+        for (int i = 0; i < 2; i++)
+        {
+            builder.AddLogContainerWithWrongSize(BlfConstants.CompressionNone, _InnerCanFrames(1), 5);
+            builder.AddCanFrame(1, _CanFrame, i * 1_000_000L);
+        }
+        byte[] data = builder.Build();
+        using BlfDataBackend backend = BlfDataBackend.FromMemory(data);
+        _ = BlfFileInfo.TryParse(data, TimeZoneInfo.Utc, out BlfFileInfo? info);
+        BlfIncrementalScanner scanner = new(backend, info!, new BlfFrameIndex()) { RecordMarks = true };
+        for (int i = 0; i < 2; i++)
+        {
+            await Assert.That(scanner.ScanNext()).IsTrue();
+            await Assert.That(scanner.TakeMarks()!.Single().FrameIndex).IsEqualTo(i);
+            await Assert.That(scanner.TakeMarks()).IsNull();
+        }
+    }
+
+    [Test]
     public async Task StreamSourceStillSkipsAnOrdinaryExtendedHeader()
     {
         // A 160-byte header: 16 extra bytes that are read and discarded before the first object.

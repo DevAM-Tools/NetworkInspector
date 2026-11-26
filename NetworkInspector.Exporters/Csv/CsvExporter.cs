@@ -108,6 +108,8 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <summary>Latched fatal state; every later <see cref="OnPacket"/> returns <c>false</c>.</summary>
     private bool _HasError;
 
+    private int _InputIndex = -1;
+
     /// <summary>Set once the BOM and header row were written successfully.</summary>
     private bool _Started;
 
@@ -279,7 +281,10 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
 
     /// <inheritdoc/>
     public long EstimatedOutputBytes =>
-        (_Output?.AcceptedBytes ?? 0L) + _Buffer.Length;
+        _Output?.AcceptedBytes
+        ?? _FinalBytes;
+
+    private long _FinalBytes;
 
     /// <inheritdoc/>
     public int SkippedCount
@@ -376,6 +381,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     private void _DisposeOutput()
     {
         ExportOutput? output = _Output;
+        _FinalBytes = EstimatedOutputBytes;
         _Output = null;
         output?.Dispose();
     }
@@ -393,7 +399,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = kind,
             Message = message,
         });
@@ -546,6 +552,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// </returns>
     private bool _HandlePacket(Packet packet)
     {
+        _InputIndex++;
         // Target reached: refuse the packet so the driver stops. IsFinished reports the same condition to polling callers.
         if (_TargetPacketCount > 0 && PacketCount >= _TargetPacketCount)
         {
@@ -642,7 +649,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = ExportErrorKind.StackMismatch,
             Message = "The packet was parsed on another protocol stack than this export's field selection; start a new export after a session restart.",
         });
@@ -662,7 +669,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             ErrorCount++;
         }
 
-        int index = PacketCount;
+        int index = _InputIndex;
         if (SkippedCount < int.MaxValue)
         {
             SkippedCount++;
@@ -1109,12 +1116,10 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         bool first = true;
         int occurrences = 0;
         bool lastIsEmptyText = false;
-        foreach (ref readonly RowFieldStage.Entry entry in _Stage!.Entries) // Invariant: the flat layouts have a stage.
+        RowFieldStage stage = _Stage!;
+        for (int i = stage.FirstIndex(fieldId); i >= 0; i = stage.Entries[i].Next)
         {
-            if (entry.FieldId != fieldId)
-            {
-                continue;
-            }
+            ref readonly RowFieldStage.Entry entry = ref stage.Entries[i];
 
             if (!first)
             {
@@ -1190,13 +1195,28 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     {
         _Ancestors.Clear();
         int nodeCounter = 0;
-        foreach (Field child in packet.RootField().Children(materialize: true))
+        _ParentNodes.Clear();
+        FieldTreeCursor tree = new(packet.RootField());
+        while (tree.MoveNext())
         {
-            _WriteHierarchyNode(packet, child, parentNodeId: -1, ref nodeCounter);
+            if (tree.Leaving)
+            {
+                _ParentNodes.RemoveAt(_ParentNodes.Count - 1);
+                _Ancestors.RemoveAt(_Ancestors.Count - 1);
+                continue;
+            }
+            int parent = _ParentNodes.Count == 0
+                ? -1
+                : _ParentNodes[^1];
+            _ParentNodes.Add(nodeCounter);
+            _WriteHierarchyNode(packet, tree.Node, parent, ref nodeCounter);
+            _Ancestors.Add(tree.Node.FieldId.Value);
         }
     }
 
-    /// <summary>Writes the row of one node, then the rows of its children. Recursion depth equals the nesting depth of the tree.</summary>
+    private readonly List<int> _ParentNodes = [];
+
+    /// <summary>Writes one node row using the current ancestor path.</summary>
     /// <param name="packet">The packet the node belongs to.</param>
     /// <param name="field">The node.</param>
     /// <param name="parentNodeId">Node id of the parent; −1 for a top-level node.</param>
@@ -1248,14 +1268,6 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
         }
 
         _Buffer.Write(_NewLine);
-
-        _Ancestors.Add(fieldIdValue);
-        foreach (Field child in field.Children(materialize: true))
-        {
-            _WriteHierarchyNode(packet, child, nodeId, ref nodeCounter);
-        }
-
-        _Ancestors.RemoveAt(_Ancestors.Count - 1);
     }
 
     #endregion
@@ -1337,6 +1349,10 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <returns>The UTF-8 text; valid until the next scratch use.</returns>
     private ReadOnlySpan<byte> _FormatValueUtf8(FieldValueData data)
     {
+        // A deferred string whose formatter threw fails the packet with the cause; the formatting members below would write the
+        // stand-in text of a failed text instead.
+        ExportTextReader.ThrowIfFailedString(in data);
+
         // Size the scratch from the formatted length when the value can tell it cheaply: 3 bytes per UTF-16 char is the UTF-8 worst
         // case for the BMP (a surrogate pair needs 4 bytes for 2 chars, i.e. 2 per char, so it fits too). Otherwise a 256-byte guess
         // is used, and an underestimate is handled by the string fallback below.
@@ -1557,11 +1573,7 @@ public sealed class CsvExporter : IPacketListener, IErrorTolerantExporter, IPars
             case CsvColumnKind.Timestamp:
                 return packet.Timestamp.Format();
             case CsvColumnKind.Info:
-                if (packet.Info is not null)
-                {
-                    return packet.Info;
-                }
-                return string.Empty;
+                return ExportTextReader.ReadInfo(packet);
             case CsvColumnKind.FrameLength:
                 return packet.Frame.Length.ToString(CultureInfo.InvariantCulture);
             default:

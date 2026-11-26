@@ -225,6 +225,21 @@ internal sealed class CliLogFileTests
     #region Concurrency
 
     [Test]
+    public async Task IndependentWritersRotateTheCurrentFile()
+    {
+        using CliSandbox sandbox = new();
+        string path = sandbox.Combine("ni.log");
+        using CliLogFile first = _Open(path, 1, 3);
+        using CliLogFile second = _Open(path, 1, 3);
+        first.Append("Info", "A", "one");
+        second.Append("Info", "B", "two");
+        first.Append("Info", "A", "three");
+        await Assert.That(File.ReadAllLines(path).Single()).EndsWith("A: three");
+        await Assert.That(File.ReadAllLines(sandbox.Combine("ni.1.log")).Single()).EndsWith("B: two");
+        await Assert.That(File.ReadAllLines(sandbox.Combine("ni.2.log")).Single()).EndsWith("A: one");
+    }
+
+    [Test]
     public async Task TwoOpenFilesOnOnePathKeepEveryLine()
     {
         using CliSandbox sandbox = new();

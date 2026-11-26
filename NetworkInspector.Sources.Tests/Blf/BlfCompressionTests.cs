@@ -840,4 +840,19 @@ internal sealed class BlfCompressionTests
         throw new InvalidOperationException(
             Invariant($"Could not produce a {compressionMethod} container whose object_length is unaligned."));
     }
+
+    [Test]
+    [Arguments(0)]
+    [Arguments(2)]
+    public async Task ZlibRefusesMoreOutputThanDeclared(int declared)
+    {
+        using MemoryStream compressed = new();
+        using (ZLibStream deflate = new(compressed, CompressionMode.Compress, leaveOpen: true))
+        {
+            deflate.Write([1, 2, 3]);
+        }
+        byte[] bytes = compressed.ToArray();
+        await Assert.That(() => BlfContainer.Decompress(bytes, BlfConstants.CompressionZlib, (uint)declared)).Throws<BlfException>();
+    }
+
 }

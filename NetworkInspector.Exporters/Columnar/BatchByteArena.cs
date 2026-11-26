@@ -11,7 +11,8 @@ internal readonly record struct ArenaRef(int Chunk, int Offset, int Length);
 /// <summary>Position of a <see cref="BatchByteArena"/> as returned by <see cref="BatchByteArena.Mark"/>.</summary>
 /// <param name="ChunkCount">Number of chunks at the time of the mark.</param>
 /// <param name="Used">Bytes used in the last chunk at the time of the mark.</param>
-internal readonly record struct ArenaMark(int ChunkCount, int Used);
+/// <param name="Superseded">Bytes occupied by overwritten rows.</param>
+internal readonly record struct ArenaMark(int ChunkCount, int Used, long Superseded = 0);
 
 /// <summary>
 /// Append-only byte arena for one export batch: payloads (frame bytes and <see cref="FieldType.Bytes"/> values) are copied
@@ -60,6 +61,10 @@ internal sealed class BatchByteArena : IDisposable
 
     /// <summary>Bytes used in the last chunk. An oversized chunk is marked as full so the next payload starts a new chunk.</summary>
     private int _Used;
+
+    internal long SupersededBytes { get; private set; }
+
+    internal void Supersede(ArenaRef row) => SupersededBytes += row.Length;
 
     #endregion
 
@@ -129,7 +134,7 @@ internal sealed class BatchByteArena : IDisposable
 
     /// <summary>Remembers the current end of the arena for <see cref="TruncateTo"/>.</summary>
     /// <returns>The current position.</returns>
-    internal ArenaMark Mark() => new(_Chunks.Count, _Used);
+    internal ArenaMark Mark() => new(_Chunks.Count, _Used, SupersededBytes);
 
     /// <summary>Drops everything appended after <paramref name="mark"/> and returns the chunks rented since then to the pool.</summary>
     /// <param name="mark">A position returned by <see cref="Mark"/> on this arena.</param>
@@ -142,6 +147,7 @@ internal sealed class BatchByteArena : IDisposable
         }
 
         _Used = mark.Used;
+        SupersededBytes = mark.Superseded;
     }
 
     /// <summary>Forgets all payloads for the next batch. The first regular chunk is kept for reuse; the others go back to the pool.</summary>
@@ -158,6 +164,7 @@ internal sealed class BatchByteArena : IDisposable
         }
 
         _Used = 0;
+        SupersededBytes = 0;
     }
 
     /// <summary>Returns every chunk to the pool. The arena is empty afterwards and may be used again.</summary>
@@ -170,6 +177,7 @@ internal sealed class BatchByteArena : IDisposable
 
         _Chunks.Clear();
         _Used = 0;
+        SupersededBytes = 0;
     }
 
     #endregion

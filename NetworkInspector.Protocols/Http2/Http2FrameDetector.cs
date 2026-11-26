@@ -17,7 +17,7 @@ namespace NetworkInspector.Protocols.Http2;
 /// <b>Plausibility (security and robustness):</b> the detector is registered on a port that usually carries TLS (8443) and
 /// is selected by content for cleartext prior-knowledge traffic. Encrypted bytes must not be mistaken for a frame whose
 /// "length" is megabytes, because the stream would then hold bytes until its buffer limit. A header is therefore accepted only
-/// when its type is one the format defines and its payload length does not exceed the frame size limit that applies to the
+/// when its payload length does not exceed the frame size limit that applies to the
 /// direction: 16384 octets until the peer announces another value in a SETTINGS frame (RFC 9113 section 4.2, 6.5.2). An
 /// implausible header is reported as <see cref="PduBoundaryResult.Invalid"/>, which stops reassembly for the connection and
 /// leaves the bytes to the plain per-segment parser (the behavior before reassembly existed), instead of buffering them.
@@ -135,7 +135,7 @@ internal sealed class Http2FrameDetector : IStreamPduBoundaryDetector
         // Plausibility of the header, see the class remarks: a defined frame type and a payload within the limit.
         int length = (data[0] << 16) | (data[1] << 8) | data[2];
         byte type = data[3];
-        if (!_IsKnownType(type) || length > maxFrameSize)
+        if (length > maxFrameSize)
         {
             return PduBoundaryResult.Invalid;
         }
@@ -177,13 +177,6 @@ internal sealed class Http2FrameDetector : IStreamPduBoundaryDetector
 
         return result;
     }
-
-    /// <summary>
-    /// Whether <paramref name="type"/> is a frame type the format defines: DATA..CONTINUATION (0-9), ALTSVC (10), ORIGIN (12)
-    /// and PRIORITY_UPDATE (16). Unknown types are legal on the wire (receivers ignore them) but are what encrypted bytes
-    /// look like, so the detector treats them as "not HTTP/2" (see the class remarks).
-    /// </summary>
-    private static bool _IsKnownType(byte type) => type is <= 10 or 12 or 16;
 
     #endregion
 }

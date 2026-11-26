@@ -63,10 +63,10 @@ Parse frames with the stack as shown in the [Core README](../NetworkInspector.Co
 | Automotive and bus | CAN (classic, FD, XL), LIN, FlexRay, SOME/IP, PDU Transport, signal messages |
 | Fallback | Data |
 
-`RegisterStandardProtocols` registers, in this order: Frame, Ethernet, VLAN, IPv4, IPv6, UDP, ARP, ICMP, ICMPv6,
-TCP, SLL, SLL2, LLC, DNS, DHCPv4, DHCPv6, TLS, DTLS, CAN, SOME/IP, FlexRay, LIN, HTTP, HTTP/2, WebSocket, Data,
-Text, JSON, PDU Transport, and the configured signal messages. It also registers the TCP heuristic table (HTTP/1,
-TLS, HTTP/2) and the TCP reassembly configurations for DNS over TCP and HTTP/1.
+The table above lists the coverage of `RegisterStandardProtocols`. TCP reassembly frames DNS, HTTP/1, HTTP/2,
+TLS and SOME/IP messages. SOME/IP registers after the TCP and UDP heuristic tables. On TCP 8443, record bytes
+identify TLS and cleartext HTTP/2 uses its own framing. An HTTP/1 WebSocket upgrade applies to both directions
+for the rest of the TCP connection.
 
 `RegisterFairProfilingProtocols` registers only Frame, Ethernet, IPv4, IPv6, UDP, and TCP, without heuristics and
 reassembly, for like-for-like benchmarks.
@@ -79,7 +79,7 @@ Settings are read from the stack's `SettingsManager`. Preload or persist them be
 | --- | --- |
 | `pdu_transport.config_file` | JSON file with PDU names (schema in `Schemas/`) |
 | `pdu_transport.udp_dispatch_ports` | UDP ports that carry PDU Transport (default: none) |
-| `signal_message.config_file` | JSON signal description for CAN or PDU payloads (schema in `Schemas/`) |
+| `signal_message.config_file` | JSON signals for CAN or PDU payloads. [Typed values](Schemas/examples/signal-message/typed_values.json) shows signed torque and IEEE 754 pressure. Omitted types default to unsigned. |
 | `signal_message.show_raw`, `.show_enum`, `.max_enum_values` | Signal display options (`max_enum_values` is 1 or more) |
 | `can.config_file` | JSON CAN message names; an identifier that appears twice keeps its first entry and is reported by `CanProtocol.ConfigLoadWarning` |
 | `icmp.verify_checksum` (default off) | Verifies the ICMPv4 checksum over the whole message and emits `icmp.checksum.status` (`[Good]`, `[Bad]`, or `[Unverified]` when the capture length cut the message short) |
@@ -166,7 +166,7 @@ names (services, methods, clients) and payload decoding. The format is the JSON 
   `someip.payload.unparsed` (decoding past it would read the following values from the wrong bytes); an invalid or repeated bit
   is left out. A name that another component already holds in the stack (a protocol, a field or an alias; the first
   registration keeps a name) skips the service, or else the member, with one warning that names the name and its holder.
-- **Limits of the parser.** Eleven bounds protect against hostile captures and files. Each is a changeable setting of the group `someip`:
+- **Limits of the parser.** Twelve bounds protect against hostile captures and files. Each is a changeable setting of the group `someip`:
 
   | Setting | Default | Range | Protects against |
   | --- | --- | --- | --- |
@@ -180,14 +180,15 @@ names (services, methods, clients) and payload decoding. The format is the JSON 
   | `someip.tcp_max_message_size` | 16 MiB | 1 KiB–1 GiB | a forged TCP length field |
   | `someip.config_max_services` | 10,000 | 1–1,000,000 | a huge configuration file |
   | `someip.config_max_types` | 1,000,000 | 1–100,000,000 | a huge configuration file |
+  | `someip.maxLearnedEndpoints` | 65,536 | 1–1,000,000 | distinct UDP endpoints announced by service discovery |
   | `someip.timing_max_pending` | 65,536 | 1–10,000,000 | requests that never get a response |
 
-  All are secure by default (finite and tight enough for untrusted input); raising one is an explicit choice. A limit that
-  is hit is reported by name, never truncated silently. None of them can be switched off yet.
+  Each limit has a finite default and accepts `off`. Existing numeric profile values keep their meaning.
+  Runtime array capacity and the packet field capacity still apply. A limit hit identifies the setting.
 
 #### SOME/IP settings, ports, and TCP framing
 
-Besides the eleven limits, the group `someip` holds twelve more settings (all registered by `SomeIpRegistration`; a value outside
+Besides the twelve limits, the group `someip` holds twelve more settings (all registered by `SomeIpRegistration`; a value outside
 its range is refused with a warning that names the range, and the default stays in force):
 
 | Setting | Default | What it does and the risk of changing it |
@@ -218,12 +219,13 @@ its range is refused with a warning that names the range, and the default stays 
   ports are bound, and marks the plaintext it hands on; SOME/IP accepts such a unit when the marker carries a listed port of
   the matching transport. The TLS and DTLS parsers of this version do not decrypt and register no such table, so a stack
   without a decrypting protocol reports one warning per non-empty list: the ports have no effect until such a protocol is
-  registered (before SOME/IP, as the standard stack does).
+  registered before SOME/IP. The standard stack provides TLS record and handshake inspection. WSS application data requires an external plaintext handoff.
 - **TCP framing.** A message is framed out of the byte stream by its length field. A header that does not look like a header
   (version other than 1, an undefined message type, a length below 8) means the stream lost its position: with
   `someip.tcp_resync` on, the next plausible header is searched and the skipped bytes are reported as `tcp.error.resync`. A
-  message above `someip.tcp_max_message_size` is never framed; when the stream buffer (the limit plus 1 MiB) is exceeded, the
-  drop is reported as `tcp.error.reassembly_limit`.
+  message that announces more than the effective size is refused on the header packet. The field `tcp.error.reassembly_limit`
+  records the effective size and the setting that imposed it. The direction also bounds buffered data to one local message plus
+  1 MiB of headroom, subject to the global buffer override. [TCP policy for all protocols](../docs/limits/core.md#standard-tcp-protocol-policies)
 - **Message tree.** Every message is a `someip` container with `messageid`, `serviceid`, `methodid`, `length` (counts from
   the client id), `clientid`, `sessionid`, `version`, `ifversion`, `msgtype` (with children `base`, `ack`, `tp`) and
   `returncode`; `service.name`, `method.name` and `client.name` appear when the description knows the id (they show the
@@ -267,7 +269,7 @@ its range is refused with a warning that names the range, and the default stays 
   `someip.e2e.crc_calculated` and `someip.e2e.crc_valid`: CRC-32/AUTOSAR (polynomial 0xF4ACFB13, reflected, initial value and final
   XOR all ones) over the SOME/IP header bytes from the client id to the return code with the TP flag cleared, then the first eight
   bytes of the E2E header, then the payload behind the header. A message that was segmented verifies on the segment that completes
-  it and gives the same verdict as its unsegmented form; the gap-free prefix of an incomplete message verifies nothing. Profile 08
+  it and gives the same verdict as its unsegmented form; verification requires all protected bytes, including for unsegmented messages shortened by the capture. Profile 08
   shows its stored checksum and no verdict: no construction is pinned for it. A payload shorter than the header shows its bytes
   raw with `someip.e2e.error` ("6 of 12"), and an unknown profile shows "(unknown profile 99)", the raw bytes and one
   `someip.e2e.error`. Verification costs one pass over each protected payload and, for a verified message, one small delegate
@@ -276,27 +278,29 @@ its range is refused with a warning that names the range, and the default stays 
   payload with `request_in` (the packet id of the request it answers) and `delay` (seconds), or `request_missing` when no
   request was pending. A request shows nothing: it is final before its response exists, and a request whose tree changed when
   the response was parsed could not be re-parsed identically. A response takes the **latest** pending request with the same
-  service, method, client, session, interface version and capture interface (`someip.method_timing_ignore_interface` pairs across
-  interfaces); older requests of the same key stay pending for the next response. A segmented request registers with its first
+  service, method, client, session and interface version on the reverse transport flow. The key includes IP family, both addresses and ports, carrier,
+  innermost VLAN and capture interface. The option `someip.method_timing_ignore_interface` omits the capture interface only. Older requests of the same key stay pending for the next response. A segmented request registers with its accepted offset-zero
   segment, a segmented response pairs on the segment that completes it. Notifications, requests without return, errors and
   acknowledgements take no part, and an error does not consume its request. At `someip.timing_max_pending` pending requests the
   oldest one is forgotten; the response that arrives later shows `request_missing` and `someip.timing.error`, which names the
   setting. A response that is stamped before its request shows a delay of zero. The pairing happens in the first parse of a packet
   and is stored with the response, so a re-parse and a lazy expansion show what the first parse showed; each stack pairs for itself.
 - **Service discovery.** A message with id `0xFFFF8100` shows a lazy `someip_sd` container ("SOME/IP-SD (unicast)" or "(multicast)") that
-  is expanded when it is opened. It holds `flags` (with `reboot`, `unicast`, `initial_events`), `reserved`, `entries_length`, an
+  uses the enclosing IP destination for its label and omits the label when that destination is unavailable. The unicast flag describes the sender’s receive capability.
+  The tree holds `flags` (with `reboot`, `unicast`, `initial_events`), `reserved`, `entries_length`, an
   `entries` array and an `options` array. Each `entry` shows its type ("Offer Service", "Stop Offer Service", "Subscribe Eventgroup",
   "Subscribe Eventgroup Ack"/"Nack", "Find Service"), the option runs it references (`options_referenced`, for example `0-2,5-6`), the
   service, instance, major version and TTL with the annotations `(ANY)`, `(other service)`, `(infinite)` and `(unknown)`, the service
   and eventgroup names from the description, and the last word as minor version or as reserved/initial events/counter/eventgroup. Each
   `option` shows IPv4/IPv6 endpoints (address, protocol, port), configuration items (`config.item` with `key` and `value`), load
-  balancing (priority, weight), or raw `data` for an option it does not know. Anomalies are named: `someip_sd.error.truncated`,
-  `entries_malformed`, `entries_empty`, `entry_unknown`, `offer_without_endpoint`, `subscribe_after_stop`, `options_truncated`,
+  balancing (priority, weight), the discardable flag and the reserved bits, or raw `data` for an option it does not know. Anomalies are named: `someip_sd.error.truncated`,
+  `entries_malformed`, `entries_empty`, `entry_unknown`, `offer_without_endpoint`, `options_truncated`,
   `options_bytes_left`, `option_unknown`, `option_wrong_length`, `l4_unsupported`, `config_malformed` and `too_many_options` (more
   than 271 options; the rest is shown raw). The packet info lists the kinds of the entries ("SOME/IP-SD [Find] [Offer] (multicast)"). A
-  filter on a diagnostic is answered from the index without opening the message.
-- **Port learning (opt-in).** With `someip.learn_sd_ports` on, the UDP endpoints that an offer or a subscribe announces in the options  it references are learned, and datagrams on those ports decode as SOME/IP from the announcing packet on (the message shows  `someip.learned_port: true`). Nothing before the announcement changes, and a re-parse of an earlier packet shows what its first  parse showed. Learned: UDP endpoints of entries with a time to live above zero whose service id is not `0xFFFE`. Not learned:  TCP endpoints, ports on `someip.learn_sd_ports_ignore`, options no entry references. A port named in an option is not proof that  SOME/IP runs there; unrelated UDP traffic on it would be decoded as SOME/IP. Each stack learns for itself; a new session starts  empty.
-- **Segmented messages (SOME/IP-TP).** A message with the TP flag is collected from its segments across packets. Each segment shows
+  filter on a diagnostic is answered from the index without opening the message. An adjacent stop and subscribe is a valid renewal.
+  Even an empty options array carries its length. A configuration string ends with a final zero-length item.
+- **Port learning (opt-in).** With `someip.learn_sd_ports` enabled, an active offer or subscription can announce a UDP application endpoint. Multicast event endpoints are learned from subscription and acknowledgement entries. Discovery control endpoints are excluded. Subsequent datagrams match the announced address family, IP address and port on the capture interface and innermost VLAN. The first-pass decision is recorded for redissection. The ignore list excludes configured ports. At `someip.maxLearnedEndpoints` a new identity retires the oldest and the announcement carries a diagnostic.
+- **Segmented messages (SOME/IP-TP).** A message with the TP flag is collected from its segments across packets. A segment shortened by the capture exposes its captured bytes and leaves the pending transfer open for an intact copy. Each segment shows
   `someip.tp` with `offset` (bytes), `more` and `reserved`. The segment that completes the message shows the reassembled payload
   as `someip.payload` (or the discovery container), `someip.tp.segments` (the packet ids of all contributing segments in offset
   order), `segment_count`, `reassembled_length` and `partial`; earlier segments show only their TP word and never change
@@ -308,7 +312,7 @@ its range is refused with a warning that names the range, and the default stays 
   segment that is not the last and not a non-zero multiple of 16 bytes is dropped (`someip.tp.error.malformed`), and the limits
   `someip.tp_max_sessions`, `someip.tp_max_message_size` and `someip.tp_max_buffered_bytes` evict or refuse with a diagnostic that
   names the setting and its value (`someip.tp.error.evicted`, `someip.tp.error.size_limit`). Segments are keyed by service, method,
-  client, session, base message type and interface version.
+  client, session, base message type, interface version, capture interface, innermost VLAN, IP family, carrier and both directional IP endpoints and ports.
 
 ## Adding Custom Protocols
 

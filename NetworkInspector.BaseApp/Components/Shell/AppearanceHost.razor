@@ -1,0 +1,10 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The popups are not here: each window places its own layers (the shell its page and window layers, a detached window its window
+   layer), because page popups cover the page column only. *@
+<CascadingValue Value="@_Callbacks" IsFixed="true">
+    <CascadingValue Value="@_View">
+        @ChildContent
+        <ContextMenu />
+        <div id="ni-toast" class="ni-toast" role="status" aria-live="polite" hidden></div>
+    </CascadingValue>
+</CascadingValue>

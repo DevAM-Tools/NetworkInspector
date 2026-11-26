@@ -217,7 +217,7 @@ internal sealed class CaptureFileGuard : IDisposable
             : ChangeDetected;
 
     /// <summary>Reads the whole file through the guarded handle (preload backends).</summary>
-    /// <remarks>Caller bounds the size (<see cref="PreloadDecision.ShouldPreload"/> limits it to an array).</remarks>
+    /// <remarks>Caller bounds the size (<see cref="PreloadDecision.ShouldPreload(long, LimitValue)"/> limits it to an array).</remarks>
     /// <exception cref="IOException">The file is shorter than at open.</exception>
     /// <exception cref="OverflowException">The length at open does not fit an array (caller did not bound it).</exception>
     internal byte[] ReadAll()

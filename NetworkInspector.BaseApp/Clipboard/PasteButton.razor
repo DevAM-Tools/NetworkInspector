@@ -1,0 +1,11 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<span class="ni-paste-frame">
+    <button type="button" class="ni-button ni-paste" @ref="_Button" aria-label="@_Label" data-test="paste">
+        <IconView Name="@Icons.Paste" />
+        <span>@_Label</span>
+    </button>
+    @if (_Problem is not null)
+    {
+        <span class="ni-paste-problem" role="status" data-test="paste-problem">@_Problem</span>
+    }
+</span>

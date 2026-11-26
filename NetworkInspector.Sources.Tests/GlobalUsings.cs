@@ -57,3 +57,8 @@ global using TUnit.Assertions.Extensions;
 global using TUnit.Core;
 global using TUnit.Core.Enums;
 #endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion
+global using NetworkInspector.Limits;

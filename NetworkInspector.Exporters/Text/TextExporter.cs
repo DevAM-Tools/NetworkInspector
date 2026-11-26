@@ -147,6 +147,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// </summary>
     private bool _HasError;
 
+    private int _InputIndex = -1;
+
     /// <summary>Whether the output received its first bytes; an export without any packet still writes one newline.</summary>
     private bool _Started;
 
@@ -260,12 +262,13 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Bytes accepted by the output plus the length of the packet buffer. The buffer is only reset when the next
-    /// packet starts, so it still holds the most recently written packet and the value can exceed the true size by
-    /// that packet.
+    /// Bytes accepted by the output, retained after the stream is closed.
     /// </remarks>
     public long EstimatedOutputBytes =>
-        (_Output?.AcceptedBytes ?? 0L) + _Buffer.Length;
+        _Output?.AcceptedBytes
+        ?? _FinalBytes;
+
+    private long _FinalBytes;
 
     /// <inheritdoc/>
     public int SkippedCount
@@ -365,6 +368,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     private void _DisposeOutput()
     {
         ExportOutput? output = _Output;
+        _FinalBytes = EstimatedOutputBytes;
         _Output = null;
         output?.Dispose();
     }
@@ -382,7 +386,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = kind,
             Message = message,
         });
@@ -415,6 +419,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <returns><see langword="true"/> when the export goes on; <see langword="false"/> after a fatal error or at the target count.</returns>
     private bool _HandlePacket(Packet packet)
     {
+        _InputIndex++;
         // Target reached: refuse further packets so the caller stops feeding the exporter.
         if (_TargetPacketCount > 0 && PacketCount >= _TargetPacketCount)
         {
@@ -485,7 +490,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             }
 
             // The item counts as skipped in both modes (like in the other exporters); Strict then stops the export.
-            int index = PacketCount;
+            int index = _InputIndex;
             if (SkippedCount < int.MaxValue)
             {
                 SkippedCount++;
@@ -520,7 +525,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = ExportErrorKind.StackMismatch,
             Message = "The packet was parsed on another protocol stack than this export's field selection; start a new export after a session restart.",
         });
@@ -540,7 +545,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             ErrorCount++;
         }
 
-        int index = PacketCount;
+        int index = _InputIndex;
         if (SkippedCount < int.MaxValue)
         {
             SkippedCount++;
@@ -776,17 +781,21 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             return;
         }
 
-        // Root (depth 0) is skipped in output; recurse into its children at depth 1. Recursion depth follows the
-        // field tree depth; unlike the PBF Standard writer there is no explicit nesting limit here, so it is bounded
-        // only by the protocol nesting of the parsed packet.
-        foreach (Field child in root.Children(materialize: true))
+        FieldTreeCursor tree = new(root);
+        int depthLimit = _DetailLevel == TextDetailLevel.Summary
+            ? 1
+            : int.MaxValue;
+        while (tree.MoveNext(depthLimit))
         {
-            _WriteField(child, depth: 1);
+            if (!tree.Leaving)
+            {
+                _WriteField(tree.Node, tree.Depth);
+            }
         }
     }
 
     /// <summary>
-    /// Recursively writes a single field and its descendants to the buffer, as far as the detail level allows.
+    /// Writes the line for one visited field when included by the detail level.
     /// </summary>
     /// <param name="field">The field to write.</param>
     /// <param name="depth">
@@ -822,14 +831,6 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         // The detail level only selected this field; its line is the display line of the rule, the same at every level.
         _WriteFieldLine(field, depth);
 
-        // Recurse into children unless Summary mode suppresses sub-fields.
-        if (hasChildren && _DetailLevel != TextDetailLevel.Summary)
-        {
-            foreach (Field child in field.Children(materialize: true))
-            {
-                _WriteField(child, depth + 1);
-            }
-        }
     }
 
     /// <summary>
@@ -863,13 +864,22 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         string label = field.FieldInfo?.UiName ?? string.Empty; // No label for an id the stack does not know (see _WriteLineFromParts).
         FieldValueData data = value.Data;
 
+        // A text whose formatter threw fails the packet with the cause: Core would show the stand-in text of a failed text, which
+        // must not reach the file (see ExportTextReader).
+        ReadOnlySpan<char> representationText = representation.IsNull
+            ? ReadOnlySpan<char>.Empty
+            : ExportTextReader.Read(in representation);
+        ReadOnlySpan<char> customText = text.IsNull
+            ? ReadOnlySpan<char>.Empty
+            : ExportTextReader.Read(in text);
+
         _WriteLineFromParts(
             label,
             in data,
             !representation.IsNull,
-            representation.AsSpan,
+            representationText,
             !text.IsNull,
-            text.AsSpan);
+            customText);
         _Buffer.Write("\n"u8);
     }
 
@@ -976,7 +986,8 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         // are written are encoded and the scratch is bounded by the maximum text length, not by the size of the value.
         // Perf: formatting the whole string first would need a scratch of three bytes per character of a value that is cut at the
         // limit (a threat the limit exists for: the memory held while formatting a huge value).
-        if (data.Type == FieldType.String && data.TryGetAsString(out string text))
+        // A deferred string whose formatter threw fails the packet with the cause, not a line with the stand-in text.
+        if (data.Type == FieldType.String && ExportTextReader.TryReadString(in data, out string text))
         {
             _WriteSpan(text, _MaxTextLength);
             return;

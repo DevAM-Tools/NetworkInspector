@@ -1,0 +1,23 @@
+{
+  "messages": [
+    {
+      "name": "powertrain",
+      "ui_name": "Powertrain",
+      "byte_length": 6,
+      "dispatch_bindings": [{ "table": "can.id", "key": 257 }],
+      "signals": [
+        {
+          "name": "powertrain.torque", "ui_name": "Torque",
+          "start_bit": 0, "bit_length": 16, "byte_order": "little_endian",
+          "value_type": "signed", "factor": 0.5, "unit": "Nm",
+          "value_names": { "-32768": "Unavailable" }
+        },
+        {
+          "name": "powertrain.pressure", "ui_name": "Pressure",
+          "start_bit": 23, "bit_length": 32, "byte_order": "big_endian",
+          "value_type": "float", "unit": "bar", "significant_digits": 4
+        }
+      ]
+    }
+  ]
+}

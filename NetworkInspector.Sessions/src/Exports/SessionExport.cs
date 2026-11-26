@@ -78,6 +78,10 @@ public static class SessionExport
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(uiName);
         ArgumentNullException.ThrowIfNull(createExporter);
+        if (string.IsNullOrWhiteSpace(uiName))
+        {
+            throw new SessionException(SessionErrorCode.JobUiNameEmpty, "Job UiName cannot be whitespace.");
+        }
         ArgumentOutOfRangeException.ThrowIfNegative(fromId);
         ArgumentOutOfRangeException.ThrowIfLessThan(toIdExclusive, fromId);
         export = null;
@@ -108,12 +112,15 @@ public static class SessionExport
         FilterObserver? observerFilter = null;
         PacketFilter? treeFilter = null;
         ParseDemand filterDemand = ParseDemand.FramesOnly;
-        if (!string.IsNullOrWhiteSpace(filterExpression))
+        if (!string.IsNullOrEmpty(filterExpression))
         {
             FilterObserverOptions observerOptions = FilterObserverOptions.Default;
             if (PacketFilter.TryCompile(filterExpression, view.Stack, in observerOptions, out FilterObserver? observer, out FilterError? _))
             {
-                observerFilter = observer;
+                if (!observer.IsAlwaysMatch)
+                {
+                    observerFilter = observer;
+                }
                 filterDemand = observer.ParseDemand;
             }
             else if (PacketFilter.TryCompile(filterExpression, view.Stack, out PacketFilter? tree, out FilterError? treeError))
@@ -137,48 +144,74 @@ public static class SessionExport
         // Exporter and plan. A plan conflict (two caches or indexes) is a caller error reported as a session failure; the exporter
         // is finished so that it releases what its constructor opened.
         IPacketListener exporter = createExporter(view);
-        ParseDemand exporterDemand = ParseDemand.FieldTree;
-        if (exporter is IParseDemandSource demandSource)
+        bool handedOff = false;
+        Exception? setupError = null;
+        try
         {
-            exporterDemand = demandSource.ParseDemand;
-        }
+            ParseDemand exporterDemand = ParseDemand.FieldTree;
+            if (exporter is IParseDemandSource demandSource)
+            {
+                exporterDemand = demandSource.ParseDemand;
+            }
 
-        ReadOnlySpan<ParseDemand> demands = [filterDemand, exporterDemand];
-        if (!ParsePlan.TryCreate(view.Stack, demands, out ParsePlan? plan, out ParsePlanError planError))
+            ReadOnlySpan<ParseDemand> demands = [filterDemand, exporterDemand];
+            if (!ParsePlan.TryCreate(view.Stack, demands, out ParsePlan? plan, out ParsePlanError planError))
+            {
+                failure = new SessionFailure(SessionErrorCode.InvalidArgument, planError.Message);
+                return false;
+            }
+
+            // The work runs entirely on the job thread (pull principle).
+            SessionExportJob handle = new(fromId, toIdExclusive, exporter);
+            SessionExportVisitor visitor = new(handle, exporter, observerFilter, treeFilter);
+            string description = string.Create(CultureInfo.InvariantCulture, $"export packets {fromId}..{toIdExclusive}");
+            if (!session.TryAddJob(
+                uiName,
+                description,
+                JobStackBinding.StackBound,
+                context => _Run(context, view, plan, visitor, handle),
+                out JobInfo? job,
+                out failure))
+            {
+                return false;
+            }
+
+            handedOff = true;
+            handle.Job = job;
+            export = handle;
+            return true;
+        }
+        catch (Exception error)
         {
-            _FinishAndDispose(exporter);
-            failure = new SessionFailure(SessionErrorCode.InvalidArgument, planError.Message);
-            return false;
+            setupError = error;
+            throw;
         }
-
-        // The work runs entirely on the job thread (pull principle).
-        SessionExportJob handle = new(fromId, toIdExclusive, exporter);
-        SessionExportVisitor visitor = new(handle, exporter, observerFilter, treeFilter);
-        string description = string.Create(CultureInfo.InvariantCulture, $"export packets {fromId}..{toIdExclusive}");
-        if (!session.TryAddJob(
-            uiName,
-            description,
-            JobStackBinding.StackBound,
-            context => _Run(context, view, plan, visitor, handle),
-            out JobInfo? job,
-            out failure))
+        finally
         {
-            _FinishAndDispose(exporter);
-            return false;
+            if (!handedOff)
+            {
+                _FinishAndDispose(exporter, setupError);
+            }
         }
-
-        handle.Job = job;
-        export = handle;
-        return true;
     }
 
     /// <summary>Finishes an exporter that never got a job and disposes it, so a refused start leaves no open file behind.</summary>
-    private static void _FinishAndDispose(IPacketListener exporter)
+    private static void _FinishAndDispose(IPacketListener exporter, Exception? setupError)
     {
-        exporter.OnFinish();
-        if (exporter is IDisposable disposable)
+        try
         {
-            disposable.Dispose();
+            try
+            {
+                exporter.OnFinish();
+            }
+            finally
+            {
+                (exporter as IDisposable)?.Dispose();
+            }
+        }
+        catch (Exception cleanupError) when (setupError is not null)
+        {
+            throw new AggregateException("Export setup and cleanup both failed.", setupError, cleanupError);
         }
     }
 
@@ -223,10 +256,13 @@ public static class SessionExport
             return true;
         }
 
+        // The job's progress counts visited packets against the range, so a job list shows the export like any other job.
+        context.Progress.SetCount(0, (long)handle.ToIdExclusive - handle.FromId);
+        visitor.Progress = context.Progress;
         visitor.CancellationToken = context.CancellationToken;
         visitor.Reader = context.Session;
         ParseOptions options = plan.Options;
-        for (int from = handle.FromId; from < handle.ToIdExclusive; from += _WindowSize)
+        for (int from = handle.FromId, to; from < handle.ToIdExclusive; from = to)
         {
             // Cancellation is checked between windows and, through the visitor, for every packet inside one; a restart that
             // starts also ends the read through the reader's per-packet queries-disabled check.
@@ -240,7 +276,7 @@ public static class SessionExport
                 return true;
             }
 
-            int to = (int)Math.Min((long)from + _WindowSize, handle.ToIdExclusive);
+            to = from + Session.WindowLength(from, handle.ToIdExclusive, _WindowSize);
             if (!context.Session.TryVisitPackets(from, to, in options, view, visitor, out _, out SessionFailure? failure))
             {
                 // A restart that ended the read is a cancellation (the job's end reason says StackReplaced), not a failure; a

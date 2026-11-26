@@ -403,26 +403,18 @@ internal sealed class SomeIpTransportTests
     [Test]
     public async Task AMessageAboveTheSizeLimitIsNeverFramedAndTheDropIsReportedByName()
     {
-        // A header that announces about 3 MiB with the limit at the smallest sensible value for the test (1 KiB): the detector
-        // never frames it, the stream buffer fills past the limit plus headroom, and the TCP layer reports the drop.
         using SomeIpTestStack s = SomeIpTestStack.Create(null, ("someip.tcp_max_message_size", SettingValue.U64(1024)));
-        byte[] announcing = SomeIpBytes.Message(0x1234, 0x0001, [], lengthOverride: 3 * 1024 * 1024);
+        byte[] announcing = SomeIpBytes.Message(0x1234, 0x0001, [], lengthOverride: 2048);
 
         TcpTestConversation conversation = new(30490);
         conversation.Handshake();
         conversation.ClientSend(announcing);
-        byte[] filler = new byte[1400];
-        for (int i = 0; i < 1000; i++)
-        {
-            conversation.ClientSend(filler);
-        }
-
         Packet[] packets = conversation.ParseAll(s.Stack);
 
-        // While the buffer fills nothing is framed; the drop is reported on the packet whose bytes pushed the buffer past its limit.
-        int reportAt = Array.FindIndex(packets, p => s.Count(p, "tcp.error.reassembly_limit") > 0);
-        await Assert.That(reportAt).IsGreaterThan(0);
-        await Assert.That(packets.Take(reportAt).Sum(p => s.Count(p, "someip"))).IsEqualTo(0);
+        // The fixed header alone determines that the announced message cannot fit. Attribute the loss to the local setting
+        // on the announcing packet, before any body bytes arrive.
+        await Assert.That(packets.Sum(p => s.Count(p, "someip"))).IsEqualTo(0);
+        await Assert.That(s.Strings(packets[^1], "tcp.error.reassembly_limit").Single()).Contains("someip.tcp_max_message_size");
     }
 
     [Test]

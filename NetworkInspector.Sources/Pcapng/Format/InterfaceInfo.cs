@@ -109,6 +109,15 @@ internal sealed class InterfaceInfo
     } = true;
 
     /// <summary>
+    /// The raw <c>if_tsresol</c> byte of the last option that set the resolution, for the one report of an unsupported
+    /// resolution; <c>6</c> (microseconds, the format default) when the block carries none.
+    /// </summary>
+    internal byte RawTimestampResolution
+    {
+        get; private set;
+    } = 6;
+
+    /// <summary>
     /// True for the placeholder of an Interface Description Block that could not be parsed (see <see cref="CreateMalformed"/>).
     /// The placeholder only holds the interface's position: packets that name it are skipped, and it is never registered.
     /// </summary>
@@ -160,6 +169,7 @@ internal sealed class InterfaceInfo
     /// <returns>False when the exponent does not fit. The interface is then marked unsupported.</returns>
     internal bool TrySetTimestampResolution(byte rawResolution)
     {
+        RawTimestampResolution = rawResolution;
         if ((rawResolution & 0x80) != 0)
         {
             // Binary power: 2^(value & 0x7F). A ulong shift of 64 or more wraps to 1,
@@ -239,24 +249,14 @@ internal sealed class InterfaceInfo
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal long TimestampToNanos(ulong rawTimestamp)
     {
-        long nanos = _TicksToNanos(rawTimestamp);
         if (TimestampOffsetSeconds == 0)
         {
-            return nanos;
+            return _TicksToNanos(rawTimestamp);
         }
 
         const long nsPerSecond = 1_000_000_000L;
-        if (TimestampOffsetSeconds > long.MaxValue / nsPerSecond)
-        {
-            return long.MaxValue;
-        }
-
-        if (TimestampOffsetSeconds < long.MinValue / nsPerSecond)
-        {
-            return long.MinValue;
-        }
-
-        return _SaturatingAdd(nanos, TimestampOffsetSeconds * nsPerSecond);
+        Int128 nanos = TimestampResolution == 0 ? 0 : (Int128)rawTimestamp * nsPerSecond / TimestampResolution;
+        return long.CreateSaturating(nanos + (Int128)TimestampOffsetSeconds * nsPerSecond);
     }
 
     /// <summary>
@@ -336,23 +336,6 @@ internal sealed class InterfaceInfo
         }
 
         return (ulong)((UInt128)remainder * nsPerSecond / resolution);
-    }
-
-    /// <summary>Adds two longs, saturating at <see cref="long.MinValue"/> / <see cref="long.MaxValue"/>.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static long _SaturatingAdd(long left, long right)
-    {
-        if (right > 0 && left > long.MaxValue - right)
-        {
-            return long.MaxValue;
-        }
-
-        if (right < 0 && left < long.MinValue - right)
-        {
-            return long.MinValue;
-        }
-
-        return left + right;
     }
 
     #endregion

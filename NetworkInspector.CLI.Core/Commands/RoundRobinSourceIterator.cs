@@ -21,11 +21,9 @@ internal sealed class RoundRobinSourceIterator
 
     private readonly IFrameSource[] _Sources;
 
-    /// <summary>
-    /// Tracks which source slots are still active (not exhausted).
-    /// Index corresponds to position in <see cref="_Sources"/>.
-    /// </summary>
-    private readonly bool[] _Active;
+    // Circular successor list. Removing the current source relinks its predecessor in constant time.
+    private readonly int[] _Next;
+    private int _PreviousIndex;
 
     /// <summary>
     /// Tracks which source slots failed to read since they last delivered a frame (see <see cref="RecordReadFailureAndAdvance"/>).
@@ -50,8 +48,13 @@ internal sealed class RoundRobinSourceIterator
         // A snapshot: the caller keeps its list (it disposes the sources from it), and later changes to the list must not move
         // the rotation.
         _Sources = [.. sources];
-        _Active = new bool[_Sources.Length];
-        Array.Fill(_Active, true);
+        _Next = new int[_Sources.Length];
+        for (int index = 0; index < _Next.Length; index++)
+        {
+            _Next[index] = (index + 1) % _Next.Length;
+        }
+
+        _PreviousIndex = _Next.Length - 1;
         _FailedSinceFrame = new bool[_Sources.Length];
         _ActiveCount = _Sources.Length;
         _CurrentIndex = 0;
@@ -82,12 +85,9 @@ internal sealed class RoundRobinSourceIterator
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void MarkCurrentExhaustedAndAdvance()
     {
-        _Active[_CurrentIndex] = false;
         _ActiveCount--;
-        if (_ActiveCount > 0)
-        {
-            _MoveToNextActive();
-        }
+        _CurrentIndex = _Next[_CurrentIndex];
+        _Next[_PreviousIndex] = _CurrentIndex;
     }
 
     /// <summary>
@@ -96,7 +96,11 @@ internal sealed class RoundRobinSourceIterator
     /// Must only be called when <see cref="HasActive"/> is <c>true</c>.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void Advance() => _MoveToNextActive();
+    internal void Advance()
+    {
+        _PreviousIndex = _CurrentIndex;
+        _CurrentIndex = _Next[_CurrentIndex];
+    }
 
     /// <summary>
     /// Notes that the current source delivered a frame, so a later read failure of it counts as a first failure again. The loops
@@ -127,31 +131,8 @@ internal sealed class RoundRobinSourceIterator
         }
 
         _FailedSinceFrame[_CurrentIndex] = true;
-        _MoveToNextActive();
+        Advance();
         return false;
-    }
-
-    #endregion
-
-    #region Private Helpers
-
-    /// <summary>
-    /// Scans forward (wrapping) from the current position until an active slot is found.
-    /// The scan is bounded by <c>_Sources.Length</c> steps, so it ends even when no source is active (the position then returns
-    /// to where it started). While <see cref="_ActiveCount"/> is greater than zero an active slot is always found within the bound.
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void _MoveToNextActive()
-    {
-        int count = _Sources.Length;
-        for (int i = 0; i < count; i++)
-        {
-            _CurrentIndex = (_CurrentIndex + 1) % count;
-            if (_Active[_CurrentIndex])
-            {
-                return;
-            }
-        }
     }
 
     #endregion

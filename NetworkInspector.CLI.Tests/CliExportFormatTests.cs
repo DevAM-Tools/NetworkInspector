@@ -31,8 +31,10 @@ internal sealed class CliExportFormatTests
         string plain = sandbox.Combine("plain.csv");
         string columns = sandbox.Combine("columns.csv");
 
-        CliResult withOptions = await sandbox.RunAsync("export", "random:count=20,seed=5,mode=udp4", "-o", plain, "-f", "csv:delimiter=;,header=false,bom=false");
-        CliResult withColumns = await sandbox.RunAsync("export", "random:count=20,seed=5,mode=udp4", "-o", columns, "-f", "csv:fields=ip.src;udp.dstport,text=false,repr=false");
+        CliResult withOptions = await sandbox.RunAsync("export", "random:count=20,seed=5,mode=udp4", "-o", plain,
+            "-f", "csv:delimiter=;,header=false,bom=false");
+        CliResult withColumns = await sandbox.RunAsync("export", "random:count=20,seed=5,mode=udp4", "-o", columns,
+            "-f", "csv:fields=ip.src;udp.dstport,text=false,repr=false");
 
         await Assert.That(withOptions.Exit).IsEqualTo(0);
         string[] plainLines = File.ReadAllLines(plain);

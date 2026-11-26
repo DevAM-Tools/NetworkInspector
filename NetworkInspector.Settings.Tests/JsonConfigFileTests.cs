@@ -45,7 +45,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadFileNotFoundReturnsFalseWithError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -70,7 +70,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadMalformedJsonReturnsFalseWithError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "config.json");
         try
@@ -98,7 +98,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadJsonNullLiteralReturnsFalseWithError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "config.json");
         try
@@ -126,7 +126,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadValidJsonReturnsTrueAndDeserializedValue()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "config.json");
         try
@@ -208,7 +208,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigFileNotFoundReturnsFalseWarningSet()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(storageDir);
 
         using SettingsManager mgr = new(storageDir, TestLayout.Default);
@@ -234,7 +234,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigValidFileReturnsTrueWarningNull()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(storageDir);
@@ -265,7 +265,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigOversizedRelativeToCapReturnsWarning()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(storageDir);
@@ -296,7 +296,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigNoSizeLimitLoadsLargeFile()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(storageDir);
@@ -327,7 +327,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigDefaultCapLoadsFormerOneMibPlusFile()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(storageDir);
@@ -357,7 +357,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigMalformedJsonReturnsFalseWarningWithKind()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(storageDir);
@@ -402,7 +402,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigSettingWithoutDotUsesFullNameAsGroup()
     {
-        string storageDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string storageDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(storageDir);
 
         using SettingsManager mgr = new(storageDir, TestLayout.Default);
@@ -424,13 +424,13 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadPathOutsideBaseDirectoryReturnsFalseWithError()
     {
-        string baseDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string baseDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(baseDir);
 
             bool result = _TryLoad(
-                Path.Combine(Path.GetTempPath(), "outside.json"),
+                Path.Combine(TestRunTemp.Root, "outside.json"),
                 baseDirectory: baseDir,
                 TestJsonContext.Default.TestSimpleConfig,
                 out _,
@@ -451,7 +451,7 @@ internal sealed class JsonConfigFileTests
     {
         bool result = _TryLoad(
             "../secret.json",
-            baseDirectory: Path.GetTempPath(),
+            baseDirectory: TestRunTemp.Root,
             TestJsonContext.Default.TestSimpleConfig,
             out _,
             out string? error);
@@ -464,7 +464,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadFileNameWithConsecutiveDotsLoadsWhenUnderBase()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
@@ -513,7 +513,7 @@ internal sealed class JsonConfigFileTests
             "_IsPathUnderBase", BindingFlags.NonPublic | BindingFlags.Static);
         await Assert.That(isUnderBase).IsNotNull();
 
-        string basePath = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "json-base"));
+        string basePath = Path.GetFullPath(Path.Combine(TestRunTemp.Root, "json-base"));
         bool underBase = (bool)isUnderBase!.Invoke(null, [basePath, basePath])!;
         await Assert.That(underBase).IsTrue();
     }
@@ -525,7 +525,7 @@ internal sealed class JsonConfigFileTests
             "_TryResolvePath", BindingFlags.NonPublic | BindingFlags.Static);
         await Assert.That(resolvePath).IsNotNull();
 
-        object?[] args = ["../escape.json", Path.GetTempPath(), string.Empty, null!];
+        object?[] args = ["../escape.json", TestRunTemp.Root, string.Empty, null!];
         bool resolved = (bool)resolvePath!.Invoke(null, args)!;
         await Assert.That(resolved).IsFalse();
         string? error = (string?)args[3];
@@ -536,7 +536,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadOversizedFileReturnsFalseWithError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "huge.json");
         try
@@ -570,7 +570,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadNoSizeLimitDoesNotRejectLargeFile()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "ok.json");
         try
@@ -600,7 +600,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadZeroLimitValueRejectsEveryNonEmptyFile()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "ok.json");
         try
@@ -630,7 +630,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadJsonDeeperThanLimitReturnsFalseWithError()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "deep.json");
         try
@@ -661,7 +661,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadNoDepthLimitLoadsDeepExtraProperty()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "deep.json");
         try
@@ -700,11 +700,11 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadAbsolutePathOutsideBaseDoesNotEchoFullPath()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         try
         {
-            string outside = Path.Combine(Path.GetTempPath(), "outside-secret.json");
+            string outside = Path.Combine(TestRunTemp.Root, "outside-secret.json");
             bool result = _TryLoad(
                 outside,
                 baseDirectory: dir,
@@ -745,7 +745,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task TryLoadReferencedJsonConfigNoStoragePathAbsolutePathOutsideAppBaseReturnsFalse()
     {
-        string outsideDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string outsideDir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(outsideDir);
         string outsideFile = Path.Combine(outsideDir, "config.json");
         try
@@ -783,7 +783,7 @@ internal sealed class JsonConfigFileTests
     [Test]
     public async Task OpenSharedReadAllowsSecondReader()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "shared.json");
         try

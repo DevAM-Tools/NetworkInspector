@@ -347,6 +347,12 @@ public sealed partial class DnsProtocol : IProtocol
     // The field is read-only after _OnStartCustom, so concurrent Parse calls share it safely.
     private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     /// <summary>Creates the shared lazy populator delegate once, after the stack is built.</summary>
     partial void _OnStartCustom(Stack stack) =>
         _Populator = _PopulateDnsFields;
@@ -421,34 +427,38 @@ public sealed partial class DnsProtocol : IProtocol
         // compressed names to advance through the message, so the walk reuses the same name reader
         // the populator uses — keeping the presence index content-consistent with materialization
         // and free of false positives, at the deliberate cost of repeating the record walk.
-        _DetectRrGroups(
-            dnsData.Span, in header,
-            out bool hasOpt, out bool hasOptOption, out bool hasDs,
-            out bool hasRrsig, out bool hasNsec, out bool hasDnskey);
+        // This discovery walk only serves the presence index. An unopened, unindexed parse can skip it.
+        if (context.HasIndex)
+        {
+            _DetectRrGroups(
+                dnsData.Span, in header,
+                out bool hasOpt, out bool hasOptOption, out bool hasDs,
+                out bool hasRrsig, out bool hasNsec, out bool hasDnskey);
 
-        if (hasOpt)
-        {
-            context.RecordGroupPresence(_DnsOptGroupId);
-        }
-        if (hasOptOption)
-        {
-            context.RecordGroupPresence(_DnsOptOptionGroupId);
-        }
-        if (hasDs)
-        {
-            context.RecordGroupPresence(_DnsDsGroupId);
-        }
-        if (hasRrsig)
-        {
-            context.RecordGroupPresence(_DnsRrsigGroupId);
-        }
-        if (hasNsec)
-        {
-            context.RecordGroupPresence(_DnsNsecGroupId);
-        }
-        if (hasDnskey)
-        {
-            context.RecordGroupPresence(_DnsDnskeyGroupId);
+            if (hasOpt)
+            {
+                context.RecordGroupPresence(_DnsOptGroupId);
+            }
+            if (hasOptOption)
+            {
+                context.RecordGroupPresence(_DnsOptOptionGroupId);
+            }
+            if (hasDs)
+            {
+                context.RecordGroupPresence(_DnsDsGroupId);
+            }
+            if (hasRrsig)
+            {
+                context.RecordGroupPresence(_DnsRrsigGroupId);
+            }
+            if (hasNsec)
+            {
+                context.RecordGroupPresence(_DnsNsecGroupId);
+            }
+            if (hasDnskey)
+            {
+                context.RecordGroupPresence(_DnsDnskeyGroupId);
+            }
         }
 
         // Build summary text (the transaction ID text comes from a precomputed table, so no formatting happens here).

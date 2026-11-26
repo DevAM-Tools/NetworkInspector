@@ -6,16 +6,11 @@ namespace NetworkInspector.Protocols;
 /// WebSocket protocol parser (RFC 6455).
 /// Parses WebSocket frame headers including FIN, opcode, mask, payload length, and masking key.
 /// Performs XOR unmasking for masked frames (client → server).
-/// <para><b>Thread safety:</b> Instances are immutable after registration; <see cref="IProtocol.Parse"/> may
-/// be called concurrently from multiple threads without external synchronisation. See remarks.</para>
 /// <para>WebSocket is established via HTTP Upgrade. Registered in the <c>http.upgrade</c>
 /// dispatch table with key "websocket". When HTTP parses a <c>101 Switching Protocols</c>
 /// response with <c>Upgrade: websocket</c>, it dispatches subsequent data to this protocol.</para>
-/// <para><b>Scope and limits of the decoding:</b> the protocol keeps no per-connection state and does not reassemble.
-/// Every call sees one TCP payload, walks the frames that start inside it, and shows a frame that is cut off by the end
-/// of the payload with the bytes that are present (the declared payload length is still shown as sent). A frame or message
-/// continued in a later segment is therefore not joined, and the first bytes of that next segment are read as a frame
-/// header. The handshake headers (negotiated extensions) are not consulted: RSV1 alone selects per-message DEFLATE.</para>
+/// <para>TCP frames the upgraded byte stream. Data messages span continuation frames in one direction.
+/// Negotiated permessage-deflate contexts retain up to 32 KiB of history per sending direction.</para>
 /// <para>Field tree structure:</para>
 /// <code>
 /// websocket: WebSocket
@@ -29,21 +24,8 @@ namespace NetworkInspector.Protocols;
 ///     └── websocket.payload: [bytes]             [only if payload > 0]
 /// </code>
 /// </summary>
-/// <remarks>
-/// <para><b>Thread safety:</b> instances are immutable after registration completes.
-/// The only instance state is the field and protocol ids (assigned by the generated registration code), the populator
-/// delegate and the cached ids of the <c>text</c> and <c>data</c> protocols (assigned in <c>_OnStartCustom</c>), all during the
-/// single-threaded build phase and read-only thereafter, so <see cref="IProtocol.Parse"/> may
-/// be invoked concurrently from any number of threads on the same instance without external
-/// synchronisation. There is no cross-packet state, so there is no first-parse/replay distinction.</para>
-/// <para><b>Frame walk, two loops, one header reader:</b> the frame header decoding (RFC 6455 Section 5.2) lives in
-/// <c>_TryReadFrameHeader</c>. <see cref="Parse"/> checks the first frame's opcode only (a plausibility test). The eager
-/// <c>_DispatchWebSocketPayloads</c> (all frames) records the index groups and dispatches sub-protocols, and the lazy
-/// <c>_PopulateWebSocketFields</c> (all frames) builds the field tree. Both loops read headers through the same method and
-/// clamp payloads the same way, so they visit the same frames; the dispatch records a group under exactly the condition
-/// under which the populator emits its field, and unmasks and inflates exactly as the populator does, so the dispatched
-/// bytes equal the displayed payload.</para>
-/// </remarks>
+/// <remarks>Ordered ingestion owns negotiation, message assembly and compression history. A replay reads recorded
+/// inputs for each state-dependent frame. The per-frame lazy fields share the unmasked and inflated bytes with dispatch.</remarks>
 [Protocol("websocket", "WebSocket", Description = "WebSocket (RFC 6455)")]
 [RegisterAtStringTable(HttpProtocol.UpgradeTableName, UpgradeKey)]
 public sealed partial class WebSocketProtocol : IProtocol
@@ -229,12 +211,14 @@ public sealed partial class WebSocketProtocol : IProtocol
     /// <summary>Protocol ID for the <c>data</c> protocol used for binary payload dispatch.</summary>
     private ProtocolId _DataProtocolId;
 
-    /// <summary>Pre-allocated populator delegate to avoid per-frame closure allocation.</summary>
-    private LazyPopulator _Populator = null!;
+    private static readonly ConditionalWeakTable<Stack, WebSocketProtocol> _Instances = new();
+
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId) =>
+        builder.DeclareProtocolLocalLazyContainer(_FrameFieldId);
 
     partial void _OnStartCustom(Stack stack)
     {
-        _Populator = _PopulateWebSocketFields;
+        _Instances.AddOrUpdate(stack, this);
 
         // Resolve Text and Data protocol IDs for payload dispatch fallback
         ProtocolId? textId = stack.GetProtocolId("text");
@@ -295,8 +279,8 @@ public sealed partial class WebSocketProtocol : IProtocol
         parentField.SetPacketInfo(LazyString.FormatLazy(
             opcodeText, static s => string.Create(CultureInfo.InvariantCulture, $"WebSocket {s}")));
 
-        MutField container = parentField.AppendLazyWithCustomText(
-            _ProtocolFieldId, FieldValue.NewBytes(data), "WebSocket ", opcodeText, fin ? " [FIN]" : "", _Populator);
+        MutField container = parentField.AppendWithCustomText(
+            _ProtocolFieldId, FieldValue.NewBytes(data), "WebSocket ", opcodeText, fin ? " [FIN]" : "");
 
         // Walk every frame of the segment: the walk records the index groups of all frames (the masking key, payload,
         // compression and opcode-specific groups; exactly what the lazy populator will emit, no more and no less) and

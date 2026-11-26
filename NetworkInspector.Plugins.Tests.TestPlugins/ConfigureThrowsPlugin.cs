@@ -6,11 +6,9 @@ namespace NetworkInspector.Plugins.Tests.TestPlugins;
 /// Adds a source kind and then throws in <c>Configure</c>: nothing of this plugin may be published. The loader tests check
 /// the reason text and that the source kind is unknown afterwards.
 /// </summary>
+[PluginEntry("Test.ConfigureThrows", "Configure throws", "Throws in Configure.")]
 public sealed class ConfigureThrowsPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.ConfigureThrows", "1.0.0", "MIT", "Throws in Configure.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {

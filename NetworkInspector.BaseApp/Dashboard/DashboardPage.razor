@@ -1,0 +1,111 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the dashboard journeys and of DashboardPage.razor.js. *@
+<div class="ni-dash ni-page-fill" @ref="_Root" data-test="dashboard-page" data-measured="@(_Measured ? "true" : "false")"
+     data-phone="@(_Shown.Phone ? "true" : "false")" data-visible="@_Shown.Visible.Count" data-hidden="@_Shown.Hidden.Count">
+    @* The tools Add widget and Dashboard menu open the popovers of their ids (they sit at the tool, or at the More button while it is
+       folded). The widget chooser is a control of its own after them at every width: it shows a count beside its icon, which a tool
+       cannot, and it never folds away. Security: titles are text nodes (the renderer escapes them), never markup. *@
+    <PageTopRow Tools="@_Tools">
+        <Popover Id="dash-add" Label="@_T.AddWidget">
+            <div role="menu" aria-label="@_T.AddWidget" class="ni-dash-menu">
+                @foreach (WidgetRegistration registration in _Types)
+                {
+                    WidgetRegistration type = registration;
+                    <button type="button" role="menuitem" class="ni-context-entry" data-type="@type.Type.Id" @key="type.Type.Id"
+                            @onclick="() => _AddAsync(type)">
+                        <span class="ni-context-label">@_TitleOf(type.Type)</span>
+                    </button>
+                }
+            </div>
+        </Popover>
+        <button type="button" class="ni-button ni-dash-chooser" data-popover-trigger="dash-chooser" data-test="dash-chooser" aria-haspopup="menu"
+                aria-expanded="@(_Popovers.IsOpen(_ChooserId) ? "true" : "false")" aria-disabled="@(_Total == 0 ? "true" : null)"
+                aria-label="@_ChooserTip" data-tip="@_ChooserTip" @onclick="_ToggleChooser">
+            <IconView Name="@Icons.Columns" />
+            <span class="ni-dash-chooser-count">@_T.ChooserCount(_Shown.Visible.Count, _Total)</span>
+        </button>
+        <Popover Id="dash-chooser" Label="@_T.ChooseWidget">
+            @* One entry per widget in the stored column order: colour swatch, title (cut with its tooltip), the detached mark, and a check
+               on the widgets that show in this window. *@
+            <div role="menu" aria-label="@_T.ChooseWidget" class="ni-dash-menu" @ref="_ChooserMenu">
+                @foreach (DashboardChoice choice in _Choices)
+                {
+                    DashboardColumn column = choice.Slot.Column;
+                    WidgetId widget = column.Widget;
+                    <button type="button" role="menuitem" class="ni-context-entry" data-widget-id="@_Text(widget)"
+                            data-shown="@(choice.Shown ? "true" : "false")" @key="widget.Value" @onclick="() => _Choose(widget)">
+                        <span class="ni-widget-swatch @WidgetFrame.SwatchClass(column.Color)" aria-hidden="true"></span>
+                        <span class="ni-context-label" data-tip-overflow>@_TitleOf(column)</span>
+                        @if (column.Placement == WidgetPlacement.Detached)
+                        {
+                            <span class="ni-context-detail" data-test="chooser-detached">@_T.DetachedStatus(null)</span>
+                        }
+                        <span class="ni-context-icon ni-dash-chooser-mark">
+                            @if (choice.Shown)
+                            {
+                                <span class="ni-context-icon" data-test="chooser-shown">
+                                    <IconView Name="@Icons.Check" /><span class="ni-visually-hidden">@_T.ChooserShown</span>
+                                </span>
+                            }
+                        </span>
+                    </button>
+                }
+            </div>
+        </Popover>
+        <Popover Id="dash-menu" Label="@_T.DashboardMenu">
+            @* The layout transfer: Export to file and Copy layout give the document of dashboard.export; Import from file and Paste
+               layout check it with a dry run of dashboard.import, ask with the counts, then import; Undo import shows while the
+               layout is still the one this window imported. Paste layout is the base's paste button (the clipboard is read only
+               from its click, bounded by ui.clipboardReadSize), outside the menu element, because a menu holds only menu items. *@
+            <div role="menu" aria-label="@_T.DashboardMenu" class="ni-dash-menu">
+                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-export-file" @onclick="_ExportToFileAsync">
+                    <span class="ni-context-label">@_T.ExportToFile</span>
+                </button>
+                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-copy-layout" @onclick="_CopyLayoutAsync">
+                    <span class="ni-context-label">@_T.CopyLayout</span>
+                </button>
+                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-file" @onclick="_ImportFromFileAsync">
+                    <span class="ni-context-label">@_T.ImportFromFile</span>
+                </button>
+                @if (_CanUndoImport)
+                {
+                    <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-import-undo" @onclick="_UndoImportAsync">
+                        <span class="ni-context-label">@_T.UndoImport</span>
+                    </button>
+                }
+                <button type="button" role="menuitem" class="ni-context-entry" data-test="dash-reset" @onclick="_ResetAsync">
+                    <span class="ni-context-label">@_T.ResetLayout</span>
+                </button>
+            </div>
+            <div class="ni-dash-menu-paste" data-test="dash-paste-layout">
+                <PasteButton Label="@_T.PasteLayout" Pasted="_PasteLayoutAsync" />
+            </div>
+        </Popover>
+    </PageTopRow>
+    @if (!_Measured)
+    {
+        @* Until the first measure (and in the prerender) no column renders: the first frame never shows one column that jumps to three. *@
+        <div class="ni-dash-placeholder"></div>
+    }
+    else
+    {
+        @if (_Shown.Visible.Count == 0)
+        {
+            <p class="ni-dash-empty">@_T.DashboardEmpty</p>
+        }
+        <div class="ni-dash-body">
+            <div class="ni-dash-cols" data-count="@_Shown.Visible.Count">
+                @foreach (DashboardSlot slot in _Shown.Visible)
+                {
+                    <WidgetFrame @key="slot.Column.Widget.Value" Column="slot.Column" Index="slot.StoredIndex" Count="_Layout.Columns.Count" />
+                    @if (slot.DividerAfter && _RightOf(slot) is { } right)
+                    {
+                        <div class="ni-divider" role="separator" aria-orientation="vertical" tabindex="0" @key="_DividerKey(slot)"
+                             aria-label="@_T.ResizeBetween(_TitleOf(slot.Column), _TitleOf(right))" data-left="@_Text(slot.Column.Widget)"
+                             data-right="@_Text(right.Widget)"></div>
+                    }
+                }
+            </div>
+        </div>
+    }
+</div>

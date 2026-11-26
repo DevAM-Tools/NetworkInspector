@@ -39,8 +39,16 @@ public static class LimitMessages
             throw new ArgumentException("The change hint ends in a period.", nameof(changeHint));
         }
 
-        // Final periods are dropped so the sentence neither ends with ".." nor with an ellipsis; a text of periods only has no words.
-        string trimmed = eventText.TrimEnd().TrimEnd('.');
+        // Every trailing period and white space goes, in any order, so the sentence neither ends with "..", nor with an ellipsis,
+        // nor with ". ."; a text of periods only has no words. Perf: one backward scan; the substring is the text itself when
+        // nothing is trimmed.
+        int end = eventText.Length;
+        while (end > 0 && (char.IsWhiteSpace(eventText[end - 1]) || eventText[end - 1] == '.'))
+        {
+            end--;
+        }
+
+        string trimmed = eventText[..end];
         if (trimmed.Length == 0)
         {
             throw new ArgumentException("The event text has no words.", nameof(eventText));

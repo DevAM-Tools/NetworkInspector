@@ -1,0 +1,74 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The Filter tool (phone only: it shows the folded filter field and chips), the foldable part (the filter field with its mode button
+   and mode menu and, under it, the problem line of a text that cannot match; one chip group per facet, at most MaxChoicesShown chips
+   per group and then the more line), the hidden count while something is filtered, and the clear tool. Every text renders as text.
+   Sync: Styles/lists.css § Narrow bar (the classes, data-open, and the chip's data-color), NarrowBar.razor.cs (_TextBound, ShownChoices, the handlers, the
+   mode words), the UI tests (NarrowingTests: data-test=narrow-text, data-facet with data-choice and aria-pressed,
+   data-test=narrow-hidden, data-tool=narrow-clear; FilterModesTests: data-tool=filter-mode with data-tip, role=menuitemradio with
+   data-mode and aria-checked, p.ni-filter-problem with data-test=filter-problem). *@
+<div class="ni-narrow" role="search" aria-label="@_T.NarrowTool" data-test="narrow-bar" data-open="@(_Open ? "true" : null)">
+    <span class="ni-narrow-toggle">
+        <IconButton Icon="@Icons.Search" Label="@_T.NarrowTool" OnClick="_ToggleOpenAsync" Extra="@_ToggleHooks" />
+    </span>
+    <div class="ni-narrow-body" id="@_BodyId">
+        <div class="ni-filter">
+            <div class="ni-filter-field">
+                <input type="search" class="ni-input ni-narrow-text" data-test="narrow-text" maxlength="@_TextBound"
+                       placeholder="@_T.FilterPlaceholder" aria-label="@_T.FilterPlaceholder" value="@_Text" @oninput="_OnTextInputAsync" />
+                <IconButton Icon="@Icons.TextSearch" Label="@_T.FilterMode(ModeWord(_T, _Mode))" OnClick="_ToggleModeMenu" Extra="@_ModeHooks" />
+                <Popover Id="@_ModeMenuId" Label="@_T.FilterModes">
+                    @* One entry per mode, the one in use checked; Pattern says in its tooltip what a pattern is. *@
+                    <div role="menu" aria-label="@_T.FilterModes" class="ni-filter-modes">
+                        @foreach (TextMatchMode mode in _Modes)
+                        {
+                            TextMatchMode choice = mode;
+                            <button type="button" role="menuitemradio" class="ni-context-entry" @key="choice" data-mode="@ModeName(choice)"
+                                    aria-checked="@(choice == _Mode ? "true" : "false")"
+                                    data-tip="@(choice == TextMatchMode.Pattern ? _T.FilterPatternTip : null)" @onclick="() => _PickModeAsync(choice)">
+                                <span class="ni-context-icon" aria-hidden="true">
+                                    @if (choice == _Mode)
+                                    {
+                                        <IconView Name="@Icons.Check" />
+                                    }
+                                </span>
+                                <span class="ni-context-label">@ModeWord(_T, choice)</span>
+                            </button>
+                        }
+                    </div>
+                </Popover>
+            </div>
+            @if (_Problem is { } problem)
+            {
+                <p class="ni-problem ni-filter-problem" role="alert" data-test="filter-problem">@problem</p>
+            }
+        </div>
+        @foreach (NarrowFacet facet in Facets)
+        {
+            NarrowFacet group = facet;
+            IReadOnlyList<NarrowChoice> shown = ShownChoices(group, _State, out int more);
+            <div @key="group.Id" class="ni-narrow-facet" role="group" aria-label="@group.Label" data-facet="@group.Id">
+                <span class="ni-narrow-facet-label" aria-hidden="true">@group.Label</span>
+                @foreach (NarrowChoice choice in shown)
+                {
+                    string value = choice.Value;
+                    @* The space between label and count is a text node, so the chip's text reads "Error 3", not "Error3". data-color: the
+                       palette color the page gives the value (the one its entries show), absent for the plain chip. *@
+                    <button @key="value" type="button" class="ni-chip ni-narrow-chip" data-choice="@value" data-color="@EntryView.PaletteValue(choice.Color)"
+                            aria-pressed="@(_State.Has(group.Id, value) ? "true" : "false")" @onclick="() => _ToggleAsync(group, value)">
+                        <span class="ni-narrow-label">@choice.Label</span>@(" ")<span class="ni-narrow-count">@DisplayFormat.Count(choice.Count)</span>
+                    </button>
+                }
+                @if (more > 0)
+                {
+                    <span class="ni-narrow-more" data-test="narrow-more">@_T.MoreChoices(more)</span>
+                }
+            </div>
+        }
+    </div>
+    @if (!_State.IsEmpty)
+    {
+        <span class="ni-narrow-hidden" data-test="narrow-hidden">@_T.Hidden(Hidden)</span>
+    }
+    <IconButton Icon="@Icons.Close" Label="@_T.NarrowClear" Disabled="@(!_CanClear)" DisabledReason="@_T.NothingNarrowed"
+                OnClick="_ClearAsync" Extra="@_ClearHooks" />
+</div>

@@ -1,0 +1,11 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The replaced component sheet: unlayered, tokens only. The base sheet /_base/base.css is never linked. */
+body {
+    margin: 0;
+    display: grid;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-stack);
+    font-size: var(--font-base);
+}

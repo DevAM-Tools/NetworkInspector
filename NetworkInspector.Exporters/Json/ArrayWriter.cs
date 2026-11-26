@@ -71,7 +71,7 @@ internal static class ArrayWriter
         // "info": "value"
         if (includeInfo)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             if (info.Length > 0)
             {
                 buffer.Write(",\"info\":"u8);
@@ -98,15 +98,24 @@ internal static class ArrayWriter
         if (root.HasChildren(materialize: true))
         {
             buffer.Write(",\"fields\":["u8);
-            bool first = true;
-            foreach (Field child in root.Children(materialize: true))
+            FieldTreeCursor tree = new(root);
+            while (tree.MoveNext())
             {
-                if (!first)
+                if (tree.Leaving)
+                {
+                    if (tree.ClosedChildren)
+                    {
+                        buffer.WriteByte((byte)']');
+                    }
+                    buffer.WriteByte((byte)'}');
+                    continue;
+                }
+
+                if (!tree.FirstSibling)
                 {
                     buffer.WriteByte((byte)',');
                 }
-                first = false;
-                _WriteFieldFlat(child, ref buffer, includeCustomText, includeCustomRepresentation);
+                _WriteFieldFlat(tree.Node, ref buffer, includeCustomText, includeCustomRepresentation);
             }
             buffer.WriteByte((byte)']');
         }
@@ -119,9 +128,7 @@ internal static class ArrayWriter
     #region Field writing
 
     /// <summary>
-    /// Writes a single field as a flat JSON object (no indentation), then its children recursively (recursion depth
-    /// equals the nesting depth of the field tree). Children are expanded (<c>materialize: true</c>) so lazily built
-    /// subtrees are exported too.
+    /// Writes a field's attributes and opens its child array when present.
     /// </summary>
     /// <param name="field">The field to write.</param>
     /// <param name="buffer">Target output buffer.</param>
@@ -163,7 +170,7 @@ internal static class ArrayWriter
         if (includeCustomRepresentation && !value.CustomRepresentation.IsNull)
         {
             buffer.Write(",\"custom_representation\":"u8);
-            JsonHelpers.WriteJsonString(ref buffer, value.CustomRepresentation.AsString);
+            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in value.CustomRepresentation));
         }
 
         if (includeCustomText)
@@ -172,7 +179,7 @@ internal static class ArrayWriter
             if (!customText.IsNull)
             {
                 buffer.Write(",\"custom_text\":"u8);
-                JsonHelpers.WriteJsonString(ref buffer, customText.AsString);
+                JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in customText));
             }
         }
 
@@ -180,20 +187,8 @@ internal static class ArrayWriter
         if (field.HasChildren(materialize: true))
         {
             buffer.Write(",\"children\":["u8);
-            bool firstChild = true;
-            foreach (Field child in field.Children(materialize: true))
-            {
-                if (!firstChild)
-                {
-                    buffer.WriteByte((byte)',');
-                }
-                firstChild = false;
-                _WriteFieldFlat(child, ref buffer, includeCustomText, includeCustomRepresentation);
-            }
-            buffer.WriteByte((byte)']');
         }
 
-        buffer.WriteByte((byte)'}');
     }
 
     #endregion

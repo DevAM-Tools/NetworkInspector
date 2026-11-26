@@ -53,8 +53,7 @@ namespace NetworkInspector.Exporters.DuckDb;
 /// packets that are still being written or failed.
 /// </para>
 /// <para>
-/// <b>Existing output:</b> the first packet deletes an existing database file (and its <c>.wal</c>) at the target
-/// path, so a re-export replaces the file instead of appending to it.
+/// <b>Existing output:</b> an existing database is replaced after the new database has been checkpointed and closed.
 /// </para>
 /// <para>
 /// <b>Storage version:</b> <see cref="Builder.WithStorageVersion"/> chooses the DuckDB storage format of the file, which decides the
@@ -136,6 +135,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
     /// <param name="storageVersionSetting">The <c>storage_compatibility_version</c> text; validated by the builder.</param>
     /// <param name="writeMode">Whether full batches are written on a writer thread or inline.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
+    /// <param name="limits">Optional live limits.</param>
     private DuckDbExporter(
         string filePath,
         string uiName,
@@ -149,6 +149,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         int threads,
         string storageVersionSetting,
         ExportWriteMode writeMode,
+        ExporterLimits? limits,
         CancellationToken cancellationToken)
     {
         _MemoryLimitBytes = memoryLimitBytes;
@@ -165,7 +166,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         _Pipeline = new BatchWriterPipeline<ColumnarPacketBatch>(
             "DuckDB",
             writeMode,
-            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted),
+            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits),
             this);
 
         // The observer stages the first packet before the first OnPacket, so for the flat shapes the first batch is needed
@@ -302,7 +303,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
     private bool _Start(Packet firstPacket)
     {
         // The start is marked before the work so a failed start is not retried with the next packet; the error flag
-        // below then stops the export. The writer constructor deletes any previous database at the path.
+        // below then stops the export. Existing databases are staged until successful finalization.
         _Core.MarkStarted();
         try
         {
@@ -382,13 +383,17 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
                 _Pipeline.Current.Discard();
             }
 
-            _Pipeline.Complete(firstItemIndex: PacketCount - _Pipeline.CurrentPacketCount);
+            _Core.AccountSubmittedBytes(_Pipeline.CurrentEstimatedSizeBytes);
+            _Pipeline.Complete(firstItemIndex: _Core.BatchFirstIndex);
         }
 
         // Lost batches first, so the catalog and the counters describe what is really in the database; then the catalog,
         // commit and checkpoint, which run even when the last batch failed.
         _Core.DrainLostBatches(reportAlways: true);
-        _Writer?.Complete();
+        if (_Writer is { } writer && (!writer.IsReplacing || (!_Core.HasError && !_Core.IsCancelled)))
+        {
+            writer.Complete();
+        }
     }
 
     /// <summary>Disposes the writer once (closes the connection and the database file).</summary>
@@ -425,6 +430,18 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
 
         /// <summary>Cooperative cancellation; <see cref="CancellationToken.None"/> by default.</summary>
         private CancellationToken _CancellationToken;
+
+        private ExporterLimits? _Limits;
+
+        /// <summary>Binds live settings to the batch flush and applicable nesting checks.</summary>
+        /// <param name="limits">The live exporter limits.</param>
+        /// <returns>This builder.</returns>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
 
         // Flush thresholds for the in-memory batch: see BatchLimits (range, threat, posture, who may change them). Defaults
         // 50 000 packets / 16 MiB, shared with the PBF, Parquet, and BLF exporters; whichever limit is hit first triggers the flush.
@@ -465,7 +482,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
         /// <summary>
         /// Sets the output <c>.duckdb</c> file path. Required — DuckDB output is always a single
         /// database file, never a directory or stream. The file is created lazily on the first
-        /// <see cref="OnPacket"/> call; an existing file (and its <c>.wal</c>) at the path is deleted at that point.
+        /// <see cref="OnPacket"/> call; an existing file stays in place until successful finalization.
         /// </summary>
         /// <param name="path">Database file path; resolved to a full path immediately so later working-directory changes do not move it.</param>
         /// <returns>This builder.</returns>
@@ -696,6 +713,7 @@ public sealed class DuckDbExporter : IPacketListener, IErrorTolerantExporter, IP
                 _Threads,
                 _StorageVersionSetting,
                 _WriteMode,
+                _Limits,
                 _CancellationToken);
         }
     }

@@ -8,6 +8,7 @@ namespace NetworkInspector.Sources.Tests.Stress;
 /// tests dispose a source from another thread while four threads read it by id; a reader may only see the correct frame,
 /// <c>null</c> (only once disposal started), or <see cref="ObjectDisposedException"/>.
 /// </summary>
+[Category("Slow")]
 internal sealed class DisposeDuringRandomReadStressTests
 {
     #region Constants

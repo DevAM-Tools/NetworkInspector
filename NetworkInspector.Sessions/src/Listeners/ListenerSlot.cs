@@ -38,6 +38,8 @@ internal sealed class ListenerSlot : IDisposable
     private readonly ISessionListener _Listener;
     private readonly ISessionReader _SessionReader;
     private readonly Job _Job;
+    private int _DispatchGeneration;
+    private int _LastCompletedGeneration = -1;
     private readonly ManualResetEventSlim _Wake = new(initialState: false);
     // Tracks how far this listener has consumed announced packet ids (exclusive end of the last delivered range).
     // Written by the listener thread and reset to zero by the coordinator on a stack swap; see _DispatchFlags.
@@ -66,10 +68,12 @@ internal sealed class ListenerSlot : IDisposable
         JobId jobId,
         ISessionListener listener,
         ISessionReader sessionReader,
-        Action<Job, JobStatus> onStatusChanged)
+        Action<Job, JobStatus> onStatusChanged,
+        GenericJobManager jobs)
     {
         _Listener = listener;
         _SessionReader = sessionReader;
+        _DispatchGeneration = sessionReader.Generation;
         // Independent, generation -1: a listener is never ended by a restart. It rebinds on StackChanged and keeps
         // delivering; waiting for it (or cancelling it) would stop the very notification that tells it about the new stack.
         _Job = new Job(
@@ -78,8 +82,9 @@ internal sealed class ListenerSlot : IDisposable
             Invariant($"Listener: {listener.UiName}"),
             JobStackBinding.Independent,
             generation: -1,
-            _RunLoop,
-            onStatusChanged);
+            context => _RunLoop(context.Cancellation),
+            onStatusChanged,
+            jobs);
         // Create the public view once so the same reference can be registered
         // in the unified Session job list.
         Info = new JobInfo(_Job);
@@ -281,7 +286,7 @@ internal sealed class ListenerSlot : IDisposable
     /// <para>
     /// <b>Error handling:</b>
     /// Listener callback exceptions are not caught here. They propagate to
-    /// <see cref="Job._RunCore"/> which stores the exception in
+    /// <see cref="Job._Run"/> which stores the exception in
     /// <see cref="Job.FailureException"/> and transitions the job to
     /// <see cref="JobStatus.Failed"/>. A faulty listener auto-disconnects;
     /// other listeners and the session continue unaffected.
@@ -379,7 +384,7 @@ internal sealed class ListenerSlot : IDisposable
     ///
     /// <para>
     /// Exceptions are not caught — a faulty listener callback propagates through
-    /// <see cref="_RunLoop"/> to <see cref="Job._RunCore"/>, which stores the exception
+    /// <see cref="_RunLoop"/> to <see cref="Job._Run"/>, which keeps the exception
     /// in <see cref="Job.FailureException"/> and transitions the job to Failed.
     /// </para>
     /// </summary>
@@ -394,6 +399,7 @@ internal sealed class ListenerSlot : IDisposable
             // the thread that owns the cursor and before the packets branch below, makes the outcome independent
             // of that race.
             _PacketCursor = 0;
+            _DispatchGeneration = _SessionReader.Generation;
             _Listener.OnStackChanged(_SessionReader);
         }
         // ── Packets ──────────────────────────────────────────────
@@ -416,7 +422,12 @@ internal sealed class ListenerSlot : IDisposable
         }
         if ((notify & NotifyFlags.AllSourcesCompleted) != 0)
         {
-            _Listener.OnAllSourcesCompleted(_SessionReader);
+            int generation = _SessionReader.Generation;
+            if (_LastCompletedGeneration != generation && generation == _DispatchGeneration && _SessionReader.Phase != SessionPhase.Restarting)
+            {
+                _LastCompletedGeneration = generation;
+                _Listener.OnAllSourcesCompleted(_SessionReader);
+            }
         }
         // ── Jobs ─────────────────────────────────────────────────
         if ((notify & (NotifyFlags.JobAdded | NotifyFlags.JobStatusChanged | NotifyFlags.JobRemoved)) != 0)

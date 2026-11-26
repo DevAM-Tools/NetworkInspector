@@ -81,7 +81,7 @@ its last fragment or `Dispose`. The snippets below reuse `UdpStack`, `eth`, `ip`
 ### Write A Test Capture
 
 Combine FrameBuilder with `NetworkInspector.Core` and `NetworkInspector.Exporters` to produce a `.pcapng` that
-Wireshark opens:
+any packet analyzer opens:
 
 ```csharp
 using NetworkInspector.Core;
@@ -169,6 +169,17 @@ CreatedStack<UdpStack, EthernetFcs, NoInterceptor> withFcs =
 Layers and stacks are in the `NetworkInspector.FrameBuilder` namespace; protocol constants such as `TcpFlags` are
 in `NetworkInspector.FrameBuilder.Constants`. Layers named `…WithAuto…` keep state across
 packets and need `StatefulFrameStack`.
+
+### Signal Message payloads
+
+Constructing a `SignalMessageLayer` checks that the static signals, mux selector and every mux group fit in
+`ByteLength`. An unaligned 64-bit field can require nine bytes. Construction captures the selected values,
+so you can reuse the value set for another frame and write the finished layer concurrently to separate buffers.
+`SignalMessageLayer.FromRawBytes` also takes its own copy of the supplied bytes.
+
+`Set` takes a physical `double`. For a signal with factor zero, supply its offset to encode raw zero.
+Any other physical value raises `InvalidOperationException` when constructing the layer.
+`SetRaw` accepts the exact wire bits, including unsigned 64-bit integers beyond the precision of a `double`.
 
 ## Limits And Caller Responsibilities
 

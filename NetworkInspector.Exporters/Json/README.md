@@ -123,9 +123,7 @@ static void WriteJson(IEnumerable<Packet> packets)
   `ExportErrorKind.SerializationError` and the message `Skip packets cannot be exported (HasFieldTree is false).` (the same kind
   and message as every exporter with a hierarchy shape, and no exception). A flat shape skips a packet that has neither a field
   tree nor fields staged by the exporter's observer, with a message that names the cause.
-- A packet that cannot be serialized or written is skipped (`ItemSkipped`), never thrown out of `OnPacket()`. In the
-  compact format the next packet is then written in full, because the skipped packet is not in the file and cannot be
-  the "previous" one. `WithFormat` rejects values that are not a `JsonExportFormat` member.
+- A serialization failure skips the packet. Compact JSON writes the next accepted packet with full values. A stream write or flush failure stops the export in either tolerance mode because the target may already contain some bytes. A successful packet write counts even if its subsequent flush fails. A partial stream write can leave an incomplete document.
 - The compact field tree refuses a packet of another protocol stack than its first written packet's (`StackMismatch`, fatal
   whatever the error tolerance; the packets written before stay a valid document). Field ids are dense per stack, so after a
   session restart the compact document would name the fields of the second stack with the names of the first. Pretty, Array, and

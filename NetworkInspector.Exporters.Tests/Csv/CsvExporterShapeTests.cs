@@ -313,7 +313,8 @@ internal sealed class CsvExporterShapeTests
         ExportContent content = CsvExporter.ContentTemplate with
         {
             Shape = ExportShape.SelectedFields,
-            Fields = ExportContents.Selected(new FieldRequest("ip.src", choice), new FieldRequest("udp.dstport", choice), new FieldRequest("can.id", choice)).Fields,
+            Fields = ExportContents.Selected(
+                new FieldRequest("ip.src", choice), new FieldRequest("udp.dstport", choice), new FieldRequest("can.id", choice)).Fields,
             CustomText = true,
             CustomRepresentation = true,
         };

@@ -142,6 +142,12 @@ internal abstract class ColumnarExportCore<TBatch>
     /// <summary>Errors reported so far; saturates at <see cref="int.MaxValue"/>.</summary>
     internal int ErrorCount { get; private set; }
 
+    internal bool IsCancelled => _CancellationToken.IsCancellationRequested;
+
+    private int _InputIndex = -1;
+
+    internal int BatchFirstIndex { get; private set; }
+
     /// <summary>
     /// Estimated bytes of the batches handed to the writer so far (a batch that was reported lost is taken out again); saturates at
     /// <see cref="long.MaxValue"/>. Always 0 when the core does not track it. Read by the exporter's <c>EstimatedOutputBytes</c>,
@@ -208,6 +214,8 @@ internal abstract class ColumnarExportCore<TBatch>
             return false;
         }
 
+        _InputIndex++;
+
         // A field selection was resolved against one stack: its field ids name other fields in any other stack, so a packet of
         // another stack is refused before anything is created (the same fatal StackMismatch path as the catalog check).
         if (_Content.Fields is not null && !ReferenceEquals(packet.Stack, _Content.Fields.Stack))
@@ -252,7 +260,7 @@ internal abstract class ColumnarExportCore<TBatch>
 
         _RaiseItemSkipped(new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = ExportErrorKind.StackMismatch,
             Message = "The packet was parsed on another protocol stack than this export's catalog; start a new export after a session restart.",
         });
@@ -319,7 +327,7 @@ internal abstract class ColumnarExportCore<TBatch>
         {
             return HandleSkip(new ExportErrorEventArgs
             {
-                ItemIndex = PacketCount,
+                ItemIndex = _InputIndex,
                 Kind = ExportErrorKind.SerializationError,
                 Message = "Skip packets cannot be exported (HasFieldTree is false).",
             });
@@ -331,7 +339,7 @@ internal abstract class ColumnarExportCore<TBatch>
         {
             return HandleSkip(new ExportErrorEventArgs
             {
-                ItemIndex = PacketCount,
+                ItemIndex = _InputIndex,
                 Kind = kind,
                 Message = Invariant($"{_FormatName} packet write failed: {message}"),
             });
@@ -339,6 +347,10 @@ internal abstract class ColumnarExportCore<TBatch>
 
         // The packet is counted before the hand-off: the batch that leaves includes it, and a batch that is dropped or lost
         // takes its packets back out of the count together with the others (see DrainLostBatches).
+        if (Pipeline.CurrentPacketCount == 1)
+        {
+            BatchFirstIndex = _InputIndex;
+        }
         PacketCount++;
         if (!shouldFlush)
         {
@@ -361,20 +373,12 @@ internal abstract class ColumnarExportCore<TBatch>
             return false;
         }
 
-        if (_TracksFlushedBytes)
-        {
-            // Saturating add: the sum is only a progress estimate; wrapping to a negative value would be worse than pinning it at
-            // the maximum.
-            long estimated = full.EstimatedSizeBytes;
-            FlushedOutputBytes = FlushedOutputBytes > long.MaxValue - estimated
-                ? long.MaxValue
-                : FlushedOutputBytes + estimated;
-        }
+        AccountSubmittedBytes(full.EstimatedSizeBytes);
 
         // Waiting is the design here: in background mode Submit waits while the writer is still busy with the previous batch
         // and returns the emptied spare (back pressure bounds the memory to two batches); in synchronous mode it writes the batch
         // right here.
-        Pipeline.Submit(firstItemIndex: PacketCount - full.PacketCount);
+        Pipeline.Submit(firstItemIndex: BatchFirstIndex);
 
         // The next packet stages into the batch that is being filled now (the one Submit returned, not the one it handed over).
         AfterSubmit();
@@ -393,6 +397,19 @@ internal abstract class ColumnarExportCore<TBatch>
     #endregion
 
     #region Error accounting
+
+    internal void AccountSubmittedBytes(long estimated)
+    {
+        if (_TracksFlushedBytes)
+        {
+            // Saturating add: the sum is only a progress estimate; wrapping to a negative value would be worse than pinning it at
+            // the maximum.
+            FlushedOutputBytes = FlushedOutputBytes > long.MaxValue - estimated
+                ? long.MaxValue
+                : FlushedOutputBytes + estimated;
+        }
+    }
+
 
     /// <summary>
     /// Handles a skipped packet: increments the counters, raises <c>ItemSkipped</c> in tolerant mode, and latches the error in
@@ -506,7 +523,7 @@ internal abstract class ColumnarExportCore<TBatch>
 
         _RaiseItemSkipped(new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = kind,
             Message = message,
         });

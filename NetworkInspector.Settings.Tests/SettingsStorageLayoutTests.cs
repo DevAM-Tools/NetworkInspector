@@ -319,7 +319,7 @@ internal sealed class SettingsStorageLayoutTests
     [Test]
     public async Task AnExplicitPathWinsAndAProfileAddsItsStorageNameAsSubFolder()
     {
-        string basePath = Path.Combine(Path.GetTempPath(), "alpha-base");
+        string basePath = Path.Combine(TestRunTemp.Root, "alpha-base");
 
         await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, basePath)).IsEqualTo(basePath);
         await Assert.That(SettingsManagerFactory.ResolvePath(_Alpha, basePath, "work")).IsEqualTo(Path.Combine(basePath, "work"));
@@ -328,7 +328,7 @@ internal sealed class SettingsStorageLayoutTests
     [Test]
     public async Task ALongProfileNameMapsToTheHashedStorageName()
     {
-        string basePath = Path.Combine(Path.GetTempPath(), "alpha-base");
+        string basePath = Path.Combine(TestRunTemp.Root, "alpha-base");
         string longName = new('x', 200);
 
         string path = SettingsManagerFactory.ResolvePath(_Alpha, basePath, longName);

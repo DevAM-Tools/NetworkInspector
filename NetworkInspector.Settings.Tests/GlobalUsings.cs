@@ -37,3 +37,7 @@ global using TUnit.Core;
 #region Formatting
 global using static InvariantStringHelper.InvariantText;
 #endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
+#endregion

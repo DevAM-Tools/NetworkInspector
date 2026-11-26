@@ -37,6 +37,15 @@ internal sealed class CliSettingsTests
         return files;
     }
 
+    /// <summary>The range problem a limit reports for a value outside its range.</summary>
+    /// <param name="definition">The limit.</param>
+    /// <param name="value">The value.</param>
+    /// <returns>The problem text.</returns>
+    private static string _RangeProblem(LimitDefinition definition, LimitValue value) =>
+        definition.TryValidateRange(value, out string? problem)
+            ? throw new InvalidOperationException("The value is in range.")
+            : problem;
+
     private static async Task _AssertOneErrorAndNoChangeAsync(CliSandbox sandbox, string expected, params string[] args)
     {
         Dictionary<string, byte[]> before = _SettingsFiles(sandbox.Base);
@@ -101,8 +110,9 @@ internal sealed class CliSettingsTests
         CliResult tcp = await sandbox.RunAsync("settings", "list", "--group", "tcp");
 
         await Assert.That(list.Exit).IsEqualTo(0);
-        await Assert.That(list.OutLines).Contains(Invariant($"application  plugins.paths  StringArray  {JsonSerializer.Serialize(new[] { sandbox.Combine("sample") })}"));
-        await Assert.That(list.OutLines).Contains("application  plugins.startTimeoutSeconds  I64  120");
+        await Assert.That(list.OutLines)
+            .Contains(Invariant($"application  plugins.paths  StringArray  {JsonSerializer.Serialize(new[] { sandbox.Combine("sample") })}"));
+        await Assert.That(list.OutLines).Contains("application  plugins.startTimeout  Limit  2 min");
         await Assert.That(list.OutLines).Contains("application  sample.greeting  String  Hello from Sample.Protocol");
         await Assert.That(list.OutLines).Contains("profile  tcp.relative_sequence_numbers  Bool  true");
         await Assert.That(application.OutLines.All(static line => line.StartsWith("application  ", StringComparison.Ordinal))).IsTrue();
@@ -298,6 +308,27 @@ internal sealed class CliSettingsTests
     #region Stored values of plugins that are not loaded
 
     [Test]
+    public async Task AnOrphanUsesTheConfiguredGroupDepth()
+    {
+        using CliSandbox sandbox = new();
+        string folder = Path.Combine(sandbox.Base, "application");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "sample.json"), """{"sample.data":1}""");
+        await sandbox.RunAsync("settings", "set", "settings.maxJsonDepth", "100", "--scope", "application");
+        string value = new string('[', 70) + "1" + new string(']', 70);
+        CliResult set = await sandbox.RunAsync("settings", "set", "sample.data", value, "--scope", "application");
+        await Assert.That(set.Exit).IsEqualTo(0).Because(set.Error);
+        using JsonDocument read = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "sample.json")), new JsonDocumentOptions { MaxDepth = 100 });
+        JsonElement item = read.RootElement.GetProperty("sample.data");
+        for (int depth = 0; depth < 70; depth++)
+        {
+            item = item[0];
+        }
+
+        await Assert.That(item.GetInt32()).IsEqualTo(1);
+    }
+
+    [Test]
     [Category("Slow")]
     public async Task AStoredValueWithoutItsPluginIsListedReadAndChangedAsJson()
     {
@@ -365,8 +396,8 @@ internal sealed class CliSettingsTests
             "Error: tcp.max_tracked_streams: 'abc' is not a whole number; example: 10000",
             "settings", "set", "tcp.max_tracked_streams", "abc");
         await _AssertOneErrorAndNoChangeAsync(sandbox,
-            "Error: plugins.startTimeoutSeconds: allowed 1 – 2147483",
-            "settings", "set", "plugins.startTimeoutSeconds", "0");
+            "Error: plugins.startTimeout: " + _RangeProblem(PluginLimits.StartTimeout, LimitValue.Of(0)),
+            "settings", "set", "plugins.startTimeout", "0s");
         await _AssertOneErrorAndNoChangeAsync(sandbox,
             "Error: eth.assume_fcs: 'maybe' is not true or false",
             "settings", "set", "eth.assume_fcs", "maybe");

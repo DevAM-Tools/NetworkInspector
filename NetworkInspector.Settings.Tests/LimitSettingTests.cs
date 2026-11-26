@@ -514,6 +514,48 @@ internal sealed class LimitSettingTests
 
     #endregion
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ExplicitInheritedDefaultSurvivesSaveReloadAndCanBeUnset(bool merge)
+    {
+        using SettingsTempFolder folder = new();
+        LimitDefinition definition = LimitTestDefinitions.Bytes();
+        using (SettingsManager first = new(folder.Path, TestLayout.Default))
+        {
+            new SettingsRegistrar(first).RegisterInheritedLimit(definition, SettingActivation.SessionReset);
+            first.Load();
+            Setting setting = first.GetSetting(definition.Key)!;
+            ReadOnlySettingView view = setting.AsReadOnlyView();
+            await Assert.That(view.GetLimitOverride()).IsNull();
+            setting.SetPendingValue(SettingValue.Limit(definition.DefaultValue));
+            await Assert.That(view.GetLimitOverride()).IsNull();
+            setting.Reset();
+            first.ApplyChanges();
+            await Assert.That(view.GetLimitOverride()).IsNull();
+            setting.SetPendingValue(SettingValue.Limit(definition.DefaultValue));
+            first.ApplyChanges();
+            await Assert.That(view.GetLimitOverride()).IsEqualTo((LimitValue?)definition.DefaultValue);
+            if (merge)
+            {
+                first.SaveChanged([definition.Key]);
+            }
+            else
+            {
+                first.Save();
+            }
+        }
+
+        using SettingsManager second = new(folder.Path, TestLayout.Default);
+        new SettingsRegistrar(second).RegisterInheritedLimit(definition, SettingActivation.SessionReset);
+        second.Load();
+        ReadOnlySettingView loaded = second.GetSetting(definition.Key)!.AsReadOnlyView();
+        await Assert.That(loaded.GetLimitOverride()).IsEqualTo((LimitValue?)definition.DefaultValue);
+        second.Unset(definition.Key);
+        await Assert.That(loaded.GetLimitOverride()).IsNull();
+        await Assert.That(File.Exists(folder.Combine("demo.json"))).IsFalse();
+    }
+
     #region Live holder
 
     private static Limit _Live(SettingsManager manager, string key = "demo.maxSize") =>
@@ -870,4 +912,45 @@ internal sealed class LimitSettingTests
     }
 
     #endregion
+
+    [Test]
+    public async Task ConvertingALateLimitAllowsConcurrentRegistryReads()
+    {
+        using SettingsTempFolder folder = new();
+        folder.Write("app.json", """{"app.count":"7"}""");
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        manager.Load();
+        TaskCompletionSource paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim resume = new();
+        PausedUnit unit = new(paused, resume);
+        LimitDefinition definition = new("app.count", unit, 1, 0, 100, SettingsLimits.MaxGroupFiles.Texts);
+        Task<SettingRegistrationResult> registering = Task.Run(() => new SettingsRegistrar(manager).RegisterLimit(definition));
+        try
+        {
+            await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.Run(() => manager.GetSetting("unrelated")).WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            resume.Set();
+        }
+        await Assert.That((await registering).WasLoaded).IsTrue();
+        await Assert.That(manager.GetLiveLimit("app.count")!.Ceiling).IsEqualTo(7L);
+    }
+
+    private sealed class PausedUnit(TaskCompletionSource paused, ManualResetEventSlim resume) : ILimitUnit
+    {
+        public string Example => "7";
+        public long SmallestMinimum => 0;
+        public IReadOnlyList<string> ForbiddenKeySuffixes => [];
+        public string Format(long value) => LimitUnits.Count.Format(value);
+
+        public bool TryParse(ReadOnlySpan<char> text, long maximum, out long value,
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(false)] out string? problem)
+        {
+            paused.TrySetResult();
+            resume.Wait();
+            return LimitUnits.Count.TryParse(text, maximum, out value, out problem);
+        }
+    }
 }

@@ -10,6 +10,105 @@ internal sealed class SettingsManagerOwnLimitsTests
 {
     private const long _MiB = 1L << 20;
 
+    [Test]
+    public async Task CountCutoffOnReloadProtectsPreviouslySeenGroups()
+    {
+        using SettingsTempFolder folder = new();
+        folder.Write("settings.json", """{"settings.maxGroupFiles":2}""");
+        folder.Write("features.json", """{"app.enabled":true,"extra.key":null}""");
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        manager.RegisterOwnLimits();
+        new SettingsRegistrar(manager).RegisterBoolSetting("app.enabled", "Enabled", "features", false);
+        await Assert.That(manager.Load()).IsEmpty();
+        manager.Save();
+
+        folder.Write("settings.json", """{"settings.maxGroupFiles":1}""");
+        const string unread = """{"app.enabled":true,"another.key":"keep"}""";
+        folder.Write("features.json", unread);
+        await Assert.That(manager.Load().Any(static warning => warning.Kind == SettingsLoadWarningKind.TooManyGroupFiles)).IsTrue();
+        await Assert.That(manager.Save).Throws<PersistenceSettingsException>().WithMessageContaining("settings.maxGroupFiles");
+        await Assert.That(File.ReadAllText(folder.Combine("features.json"))).IsEqualTo(unread);
+        manager.SaveChanged(["app.enabled"]);
+        await Assert.That(folder.ReadJson("features.json")["another.key"]!.GetValue<string>()).IsEqualTo("keep");
+    }
+
+    [Test]
+    public async Task ConcurrentRegistrationsPublishOnlyTheWinningLimits()
+    {
+        using SettingsManager manager = new();
+        using Barrier start = new(2);
+        long[] candidates = [19, 73];
+        Task<bool>[] attempts = [.. candidates.Select(count => Task.Run(() =>
+        {
+            start.SignalAndWait();
+            try
+            {
+                manager.RegisterOwnLimits(new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(count) });
+                return true;
+            }
+            catch (DuplicateNameSettingsException)
+            {
+                return false;
+            }
+        }))];
+        bool[] won = await Task.WhenAll(attempts);
+        await Assert.That(won.Count(static result => result)).IsEqualTo(1);
+        await Assert.That(manager.SettingCount).IsEqualTo(5);
+        long expected = candidates[Array.IndexOf(won, true)];
+        await Assert.That(manager.Limits.MaxGroupFiles.Ceiling).IsEqualTo(expected);
+        await Assert.That(manager.GetLimit(SettingsLimits.MaxGroupFiles.Key)!.Value.Ceiling).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task FullSaveCanUpdateANewGroupAfterACutoff()
+    {
+        using SettingsTempFolder folder = new();
+        folder.Write("settings.json", """{"settings.maxGroupFiles":1}""");
+        folder.Write("skip.json", """{"sibling":null}""");
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        manager.RegisterOwnLimits();
+        Setting fresh = Setting.I64("app.new", "New", "features", 0);
+        manager.RegisterSetting(fresh);
+        manager.Load();
+        foreach (long number in new long[] { 1, 2 })
+        {
+            fresh.SetPendingValue(SettingValue.I64(number));
+            manager.ApplyChanges();
+            manager.Save();
+            await Assert.That(folder.ReadJson("features.json")["app.new"]!.GetValue<long>()).IsEqualTo(number);
+        }
+        await Assert.That(File.ReadAllText(folder.Combine("skip.json"))).IsEqualTo("""{"sibling":null}""");
+    }
+
+    [Test]
+    public async Task AnOrdinaryRegistrationCanWinWithoutPartOfTheOwnBatchLeaking()
+    {
+        using SettingsManager manager = new();
+        using Barrier start = new(2);
+        bool TryRegister(Action operation)
+        {
+            start.SignalAndWait();
+            try
+            {
+                operation();
+                return true;
+            }
+            catch (DuplicateNameSettingsException)
+            {
+                return false;
+            }
+        }
+        Task<bool> own = Task.Run(() => TryRegister(() => manager.RegisterOwnLimits(new SettingsLimitValues { MaxGroupFiles = LimitValue.Of(7) })));
+        Task<bool> last = Task.Run(() => TryRegister(() => new SettingsRegistrar(manager).RegisterLimit(SettingsLimits.MaxTextLength)));
+        await Task.WhenAll(own, last);
+        bool wonBatch = await own;
+        await Assert.That(await last).IsEqualTo(!wonBatch);
+        int count = wonBatch ? 5 : 1;
+        LimitValue expected = wonBatch ? LimitValue.Of(7) : SettingsLimits.MaxGroupFiles.DefaultValue;
+        await Assert.That(manager.SettingCount).IsEqualTo(count);
+        await Assert.That(manager.Limits.MaxGroupFiles).IsEqualTo(expected);
+    }
+
     #region Registration
 
     [Test]

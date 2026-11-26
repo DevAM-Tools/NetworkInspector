@@ -6,6 +6,7 @@ namespace NetworkInspector.Sources.Tests.Stress;
 /// Stress exercises concurrent <see cref="IRandomAccessFrameSource.FrameById"/> access against
 /// sequential baselines. Guards regressions in mmap pooling and BLF container caching.
 /// </summary>
+[Category("Slow")]
 internal sealed class FrameByIdStressTests
 {
     private static readonly byte[] _SrcMac = [0x00, 0x11, 0x22, 0x33, 0x44, 0x55];

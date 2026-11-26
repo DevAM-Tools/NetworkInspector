@@ -148,6 +148,7 @@ internal sealed class LengthPrefixDetectorTests
         byte[] data = [0, 100, 1, 2, 3];
         PduBoundaryResult r = det.Detect(data);
         await Assert.That(r.IsIncomplete).IsTrue();
+        await Assert.That(r.MinimumLength).IsEqualTo(102);
     }
 
     #endregion

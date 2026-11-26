@@ -295,8 +295,9 @@ internal sealed class UnsubscribeTests
             "Not in session",
             JobStackBinding.StackBound,
             generation: 0,
-            ct => gate.Wait(ct),
-            static (_, _) => { });
+            context => gate.Wait(context.Cancellation),
+            static (_, _) => { },
+            Job.CreateManager());
         foreignJob.Start();
         JobInfo foreignInfo = new(foreignJob);
 

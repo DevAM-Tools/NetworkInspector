@@ -1,0 +1,13 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* One layer of a window's popups: the page popups of every page (only the shown page's are visible) or the application-wide gates.
+   Every entry of the layer stays rendered (typed text survives a page switch), only the top shown one is operable.
+   Sync: Styles/popups.css (.ni-popup-layer), Styles/shell.css (.ni-page-popups, .ni-window-popups), the UI tests. *@
+<div class="ni-popup-layer" data-test="popup-layer" data-layer="@(Kind == PopupLayerKind.Window ? "window" : "page")" hidden="@(_View.ShownCount == 0)">
+    @for (int index = 0; index < _View.Entries.Count; index++)
+    {
+        OpenPopup popup = _View.Entries[index];
+        bool shown = _View.Shown[index];
+        <PopupFrame @key="popup.Id.Value" Popup="@popup" Top="@(index == _View.TopIndex)" Hidden="@(!shown)" Trail="@_TrailOf(index)"
+                    Scope="@(Kind == PopupLayerKind.Window ? PopupScope.Window : PopupScope.Page)" />
+    }
+</div>

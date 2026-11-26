@@ -187,6 +187,29 @@ internal sealed class FieldObserverEndPacketTests
     }
 
     [Test]
+    [Arguments(FieldTreeMode.Skip)]
+    [Arguments(FieldTreeMode.Build)]
+    public async Task WatchingAnOuterContainerIncludesLeavesAcrossAnUnwatchedInnerGroup(FieldTreeMode tree)
+    {
+        using SettingsManager manager = new();
+        StackBuilder builder = new(manager, new FrameInterfaceRegistry());
+        LazyEndProtocol proto = new();
+        ProtocolId id = builder.RegisterProtocol(proto);
+        proto.RegisterFields(builder, id);
+        using Stack stack = builder.Build();
+        EndRecorder recorder = new("reader");
+        FieldId outer = stack.GetFieldId("lzend.container")!.Value;
+        ParseObserver[] observers = [new() { Observer = recorder, Watch = FieldWatch.Only(stack, outer, proto.ChildId) }];
+        ParseOptions options = new(tree, observers: observers, firstProtocol: id);
+
+        bool parsed = _Parse(stack, 0, options, out Packet? packet);
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(recorder.FieldIds).IsEquivalentTo([outer, proto.ChildId]);
+        await Assert.That(packet!.HasUnpopulatedLazyFields).IsFalse();
+        await Assert.That(packet.ErrorCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task AThrowingEndPacketOfATreeFreeParseIsRecordedInTheCache()
     {
         (Stack stack, ProbeProtocol _, ProtocolId id) = _Probe();
@@ -278,6 +301,7 @@ internal sealed class FieldObserverEndPacketTests
     private sealed class LazyEndProtocol : IProtocol
     {
         private FieldId _ContainerId;
+        private FieldId _InnerId;
         private int _Resets;
 
         public FieldId PlainId { get; private set; }
@@ -293,6 +317,7 @@ internal sealed class FieldObserverEndPacketTests
         {
             PlainId = builder.RegisterField(protocolId, "lzend.plain", "Plain", FieldType.U64);
             _ContainerId = builder.RegisterField(protocolId, "lzend.container", "Container", FieldType.None);
+            _InnerId = builder.RegisterField(protocolId, "lzend.inner", "Inner", FieldType.None);
             ChildId = builder.RegisterField(protocolId, "lzend.child", "Child", FieldType.U64);
         }
 
@@ -302,7 +327,11 @@ internal sealed class FieldObserverEndPacketTests
             _ = parentField.Append(PlainId, FieldValue.NewU64(1));
             parentField.AppendLazy(_ContainerId, FieldValue.None, (in container) =>
             {
-                _ = container.Append(childId, FieldValue.NewU64(2));
+                _ = container.AppendLazy(_InnerId, FieldValue.None, (in group) =>
+                {
+                    _ = group.Append(childId, FieldValue.NewU64(2));
+                    return 0;
+                });
                 return 0;
             });
             return data.Length;

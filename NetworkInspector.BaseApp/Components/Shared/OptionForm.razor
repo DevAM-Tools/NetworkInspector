@@ -1,0 +1,18 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@typeparam TResult where TResult : class
+@inherits PopupView<OptionFormParameters, TResult>
+<div class="ni-option-form" data-test="option-form">
+    @foreach (SettingRow row in _Rows)
+    {
+        <SettingEditor @key="row.Key" Row="@row" Problem="@row.Problem" Commit="@(text => _Commit(row.Key, text))" />
+    }
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons">
+        <button type="button" class="ni-button" data-test="form-cancel" @onclick="OnCancelRequestedAsync">@_T.Cancel</button>
+        <button type="button" class="ni-button ni-primary" data-test="form-ok" aria-disabled="@(_Blocked is null ? null : "true")"
+                data-tip="@_Blocked" @onclick="_OkAsync">@_T.Ok</button>
+    </div>
+</div>

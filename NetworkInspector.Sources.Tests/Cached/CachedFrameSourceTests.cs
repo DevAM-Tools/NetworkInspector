@@ -42,6 +42,9 @@ internal sealed class CachedFrameSourceTests
             frames[i] = f!.Value;
         }
 
+        await Assert.That(source.NextFrame()).IsNull();
+        await Assert.That(source.ReadFrameCount).IsEqualTo(5);
+
         // Verify all cached frames can be retrieved by ID
         for (int i = 0; i < 5; i++)
         {

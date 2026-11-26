@@ -125,7 +125,7 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     public static FieldValueData NewString(string value) => new(0, value ?? string.Empty);
 
     /// <summary>
-    /// Creates a string field value whose content is deferred until first access via <see cref="TryGetAsString"/>.
+    /// Creates a string field value whose content is deferred until first access via <see cref="TryGetAsString(out string)"/>.
     /// </summary>
     /// <param name="lazy">The deferred text; boxed once so every copy of the value shares the cached string.</param>
     /// <returns>A <see cref="FieldType.String"/> value that builds its text on first read.</returns>
@@ -414,6 +414,45 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     }
 
     /// <summary>
+    /// Returns <c>true</c> if this value is <see cref="FieldType.String"/> and its text was obtained, extracting the string; the
+    /// form of <see cref="TryGetAsString(out string)"/> for a reader that must not miss a fault of a deferred string.
+    /// </summary>
+    /// <param name="value">
+    /// The string when the type matches; the empty string when it does not; <see cref="LazyString.FormatFailedText"/> when the
+    /// deferred string failed.
+    /// </param>
+    /// <param name="error">
+    /// The fault when the value is a deferred string whose formatter threw, now or in an earlier read (see
+    /// <see cref="LazyString.TryGetString(out string, out LazyStringError)"/>); default otherwise, also for a value of another type.
+    /// </param>
+    /// <returns>
+    /// <see langword="true"/> when the value is a string that was obtained; <see langword="false"/> when the type does not match
+    /// (<paramref name="error"/> is then default) or the deferred string failed (<paramref name="error"/> names the fault).
+    /// </returns>
+    /// <remarks>Cost: a type check; for a deferred string the evaluation of <see cref="LazyString"/> (cached in place afterwards).</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public bool TryGetAsString(out string value, out LazyStringError error)
+    {
+        if (_Ref is string str)
+        {
+            value = str;
+            error = default;
+            return true;
+        }
+
+        // Lazy string: read through Unsafe.Unbox so the cache persists to the heap-resident boxed struct, like TryGetAsString above.
+        if (_Ref is LazyString)
+        {
+            ref LazyString ls = ref Unsafe.Unbox<LazyString>(_Ref);
+            return ls.TryGetString(out value, out error);
+        }
+
+        value = string.Empty;
+        error = default;
+        return false;
+    }
+
+    /// <summary>
     /// Returns <c>true</c> if this value is <see cref="FieldType.Bytes"/>, extracting the value.
     /// The returned memory aliases the stored array (no copy).
     /// </summary>
@@ -644,14 +683,13 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
     /// <see cref="double.CompareTo(double)"/> for F64 (NaN sorts below every other value), ordinal for String,
     /// lexicographic for Bytes, unsigned numeric for the remaining inline types.
     /// Different numeric types (I64, U64, F64) compare by numeric value; MacAddress and Eui64 compare by raw value;
-    /// IPv4 sorts before IPv6. Any other mix is ordered by the <see cref="FieldType"/> discriminant.
+    /// IPv4 sorts before IPv6. Other families are ordered by their first <see cref="FieldType"/> discriminant.
     /// </summary>
     /// <param name="other">The value to compare with.</param>
     /// <returns>A negative number, zero, or a positive number when this value sorts before, equal to, or after <paramref name="other"/>.</returns>
     /// <remarks>
     /// This ordering is intentionally more lenient than <see cref="Equals(FieldValueData)"/>: values of different types
-    /// can compare as 0 while not being equal. Comparing I64 or U64 with F64 converts the integer to <see cref="double"/>,
-    /// which loses precision above 2^53, so those cross-type comparisons are approximate for very large integers.
+    /// can compare as 0 while not being equal. Mixed numeric comparisons preserve integer precision, including above 2^53.
     /// </remarks>
     public int CompareTo(FieldValueData other)
     {
@@ -675,16 +713,16 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             };
         }
 
-        // Cross-type numeric comparisons (I64, U64, F64). I64 versus U64 is exact (no widening to double);
-        // the pairs involving F64 convert the integer to double and so lose precision above 2^53.
+        // Compare the integer parts in the integer domain. Rounding the original integer to double first
+        // would equate distinct neighbours above 2^53 and break transitivity across the three numeric types.
         return (thisType, otherType) switch
         {
             (FieldType.I64, FieldType.U64) => _CompareSignedToUnsigned((long)_Data, other._Data),
-            (FieldType.I64, FieldType.F64) => ((double)(long)_Data).CompareTo(BitConverter.UInt64BitsToDouble(other._Data)),
+            (FieldType.I64, FieldType.F64) => _CompareSignedToDouble((long)_Data, BitConverter.UInt64BitsToDouble(other._Data)),
             (FieldType.U64, FieldType.I64) => -_CompareSignedToUnsigned((long)other._Data, _Data),
-            (FieldType.U64, FieldType.F64) => ((double)_Data).CompareTo(BitConverter.UInt64BitsToDouble(other._Data)),
-            (FieldType.F64, FieldType.I64) => BitConverter.UInt64BitsToDouble(_Data).CompareTo((double)(long)other._Data),
-            (FieldType.F64, FieldType.U64) => BitConverter.UInt64BitsToDouble(_Data).CompareTo((double)other._Data),
+            (FieldType.U64, FieldType.F64) => _CompareUnsignedToDouble(_Data, BitConverter.UInt64BitsToDouble(other._Data)),
+            (FieldType.F64, FieldType.I64) => -_CompareSignedToDouble((long)other._Data, BitConverter.UInt64BitsToDouble(_Data)),
+            (FieldType.F64, FieldType.U64) => -_CompareUnsignedToDouble(other._Data, BitConverter.UInt64BitsToDouble(_Data)),
             // Cross-type address comparisons: a MAC (48-bit) and an EUI-64 compare by raw numeric value;
             // IPv4 sorts before IPv6 regardless of value.
             (FieldType.MacAddress, FieldType.Eui64) => _Data.CompareTo(other._Data),
@@ -692,8 +730,47 @@ public readonly struct FieldValueData : IEquatable<FieldValueData>, IComparable<
             (FieldType.IPv4Address, FieldType.IPv6Address) => -1,
             (FieldType.IPv6Address, FieldType.IPv4Address) => 1,
             // Incompatible types: order by type discriminant
-            _ => thisType.CompareTo(otherType),
+            _ => _OrderFamily(thisType).CompareTo(_OrderFamily(otherType)),
         };
+    }
+
+    // MAC and EUI share a numeric order and must occupy the same position relative to IP and all other families.
+    private static FieldType _OrderFamily(FieldType type) => type == FieldType.Eui64
+        ? FieldType.MacAddress
+        : type;
+
+    private static int _CompareSignedToDouble(long integer, double number)
+    {
+        if (double.IsNaN(number) || number < long.MinValue)
+        {
+            return 1;
+        }
+        if (number >= 9223372036854775808d) // 2^63 is the first unrepresentable signed integer.
+        {
+            return -1;
+        }
+        long truncated = (long)number;
+        int order = integer.CompareTo(truncated);
+        return order != 0
+            ? order
+            : ((double)truncated).CompareTo(number);
+    }
+
+    private static int _CompareUnsignedToDouble(ulong integer, double number)
+    {
+        if (double.IsNaN(number) || number < 0)
+        {
+            return 1;
+        }
+        if (number >= 18446744073709551616d) // 2^64 is the first unrepresentable unsigned integer.
+        {
+            return -1;
+        }
+        ulong truncated = (ulong)number;
+        int order = integer.CompareTo(truncated);
+        return order != 0
+            ? order
+            : ((double)truncated).CompareTo(number);
     }
 
     /// <summary>Exact comparison of a signed and an unsigned 64-bit integer without widening (every negative value is smaller).</summary>

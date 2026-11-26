@@ -64,6 +64,27 @@ internal sealed class FilterLazyMaterializeTests
     }
 
     [Test]
+    public async Task ValueFromAnExtensionContainerHasTheSameVerdictBeforeAndAfterExpansion()
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        LazyValueProtocol emitter = new();
+        ProtocolId emitterId = builder.RegisterProtocol(emitter);
+        emitter.RegisterFields(builder, emitterId);
+        ProtocolId owner = builder.GetProtocolId("packet")!.Value;
+        emitter.ValueId = builder.RegisterField(owner, "packet.extension_value", "Extension value", FieldType.U64);
+        using Stack stack = builder.Build();
+        Filter filter = FilterTestHelper.CompileOrThrow("packet.extension_value == 53", stack);
+
+        Packet unopened = _Parse(stack, emitterId, 0);
+        Packet opened = _Parse(stack, emitterId, 1);
+        opened.MaterializeAll();
+        await Assert.That(FilterTestHelper.MatchOrThrow(filter, unopened)).IsTrue();
+        await Assert.That(FilterTestHelper.MatchOrThrow(filter, opened)).IsTrue();
+        await Assert.That(emitter.PopulateCount).IsEqualTo(2);
+    }
+
+    [Test]
     public async Task Match_LazyField_MissStillMaterializesOnce()
     {
         (Stack stack, LazyValueProtocol protocol, ProtocolId id) = _Build();
@@ -76,6 +97,34 @@ internal sealed class FilterLazyMaterializeTests
             await Assert.That(FilterTestHelper.MatchOrThrow(filter, packet)).IsFalse();
             await Assert.That(protocol.PopulateCount).IsEqualTo(1);
         }
+    }
+
+    [Test]
+    [Arguments("http.host == \"example.test\"", "http.host", "json.key")]
+    [Arguments("json.key == \"rate\"", "json.key", "http.host")]
+    public async Task HttpAndJsonFiltersSelectOnlyTheirOwnDetails(string expression, string selectedName, string unrelatedName)
+    {
+        using Stack stack = FilterTestHelper.BuildStack();
+        byte[] data = "POST / HTTP/1.1\r\nHost: example.test\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"rate\":7}"u8.ToArray();
+        Frame frame = Frame.Create(0, Timestamp.FromNanos(0), data, LinkType.Ethernet, FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        ProtocolId http = FilterTestHelper.ProtocolIdOf(stack, "http");
+        FieldId selected = FilterTestHelper.FieldIdOf(stack, selectedName);
+        FieldId unrelated = FilterTestHelper.FieldIdOf(stack, unrelatedName);
+        ParseOptions build = new(FieldTreeMode.Build, firstProtocol: http);
+        bool parsed = Packet.TryParse(0, stack, frame, in build, out Packet? packet, out _);
+        await Assert.That(parsed).IsTrue();
+        Filter filter = FilterTestHelper.CompileOrThrow(expression, stack);
+        await Assert.That(FilterTestHelper.MatchOrThrow(filter, packet!)).IsTrue();
+        await Assert.That(packet!.TryGetFieldValue(selected, out _, materialize: false)).IsTrue();
+        await Assert.That(packet.TryGetFieldValue(unrelated, out _, materialize: false)).IsFalse();
+
+        // This is the tree-free precheck used by a session. The extraction watch must reach either sibling.
+        FilterObserver observer = filter.CreatePrecheckObserver()!;
+        ParseObserver[] entries = [new() { Observer = observer, Watch = observer.ExtractionWatch }];
+        ParseOptions skip = new(FieldTreeMode.Skip, firstProtocol: http, observers: entries);
+        await Assert.That(Packet.TryParse(0, stack, frame, in skip, out _, out ParseFailure _)).IsTrue();
+        await Assert.That(observer.TryReadMatch(out bool matched, out _)).IsTrue();
+        await Assert.That(matched).IsTrue();
     }
 
     [Test]

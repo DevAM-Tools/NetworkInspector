@@ -1,0 +1,156 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the Settings journeys (NetworkInspector.BaseApp.UiTest/Settings). *@
+@* ni-page-fill: the page takes the height of the page area, so the scroll part scrolls inside it and the Apply bar stays at its lower
+   edge at every width and scale. *@
+<div class="ni-settings ni-page-fill" data-test="settings">
+    <div class="ni-tabs" role="tablist" aria-label="@_T.SettingsScopes" @ref="_TabList">
+        @foreach (SettingScopeId scope in _Scopes)
+        {
+            SettingScopeId current = scope;
+            @* An instance scope's tab is its instance badge (accessible name "1 Front door"); the tab carries the badge's tooltip, so
+               keyboard focus shows it and a phone (where the name leaves) still names the instance. *@
+            <button type="button" role="tab" id="@_TabId(current)" class="ni-tab" aria-selected="@(current == _Shown ? "true" : "false")"
+                    aria-controls="ni-settings-panel" tabindex="@(current == _Shown ? 0 : -1)" data-scope="@_ScopeText(current)"
+                    data-tip="@_TabTip(current)" @onclick="() => _Show(current)" @key="_ScopeText(current)">
+                @if (_InstanceOf(current) is { } instance)
+                {
+                    <InstanceBadge Instance="instance" />
+                }
+                else
+                {
+                    @_TabTitle(current)
+                }
+                @* The mark of a tab whose scope holds values waiting for Apply, from the shared pending model (every window shows it).
+                   The count is drawn; the tooltip and the hidden text say what it counts. *@
+                @if (_TabEdits.TryGetValue(current, out int edits))
+                {
+                    <span class="ni-badge ni-badge-count ni-tab-mark" data-test="tab-edited" data-tip="@_T.TabEdits(edits)">
+                        <span aria-hidden="true">@edits</span>
+                        <span class="ni-visually-hidden">@_T.TabEdits(edits)</span>
+                    </span>
+                }
+            </button>
+        }
+    </div>
+    <div id="ni-settings-panel" role="tabpanel" aria-labelledby="@_TabId(_Shown)" class="ni-settings-scroll" @ref="_Panel">
+        @* The sentence of a link whose tab or group was not found, styled like the no-hit sentence (both say what is not there).
+           Security: the link's text is untrusted; it renders as encoded text only, cut to 64 characters (SettingsPageModel.LinkSentence). *@
+        @if (SettingsPageModel.LinkSentence(_T, _UnknownTab, _UnknownGroup) is { } linkSentence)
+        {
+            <p class="ni-settings-no-match" role="status" data-test="settings-link-unknown">@linkSentence</p>
+        }
+        @if (_Shown == SettingScopeId.Profile)
+        {
+            <ProfileManager />
+        }
+        <div class="ni-settings-bar">
+            <label for="ni-settings-search" class="ni-visually-hidden">@_T.SearchSettings</label>
+            <input id="ni-settings-search" type="search" class="ni-input" placeholder="@_T.SearchPlaceholder" data-test="settings-search"
+                   @bind="_Search" @bind:event="oninput" @bind:after="_OnSearch" />
+            <IconButton Icon="@Icons.Expand" Label="@_T.ExpandAll" OnClick="_ExpandAll" />
+            <IconButton Icon="@Icons.Collapse" Label="@_T.CollapseAll" OnClick="_CollapseAll" />
+        </div>
+        @* The hint and the no-hit sentence render in the same batch as the groups, so their counts always match the rows shown. *@
+        <p class="ni-settings-hint" role="status" data-test="settings-hint">@SettingsPageModel.Hint(_T, _Groups, _Searching)</p>
+        @if (_Searching && _Groups.Count == 0)
+        {
+            <p class="ni-settings-no-match" data-test="settings-no-match">@_T.NoSettingMatches(_Search.Trim())</p>
+        }
+        @foreach (SettingsGroupView group in _Groups)
+        {
+            SettingsGroupView shown = group;
+            bool open = _IsOpen(shown);
+            <section class="ni-settings-group" data-group="@shown.Key" @key="shown.Key">
+                <button type="button" class="ni-settings-group-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => _Toggle(shown)">
+                    <IconView Name="@(open ? Icons.Collapse : Icons.Expand)" />
+                    <span class="ni-settings-group-title">@shown.Title</span>
+                    <span class="ni-settings-group-count" data-test="group-count">@_T.SettingCount(shown.Rows.Count)</span>
+                    @if (shown.Edited > 0)
+                    {
+                        <span class="ni-chip" data-edited="@shown.Edited">@_T.Edited(shown.Edited)</span>
+                    }
+                </button>
+                @if (open)
+                {
+                    @foreach (SettingsSectionView section in shown.Sections)
+                    {
+                        @if (section.Title is { } owner)
+                        {
+                            <h3 class="ni-settings-owner" data-test="limit-owner" @key="@("owner:" + section.Key)">@owner</h3>
+                        }
+                        <div class="ni-settings-rows" @key="@("rows:" + section.Key)">
+                            @foreach (SettingRow row in section.Rows)
+                            {
+                                SettingRow item = row;
+                                @* One compact row per setting, stacked in one column of at most a form width: name and Restore default, the
+                                   description cut to one line, the control, the key and type. The description's tooltip holds its full text,
+                                   the default, and the range. *@
+                                <div class="ni-settings-row" data-key="@item.Key" data-state="@item.State" @key="item.Key">
+                                    <SettingEditor Row="item" Compact="true" DescriptionTip="@_TipOf(item)" Problem="@_ProblemOf(item.Key)"
+                                                   Commit="text => _CommitAsync(item, text)" />
+                                    <span class="ni-settings-restore">
+                                        <IconButton Icon="@Icons.Retry" Label="@_T.RestoreDefault" Disabled="@_AtDefault(item)"
+                                                    DisabledReason="@(_AtDefault(item) ? _T.AlreadyDefault : null)" OnClick="() => _RestoreAsync(item)" />
+                                    </span>
+                                    <p class="ni-settings-key">
+                                        <span>@item.Key · @item.Type</span>
+                                        @if (_Chip(item) is { } chip)
+                                        {
+                                            <span class="ni-chip" data-test="state-chip">@chip</span>
+                                        }
+                                        @* When a change takes effect, before any edit; none for a setting that takes effect at once. *@
+                                        @if (_ActivationText(item) is { } activation)
+                                        {
+                                            <span class="ni-settings-activation" data-test="activation">@activation</span>
+                                        }
+                                    </p>
+                                    @if (item.Limit is { } limit)
+                                    {
+                                        <dl class="ni-limit-facts" data-test="limit-facts">
+                                            <dt>@item.UiName</dt>
+                                            <dd data-test="limit-value">@SettingsPageModel.LimitDisplay(item.PendingText ?? item.ValueText, limit)</dd>
+                                            <dt>@_T.Range</dt>
+                                            <dd data-test="limit-range">@SettingsPageModel.GroupDigits(limit.Range)</dd>
+                                            <dt>@_T.Default</dt>
+                                            <dd data-test="limit-default">@SettingsPageModel.GroupDigits(limit.Default)</dd>
+                                            <dt>@_T.Scope</dt>
+                                            <dd data-test="limit-scope">@_ScopeText(item.Scope)</dd>
+                                            @if (limit.AllowOff)
+                                            {
+                                                <dt>@_T.OffEffect</dt>
+                                                <dd>
+                                                    <span class="@(_IsOff(item) ? "ni-warning" : null)" data-test="limit-off-effect">@limit.OffEffect</span>
+                                                </dd>
+                                            }
+                                        </dl>
+                                        <ul class="ni-limit-help" data-test="limit-help">
+                                            @foreach (string help in limit.HelpTexts)
+                                            {
+                                                <li>@help</li>
+                                            }
+                                        </ul>
+                                    }
+                                </div>
+                                @if (item.Key == RequireTokenKey && _TokenOn)
+                                {
+                                    <TokenRow />
+                                }
+                            }
+                        </div>
+                    }
+                }
+            </section>
+        }
+    </div>
+    <div class="ni-apply-bar" role="region" aria-label="@_T.Apply" data-test="apply-bar">
+        <span data-test="edited-in-tab">@_T.EditedInTab(_Edited)</span>
+        @if (_BarProblem is not null)
+        {
+            <span class="ni-problem" role="alert">@_BarProblem</span>
+        }
+        <button type="button" class="ni-button" data-test="discard" aria-disabled="@(_Edited == 0 ? "true" : null)"
+                data-tip="@(_Edited == 0 ? _T.NothingEdited : null)" @onclick="_DiscardAsync">@_T.Discard</button>
+        <button type="button" class="ni-button ni-button-primary" data-test="apply" aria-disabled="@(_Edited == 0 ? "true" : null)"
+                data-tip="@(_Edited == 0 ? _T.NothingEdited : null)" @onclick="_ApplyAsync">@_T.Apply</button>
+    </div>
+</div>

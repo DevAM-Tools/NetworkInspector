@@ -1,0 +1,14 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Sample.Application.TestPlugins.SlowStart</RootNamespace>
+    <Description>Test plugin of the sample whose start takes three seconds, so a test sees the loading screen.</Description>
+    <Version>1.0.0</Version>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Sample.Application.Contract\Sample.Application.Contract.csproj" Private="false" />
+  </ItemGroup>
+</Project>

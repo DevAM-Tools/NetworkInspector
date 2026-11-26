@@ -30,7 +30,7 @@ internal static class BlfContainerCarry
     #region Public API
 
     /// <summary>Classifies the bytes after the last complete object of a container.</summary>
-    internal static BlfContainerTailKind ClassifyTail(ReadOnlySpan<byte> tail)
+    internal static BlfContainerTailKind ClassifyTail(ReadOnlySpan<byte> tail, int maxObjectSize = BlfConstants.MaxBlockReadSize)
     {
         if (tail.IsEmpty)
         {
@@ -49,7 +49,7 @@ internal static class BlfContainerCarry
         // is treated as corruption, not as a split object (_DeclaredObjectLengthExceedsCap).
         ReadOnlySpan<byte> candidate = tail[firstData..];
         int n = Math.Min(candidate.Length, BlfConstants.ObjectMagicBytes.Length);
-        if (!candidate[..n].SequenceEqual(BlfConstants.ObjectMagicBytes[..n]) || _DeclaredObjectLengthExceedsCap(candidate))
+        if (!candidate[..n].SequenceEqual(BlfConstants.ObjectMagicBytes[..n]) || _DeclaredObjectLengthExceedsCap(candidate, maxObjectSize))
         {
             return BlfContainerTailKind.Garbage;
         }
@@ -91,7 +91,7 @@ internal static class BlfContainerCarry
     /// True when <paramref name="candidate"/> (starting at the magic) is a parseable <c>LOBJ</c> header whose skip
     /// distance exceeds <see cref="BlfConstants.MaxBlockReadSize"/>. Those tails are corrupt, not split objects.
     /// </summary>
-    private static bool _DeclaredObjectLengthExceedsCap(ReadOnlySpan<byte> candidate)
+    private static bool _DeclaredObjectLengthExceedsCap(ReadOnlySpan<byte> candidate, int maxObjectSize)
     {
         if (candidate.Length < BlfConstants.BlockHeaderSize)
         {
@@ -107,7 +107,7 @@ internal static class BlfContainerCarry
         long skip = Math.Max(
             Math.Max((long)BlfConstants.BlockHeaderSize, header.ObjectLength),
             header.HeaderSize);
-        return skip > BlfConstants.MaxBlockReadSize;
+        return skip > maxObjectSize;
     }
 
     #endregion

@@ -196,6 +196,30 @@ internal sealed class PrunePlanTests
 
     #endregion
 
+    [Test]
+    public async Task CustomReaderChecksAllocateNothingAfterWarmup()
+    {
+        using Stack stack = FilterTestHelper.BuildStack();
+        PacketIndex index = _IndexShapes(stack);
+        PartialPacketIndexReader partial = new(index, FilterTestHelper.ProtocolIdOf(stack, "udp"), FieldId.Invalid);
+        SwitchingPacketIndexReader reader = new(index, partial);
+        Filter filter = FilterTestHelper.CompileOrThrow("udp || tcp", stack);
+        _ = filter.TryIsPresenceCandidate(reader, 0, out _);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        int resolved = 0;
+        for (int i = 0; i < 128; i++)
+        {
+            reader.UseSecond = (i & 1) != 0;
+            if (filter.TryIsPresenceCandidate(reader, 0, out _))
+            {
+                resolved++;
+            }
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        await Assert.That(resolved).IsEqualTo(64);
+        await Assert.That(allocated).IsEqualTo(0L);
+    }
+
     #region Index switch
 
     [Test]
@@ -221,8 +245,10 @@ internal sealed class PrunePlanTests
         {
             for (int id = 0; id < 12; id++)
             {
-                _ = filter.TryIsPresenceCandidate(a, (uint)id, out bool inA);
-                _ = filter.TryIsPresenceCandidate(b, (uint)id, out bool inB);
+                bool coveredA = filter.TryIsPresenceCandidate(a, (uint)id, out bool inA);
+                bool coveredB = filter.TryIsPresenceCandidate(b, (uint)id, out bool inB);
+                await Assert.That(coveredA).IsEqualTo(id < 6);
+                await Assert.That(coveredB).IsEqualTo(id >= 6);
                 direct.Append(inA ? '1' : '0').Append(inB ? '1' : '0');
                 _ = filter.TryIsPresenceCandidate(a.AsReadOnlyView(), (uint)id, out bool viewA);
                 _ = filter.TryIsPresenceCandidate(b.AsReadOnlyView(), (uint)id, out bool viewB);
@@ -231,7 +257,8 @@ internal sealed class PrunePlanTests
         }
 
         // Per id: A then B. Even ids < 6 are UDP in A; odd ids ≥ 6 are UDP in B.
-        const string expectedRound = "100010001000000100010001";
+        // Outside either index's covered range a packet remains a candidate for full evaluation.
+        const string expectedRound = "110111011101101110111011";
         await Assert.That(direct.ToString()).IsEqualTo(expectedRound + expectedRound);
         await Assert.That(viewed.ToString()).IsEqualTo(expectedRound + expectedRound);
     }

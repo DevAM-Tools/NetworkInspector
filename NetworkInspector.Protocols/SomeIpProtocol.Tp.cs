@@ -117,6 +117,7 @@ public sealed partial class SomeIpProtocol
     /// <param name="header">The header of the message.</param>
     /// <param name="context">Parse context, for index recording.</param>
     /// <param name="messageKey">The layer key of the message slice, or -1 when it cannot be keyed.</param>
+    /// <param name="truncated">Whether capture ended before the declared end of this segment.</param>
     /// <param name="isReplay">Whether this is a re-parse.</param>
     /// <param name="pending">The unit's acceptance decision that is still to be recorded.</param>
     /// <param name="delivered">The payload to hand on (empty when this segment delivers nothing).</param>
@@ -132,6 +133,7 @@ public sealed partial class SomeIpProtocol
         in SomeIpHeader header,
         in ParseContext context,
         int messageKey,
+        bool truncated,
         bool isReplay,
         ref AcceptanceRecord pending,
         out ReadOnlyMemory<byte> delivered,
@@ -160,12 +162,21 @@ public sealed partial class SomeIpProtocol
         tpField.Append(_TpMoreFieldId, FieldValue.NewBool(tp.MoreSegments));
         tpField.Append(_TpReservedFieldId, FieldValue.NewU64(tp.Reserved));
 
+        // A shortened segment has no trustworthy end. Preserve its bytes without changing reassembly or timing.
+        if (truncated)
+        {
+            context.RecordGroupPresence(_SomeipPayloadGroupId);
+            container.Append(_PayloadFieldId, FieldValue.NewBytes(afterHeader[SomeIpTpHeader.Size..]));
+            return 0;
+        }
+
         // The outcome. The first parse feeds the reassembler and records the outcome before the gate raises the watermark; every
         // later parse reads that record. A segment that cannot be keyed takes the stateless path (the TP word and a named
         // diagnostic), never a mutation: without a key a replay could not find the record, and the two parses would differ.
         PacketId packetId = container.Packet.Id;
         FragmentOutcome outcome;
-        if (messageKey < 0)
+        SomeIpFlow flow = SomeIpFlow.From(container.Packet);
+        if (messageKey < 0 || !flow.HasEndpoints)
         {
             outcome = FragmentOutcome.NotRecorded;
         }
@@ -187,7 +198,8 @@ public sealed partial class SomeIpProtocol
         }
         else
         {
-            SomeIpTpKey key = new(header.ServiceId, header.MethodId, header.ClientId, header.SessionId, header.BaseType, header.InterfaceVersion);
+            SomeIpTpKey key = new(header.ServiceId, header.MethodId, header.ClientId, header.SessionId, header.BaseType, header.InterfaceVersion,
+                container.Packet.Frame.InterfaceId.Value, flow);
             outcome = _TpSessions.Add(in key, tp.ByteOffset, afterHeader.Span[SomeIpTpHeader.Size..], tp.MoreSegments, packetId.Value);
 
             // The analysis runs in this first parse only, and its result is recorded with the segment outcome: a key holds one record.
@@ -280,7 +292,7 @@ public sealed partial class SomeIpProtocol
         {
             _AppendTpDiagnostic(
                 in tpField, _TpErrorDroppedFieldId, _SomeipTpErrorDroppedGroupId, in context,
-                "No reassembly result is available for this segment: its position in the packet cannot be keyed, or the first parse recorded none.");
+                "No reassembly result is available for this segment: its endpoints or packet position are unavailable, or the first pass recorded none.");
             return;
         }
 
@@ -302,14 +314,16 @@ public sealed partial class SomeIpProtocol
         {
             _AppendTpDiagnostic(
                 in tpField, _TpErrorEvictedFieldId, _SomeipTpErrorEvictedGroupId, in context,
-                SomeIpLimits.TpMaxSessions.HitText("Another session was evicted to make room for this one", (ulong)Settings.TpMaxSessions));
+                SomeIpLimits.TpMaxSessions.HitMessage(
+                    "Another session was evicted to make room for this one", LimitValue.Of(Settings.TpMaxSessions)));
         }
 
         if ((outcome.Flags & FragmentOutcomeFlags.EvictedForBudget) != 0)
         {
             _AppendTpDiagnostic(
                 in tpField, _TpErrorEvictedFieldId, _SomeipTpErrorEvictedGroupId, in context,
-                SomeIpLimits.TpMaxBufferedBytes.HitText("Another session was evicted to stay within the buffered bytes", (ulong)Settings.TpMaxBufferedBytes));
+                SomeIpLimits.TpMaxBufferedBytes.HitMessage(
+                    "Another session was evicted to stay within the buffered bytes", LimitValue.Of(Settings.TpMaxBufferedBytes)));
         }
 
         if (outcome.Kind == FragmentOutcomeKind.Discarded)
@@ -336,13 +350,15 @@ public sealed partial class SomeIpProtocol
             case FragmentDiscardReason.ExtentLimit:
                 _AppendTpDiagnostic(
                     in tpField, _TpErrorSizeLimitFieldId, _SomeipTpErrorSizeLimitGroupId, in context,
-                    SomeIpLimits.TpMaxMessageSize.HitText("The segment reaches beyond the largest message that is reassembled", (ulong)Settings.TpMaxMessageSize));
+                    SomeIpLimits.TpMaxMessageSize.HitMessage(
+                        "The segment reaches beyond the largest message that is reassembled", LimitValue.Of(Settings.TpMaxMessageSize)));
                 break;
 
             case FragmentDiscardReason.BufferLimit:
                 _AppendTpDiagnostic(
                     in tpField, _TpErrorEvictedFieldId, _SomeipTpErrorEvictedGroupId, in context,
-                    SomeIpLimits.TpMaxBufferedBytes.HitText("This session alone needs more than the buffered bytes allow and was dropped", (ulong)Settings.TpMaxBufferedBytes));
+                    SomeIpLimits.TpMaxBufferedBytes.HitMessage(
+                        "This session alone needs more than the buffered bytes allow and was dropped", LimitValue.Of(Settings.TpMaxBufferedBytes)));
                 break;
 
             case FragmentDiscardReason.BeyondEnd:

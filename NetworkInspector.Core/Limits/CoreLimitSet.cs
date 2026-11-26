@@ -21,6 +21,11 @@ public sealed class CoreLimitSet
     /// </summary>
     public static CoreLimitSet Defaults { get; } = new(null);
 
+    /// <summary>Settings views used once when a stream is opened, to distinguish inheritance from an explicit ceiling.</summary>
+    internal ReadOnlySettingView? StreamPduSetting { get; }
+    internal ReadOnlySettingView? StreamBufferSetting { get; }
+    internal ReadOnlySettingView? StreamRebaseSetting { get; }
+
     /// <summary>Live holder of <see cref="CoreLimits.MaxStreamBufferSize"/>.</summary>
     public Limit MaxStreamBufferSize { get; }
 
@@ -39,6 +44,9 @@ public sealed class CoreLimitSet
     /// <summary>Live holder of <see cref="CoreLimits.MaxFragmentsPerDatagram"/>.</summary>
     public Limit MaxFragmentsPerDatagram { get; }
 
+    /// <summary>Live holder of the synchronous protocol-dispatch depth ceiling.</summary>
+    public Limit MaxProtocolDepth { get; }
+
     /// <summary>Live holder of <see cref="CoreLimits.MaxLazyDepth"/>.</summary>
     public Limit MaxLazyDepth { get; }
 
@@ -48,6 +56,9 @@ public sealed class CoreLimitSet
     /// <summary>Live holder of <see cref="CoreLimits.MaxInterfaces"/>.</summary>
     public Limit MaxInterfaces { get; }
 
+    /// <summary>Live byte budget per cached frame source.</summary>
+    public Limit MaxCachedPayload { get; }
+
     /// <summary>
     /// Creates the set from the settings of a manager. A limit whose setting is not registered (a manager that never saw the
     /// limit) falls back to the fixed default.
@@ -55,15 +66,20 @@ public sealed class CoreLimitSet
     /// <param name="settings">The settings of the stack, or <see langword="null"/> for the fixed defaults.</param>
     private CoreLimitSet(ReadOnlySettingsManagerView? settings)
     {
+        StreamPduSetting = settings?.GetSetting(CoreLimits.MaxStreamPduSize.Key);
+        StreamBufferSetting = settings?.GetSetting(CoreLimits.MaxStreamBufferSize.Key);
+        StreamRebaseSetting = settings?.GetSetting(CoreLimits.MaxStreamRebases.Key);
         MaxStreamBufferSize = _Holder(settings, CoreLimits.MaxStreamBufferSize);
         MaxStreamPduSize = _Holder(settings, CoreLimits.MaxStreamPduSize);
         MaxStreamRebases = _Holder(settings, CoreLimits.MaxStreamRebases);
         MaxPendingDatagrams = _Holder(settings, CoreLimits.MaxPendingDatagrams);
         MaxFragmentStorage = _Holder(settings, CoreLimits.MaxFragmentStorage);
         MaxFragmentsPerDatagram = _Holder(settings, CoreLimits.MaxFragmentsPerDatagram);
+        MaxProtocolDepth = _Holder(settings, CoreLimits.MaxProtocolDepth);
         MaxLazyDepth = _Holder(settings, CoreLimits.MaxLazyDepth);
         MaxValueCacheRows = _Holder(settings, CoreLimits.MaxValueCacheRows);
         MaxInterfaces = _Holder(settings, CoreLimits.MaxInterfaces);
+        MaxCachedPayload = _Holder(settings, CoreLimits.MaxCachedPayload);
     }
 
     /// <summary>Creates the set that follows the settings of a stack.</summary>

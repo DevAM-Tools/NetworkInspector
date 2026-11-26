@@ -155,7 +155,7 @@ internal static class CompactWriter
         uint packetSameFlags = 0;
         if (includeInfo)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             if (info.Length > 0)
             {
                 if (state.PreviousPacketInfo is not null
@@ -201,15 +201,24 @@ internal static class CompactWriter
         if (root.HasChildren(materialize: true))
         {
             buffer.Write(_KeyCh);
-            bool first = true;
-            foreach (Field child in root.Children(materialize: true))
+            FieldTreeCursor tree = new(root);
+            while (tree.MoveNext())
             {
-                if (!first)
+                if (tree.Leaving)
+                {
+                    if (tree.ClosedChildren)
+                    {
+                        buffer.WriteByte((byte)']');
+                    }
+                    buffer.WriteByte((byte)'}');
+                    continue;
+                }
+
+                if (!tree.FirstSibling)
                 {
                     buffer.WriteByte((byte)',');
                 }
-                first = false;
-                _WriteFieldCompact(child, ref buffer, state, includeCustomText, includeCustomRepresentation);
+                _WriteFieldCompact(tree.Node, ref buffer, state, includeCustomText, includeCustomRepresentation);
             }
             buffer.WriteByte((byte)']');
         }
@@ -228,8 +237,7 @@ internal static class CompactWriter
     private static readonly LazyString _AbsentText;
 
     /// <summary>
-    /// Writes a single field in compact format with deduplication and same-as-previous, then its children recursively
-    /// (recursion depth equals the nesting depth of the field tree).
+    /// Writes a field's compact attributes and opens its child array when present.
     /// </summary>
     /// <param name="field">The field to write.</param>
     /// <param name="buffer">Target output buffer.</param>
@@ -287,7 +295,7 @@ internal static class CompactWriter
         // object with its captured state.
         if (!customText.IsNull)
         {
-            _ = customText.AsString;
+            _ = ExportTextReader.Read(in customText);
         }
 
         uint fieldSameFlags = state.PreviousFields.CompareAndUpdate(
@@ -307,14 +315,14 @@ internal static class CompactWriter
         if (!valueCustomRepresentation.IsNull && (fieldSameFlags & SameFlags.FieldSameCustomRepresentation) == 0)
         {
             buffer.Write(_FieldKeyCr);
-            JsonHelpers.WriteJsonString(ref buffer, valueCustomRepresentation.AsString);
+            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in valueCustomRepresentation));
         }
 
         // CT — custom text
         if (!customText.IsNull && (fieldSameFlags & SameFlags.FieldSameCustomText) == 0)
         {
             buffer.Write(_FieldKeyCt);
-            JsonHelpers.WriteJsonString(ref buffer, customText.AsString);
+            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in customText));
         }
 
         // SF — field same flags
@@ -324,24 +332,12 @@ internal static class CompactWriter
             JsonHelpers.WriteU64(ref buffer, fieldSameFlags);
         }
 
-        // CH — children (recursive); materialize: true so nested lazy fields are exported.
+        // CH — children; materialize: true so nested lazy fields are exported.
         if (field.HasChildren(materialize: true))
         {
             buffer.Write(_FieldKeyCh);
-            bool first = true;
-            foreach (Field child in field.Children(materialize: true))
-            {
-                if (!first)
-                {
-                    buffer.WriteByte((byte)',');
-                }
-                first = false;
-                _WriteFieldCompact(child, ref buffer, state, includeCustomText, includeCustomRepresentation);
-            }
-            buffer.WriteByte((byte)']');
         }
 
-        buffer.WriteByte((byte)'}');
     }
 
     #endregion

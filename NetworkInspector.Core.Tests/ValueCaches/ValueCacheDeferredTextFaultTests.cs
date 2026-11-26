@@ -11,6 +11,26 @@ internal sealed class ValueCacheDeferredTextFaultTests
     #region Tests
 
     [Test]
+    public async Task AnUnrequestedTextFormatterNeverRunsWhenOnlyTheRepresentationIsSelected()
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        FaultyTextProtocol protocol = new();
+        ProtocolId id = builder.RegisterProtocol(protocol);
+        protocol.RegisterFields(builder, id);
+        using Stack stack = builder.Build();
+        ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.FaultyId, RecordCustomRepresentation: true)]);
+        Frame frame = Frame.Create(0, Timestamp.FromSecs(0), new byte[2], LinkType.Ethernet,
+            FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
+        bool parsed = Packet.TryParse(0, stack, frame, in options, out Packet? packet, out ParseFailure _);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(packet!.ErrorCount).IsEqualTo(0);
+        await Assert.That(cache.GetSeries<ulong>(protocol.FaultyId).Count).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task AThrowingDeferredTextIsContainedAndTheOtherTextsTheIndexAndTheObserversSurvive()
     {
         using SettingsManager settingsManager = new();

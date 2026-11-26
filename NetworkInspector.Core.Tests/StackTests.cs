@@ -22,6 +22,29 @@ internal sealed class StackTests
     // === Shutdown idempotency (regression for HIGH-2) ===
 
     [Test]
+    public async Task ReentrantDisposeKeepsSettingsAvailableToLaterShutdownCallbacks()
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        int groupsSeen = -1;
+        builder.RegisterProtocol(new ShutdownAction("dispose", static stack => stack.Dispose()));
+        builder.RegisterProtocol(new ShutdownAction("read", stack => groupsSeen = stack.Settings.GroupCount));
+        using Stack stack = builder.Build();
+        stack.Shutdown();
+        await Assert.That(groupsSeen).IsGreaterThanOrEqualTo(0);
+        await Assert.That(() => { _ = settings.GroupCount; }).Throws<ObjectDisposedException>();
+    }
+
+    /// <summary>Runs a test-supplied shutdown action in protocol registration order.</summary>
+    private sealed class ShutdownAction(string name, Action<Stack> shutdown) : IProtocol
+    {
+        public string Name => name;
+        public string UiName => name;
+        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context) => 0;
+        public void OnShutdown(Stack stack) => shutdown(stack);
+    }
+
+    [Test]
     public async Task Shutdown_CalledTwice_InvokesOnShutdownOnce()
     {
         // Regression for HIGH-2: without the _ShutdownFlag once-gate, calling Shutdown

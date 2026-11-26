@@ -1,0 +1,58 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* A WAI-ARIA menu bar: opening and keys are pure shell.js (initMenu); a leaf's click runs its command here.
+   Sync: Styles/shell.css (.ni-menubar, .ni-menubar-item, .ni-menu-list, .ni-menu-item), the UI tests (data-menu keys). *@
+<ul class="ni-menubar" role="menubar" aria-label="@Label" @ref="_Bar">
+    @for (int i = 0; i < _Roots.Length; i++)
+    {
+        MenuNode root = _Roots[i];
+        <li role="none" class="ni-menubar-root" @key="root.Key">
+            @if (root.Role == MenuItemRole.Submenu)
+            {
+                <button type="button" class="ni-menubar-item" role="menuitem" aria-haspopup="menu" aria-expanded="false"
+                        tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key">@root.Label</button>
+                <ul class="ni-menu-list" role="menu" aria-label="@root.Label" hidden>
+                    @foreach (MenuNode child in root.Children)
+                    {
+                        @_Node(child)
+                    }
+                </ul>
+            }
+            else
+            {
+                <button type="button" class="ni-menubar-item" role="menuitem" tabindex="@(i == 0 ? "0" : "-1")" data-menu="@root.Key"
+                        @onclick="() => _RunAsync(root)">@root.Label</button>
+            }
+        </li>
+    }
+</ul>
+
+@code {
+    /// <summary>One node below a root: a submenu with its children, or a leaf that runs its command.</summary>
+    private RenderFragment _Node(MenuNode node) => __builder =>
+    {
+        if (node.Role == MenuItemRole.Submenu)
+        {
+            <li role="none" @key="node.Key">
+                <button type="button" class="ni-menu-item" role="menuitem" aria-haspopup="menu" aria-expanded="false" tabindex="-1"
+                        data-menu="@node.Key">
+                    <span class="ni-menu-item-label">@node.Label</span>
+                    <IconView Name="@Icons.Expand" />
+                </button>
+                <ul class="ni-menu-list" role="menu" aria-label="@node.Label" hidden>
+                    @foreach (MenuNode child in node.Children)
+                    {
+                        @_Node(child)
+                    }
+                </ul>
+            </li>
+        }
+        else
+        {
+            <li role="none" @key="node.Key">
+                <button type="button" class="ni-menu-item" role="menuitem" tabindex="-1" data-menu="@node.Key" @onclick="() => _RunAsync(node)">
+                    <span class="ni-menu-item-label">@node.Label</span>
+                </button>
+            </li>
+        }
+    };
+}

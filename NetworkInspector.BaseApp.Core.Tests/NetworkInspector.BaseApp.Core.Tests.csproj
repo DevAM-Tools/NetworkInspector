@@ -1,0 +1,16 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core\NetworkInspector.BaseApp.Core.csproj" />
+    <!-- The test kind is an application assembly; the test plugins are registered as built-ins or copied for the path scan. -->
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core.Tests.TestKind\NetworkInspector.BaseApp.Core.Tests.TestKind.csproj" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core.Tests.TestPlugins\NetworkInspector.BaseApp.Core.Tests.TestPlugins.csproj" />
+    <!-- Built first; the tests start it as a process from its own output folder. -->
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core.Tests.Tool\NetworkInspector.BaseApp.Core.Tests.Tool.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Build fixtures are separate projects that a test builds into a temporary folder; their sources are no part of this assembly. -->
+    <Compile Remove="Fixtures/**" />
+  </ItemGroup>
+</Project>

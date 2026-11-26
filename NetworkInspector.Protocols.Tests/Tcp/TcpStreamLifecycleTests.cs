@@ -339,6 +339,42 @@ internal sealed class TcpStreamLifecycleTests
     #region Reassembly limit
 
     [Test]
+    public async Task ExcessRebaseReportsItsOwnSettingAndClearsThePendingLoss()
+    {
+        SegmentBuffer direction = new(new StreamReassemblyConfig { BoundaryDetector = new Http1MessageDetector(), MaxRebases = 1 });
+        byte[] part = [1, 2];
+        bool started = direction.TryAppend(104, part, 1, default);
+        bool rebased = direction.TryAppend(102, part, 2, default);
+        string? atBoundary = direction.TakeLimitHit(out _);
+        bool restarted = direction.TryAppend(100, part, 3, default);
+        string? refused = direction.TakeLimitHit(out int dropped);
+        await Assert.That(started && rebased && restarted).IsTrue();
+        await Assert.That(atBoundary).IsNull();
+        await Assert.That(refused).IsNotNull();
+        await Assert.That(refused!).Contains("reassembly.maxStreamRebases");
+        await Assert.That(dropped).IsEqualTo(4);
+        await Assert.That(direction.TakeLimitHit(out _)).IsNull();
+    }
+
+    [Test]
+    public async Task CompleteOversizedMessageIsReportedWithoutDispatch()
+    {
+        StreamReassemblyConfig config = new()
+        {
+            BoundaryDetector = new Http1MessageDetector(),
+            MaxPduSize = 32,
+            MaxBufferSize = 512,
+        };
+        using Stack stack = CountingProbeProtocol.BuildStack(40200, out CountingProbeProtocol probe, config);
+        TcpTestConversation conversation = new(serverPort: 40200);
+        conversation.Handshake();
+        conversation.ServerSend("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok"u8);
+        Packet[] packets = conversation.ParseAll(stack);
+        await ProtocolTestHelper.AssertStringFieldContains(stack, packets[^1], "tcp.error.reassembly_limit", "reassembly.maxStreamPduSize");
+        await Assert.That(probe.ParseCount).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task BufferOverflowDropsTheMessageAndRecovers()
     {
         // A tiny limit pair makes the overflow reachable with small segments (the registration refuses a buffer smaller than the PDU,
@@ -365,8 +401,12 @@ internal sealed class TcpStreamLifecycleTests
         int reports = 0;
         foreach (Packet packet in packets)
         {
-            if (packet.TryGetFieldValue(limitField, out _, materialize: true))
+            if (packet.TryGetFieldValue(limitField, out FieldValue value, materialize: true))
             {
+                await Assert.That(value.Data.TryGetAsString(out string diagnostic)).IsTrue();
+                await Assert.That(diagnostic).Contains("reassembly.maxStreamBufferSize");
+                await Assert.That(diagnostic).DoesNotContain("reassembly.maxStreamPduSize");
+                await Assert.That(diagnostic).DoesNotContain("reassembly.maxStreamRebases");
                 reports++;
             }
         }

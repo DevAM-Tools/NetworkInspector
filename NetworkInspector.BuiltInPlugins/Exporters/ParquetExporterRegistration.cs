@@ -118,6 +118,7 @@ internal static class ParquetExporterRegistration
                 .WithWriteMode(batching.WriteMode)
                 .WithMaxPacketsPerBlock(batching.MaxPacketsPerBatch)
                 .WithMaxBlockSize(batching.MaxBatchBytes)
+                .WithLimits(ExportContentOptions.ReadLimits(request.Options))
                 .WithTimestampSorted(sorted)
                 .WithCompression(compression, level)
                 .WithCancellationToken(request.CancellationToken)

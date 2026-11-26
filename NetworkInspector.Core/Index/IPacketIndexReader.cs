@@ -93,14 +93,13 @@ public interface IPacketIndexReader
     ReadOnlyRoaringBitmap GetProtocolBitmap(ProtocolId protocolId);
 
     /// <summary>
-    /// Gets the bitmap of packets containing a specific field by resolving
-    /// the field's index group via the stack metadata.
+    /// Gets the presence bitmap for the field's whole index group. A sibling field can also set its bit.
     /// Returns <see cref="ReadOnlyRoaringBitmap.Empty"/> if the field is in range but has no index group.
     /// Use <see cref="TryGetFieldBitmap"/> when the ID may be invalid.
     /// </summary>
     /// <param name="fieldId">A field id of this index's own <see cref="Stack"/>.</param>
     /// <returns>
-    /// The live bitmap of the packets that hold the field, or <see cref="ReadOnlyRoaringBitmap.Empty"/> when the field has no
+    /// The live bitmap of packets that contain the field's group, or <see cref="ReadOnlyRoaringBitmap.Empty"/> when the field has no
     /// index group.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException">
@@ -163,7 +162,7 @@ public interface IPacketIndexReader
     bool TryGetProtocolBitmap(ProtocolId protocolId, out ReadOnlyRoaringBitmap bitmap);
 
     /// <summary>
-    /// Attempts to retrieve the bitmap of packets containing the specified field, resolved
+    /// Attempts to retrieve group-level candidates for the specified field, resolved
     /// via its index group.
     /// Returns <see langword="false"/> when <paramref name="fieldId"/> is out of range,
     /// or when the field has no index group (unlike <see cref="GetFieldBitmap"/>, which returns an empty bitmap with success

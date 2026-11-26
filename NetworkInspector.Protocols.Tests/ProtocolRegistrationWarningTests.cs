@@ -31,7 +31,7 @@ internal sealed class ProtocolRegistrationWarningTests
             }
             """;
 
-        string dir = Path.Combine(Path.GetTempPath(), "ni_std_warn_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_std_warn_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "signal_message.json");
         try

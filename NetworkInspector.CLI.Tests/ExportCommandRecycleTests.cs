@@ -23,8 +23,9 @@ internal sealed class ExportCommandRecycleTests
     /// </summary>
     private static Stack _BuildStack(FrameInterfaceRegistry registry)
     {
-        using SettingsManager settingsManager = new();
-        StackBuilder stackBuilder = new(settingsManager, registry);
+#pragma warning disable CA2000 // The caller disposes the stack, which owns this manager.
+        StackBuilder stackBuilder = new(new SettingsManager(), registry);
+#pragma warning restore CA2000
         stackBuilder.RegisterStandardProtocols();
         return stackBuilder.Build();
     }

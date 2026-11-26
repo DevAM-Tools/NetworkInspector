@@ -16,6 +16,22 @@ internal static class SignalEnumTableBuilder
 {
     #region Public API
 
+    /// <summary>Checks the entry count before allocating either representation of a value-name map.</summary>
+    /// <param name="count">Number of entries in the supplied map.</param>
+    /// <param name="maxEnumValues">Configured positive limit.</param>
+    /// <param name="error">The same limit diagnostic for JSON keys and numeric keys.</param>
+    internal static bool CheckCount(int count, int maxEnumValues, [NotNullWhen(false)] out string? error)
+    {
+        error = null;
+        if (count <= maxEnumValues)
+        {
+            return true;
+        }
+
+        error = Invariant($"Enum value count {count} exceeds max_enum_values ({maxEnumValues}).");
+        return false;
+    }
+
     /// <summary>
     /// Classifies and builds an enum table. Returns <see langword="false"/> when the number of
     /// unique keys exceeds <paramref name="maxEnumValues"/> or a key is outside the raw range.
@@ -62,9 +78,8 @@ internal static class SignalEnumTableBuilder
             return false;
         }
 
-        if (valueNames.Count > maxEnumValues)
+        if (!CheckCount(valueNames.Count, maxEnumValues, out error))
         {
-            error = Invariant($"Enum value count {valueNames.Count} exceeds max_enum_values ({maxEnumValues}).");
             return false;
         }
 

@@ -4,6 +4,8 @@ namespace NetworkInspector.Core.ValueCaches;
 
 /// <summary>
 /// Zero-allocation read-only view over a <see cref="ValueCacheSeries{T}"/>.
+/// <para>For the compatibility byte-array series, the array payloads are shared with other readers. Use
+/// <see cref="IReadOnlyValueCache.TryGetBytes"/> for a read-only view of a byte row and copy it when mutable ownership is needed.</para>
 /// <para>
 /// When the compile-time type is this struct, accessors can inline to the owner.
 /// Consume it through generic methods constrained to <see cref="IReadOnlyValueCacheSeries{T}"/>

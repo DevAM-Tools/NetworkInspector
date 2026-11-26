@@ -58,6 +58,32 @@ internal sealed class FieldWatchExtractionTests
         }
     }
 
+    [Test]
+    public async Task AnUndeclaredProducerCanSupplyAForeignUngroupedField()
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        LazyOwnerProtocol producer = new();
+        ProtocolId id = builder.RegisterProtocol(producer);
+        producer.RegisterFields(builder, id);
+        // The target is registered by a distinct extension; only the producer runs.
+        ProtocolId foreign = builder.RegisterProtocol(new LazyOwnerProtocol("foreign"));
+        producer.Inner = builder.RegisterField(foreign, "extra.foreign", "Foreign", FieldType.U64);
+        builder.DeclareProtocolLocalLazyContainer(producer.LocalContainer);
+        using Stack stack = builder.Build();
+        List<ulong> observed = _Observe(stack, id, FieldWatch.ForExtraction(stack, producer.Inner));
+        await Assert.That(observed).IsEquivalentTo(new List<ulong> { 77UL });
+        await Assert.That(producer.LocalCalls).IsEqualTo(0);
+
+        ValueCache cache = new(stack, [new ValueCacheFieldConfig(producer.Inner)]);
+        Frame frame = Frame.Create(1, Timestamp.FromSecs(1), new byte[1], LinkType.Ethernet,
+            FrameInterfaceId.Invalid, stack.FrameInterfaceRegistry).Value;
+        ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: id);
+        await Assert.That(Packet.TryParse(1, stack, frame, in options, out _, out ParseFailure _)).IsTrue();
+        await Assert.That(cache.GetSeries<ulong>(producer.Inner)[0].Value).IsEqualTo(77UL);
+        await Assert.That(producer.LocalCalls).IsEqualTo(0);
+    }
+
     private static (Stack Stack, LazyOwnerProtocol Protocol, ProtocolId Id) _Build()
     {
         using SettingsManager settingsManager = new();
@@ -80,24 +106,34 @@ internal sealed class FieldWatchExtractionTests
     }
 
     /// <summary>Owns a lazy container (no index group) with one child; the child is what the watches ask for.</summary>
-    private sealed class LazyOwnerProtocol : IProtocol
+    private sealed class LazyOwnerProtocol(string name = "lazyowner") : IProtocol
     {
         private FieldId _Container;
 
-        public FieldId Inner { get; private set; }
+        public FieldId Inner { get; set; }
 
-        public string Name => "lazyowner";
+        public FieldId LocalContainer { get; private set; }
+
+        public int LocalCalls { get; private set; }
+
+        public string Name => name;
 
         public string UiName => "Lazy owner";
 
         public void RegisterFields(StackBuilder builder, ProtocolId protocolId)
         {
             _Container = builder.RegisterField(protocolId, "lazyowner", "Lazy owner", FieldType.None);
+            LocalContainer = builder.RegisterField(protocolId, "lazyowner.local", "Local only", FieldType.None);
             Inner = builder.RegisterField(protocolId, "lazyowner.inner", "Inner", FieldType.U64);
         }
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
+            _ = parentField.AppendLazy(LocalContainer, FieldValue.None, (in MutField _) =>
+            {
+                LocalCalls++;
+                return 0;
+            });
             FieldId inner = Inner;
             _ = parentField.AppendLazy(_Container, FieldValue.None, (in MutField container) =>
             {

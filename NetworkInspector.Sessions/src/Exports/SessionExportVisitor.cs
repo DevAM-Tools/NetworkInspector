@@ -65,6 +65,9 @@ internal sealed class SessionExportVisitor : IPacketVisitor
     /// </summary>
     internal ISessionReader? Reader { get; set; }
 
+    /// <summary>The job's progress, set by the job thread before the first packet; one count per visited packet (allocation-free).</summary>
+    internal JobProgress? Progress { get; set; }
+
     #endregion
 
     #region IPacketVisitor
@@ -81,6 +84,7 @@ internal sealed class SessionExportVisitor : IPacketVisitor
         }
 
         _Handle.AddVisited();
+        Progress?.AddCount(1);
 
         // Verdict first. A filter that cannot decide must not keep or drop data silently, so its failure ends the export.
         bool matched = true;

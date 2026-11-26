@@ -121,6 +121,8 @@ internal sealed class StandardBlockBuilder
     /// <summary>Flush threshold by serialized block size in bytes; see <see cref="_MaxPacketsPerBlock"/>.</summary>
     private readonly long _MaxBlockSize;
 
+    private readonly ExporterLimits? _Limits;
+
     /// <summary>
     /// Number of field subtrees dropped in this block because the protocol tree
     /// exceeded <see cref="_MaxNestingDepth"/>. Reset by <see cref="Reset"/>.
@@ -140,16 +142,16 @@ internal sealed class StandardBlockBuilder
     /// nesting; the naive alternative of renting a new <see cref="PooledBuffer"/> per field would allocate per field instead.
     /// </para>
     /// <para>
-    /// Limit: 16 levels (the packet buffer at index 0 plus 15 field levels). Threat: unbounded recursion and an unbounded number
-    /// of scratch buffers for a pathological or malicious capture with a very deep field tree. Constant, not configurable.
-    /// Posture: secure by default. Exceeding it is not silent: the deeper fields are dropped and counted in
-    /// <see cref="_TruncatedFieldCount"/> so the exporter reports it as MalformedData.
+    /// The default has 15 field levels and a packet buffer. The live nesting setting can raise the depth or disable truncation.
+    /// Scratch storage grows only when the traversal reaches a deeper node.
     /// </para>
     /// </summary>
-    private const int _MaxNestingDepth = 16;
+    private const int _MaxNestingDepth = ExporterLimits.DefaultNestingDepth;
 
     /// <summary>The per-depth scratch buffers described at <see cref="_MaxNestingDepth"/>; index 0 holds the packet being serialized.</summary>
-    private readonly PooledBuffer[] _Scratch;
+    private PooledBuffer[] _Scratch;
+
+    internal int TruncatedAtDepth { get; private set; }
 
     /// <summary>
     /// Reusable envelope buffer: holds the final serialized block bytes returned from <see cref="Build"/>. Reset before each
@@ -166,12 +168,13 @@ internal sealed class StandardBlockBuilder
     /// <param name="content">Validated export content; decides the optional info, frame bytes, custom representation, and custom text.</param>
     /// <param name="maxPacketsPerBlock">Maximum packets before a flush is triggered.</param>
     /// <param name="maxBlockSize">Maximum serialized block size in bytes before flush.</param>
+    /// <param name="limits">Optional live exporter limits.</param>
     /// <remarks>Arguments are not validated: the constructor is internal and <see cref="PbfExporter"/> validates its options.</remarks>
     internal StandardBlockBuilder(
         int maxFieldId,
         ExportContent content,
         int maxPacketsPerBlock = BatchLimits.DefaultPacketsPerBatch,
-        long maxBlockSize = BatchLimits.DefaultBytesPerBatch)
+        long maxBlockSize = BatchLimits.DefaultBytesPerBatch, ExporterLimits? limits = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         _MaxFieldId = maxFieldId;
@@ -184,6 +187,7 @@ internal sealed class StandardBlockBuilder
         _FieldPresence = new FieldPresence(maxFieldId);
         _MaxPacketsPerBlock = maxPacketsPerBlock;
         _MaxBlockSize = maxBlockSize;
+        _Limits = limits;
 
         // Pre-allocate per-depth scratch buffers. Depth 0 = packet, 1 = top-level
         // field, 2.._MaxNestingDepth-1 = nested children. Each buffer starts small
@@ -360,7 +364,8 @@ internal sealed class StandardBlockBuilder
 
         // Check if block should be flushed. The size check uses the serialized (uncompressed) byte count, which is
         // exact and O(1); compression happens later and only shrinks the stored block.
-        return _PacketCount >= _MaxPacketsPerBlock || _Buffer.Length >= _MaxBlockSize;
+        return _PacketCount >= (_Limits?.Packets?.Ceiling ?? _MaxPacketsPerBlock)
+            || _Buffer.Length >= (_Limits?.Bytes?.Ceiling ?? _MaxBlockSize);
     }
 
     #endregion
@@ -466,14 +471,34 @@ internal sealed class StandardBlockBuilder
         // Fields (depth 1 for top-level fields, deeper for children). Each top-level field is encoded into
         // _Scratch[1] and then copied into the packet buffer as a length-delimited message.
         // materialize: true — PBF export must include lazy protocol trees.
-        Field root = packet.RootField();
-        if (root.HasChildren(materialize: true))
+        int maximum = (int)Math.Min(int.MaxValue, _Limits?.Depth?.Ceiling ?? _MaxNestingDepth);
+        FieldTreeCursor tree = new(packet.RootField());
+        while (tree.MoveNext(maximum - 1))
         {
-            foreach (Field child in root.Children(materialize: true))
+            int depth = tree.Depth;
+            if (!tree.Leaving)
             {
-                _SerializeField(child, depth: 1);
-                ProtobufEncoder.WriteLengthDelimited(ref buffer, PbfFieldNumbers.PacketField, _Scratch[1].WrittenSpan);
+                if (depth >= _Scratch.Length)
+                {
+                    int old = _Scratch.Length;
+                    Array.Resize(ref _Scratch, checked(old * 2));
+                    for (int i = old; i < _Scratch.Length; i++)
+                    {
+                        _Scratch[i] = new PooledBuffer(256);
+                    }
+                }
+                _SerializeField(tree.Node, depth);
+                if (depth + 1 == maximum && tree.Node.HasChildren(materialize: true))
+                {
+                    _TruncatedFieldCount++;
+                    TruncatedAtDepth = maximum;
+                }
+                continue;
             }
+            int tag = depth == 1
+                ? PbfFieldNumbers.PacketField
+                : PbfFieldNumbers.FieldChild;
+            ProtobufEncoder.WriteLengthDelimited(ref _Scratch[depth - 1], tag, _Scratch[depth].WrittenSpan);
         }
     }
 
@@ -517,7 +542,7 @@ internal sealed class StandardBlockBuilder
         uint packetSameFlags = 0;
         if (_IncludeInfo)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             if (info.Length > 0)
             {
                 if (_PreviousPacketInfo is not null
@@ -671,25 +696,13 @@ internal sealed class StandardBlockBuilder
     }
 
     /// <summary>
-    /// Serializes a single field recursively using <see cref="_Scratch"/>[<paramref name="depth"/>].
-    /// Children are written into <c>_Scratch[depth + 1]</c>, copied into this level's
-    /// buffer, then the child buffer is overwritten on the next sibling — zero per-call
-    /// allocations for protocol trees with depth &lt; <see cref="_MaxNestingDepth"/>.
+    /// Encodes the attributes of one field in its depth's scratch buffer. The traversal appends its children on exit.
     /// </summary>
     /// <param name="field">The field to serialize with its children.</param>
     /// <param name="depth">Nesting level of the field (1 for a top-level field); a depth at the limit drops the field and counts it.</param>
     /// <exception cref="ArgumentOutOfRangeException">The field ID is outside <c>[0, maxFieldId)</c>.</exception>
     private void _SerializeField(Field field, int depth)
     {
-        if (depth >= _MaxNestingDepth)
-        {
-            // Protocol tree is deeper than _MaxNestingDepth; this field and all its
-            // descendants are dropped. Count for diagnostic reporting so PbfExporter
-            // can surface the truncation via the error tolerance mechanism.
-            _TruncatedFieldCount++;
-            return;
-        }
-
         ref PooledBuffer buffer = ref _Scratch[depth];
         buffer.Reset();
 
@@ -770,23 +783,6 @@ internal sealed class StandardBlockBuilder
             ProtobufEncoder.WriteVarintField(ref buffer, PbfFieldNumbers.FieldSameFlags, fieldSameFlags);
         }
 
-        // Children (recursive, next depth level): each child is encoded into the next level's scratch buffer
-        // and copied into this level's buffer before the next sibling reuses it.
-        // materialize: true — PBF export must include lazy protocol trees.
-        if (field.HasChildren(materialize: true) && depth + 1 < _MaxNestingDepth)
-        {
-            foreach (Field child in field.Children(materialize: true))
-            {
-                _SerializeField(child, depth + 1);
-                ProtobufEncoder.WriteLengthDelimited(ref buffer, PbfFieldNumbers.FieldChild, _Scratch[depth + 1].WrittenSpan);
-            }
-        }
-        else if (field.HasChildren(materialize: true))
-        {
-            // We are at _MaxNestingDepth - 1: children would exceed the depth limit.
-            // Count each such field so PbfExporter can report the truncation.
-            _TruncatedFieldCount++;
-        }
     }
 
     #endregion
@@ -833,7 +829,8 @@ internal sealed class StandardBlockBuilder
                 ProtobufEncoder.WriteDouble(ref buffer, PbfFieldNumbers.FieldValue, f64Value);
                 break;
             case FieldType.String:
-                if (!data.TryGetAsString(out string stringValue))
+                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a broken column type.
+                if (!ExportTextReader.TryReadString(in data, out string stringValue))
                 {
                     FieldColumnBag.ThrowBrokenColumnType(fieldIdValue, FieldType.String, data.Type);
                 }

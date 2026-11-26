@@ -53,7 +53,7 @@ Run `reqtrace check` (call form: `tech-reqtrace.md` § Call form), then by searc
 ### 3 Requirements
 
 1. Read the area as one contract. Grep its key terms across other areas; read those entries.
-2. Conflicts and overlaps → retire a duplicate, or card. Before retiring or merging an entry: `reqtrace show <ID>`; move each card it lists to the entry that stays.
+2. Conflicts and overlaps → retire a duplicate, or card. Before retiring or merging an entry: `reqtrace show <ID>`; move each card it lists to the entry that stays. Before merging UI entries: `workflow-requirements.md` § What gets an ID (look details vs presentation rules that change use).
 3. Done-when that is an adjective or needs source knowledge: tighten it when the claim stays; else card.
 4. Move leftover proposed entries to a card.
 
@@ -67,7 +67,8 @@ Run `reqtrace check` (call form: `tech-reqtrace.md` § Call form), then by searc
 
 1. Repair `Built in` the same way.
 2. Run the Sync check (`tech-docs.md`) on docs that name the area. Fix doc-side drift under § Authority. A large drift → recommend `/docs-repair`; do not start it.
-3. `full`: run the full test suite. Reset `Met` to `❌` for a failing requirement and write a finding.
+3. Each component that holds the area's code has its Overview row, its section, and its component-diagram edges in `docs/architecture.md`, and the flow diagram that `tech-docs-templates.md` § docs/architecture.md requires. A missing one is doc-side drift: add it. A new area no doc names is checked here too.
+4. `full`: run the full test suite. Reset `Met` to `❌` for a failing requirement and write a finding.
 
 ### 6 Close
 

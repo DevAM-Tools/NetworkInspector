@@ -117,6 +117,16 @@ partial void _OnStartCustom(Stack stack);
 partial void OnShutdownCustom(Stack stack);
 ```
 
+### Typed custom-text overloads of `MutField`
+
+A second generator, `MutFieldLadderGenerator`, belongs to Core itself: it fills the `partial struct` that carries the internal
+`[CustomTextLadders]` attribute (`MutField`) with the typed custom-text overloads — `AppendWithCustomText`,
+`PrependWithCustomText`, `InsertAfterWithCustomText`, and the `Lazy` forms of the three, each for 1 to 9 text parts (54 overloads).
+Every overload asks `WantsCustomText` first, so a call whose text nobody reads allocates nothing for the arguments; otherwise it
+captures the parts in one value tuple and defers the formatting with `LazyString.FormatLazy` and a static lambda. The template and
+the XML documentation live in `MutFieldLadderGenerator.cs`; a new arity or a change of the pattern is made there once. You do not
+use this generator in a protocol project.
+
 ## Diagnostics
 
 | Id | Severity | Meaning |

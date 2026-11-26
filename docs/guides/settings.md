@@ -24,6 +24,10 @@ of the process; never change a name between two releases, because the names are 
 `SettingsStorageLayout.Create` throws an `ArgumentException` that names the argument and the rule when a name breaks its rule:
 that is a defect of the setup and shows at the first run. A manager that persists cannot be created without a layout.
 
+For a parser stack, the [Core limits register](../limits/core.md) lists the registered keys and activation times.
+For example, `ni settings set packet.maxProtocolDepth 64` changes the synchronous protocol call limit.
+A rejected stored Core limit appears in `Stack.BuildDiagnostics` with its key and reason.
+
 ### Register settings and load
 
 1. Create a `SettingsManager` for a folder: `new SettingsManager(folder, layout)`, or `SettingsManagerFactory.Create(layout,
@@ -31,9 +35,11 @@ that is a defect of the setup and shows at the first run. A manager that persist
    as a sub-folder).
 2. Register groups and settings by name through `SettingsRegistrar`: `RegisterStringSetting`, `RegisterBoolSetting`, the integer
    and float forms with optional `min` and `max`, enum and array forms, and `RegisterLimit` for a limit. A name is a
-   dot-separated ASCII identifier (`app.greeting`); the group is the part before the last dot. Group names are lower case, and
+   dot-separated ASCII identifier. Pass the group separately. For example, `app.greeting` in group `features` is stored in
+   `features.json`. Group names are lower case, and
    `default` is reserved because the file `default.json` holds the settings without a group.
-3. Call `Load()`. It returns the warnings of the load (below); a file that cannot be used never stops the load.
+3. Call `Load()`. It returns warnings for individual content problems. An I/O or access failure can stop the load with a
+   `PersistenceSettingsException`.
 4. Change a value with `setting.SetPendingValue(value)`, make it current with `manager.ApplyChanges()`, and write with `Save()`.
    `Save` writes the changed values of all groups and removes group files this library wrote that no longer hold a value;
    `SaveChanged(names)` merges only the named keys into the files, so two managers or processes that change different keys never
@@ -133,8 +139,7 @@ limit that cannot be switched off refuses `off` in the same three places.
 
 ### Handle what a load reports
 
-`Load()` returns a list of `SettingsLoadWarning` (kind, group, setting, message). A warning never stops the load; the setting keeps
-its default or its earlier value.
+`Load()` returns a list of `SettingsLoadWarning` (kind, group, setting, message). Each warning describes the affected file or value. The table identifies the outcome for each kind.
 
 | Kind | What happened | What the application does |
 |------|---------------|---------------------------|
@@ -194,8 +199,9 @@ follow the limits of a manager.
 ### Use profiles
 
 A profile is a named sub-folder of the settings base. `SettingsProfiles` lists, creates (empty or as a copy), renames, and deletes
-them. Each member takes the layout, because the reserved folders are no profiles and the lock file is not copied. A rename or
-delete that fails midway puts the folder back. A profile name is 1 to 256 ASCII letters, digits, spaces, dots, dashes, and
+them. Profile mutations take the base folder's persistent `.profiles.lock` across name lookup, copy and publication. Competing
+mutations wait up to the default of `settings.folderLockTimeout`. The layout supplies reserved names and the lock file to
+skip when copying a profile. A failed rename or delete attempts to restore the original folder and reports a recovery failure. A profile name is 1 to 256 ASCII letters, digits, spaces, dots, dashes, and
 underscores without a leading or trailing space or dot, is not a device name, and is not a reserved folder in any letter case;
 `ProfileNames.TryValidate(name, layout, out error)` checks it before the name reaches a path.
 
@@ -204,11 +210,64 @@ underscores without a leading or trailing space or dot, is not a device name, an
 Two processes may use one folder. `Save` and `SaveChanged` run under the lock file of the layout and wait up to `settings.folderLockTimeout` (2 s by default) for it;
 then they throw a `PersistenceSettingsException` that names the limit and its key. `SaveChangedAsync` waits without blocking a thread
 and stops at its `CancellationToken`. Only a sharing violation counts as a holder: any other I/O error (a full disk, a bad path) is
-reported at once. A crashed holder releases the lock with its process. Only files listed in the ownership manifest are ever removed.
+reported at once. A crashed holder releases the lock with its process. Full-save cleanup removes stale groups listed in the
+ownership manifest. A named merge also removes its target file when removing the last key leaves it empty, including a file
+imported from another source.
+
+After a file-count warning, a full save refuses to replace an existing group that the last load did not reach. A named
+merge can still update that group while preserving its other keys. Both forms of save require a readable ownership manifest
+when one already exists.
 
 `Save` reads every file that it would replace or delete before it writes the first one. `Load` only warns about a file that is too
 large, too deep, or not valid JSON, and skips it; a `Save` that would overwrite such a file throws a `PersistenceSettingsException`
 and leaves the folder as it was, so a typo in a hand-edited file cannot cost the values of its group.
+
+### Restrict agent file access (base applications)
+
+An application built on `NetworkInspector.BaseApp` has three application settings that bound the files agents may touch. They
+are **open by default**:
+
+| Key | Default | Effect |
+|-----|---------|--------|
+| `access.restrictAgentFiles` | `false` | When `true`, a path from REST, MCP, the command line, or a replay must lie in the lists below |
+| `access.agentReadFolders` | `[]` | Absolute folders agents may read below (an empty list with the restriction on refuses every agent path) |
+| `access.agentWriteFolders` | `[]` | Absolute folders agents may write below |
+
+Set them in the window, in the settings file, or for one run with `--set access.restrictAgentFiles=true`; agents cannot set an
+`access.*` key themselves (not with `settings.set` nor
+`settings.restoreDefault`, and not with the `cli` label over HTTP). Links and junctions are resolved before the check.
+
+### Change settings on the Settings page (base applications)
+
+In an application built on `NetworkInspector.BaseApp`, every setting and limit is a row of the Settings page, one tab per scope
+(Profile first, Application, and one per live instance scope such as `counter:1`); it opens on Profile with the Appearance group
+open. A changed value is pending in every window until
+Apply on that tab saves it (Discard drops it); a refused text stays in the editor that typed it. A limit row shows its value
+with the unit, the range, the default, the scope, the off switch with what turning it off means, and its help texts. A value
+set with `--set` shows `set for this run` and is never saved. The Profile tab manages profiles (create as a copy, rename, delete
+after a confirmation, switch); the Profiles branch of the app menu switches as well, and the status bar shows the active
+profile. The same actions are the commands `settings.set`, `settings.apply`, `settings.discard`, `settings.restoreDefault`, and
+`profiles.*`.
+
+### Keep an instance's settings in your own manager (base applications)
+
+By default the base keeps the settings of an instance scope (`counter:2`) in an in-memory manager that ends with the instance. An
+application that already holds the settings of its objects (a session's own settings) hands its manager to the base instead:
+
+```csharp
+SettingsManager own = new();                                   // in memory, or your own storage path and layout
+SampleInstances.RegisterCounterScope(new SettingsRegistrar(own)); // every setting declared for the scope kind
+IDisposable handed = core.Settings.AddInstanceManager(new SettingScopeId("counter", "2"), own);
+core.Targets.TryAdd(new TargetInstanceId("counter", "2"), new InstanceFace("Workshop", 7), out _);
+```
+
+The Settings page, the pending values, Apply, and `settings.read`, `settings.set`, `settings.apply` then work on your manager,
+exactly as on an instance of the base: Apply runs the manager's own apply, so its `SettingsApplied` event fires. The base never
+disposes the manager and never writes it into its own settings files. When the instance ends, or when you dispose the handle, the
+tab goes and the pending values in your manager are dropped with one Info (`1 pending value of counter:2 was dropped when its
+settings scope ended.`); its applied values stay. A manager that lacks a declared setting of the scope kind is refused with
+`ArgumentException` naming the key; a second hand-over of one scope is refused too. A run override (`--set`) of an instance key is
+not written into your manager.
 
 ## Verify
 

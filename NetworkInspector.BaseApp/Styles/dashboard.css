@@ -1,0 +1,464 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* The dashboard (DashboardPage, WidgetFrame): one row of widget columns with width shares. The page computes which columns show;
+   the sheet only lays them out. Sync: @container ni-window (min-width: 46.5rem) ↔ the tablet entry of BANDS in wwwroot/shell.js
+   (html[data-band], which DashboardPage.razor.js reads) and the StyleValues breakpoint; --divider ↔
+   DashboardView.DividerPx; the class names ↔ the components. */
+
+.ni-dash {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-dash-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Paste layout: the base's paste button under the menu's entries (outside the menu element, which holds only menu items), drawn like
+   an entry so the menu reads as one list; its problem line wraps under it. Sync: DashboardPage.razor (ni-dash-menu-paste). */
+.ni-dash-menu-paste {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ni-dash-menu-paste .ni-paste-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ni-dash-menu-paste .ni-paste {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+}
+
+.ni-dash-menu-paste .ni-paste:hover, .ni-dash-menu-paste .ni-paste:focus-visible {
+  background: var(--hover);
+}
+
+.ni-dash-menu-paste .ni-paste-problem {
+  padding: 0 var(--space-8) var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.ni-dash-placeholder {
+  flex: 1 1 auto;
+  min-height: var(--card-basis);
+}
+
+.ni-dash-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ni-dash-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ni-dash-cols {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* A column: its share of the free width, never below its type's minimum; the inline padding keeps the widget's controls out from
+   under the neighbouring divider's hit area. It positions its widget popup box. */
+.ni-widget {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: var(--share) 1 0;
+  min-width: var(--min);
+  min-height: 0;
+  padding-inline: calc((var(--target) - var(--divider)) / 2);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--panel);
+}
+
+/* One column (phone, or one widget) takes the whole width whatever its minimum. */
+.ni-dash-cols[data-count="1"] .ni-widget {
+  min-width: 0;
+}
+
+/* A widget color: the frame's top edge in palette color n (the class comes from the checked number, 1 to 10). Sync: the tokens
+   data-1 to data-10 (StyleValues), DataPalette.Count, WidgetFrame._ColorClass. */
+.ni-widget-c1 { border-top: var(--stripe) solid var(--data-1); }
+.ni-widget-c2 { border-top: var(--stripe) solid var(--data-2); }
+.ni-widget-c3 { border-top: var(--stripe) solid var(--data-3); }
+.ni-widget-c4 { border-top: var(--stripe) solid var(--data-4); }
+.ni-widget-c5 { border-top: var(--stripe) solid var(--data-5); }
+.ni-widget-c6 { border-top: var(--stripe) solid var(--data-6); }
+.ni-widget-c7 { border-top: var(--stripe) solid var(--data-7); }
+.ni-widget-c8 { border-top: var(--stripe) solid var(--data-8); }
+.ni-widget-c9 { border-top: var(--stripe) solid var(--data-9); }
+.ni-widget-c10 { border-top: var(--stripe) solid var(--data-10); }
+
+/* Header. The header is the container its controls measure: below 24 rem of header width the view's declared tools fold into the
+   header menu, and the badge shortens before the title (the title shrinks only once the badge has none left to give). Containment
+   makes the header a stacking context, so while a popover or the header menu is open inside it, it rises to the popover layer
+   above the neighbouring columns. The container is named, so its query never binds to the window container on body.
+   Sync: WidgetFrame.razor (ni-widget-own, ni-widget-menu, data-open). */
+.ni-widget-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: var(--widget-head);
+  container: ni-widget-head / inline-size;
+  cursor: grab;
+  touch-action: none;
+}
+
+.ni-widget-head:has(.ni-popover, .ni-widget-own[data-open="true"]) {
+  position: relative;
+  z-index: var(--layer-toolbar-popover);
+}
+
+.ni-widget-head > .ni-badge {
+  flex: 0 10000 auto;
+  min-width: 0;
+}
+
+@media (pointer: coarse) {
+  .ni-widget-head {
+    min-height: var(--widget-head-coarse);
+  }
+}
+
+.ni-widget-grip {
+  display: inline-flex;
+  color: var(--muted);
+}
+
+.ni-widget-title {
+  flex: 1 1 auto;
+  min-width: var(--widget-title-min);
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--font-base);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The tools' box, folded (the default, phone first): hidden; while the header menu is open it is the menu's body, a popover the
+   shell script places at the menu button (data-placed). A tool that opens a popover of its own closes the menu (one popover per
+   window); a popover inside the box (the tool row's own More menu) keeps the box shown at its place. */
+.ni-widget-own {
+  display: none;
+}
+
+.ni-widget-own[data-open="true"], .ni-widget-own:has(.ni-popover) {
+  position: fixed;
+  z-index: var(--layer-toolbar-popover);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: var(--panel-expanded);
+  max-width: min(var(--context-menu), calc(var(--viewport-width) - var(--space-16)));
+  overflow-y: auto;
+  padding: var(--space-8);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-6);
+  background: var(--tip-bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  cursor: default;
+  visibility: hidden;
+}
+
+.ni-widget-own[data-open="true"][data-placed], .ni-widget-own[data-placed]:has(.ni-popover) {
+  visibility: visible;
+}
+
+/* The view's declared tools (WidgetToolsHost): folded, the tool row hides and the entries form the header menu's body; from 24 rem
+   (below) the row shows inline, sized to its tools (it folds by priority when the header is crowded), and the entries hide.
+   Sync: Dashboard/WidgetToolsHost.cs (ni-widget-tool-menu), Components/Shared/ToolRow.razor (.ni-tool-row). */
+.ni-widget-own > .ni-tool-row {
+  display: none;
+}
+
+.ni-widget-tool-menu {
+  display: flex;
+  flex-direction: column;
+}
+
+.ni-widget-menu {
+  display: inline-flex;
+}
+
+/* A widget without own controls needs no header menu. */
+.ni-widget-head:not(:has(.ni-widget-own > *)) .ni-widget-menu {
+  display: none;
+}
+
+/* From 24 rem of header width the own controls stand inline and the menu button goes; an open menu shows inline too. */
+@container ni-widget-head (min-width: 24rem) {
+  .ni-widget-own, .ni-widget-own[data-open="true"], .ni-widget-own:has(.ni-popover) {
+    position: static;
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    white-space: nowrap;
+    visibility: visible;
+  }
+
+  .ni-widget-menu {
+    display: none;
+  }
+
+  .ni-widget-own > .ni-tool-row {
+    display: flex;
+    flex: 0 1 auto;
+  }
+
+  .ni-widget-tool-menu {
+    display: none;
+  }
+}
+
+/* The palette: a swatch of the current color in the header (an empty ring for none); in its popover the palette's swatches in two
+   rows of five, then None. The widget chooser's list marks each widget with the same swatch. Sync: DataPalette.Count (ten
+   swatches), WidgetFrame.SwatchClass. */
+.ni-widget-swatch {
+  display: inline-block;
+  width: var(--icon);
+  height: var(--icon);
+  border: var(--border) solid var(--muted);
+  border-radius: 50%;
+}
+
+.ni-swatch-c1 { background: var(--data-1); }
+.ni-swatch-c2 { background: var(--data-2); }
+.ni-swatch-c3 { background: var(--data-3); }
+.ni-swatch-c4 { background: var(--data-4); }
+.ni-swatch-c5 { background: var(--data-5); }
+.ni-swatch-c6 { background: var(--data-6); }
+.ni-swatch-c7 { background: var(--data-7); }
+.ni-swatch-c8 { background: var(--data-8); }
+.ni-swatch-c9 { background: var(--data-9); }
+.ni-swatch-c10 { background: var(--data-10); }
+
+.ni-widget-palette {
+  display: grid;
+  grid-template-columns: repeat(5, max-content);
+  gap: var(--space-4);
+}
+
+.ni-widget-palette .ni-widget-color-none {
+  grid-column: 1 / -1;
+}
+
+.ni-widget-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.ni-widget-failed, .ni-widget-placeholder, .ni-widget-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  padding: var(--space-8);
+}
+
+.ni-widget-failed p, .ni-widget-placeholder p, .ni-widget-block p, .ni-widget-missing {
+  margin: 0;
+}
+
+/* A blocked widget: the reason lies over its content, which is inert below it, on the widget panel layer. */
+.ni-widget-block {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-widget-panel);
+  background: var(--panel2);
+}
+
+.ni-widget-missing {
+  padding: var(--space-8);
+  color: var(--muted);
+}
+
+/* A widget popup: one box over the whole frame from header to status line (the frame's padding box), on the widget popup layer,
+   above the block panel and below every popover and page popup. It centers its card (popups.css § Widget popups) and is the
+   container the card measures, so the card follows the frame's width, not the window's (named, so the card's query never binds
+   to the window container on body). Sync: Dashboard/WidgetFrame.razor. */
+.ni-widget-popups {
+  position: absolute;
+  inset: 0;
+  z-index: var(--layer-widget-popup);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  container: ni-widget-popups / inline-size;
+  border-radius: inherit;
+  background: var(--scrim);
+}
+
+/* A widget's status line: one row of a fixed height whatever it holds (empty included), the state as dot and word, then the parts
+   cut with an ellipsis; information only. A type without a line has no footer and its body takes the space.
+   Sync: Dashboard/WidgetStatusLine.razor (the class names, data-status-state), Styles/shell.css (.ni-status-dot). */
+.ni-widget-status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  height: var(--statusbar);
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-small);
+  white-space: nowrap;
+}
+
+.ni-widget-status-word {
+  flex: none;
+  color: var(--text);
+}
+
+.ni-widget-status-parts {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-widget-status[data-status-state="busy"],
+.ni-widget-status[data-status-state="warning"] {
+  --ni-status-tone: var(--busy);
+}
+
+.ni-widget-status[data-status-state="live"] {
+  --ni-status-tone: var(--accent);
+}
+
+.ni-widget-status[data-status-state="ok"] {
+  --ni-status-tone: var(--ok-line);
+}
+
+.ni-widget-status[data-status-state="error"] {
+  --ni-status-tone: var(--bad-line);
+}
+
+/* The divider: its box is the hit area at the target floor; the negative margins keep its layout width at --divider. */
+.ni-divider {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 var(--target);
+  margin-inline: calc((var(--divider) - var(--target)) / 2);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ni-divider::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: var(--border);
+  background: var(--line);
+}
+
+.ni-divider:focus-visible::after, .ni-divider:hover::after {
+  background: var(--accent);
+}
+
+/* The widget chooser: one control at every width, the widgets icon and the count side by side on one line; it never shrinks, so the
+   count stays whole in the top row (the tool row before it folds first). Sync: Dashboard/DashboardPage.razor (ni-dash-chooser). */
+.ni-dash-chooser {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding-inline: var(--space-8);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* In the chooser's list the colour swatch keeps its size beside a long title, and the shown mark keeps its column even when it is
+   empty, so the titles of shown and hidden widgets end at the same place. */
+.ni-dash-menu .ni-widget-swatch {
+  flex: 0 0 auto;
+}
+
+.ni-dash-chooser-mark {
+  min-width: var(--icon);
+}
+
+.ni-drop-marker {
+  position: absolute;
+  z-index: 2;
+  width: var(--drop-marker);
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.ni-drop-marker[hidden] {
+  display: none;
+}
+
+/* A detached widget's window: the widget fills the window, no dashboard chrome; the notice is a centered card. */
+.ni-detached-layout {
+  display: flex;
+  min-height: var(--viewport-height);
+  padding: var(--space-8);
+  background: var(--bg);
+}
+
+.ni-detached {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ni-detached > .ni-widget {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ni-detached-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-8);
+  max-width: var(--form-width);
+  margin: auto;
+  padding: var(--space-16);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-6);
+  background: var(--panel);
+}
+
+.ni-detached-notice p {
+  margin: 0;
+}

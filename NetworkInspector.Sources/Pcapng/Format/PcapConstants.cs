@@ -174,6 +174,10 @@ internal static class PcapConstants
     /// limit; a capture with larger packets must declare its snaplen. Applied by the legacy record validation of the
     /// readers (<c>PcapngBlockLayout.TryValidateLegacyInclLen</c>).
     /// </summary>
+    /// <remarks>
+    /// Sync: <c>NetworkInspector.Exporters/Pcapng/PcapngExporter.cs</c> (default snap length): the writer default stays at or
+    /// below the reader default, so a file the product writes is read with the default settings.
+    /// </remarks>
     internal const uint DefaultSnapLength = 262_144;
 
     /// <summary>Timestamp resolution for microseconds (10^6 divisions per second).</summary>
@@ -191,15 +195,16 @@ internal static class PcapConstants
     /// 131072 bytes cover option and header slack past that packet. Both readers must use this
     /// constant so a block that one reader accepts is not fatal for the other.
     /// </summary>
-    /// <remarks>
-    /// Value: 134 348 832 bytes (about 128 MiB). Threat: the block length (and the legacy PCAP <c>incl_len</c>) is read from
-    /// an untrusted file or stream before the body, and sizes a read buffer or span; without a cap an 8-byte header could
-    /// demand gigabytes. Mitigation: a larger value is rejected as a malformed block (reported with this limit named), never
-    /// truncated. Constant, not configurable. Because the value stays below <see cref="int.MaxValue"/>, a block length that
-    /// passed this check converts to <see cref="int"/> without wrapping. Residual: a valid-looking block of up to the cap can
-    /// still make a stream reader allocate and keep one buffer of that size.
-    /// </remarks>
-    internal const uint MaxBlockSize = 32u + (128u * 1024u * 1024u) + 131072u;
+    internal const long DefaultMaxBlockSize = 32L + (128L << 20) + (128L << 10);
+
+    /// <summary>
+    /// 2 147 483 644 bytes: the largest PCAPNG block length the readers can handle, a multiple of 4 that fits an
+    /// <see cref="int"/> together with its padding (<see cref="PcapPadding"/>, <c>PcapOptionIterator</c>, and the spans of the
+    /// backends rely on it). The upper end of <c>pcapng.maxBlockSize</c> and the bound that remains when it is <c>off</c>.
+    /// </summary>
+    internal const uint MaxBlockSize = (uint)DefaultMaxBlockSize;
+
+    internal const uint MaxBlockSizeCeiling = int.MaxValue & ~3u;
 
     /// <summary>SHB fixed size before options: type(4) + len(4) + magic(4) + ver(4) + section_len(8) + trailing_len(4) = 28 bytes.</summary>
     internal const int ShbFixedSize = 28;

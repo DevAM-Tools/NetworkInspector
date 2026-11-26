@@ -60,7 +60,8 @@ internal static class FieldDisplayLine
     /// <param name="fieldId">The cursor's field id.</param>
     /// <returns>
     /// The line. Never throws: an invalid cursor (no packet, or <see cref="FieldBody.NullIndex"/>) gives the empty string; a
-    /// non-root cursor of a skip-tree packet, which keeps no value or text, gives the label alone. Allocates the result string
+    /// non-root cursor of a skip-tree packet, which keeps no value or text, gives the label alone; a deferred text whose formatter
+    /// threw shows <see cref="LazyString.FormatFailedText"/> (the fault is contained where the text is read). Allocates the result string
     /// (and one temporary for the value text); use <see cref="TryFormat(Packet?, ushort, FieldId, Span{char}, out int)"/> on hot paths.
     /// </returns>
     /// <remarks>

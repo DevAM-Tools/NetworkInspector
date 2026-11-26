@@ -1,0 +1,39 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>Build-time license inventory for .NET applications and plugins: determines license, holder, and text of every shipped package, project, framework, and asset offline from the restore output, embeds them as NetworkInspector.Licenses.json, and fails the build when a fact is unknown.</Description>
+    <PackageTags>licenses;inventory;msbuild;build;compliance;networkinspector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- A build package: consumers get PrivateAssets=all, so it never appears in their own inventory or flows to their consumers. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <!-- The tool and its one library are packed under tools/, not lib/: the package adds no compile reference. -->
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);_NiPackTool</TargetsForTfmSpecificContentInPackage>
+    <!-- The package lists no dependency: formatting uses string.Create with the invariant culture. -->
+    <ReferenceInvariantStringHelper>false</ReferenceInvariantStringHelper>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetworkInspector.Licensing.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.Licensing\NetworkInspector.Licensing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="build\*.props;build\*.targets" Pack="true" PackagePath="build\" />
+    <None Include="build\*.props;build\*.targets" Pack="true" PackagePath="buildTransitive\" />
+    <None Include="texts\*.txt" Pack="true" PackagePath="tools\texts\" />
+  </ItemGroup>
+
+  <!-- The tool's files from the build output of this pack (BeforePack has emptied bin and obj, so nothing stale is packed). -->
+  <Target Name="_NiPackTool">
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="$(OutDir)NetworkInspector.Licensing.Build.dll;$(OutDir)NetworkInspector.Licensing.Build.runtimeconfig.json;$(OutDir)NetworkInspector.Licensing.Build.deps.json;$(OutDir)NetworkInspector.Licensing.dll"
+                              PackagePath="tools\$(TargetFramework)\" />
+    </ItemGroup>
+  </Target>
+</Project>

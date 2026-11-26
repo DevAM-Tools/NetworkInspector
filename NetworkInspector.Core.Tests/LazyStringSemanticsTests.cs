@@ -79,26 +79,18 @@ internal sealed class LazyStringSemanticsTests
         const int readerCount = 8;
         using Barrier barrier = new(readerCount);
         string[] results = new string[readerCount];
-        Thread[] readers = new Thread[readerCount];
+        Task[] readers = new Task[readerCount];
         for (int i = 0; i < readers.Length; i++)
         {
             int slot = i;
-            readers[i] = new Thread(() =>
+            readers[i] = DedicatedTestWorker.Start("LazyStringReader" + slot.ToString(CultureInfo.InvariantCulture), () =>
             {
                 barrier.SignalAndWait();
                 results[slot] = storage[0].AsString;
-            })
-            {
-                IsBackground = true,
-                Name = "LazyStringReader" + slot.ToString(CultureInfo.InvariantCulture),
-            };
-            readers[i].Start();
+            });
         }
 
-        foreach (Thread reader in readers)
-        {
-            reader.Join();
-        }
+        await Task.WhenAll(readers);
 
         string later = storage[0].AsString;
 
@@ -173,27 +165,19 @@ internal sealed class LazyStringSemanticsTests
         const int readerCount = 8;
         using Barrier barrier = new(readerCount);
         string[] results = new string[readerCount];
-        Thread[] readers = new Thread[readerCount];
+        Task[] readers = new Task[readerCount];
         for (int i = 0; i < readers.Length; i++)
         {
             int slot = i;
             LazyString copy = original;
-            readers[i] = new Thread(() =>
+            readers[i] = DedicatedTestWorker.Start("LazyStringCopyReader" + slot.ToString(CultureInfo.InvariantCulture), () =>
             {
                 barrier.SignalAndWait();
                 results[slot] = copy.AsString;
-            })
-            {
-                IsBackground = true,
-                Name = "LazyStringCopyReader" + slot.ToString(CultureInfo.InvariantCulture),
-            };
-            readers[i].Start();
+            });
         }
 
-        foreach (Thread reader in readers)
-        {
-            reader.Join();
-        }
+        await Task.WhenAll(readers);
 
         await Assert.That(calls[0]).IsGreaterThanOrEqualTo(1);
         await Assert.That(calls[0]).IsLessThanOrEqualTo(readerCount);
@@ -206,7 +190,7 @@ internal sealed class LazyStringSemanticsTests
     }
 
     [Test]
-    public async Task ThrowingFactoryCachesEmptyAndReportsTheError()
+    public async Task ThrowingFactoryCachesTheMarkerAndReportsTheError()
     {
         int calls = 0;
         LazyString[] storage = [LazyString.Lazy(() =>
@@ -219,21 +203,33 @@ internal sealed class LazyStringSemanticsTests
         bool second = storage[0].TryGetString(out string secondResult, out LazyStringError secondError);
 
         await Assert.That(first).IsFalse();
-        await Assert.That(firstResult).IsEqualTo(string.Empty);
+        await Assert.That(firstResult).IsEqualTo(LazyString.FormatFailedText);
         await Assert.That(error.Code).IsEqualTo(LazyStringErrorCode.FactoryFaulted);
         await Assert.That(error.Message).IsEqualTo("boom");
-        await Assert.That(second).IsTrue();
-        await Assert.That(secondResult).IsEqualTo(string.Empty);
-        await Assert.That(secondError.Code).IsEqualTo(LazyStringErrorCode.None);
+        // A failed text stays failed: the second read finds the cached marker and still reports the fault (the message of the
+        // formatter is not kept, so the error says that an earlier read failed).
+        await Assert.That(second).IsFalse();
+        await Assert.That(secondResult).IsEqualTo(LazyString.FormatFailedText);
+        await Assert.That(secondError.Code).IsEqualTo(LazyStringErrorCode.FactoryFaulted);
         await Assert.That(calls).IsEqualTo(1);
     }
 
     [Test]
-    public async Task AsStringOnAFreshThrowingInstancePropagatesTheException()
+    public async Task AsStringOnAFreshThrowingInstanceReturnsTheMarkerAndCachesIt()
     {
-        LazyString lazy = LazyString.Lazy(static () => throw new InvalidOperationException("boom"));
+        int calls = 0;
+        LazyString lazy = LazyString.Lazy(() =>
+        {
+            Interlocked.Increment(ref calls);
+            throw new InvalidOperationException("boom");
+        });
 
-        await Assert.That(() => lazy.AsString).Throws<InvalidOperationException>();
+        string first = lazy.AsString;
+        string second = lazy.AsString;
+
+        await Assert.That(first).IsEqualTo(LazyString.FormatFailedText);
+        await Assert.That(ReferenceEquals(first, second)).IsTrue();
+        await Assert.That(calls).IsEqualTo(1);
     }
 
     [Test]

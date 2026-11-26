@@ -1,0 +1,31 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/popups.css (.ni-popup, .ni-popup-card, .ni-popup-trail), Styles/dashboard.css (.ni-widget-popups .ni-popup-card), and
+   the UI tests (data-popup-*, data-test=popup-trail). A widget frame is no modal dialog: the rest of the page stays usable. *@
+<section class="@(_IsCard ? "ni-popup ni-popup-card" : "ni-popup")" role="dialog" aria-modal="@(_Operable && !_InWidget ? "true" : null)"
+         aria-labelledby="@_TitleId" data-popup-id="@Popup.Id.Value" data-popup-type="@Popup.TypeId" inert="@(!_Operable)"
+         aria-hidden="@(_Operable ? null : "true")" hidden="@Hidden" @ref="_Element" @onkeydown="_KeyDown" @onkeydown:stopPropagation="_InWidget">
+    <header class="ni-popup-header">
+        <h2 class="ni-popup-title" id="@_TitleId">@_Title</h2>
+        <IconButton Icon="@Icons.Close" Label="@_Texts.Current.Close" OnClick="_CancelRequestedAsync" data-test="popup-close" />
+    </header>
+    @if (_Operable && Trail.Count >= 2)
+    {
+        (string text, string tip) = PopupTrail.Format(Trail);
+        <nav class="ni-popup-trail" aria-label="@_Texts.Current.PopupStack" data-test="popup-trail" data-tip="@tip">@text</nav>
+    }
+    <div class="ni-popup-body">
+        <CascadingValue Value="@_Context" IsFixed="true">
+            @if (_View is not null)
+            {
+                <PopupErrorBoundary TypeId="@Popup.TypeId" Owner="@_Owner" @key="Popup.Id.Value">
+                    <ChildContent><DynamicComponent @ref="_Dynamic" Type="@_View.Component" Parameters="@_Parameters" /></ChildContent>
+                    <ErrorContent><p class="ni-problem" role="alert">@_Texts.Current.PopupFault(_Title)</p></ErrorContent>
+                </PopupErrorBoundary>
+            }
+            else
+            {
+                <p class="ni-problem">@_Problem</p>
+            }
+        </CascadingValue>
+    </div>
+</section>

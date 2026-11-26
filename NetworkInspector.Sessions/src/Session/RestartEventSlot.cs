@@ -54,10 +54,13 @@ internal sealed class RestartEventSlot : IDisposable
     /// <param name="jobId">The job id of the slot's thread.</param>
     /// <param name="handler">The subscriber; runs on the slot's thread.</param>
     /// <param name="onStatusChanged">Told after every status change of the slot's job (the session raises <c>JobStatusChanged</c>).</param>
-    internal RestartEventSlot(JobId jobId, Action<RestartNotification> handler, Action<Job, JobStatus> onStatusChanged)
+    /// <param name="jobs">The session's job manager; runs the slot's thread.</param>
+    internal RestartEventSlot(JobId jobId, Action<RestartNotification> handler, Action<Job, JobStatus> onStatusChanged,
+        GenericJobManager jobs)
     {
         ArgumentNullException.ThrowIfNull(handler);
         ArgumentNullException.ThrowIfNull(onStatusChanged);
+        ArgumentNullException.ThrowIfNull(jobs);
         _Handler = handler;
 
         // Independent, generation -1: a restart never ends the subscription whose job it reports to.
@@ -67,8 +70,9 @@ internal sealed class RestartEventSlot : IDisposable
             "Restart event handler",
             JobStackBinding.Independent,
             generation: -1,
-            _RunLoop,
-            onStatusChanged);
+            context => _RunLoop(context.Cancellation),
+            onStatusChanged,
+            jobs);
         Info = new JobInfo(_Job);
     }
 
@@ -179,7 +183,7 @@ internal sealed class RestartEventSlot : IDisposable
         {
             while (_MayDeliver(cancellationToken) && _TryDequeue(out RestartNotification? notification))
             {
-                // A handler exception is not caught here: it ends this job as Failed (Job._RunCore is the top-level
+                // A handler exception is not caught here: it ends this job as Failed (the session job manager is the top-level
                 // boundary of the thread) and leaves every other slot and the session untouched.
                 _Handler(notification);
             }

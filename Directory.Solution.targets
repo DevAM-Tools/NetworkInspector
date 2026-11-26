@@ -13,6 +13,25 @@
     the folder may be wanted.
     Sync: Directory.Build.targets (_RemoveOwnPackageBeforePack), README.md § Build From Source.
   -->
+  <!--
+    Removes the bin and obj folders of the active configuration of every project except the test projects, once, before the
+    solution pack builds anything, so no output of an earlier build reaches a package. It replaces the per-project clean of
+    Directory.Build.targets in a solution pack: there the SDK builds every project before it runs their Pack targets, and a
+    per-project clean would delete the fresh build. `_IsPacking` is set by `dotnet pack`. Security: only bin\<Configuration> and
+    obj\<Configuration> directly below each project folder of the solution are removed. Residual risk: another session that builds
+    in the repository at the same time loses its outputs (rerun it).
+    Sync: Directory.Build.targets (_CleanOutputsBeforePack).
+  -->
+  <Target Name="_CleanProjectOutputsBeforeSolutionPack" BeforeTargets="Build;Pack"
+          Condition="'$(_IsPacking)' == 'true' and '$(NoBuild)' != 'true' and '$(Configuration)' != ''">
+    <ItemGroup>
+      <_NiPackProject Include="@(ProjectReference)"
+                      Condition="!$([System.String]::Copy('%(Filename)').EndsWith('.Tests')) and !$([System.String]::Copy('%(Filename)').EndsWith('.UiTest'))" />
+      <_NiPackOutput Include="@(_NiPackProject->'%(RootDir)%(Directory)bin\$(Configuration)');@(_NiPackProject->'%(RootDir)%(Directory)obj\$(Configuration)')" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_NiPackOutput)" />
+  </Target>
+
   <Target Name="_ClearPackageFolderBeforePack" BeforeTargets="Pack"
           Condition="'$(NoBuild)' != 'true' and '$(PackageOutputPath)' != '' and HasTrailingSlash('$(PackageOutputPath)')">
     <ItemGroup>

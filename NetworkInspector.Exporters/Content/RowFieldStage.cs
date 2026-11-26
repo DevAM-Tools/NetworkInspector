@@ -35,6 +35,7 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
 
         /// <summary>Occurrence number in the packet.</summary>
         internal int Occurrence;
+        internal int Next;
 
         /// <summary>Value type of the entry.</summary>
         internal FieldType Type;
@@ -124,10 +125,15 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
 
     #region Opening and adding values
 
-    /// <summary>
-    /// The last entry of a field in this packet (occurrence choice <c>Last</c>), by field id. Valid only when the field's entry
-    /// in <see cref="_LastStampById"/> equals <see cref="_Sequence"/>.
-    /// </summary>
+    /// <summary>First staged occurrence per field in the current sequence.</summary>
+    private int[] _FirstIndexById = new int[64];
+
+    internal int FirstIndex(int fieldId) =>
+        (uint)fieldId < (uint)_LastStampById.Length && _LastStampById[fieldId] == _Sequence && _Entries.Count > 0
+            ? _FirstIndexById[fieldId]
+            : -1;
+
+    /// <summary>Most recent occurrence per field in the current sequence.</summary>
     private int[] _LastIndexById = new int[64];
 
     /// <summary>Per field id, the <see cref="_Sequence"/> of the packet its <see cref="_LastIndexById"/> entry belongs to.</summary>
@@ -173,7 +179,7 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
         // The last staged entry of this field in this packet is overwritten in place (Occurrences.Last). A bytes payload is
         // appended to the arena again; the old bytes stay unused until the next packet resets the arena (bounded by one packet).
         int index = -1;
-        if (fieldId < _LastStampById.Length && _LastStampById[fieldId] == _Sequence)
+        if ((uint)fieldId < (uint)_LastStampById.Length && _LastStampById[fieldId] == _Sequence)
         {
             index = _LastIndexById[fieldId];
         }
@@ -207,6 +213,7 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
         Entry entry = new()
         {
             FieldId = fieldId,
+            Next = -1,
             Occurrence = occurrence,
             PendingRepresentation = customRepresentation,
             PendingText = customText,
@@ -220,10 +227,19 @@ internal sealed class RowFieldStage : IFieldStage, IDisposable
             if (fieldId >= _LastIndexById.Length)
             {
                 int size = Math.Max(checked(fieldId + 1), checked(_LastIndexById.Length * 2));
+                Array.Resize(ref _FirstIndexById, size);
                 Array.Resize(ref _LastIndexById, size);
                 Array.Resize(ref _LastStampById, size);
             }
 
+            if (_LastStampById[fieldId] == _Sequence)
+            {
+                CollectionsMarshal.AsSpan(_Entries)[_LastIndexById[fieldId]].Next = _Entries.Count - 1;
+            }
+            else
+            {
+                _FirstIndexById[fieldId] = _Entries.Count - 1;
+            }
             _LastIndexById[fieldId] = _Entries.Count - 1;
             _LastStampById[fieldId] = _Sequence;
         }

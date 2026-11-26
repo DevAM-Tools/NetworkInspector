@@ -17,7 +17,7 @@ namespace NetworkInspector.Core;
 /// <para>
 /// <b>Usage:</b> not cryptographically secure; it generates deterministic synthetic data (for example the random frame
 /// source), where the same seed must reproduce the same bytes. Mutable struct: <b>not thread-safe</b>, and a copy is an
-/// independent generator that replays the same sequence, so pass it by <c>ref</c> and keep one instance per stream.
+/// independent generator that replays the same sequence. A zero-initialized instance uses seed zero, so pass it by <c>ref</c> and keep one instance per stream.
 /// </para>
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
@@ -48,6 +48,13 @@ public struct Xoroshiro128PlusPlus
     /// the streams in the order A, B, C, D, so their output is identical.
     /// </summary>
     private const int _BulkThreshold = 32;
+
+    /// <summary>Whether a complete bulk write fits. Subtraction keeps the bound representable for every span length.</summary>
+    /// <param name="offset">Nonnegative offset reached by complete bulk writes.</param>
+    /// <param name="length">Length of the destination span.</param>
+    /// <returns>True when all bytes of the next block lie in the destination.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool HasFullBlock(int offset, int length) => offset <= length - _BulkThreshold;
 
     /// <summary>First state word (s0).</summary>
     private ulong _S0;
@@ -85,6 +92,10 @@ public struct Xoroshiro128PlusPlus
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ulong NextU64()
     {
+        if ((_S0 | _S1) == 0)
+        {
+            this = new Xoroshiro128PlusPlus(0);
+        }
         ulong s0 = _S0;
         ulong s1 = _S1;
 
@@ -179,6 +190,13 @@ public struct Xoroshiro128PlusPlus
     /// <param name="buffer">Target span to fill with random bytes.</param>
     public void FillBytes(Span<byte> buffer)
     {
+        // A zero-initialized struct (including an array element) has no seeded constructor call.
+        // Seed the primary stream before deriving any bulk lanes so it matches an explicit seed of zero.
+        if ((_S0 | _S1) == 0 && !buffer.IsEmpty)
+        {
+            this = new Xoroshiro128PlusPlus(0);
+        }
+
         // Short buffers: single stream, so small fills stay identical to sequential NextU64 draws.
         if (buffer.Length < _BulkThreshold)
         {
@@ -286,7 +304,7 @@ public struct Xoroshiro128PlusPlus
         ref byte bufRef = ref MemoryMarshal.GetReference(buffer);
         int offset = 0;
 
-        while (offset + _BulkThreshold <= buffer.Length)
+        while (HasFullBlock(offset, buffer.Length))
         {
             // xoroshiro128++ scrambler: result = rotl(s0 + s1, 17) + s0
             Vector256<ulong> sum = Vector256.Add(vs0, vs1);
@@ -345,7 +363,7 @@ public struct Xoroshiro128PlusPlus
         ref byte bufRef = ref MemoryMarshal.GetReference(buffer);
         int offset = 0;
 
-        while (offset + _BulkThreshold <= buffer.Length)
+        while (HasFullBlock(offset, buffer.Length))
         {
             // Streams A, B: scrambler + state update
             Vector128<ulong> sumLo = Vector128.Add(vs0Lo, vs1Lo);
@@ -411,7 +429,7 @@ public struct Xoroshiro128PlusPlus
         ref byte bufRef = ref MemoryMarshal.GetReference(buffer);
         int offset = 0;
 
-        while (offset + _BulkThreshold <= buffer.Length)
+        while (HasFullBlock(offset, buffer.Length))
         {
             // Scrambler: compute output for all 4 streams
             ulong rA = BitOperations.RotateLeft(s0A + s1A, _ScramblerRotation) + s0A;
@@ -470,7 +488,7 @@ public struct Xoroshiro128PlusPlus
         int offset = 0;
 
         // Process full u64s (8 bytes each).
-        while (offset + 8 <= buffer.Length)
+        while (offset <= buffer.Length - 8)
         {
             // Write in native byte order — matches the bulk SIMD/scalar4 paths.
             Unsafe.WriteUnaligned(ref Unsafe.Add(ref bufRef, offset), NextU64());

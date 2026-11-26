@@ -116,18 +116,18 @@ internal static class PluginsCommand
     /// <param name="output">The output writer.</param>
     private static void _WriteText(PluginLoadReport report, TextWriter output)
     {
-        PrescanSummary prescan = report.Prescan;
+        PrescanSummary prescan = report.Summary;
         output.WriteLine(
             Invariant($"Pre-scan: {prescan.CandidateFiles} candidate files, {prescan.InspectedFiles} inspected, {prescan.CachedFiles} from cache, ") +
             Invariant($"{prescan.PluginAssemblies} plugin assemblies, {prescan.InspectionTime.TotalMilliseconds:0.0} ms"));
         foreach (PluginRecord record in report.Plugins)
         {
-            string contributions = string.Join(", ", Enum.GetValues<ContributionKind>()
-                .Where(kind => record.Contributions.TryGetValue(kind, out IReadOnlyList<ContributionEntry>? entries) && entries.Count > 0)
-                .Select(kind => string.Create(CultureInfo.InvariantCulture, $"{kind} {record.Contributions[kind].Count}")));
+            PluginIdentity identity = record.Identity;
+            string kinds = string.Join(',', identity.Kinds);
             output.WriteLine(
-                Invariant($"{Cell(record.Name)}  {Cell(record.Version)}  {_TierName(record.Tier)}  {record.State}  {Cell(record.Reason)}  ") +
-                Invariant($"{Cell(record.Path)}  {Cell(record.License)}  load {record.LoadTime.TotalMilliseconds:0.0} ms  {Cell(contributions)}"));
+                Invariant($"{Cell(identity.Name)}  {Cell(identity.Version)}  {Cell(identity.RequiresHost)}  {Cell(kinds)}  ") +
+                Invariant($"{record.State}  {Cell(record.Reason)}  ") +
+                Invariant($"{Cell(identity.Path)}  {Cell(_License(record))}  load {record.LoadTime.TotalMilliseconds:0.0} ms  {Cell(_Counts(record))}"));
         }
     }
 
@@ -145,11 +145,11 @@ internal static class PluginsCommand
         {
             writer.WriteStartObject();
             writer.WriteStartObject("prescan");
-            writer.WriteNumber("candidateFiles", report.Prescan.CandidateFiles);
-            writer.WriteNumber("inspectedFiles", report.Prescan.InspectedFiles);
-            writer.WriteNumber("cachedFiles", report.Prescan.CachedFiles);
-            writer.WriteNumber("pluginAssemblies", report.Prescan.PluginAssemblies);
-            writer.WriteNumber("inspectionMs", Math.Round(report.Prescan.InspectionTime.TotalMilliseconds, 1));
+            writer.WriteNumber("candidateFiles", report.Summary.CandidateFiles);
+            writer.WriteNumber("inspectedFiles", report.Summary.InspectedFiles);
+            writer.WriteNumber("cachedFiles", report.Summary.CachedFiles);
+            writer.WriteNumber("pluginAssemblies", report.Summary.PluginAssemblies);
+            writer.WriteNumber("inspectionMs", Math.Round(report.Summary.InspectionTime.TotalMilliseconds, 1));
             writer.WriteEndObject();
             writer.WriteStartArray("plugins");
             foreach (PluginRecord record in report.Plugins)
@@ -169,40 +169,56 @@ internal static class PluginsCommand
     /// <param name="record">The plugin record.</param>
     private static void _WriteRecord(Utf8JsonWriter writer, PluginRecord record)
     {
+        PluginIdentity identity = record.Identity;
         writer.WriteStartObject();
-        writer.WriteString("name", record.Name);
-        writer.WriteString("version", record.Version);
-        writer.WriteString("tier", _TierName(record.Tier));
+        writer.WriteString("name", identity.Name);
+        writer.WriteString("uiName", identity.UiName);
+        writer.WriteString("description", identity.Description);
+        writer.WriteString("version", identity.Version);
+        writer.WriteString("requiresHost", identity.RequiresHost);
+        writer.WriteStartArray("kinds");
+        foreach (string kind in identity.Kinds)
+        {
+            writer.WriteStringValue(kind);
+        }
+
+        writer.WriteEndArray();
+        writer.WriteString("entryType", identity.EntryType);
         writer.WriteString("state", record.State.ToString());
         writer.WriteString("reason", record.Reason);
-        writer.WriteString("path", record.Path);
-        writer.WriteBoolean("builtIn", record.BuiltIn);
-        writer.WriteString("license", record.License);
+        writer.WriteString("path", identity.Path);
+        writer.WriteBoolean("builtIn", identity.BuiltIn);
+        writer.WriteString("license", _License(record));
         writer.WriteNumber("loadMs", Math.Round(record.LoadTime.TotalMilliseconds, 1));
         writer.WriteStartArray("dependencies");
-        foreach (PluginDependency dependency in record.Dependencies)
+        foreach (LicenseEntry dependency in record.Licenses?.Entries ?? [])
         {
+            if (dependency.Kind != LicenseEntryKind.PluginDependency)
+            {
+                continue;
+            }
+
             writer.WriteStartObject();
             writer.WriteString("name", dependency.Name);
             writer.WriteString("version", dependency.Version);
             writer.WriteString("license", dependency.License);
-            writer.WriteString("copyrightHolder", dependency.CopyrightHolder);
+            writer.WriteString("holder", dependency.Holder);
             writer.WriteString("link", dependency.Link);
             writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
         writer.WriteStartObject("contributions");
-        foreach (ContributionKind kind in Enum.GetValues<ContributionKind>())
+        foreach (ContributionKind kind in _KindsInOrder(record))
         {
-            if (!record.Contributions.TryGetValue(kind, out IReadOnlyList<ContributionEntry>? entries) || entries.Count == 0)
+            writer.WriteStartArray(kind.Name);
+            foreach (ContributionEntry entry in record.Contributions)
             {
-                continue;
-            }
+                if (entry.Kind != kind)
+                {
+                    continue;
+                }
 
-            writer.WriteStartArray(kind.ToString());
-            foreach (ContributionEntry entry in entries)
-            {
                 writer.WriteStartObject();
                 writer.WriteString("name", entry.Name);
                 writer.WriteString("description", entry.Description);
@@ -216,18 +232,52 @@ internal static class PluginsCommand
         writer.WriteEndObject();
     }
 
-    /// <summary>
-    /// The lower-case tier name used in the output. <c>core</c> is the fallback of the switch: the enumeration has the three tiers
-    /// Core, Host, and App, so a tier added later shows as <c>core</c> until it is named here.
-    /// </summary>
-    /// <param name="tier">The tier of the plugin.</param>
-    /// <returns>The tier name.</returns>
-    private static string _TierName(PluginTier tier) => tier switch
+    /// <summary>The plugin's own license: the first inventory entry of kind <see cref="LicenseEntryKind.Plugin"/>.</summary>
+    /// <param name="record">The plugin record.</param>
+    /// <returns>The license name; <c>not stated</c> without an inventory or without an own entry.</returns>
+    private static string _License(PluginRecord record)
     {
-        PluginTier.Host => "host",
-        PluginTier.App => "app",
-        _ => "core",
-    };
+        foreach (LicenseEntry entry in record.Licenses?.Entries ?? [])
+        {
+            if (entry.Kind == LicenseEntryKind.Plugin)
+            {
+                return entry.License;
+            }
+        }
+
+        return "not stated";
+    }
+
+    /// <summary>The contribution counts: <c>&lt;Kind&gt; &lt;n&gt;</c> joined by <c>, </c>, in the order of <see cref="_KindsInOrder"/>.</summary>
+    /// <param name="record">The plugin record.</param>
+    /// <returns>The counts; empty without contributions.</returns>
+    private static string _Counts(PluginRecord record) =>
+        string.Join(", ", _KindsInOrder(record).Select(kind =>
+            Invariant($"{kind.Name} {record.Contributions.Count(entry => entry.Kind == kind)}")));
+
+    /// <summary>
+    /// The kinds a record holds: the Network Inspector kinds in their print order first (the words and order of earlier releases),
+    /// then any other kind name in ordinal order.
+    /// </summary>
+    /// <param name="record">The plugin record.</param>
+    /// <returns>Each kind with at least one entry, once.</returns>
+    private static List<ContributionKind> _KindsInOrder(PluginRecord record)
+    {
+        List<ContributionKind> kinds = [];
+        foreach (ContributionKind kind in NetworkInspectorContributionKinds.All)
+        {
+            if (record.Contributions.Any(entry => entry.Kind == kind))
+            {
+                kinds.Add(kind);
+            }
+        }
+
+        List<ContributionKind> others = [.. record.Contributions.Select(static entry => entry.Kind)
+            .Where(static kind => !NetworkInspectorContributionKinds.All.Contains(kind)).Distinct()];
+        others.Sort(static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        kinds.AddRange(others);
+        return kinds;
+    }
 
     /// <summary>
     /// The text of one column of a plugin line: a dash for an empty or missing text, so the columns never collapse, and no

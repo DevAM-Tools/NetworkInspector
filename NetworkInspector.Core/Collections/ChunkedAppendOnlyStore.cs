@@ -12,12 +12,11 @@ namespace NetworkInspector.Core.Collections;
 /// <para>
 /// <b>Thread-safety:</b> one thread may call <see cref="Append"/> or <see cref="AppendRange"/>; a second append throws
 /// <see cref="InvalidOperationException"/>. <see cref="TryReadPublished"/> and <see cref="ItemRef"/> of published slots are
-/// lock-free for reference types and for blittable values of size 1, 2, 4, or 8 bytes. Larger structs, and structs that
-/// contain references, are assigned plainly. A reader on another thread may read such a slot only below a count that it
-/// loaded <b>before</b> the read: <see cref="Count"/> of this store, or the count of an owner that publishes its own count
-/// after the append (<c>ValueCacheSeries</c> does). The append writes the slot completely before that count is published and
-/// the store never writes it again; a caller that mutates a slot through <see cref="ItemRef"/> owns the ordering of that
-/// mutation. A read of those types that is not gated by such a count is not supported. <see cref="Clear"/> may run during
+/// lock-free for every <typeparamref name="T"/>: every read loads the published count first and reads only below it. The
+/// append writes the slot completely (a plain store) before that count is published with a release store, so the count orders
+/// the slot; the owner of such a count may be this store (<see cref="Count"/>) or an owner that publishes its own count after
+/// the append (<c>ValueCacheSeries</c> does). The store never writes a slot again; an internal owner that updates a slot
+/// orders its own mutations. <see cref="Clear"/> may run during
 /// <see cref="Append"/>; the append then retries onto the live prefix.
 /// </para>
 /// <para>
@@ -28,7 +27,7 @@ namespace NetworkInspector.Core.Collections;
 /// </para>
 /// <para>
 /// The writer writes the live slot first, then publishes with a volatile write of <see cref="Count"/>.
-/// Mutation through <see cref="ItemRef"/> is single-writer.
+/// Borrow published slots through ReadItemRef. Only their owning writer may modify a slot obtained through ItemRef.
 /// </para>
 /// <para>
 /// <b><see cref="Clear"/>:</b> replaces the chunks and <see cref="Count"/> together with one empty
@@ -110,14 +109,25 @@ public sealed class ChunkedAppendOnlyStore<T>
         _Store.AppendRange(values);
 
     /// <summary>
-    /// Returns a reference to the packed entry at <paramref name="index"/>. Readers must treat the
-    /// reference as read-only; only the single writer may mutate through it.
+    /// Borrows the published entry. The reference retains its generation across a clear. Reference-typed members retain their own mutability.
     /// </summary>
     /// <param name="index">Published entry index (0 … <see cref="Count"/> − 1).</param>
     /// <returns>A reference to the live slot.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative or not published.</exception>
-    public ref T ItemRef(int index) =>
+    public ref readonly T ReadItemRef(int index) =>
         ref _Store.ItemRef(index);
+
+    /// <summary>Compatibility accessor for the owning writer. A mutation to an already published slot requires explicit
+    /// synchronization with every reader of that member. Use <see cref="ReadItemRef"/> to borrow a slot for reading.</summary>
+    /// <param name="index">Index in the currently published prefix.</param>
+    /// <returns>A writable reference to the retained generation.</returns>
+    public ref T ItemRef(int index) => ref _Store.ItemRef(index);
+
+    /// <summary>Returns a slot from one captured generation, or a null reference on a miss.</summary>
+    internal ref readonly T PublishedSlotOrNull(int index) => ref _Store.PublishedSlotOrNull(index);
+
+    /// <summary>Borrows the tail of a single generation. Returns a null reference when that generation is empty.</summary>
+    internal ref readonly T PublishedTailOrNull() => ref _Store.PublishedTailOrNull();
 
     /// <summary>
     /// Copies the packed entry at <paramref name="index"/> when it is still published in the live generation.

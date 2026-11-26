@@ -279,6 +279,12 @@ public sealed partial class IcmpProtocol : IProtocol
     /// <summary>Id of the IPv6 container ("ipv6"); invalid when IPv6 is not part of the stack. Resolved once at start.</summary>
     private FieldId _Ipv6ContainerFieldId;
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     /// <summary>
     /// Creates the shared populator delegate and resolves the IP container ids that the truncation check walks to. Runs
     /// once, single-threaded, before any packet is parsed; the results are only read afterwards.

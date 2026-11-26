@@ -262,18 +262,18 @@ public ref struct MutFieldDescendantEnumerator
 
         _Current = _Stack.Pop();
 
-        // Push next sibling first so children are processed before it
-        ushort next = _Packet.GetFieldRef(_Current).NextIndex;
-        if (next != FieldBody.NullIndex)
-        {
-            _Stack.Push(next);
-        }
-
         // Optionally materialize before descending into children.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
         if (_Materialize && _Packet.HasUnpopulatedLazyFields && _Packet.GetFieldRef(_Current).NeedsMaterialization)
         {
             _Packet.MaterializeLazyField(_Current);
+        }
+
+        // Push next sibling first so children are processed before it
+        ushort next = _Packet.GetFieldRef(_Current).NextIndex;
+        if (next != FieldBody.NullIndex)
+        {
+            _Stack.Push(next);
         }
 
         // Push first child to descend

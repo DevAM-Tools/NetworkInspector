@@ -83,9 +83,9 @@ internal sealed class ExporterCreationTests
             Creation = ExporterCreation.ForFile<IPacketListener>(_NoFileExporter),
         };
 
-        PluginLoadReport report = harness.Load([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(fileWithoutExtension))]);
+        PluginLoadReport report = await harness.LoadAsync([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(fileWithoutExtension))]);
 
-        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Failed);
         await Assert.That(report.Plugins[0].Reason).Contains("DataFmt");
         await Assert.That(report.Plugins[0].Reason).Contains("needs a file extension");
     }
@@ -96,9 +96,9 @@ internal sealed class ExporterCreationTests
         using LoaderHarness harness = new("creation-stream-no-extension");
         ExporterRegistration<IPacketListener> dataset = ScriptedPlugin.PacketExporter("DataFmt") with { FileExtension = string.Empty };
 
-        PluginLoadReport report = harness.Load([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(dataset))]);
+        PluginLoadReport report = await harness.LoadAsync([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(dataset))]);
 
-        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Loaded);
     }
 
     [Test]
@@ -108,9 +108,9 @@ internal sealed class ExporterCreationTests
         // Deliberate null: the builder must refuse it.
         ExporterRegistration<IPacketListener> noCreation = ScriptedPlugin.PacketExporter("DataFmt") with { Creation = null! };
 
-        PluginLoadReport report = harness.Load([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(noCreation))]);
+        PluginLoadReport report = await harness.LoadAsync([], [new ScriptedPlugin("P1", b => b.AddPacketExporter(noCreation))]);
 
-        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginLoadState.Failed);
+        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Failed);
     }
 
     #endregion

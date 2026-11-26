@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "entries": [
+    {
+      "kind": "application",
+      "name": "BrokenInventory.Application",
+      "version": "1.0.0",
+      "license": "MIT",
+      "holder": "Copyright (c) 2026 DevAM",
+      "text": "MIT License",
+      "link": null,
+      "requiredBy": null
+    },
+    {
+      "kind": "component",
+      "name": "Cut.Component",
+      "version": "1.0.0",
+      "license": "MI

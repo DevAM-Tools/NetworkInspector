@@ -34,8 +34,9 @@ internal sealed class FilterObserverTests
 
     private static (Stack Stack, ObserverProbe Probe, ProtocolId Id) _Probe()
     {
-        using SettingsManager settings = new();
-        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+#pragma warning disable CA2000 // The returned stack owns its settings manager.
+        StackBuilder builder = new(new SettingsManager(), new FrameInterfaceRegistry());
+#pragma warning restore CA2000
         ObserverProbe probe = new();
         ProtocolId id = builder.RegisterProtocol(probe);
         probe.RegisterFields(builder, id);
@@ -630,6 +631,34 @@ internal sealed class FilterObserverTests
         await Assert.That(kept[0]).IsSameReferenceAs(frames[0]);
     }
 
+    [Test]
+    [Arguments("packet.info contains \"failure\"", false, false)]
+    [Arguments("len(packet.info) > 0", false, false)]
+    [Arguments("true || packet.info contains \"failure\"", true, true)]
+    [Arguments("false && packet.info contains \"failure\"", true, false)]
+    [Arguments("packet.info", true, true)]
+    [Arguments("probe.b == 1 || packet.info contains \"failure\"", true, true)]
+    [Arguments("packet.info contains \"failure\" || probe.b == 1", false, false)]
+    public async Task DeferredTextFailureFollowsBooleanReachability(string expression, bool evaluated, bool matched)
+    {
+        (Stack stack, ObserverProbe probe, ProtocolId protocolId) = _Probe();
+        using (stack)
+        {
+            probe.FailPacketInfo = true;
+            Filter filter = Filter.Compile(expression, stack).Value;
+            FilterObserver observer = Filter.Compile(expression, stack, in _Options).Value;
+            Packet packet = _BuildProbe(stack, protocolId, 0);
+            _ = _ProbeParse(stack, protocolId, 1, observer, FieldTreeMode.Skip);
+            bool tree = filter.TryIsMatch(packet, out bool treeMatch, out FilterError? treeError);
+            bool observed = observer.TryReadMatch(out bool observerMatch, out FilterError? observerError);
+            await Assert.That(tree).IsEqualTo(evaluated);
+            await Assert.That(observed).IsEqualTo(evaluated);
+            await Assert.That(treeMatch).IsEqualTo(matched);
+            await Assert.That(observerMatch).IsEqualTo(matched);
+            await Assert.That(observerError?.Kind).IsEqualTo(treeError?.Kind);
+        }
+    }
+
     private static Packet _BuildProbe(Stack stack, ProtocolId protocolId, int id)
     {
         Frame frame = Frame.Create(
@@ -678,6 +707,9 @@ internal sealed class ObserverProbe : IProtocol
     /// <summary>String appended for <see cref="Host"/>.</summary>
     public string Text { get; set; } = "hello.example";
 
+    /// <summary>Assign a packet-info formatter that fails on read.</summary>
+    public bool FailPacketInfo { get; set; }
+
     /// <summary>Bytes appended for <see cref="BytesId"/>.</summary>
     public byte[] Bytes { get; set; } = [9, 8, 7];
 
@@ -708,6 +740,11 @@ internal sealed class ObserverProbe : IProtocol
         for (int i = 0; i < Values.Length; i++)
         {
             parentField.Append(A, FieldValue.NewU64(Values[i]));
+        }
+
+        if (FailPacketInfo)
+        {
+            parentField.SetPacketInfo(LazyString.Lazy(static () => throw new FormatException("formatter failure")));
         }
 
         parentField.Append(B, FieldValue.NewU64(Gate));

@@ -91,8 +91,11 @@ The Gate A packet. File: `reviews/delta_<slug>.md`. Chat shows the same text. �
 **Conflicts resolved:** {old ID vs new statement; which side won and why; or `none`}
 **Assumptions:** {default taken; what changes if wrong; or `none`}
 **Tests:** {count per class; only cards a person should look at}
+**Host effects:** {per card that would open a window, change global state, or exceed the resource budget: the effect, options, recommendation (`tech-test.md` § Host safety); or `none`}
 **Public API / agent surface / limits / dependencies:** {snippet or row; or `none`}
+**Architecture:** {`unchanged` and the owning components; or the Overview rows to add or change (component · responsibility · may depend on), a link to the component diagram after the change (`reviews/delta_<slug>_components.svg`, `tech-docs-templates.md` § docs/architecture.md), each choice with its rejected options (`workflow-evolve.md` Stage 2)}
 **Builder:** {the model that builds plan steps, as the tool accepts it, or `none — {reason}`; only while `spec/state.md` has no `Builder` line}
+**Council:** {verdict and link to `councils/council_<slug>-spec.md`; each gap with its action and where it landed: added or fixed ID, card, proposed exclusion}
 **Domain facts added:** {links; or `none`}
 **Needs an answer:** {each card in full; or `none`}
 
@@ -128,6 +131,7 @@ The Gate B packet and the record of what shipped. It is the reviewer’s guide: 
 1. **Judge** [`src/Store.cs`](../src/Store.cs) `TryAdd` — are the check and the add one atomic step?
 
 **Public API:** {short snippet or `unchanged`}
+**Architecture:** {`unchanged`; or links to `docs/images/components.svg` and to each changed `docs/architecture.md` section}
 **Performance:** {hot-path notes or `not in a hot path`}
 **Docs:** {docs updated with links; Sync check result}
 
@@ -135,12 +139,8 @@ The Gate B packet and the record of what shipped. It is the reviewer’s guide: 
 
 {3–5 sentences in the problem’s terms: the idea of the solution, and why it splits into these types.}
 
-```mermaid
-flowchart TD
-    C[ExportCommand] -->|name| E[Export.Create]
-    E -->|TryAdd name| S[IExportStore]
-    S -.implemented by.-> F[FileExportStore]
-```
+![ExportCommand passes the name to Export.Create, which calls TryAdd on IExportStore](briefing_export_concept.svg)
+Mirrors: [`Export.Create`](../src/Export.cs) · [`FileExportStore`](../src/Store.cs)
 
 | Type | Role | Why it exists | Not to be confused with |
 |------|------|---------------|-------------------------|
@@ -172,7 +172,7 @@ public bool TryAdd(string name, out ExportId id)
 `````
 
 - ❗ **Concept:** required when the change adds or changes more than one type. One table row per new or changed type. `Role` states the job, never the name reworded. `Why it exists` states what fails without the type or why it is not merged into a neighbor. `Not to be confused with` names each type in the repository with a similar name or role and the difference; `—` when none exists.
-- Diagram: Mermaid `TD` of the types and the data passing between them, at most 10 nodes. Omit it for a single type.
+- Diagram: an SVG (`tech-docs-templates.md` § Diagrams; Mermaid only under its exception row) of the types and the data passing between them, at most 10 nodes. Omit it for a single type.
 - List every created, edited, or deleted path, docs included, in **Files**. Deleted: `(deleted)` in Change.
 - ❗ Write a card per Judge and Sample file. Routine files: the **Files** row is enough. Sibling files that serve one idea share one card.
 - Cards are fields, never paragraphs: each field at most 2 sentences. Ban slogans, ID-only reasons, and “as planned”.

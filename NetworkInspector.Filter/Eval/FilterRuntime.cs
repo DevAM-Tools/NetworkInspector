@@ -31,7 +31,7 @@ internal static class FilterRuntime
         }
         catch (RegexMatchTimeoutException ex)
         {
-            context.SetError(FilterError.Runtime(Invariant($"Regular expression timed out: {ex.Message}")));
+            context.SetError(FilterLimits.TimeoutError(ex));
             return false;
         }
     }
@@ -45,7 +45,7 @@ internal static class FilterRuntime
     {
         // The when: gate decides first: a packet that fails it is neither read nor fed to the tracker, so it cannot arm,
         // fire, or advance the window.
-        if (flank.When is FilterEvalFn gate && !gate(context))
+        if ((flank.When is FilterEvalFn gate && !gate(context)) || context.Error is not null)
         {
             return false;
         }

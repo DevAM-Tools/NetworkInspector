@@ -1,0 +1,187 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@typeparam TItem
+@* Sync: the data-* attributes are the server's view the module reads (VirtualList.razor.js) and the journeys read, data-probes
+   (WebRegistrations.ListProbes) included; data-label, --ni-cols, --list-number-width, and ni-list-number ↔ Styles/lists.css;
+   ni-list-number and data-test=list-goto ↔ the UI tests (ListGoToTests); data-test=list-selected, list-selection-left, and
+   data-selected-count ↔ the UI tests (ListSelectJourneyTests, ListSelectionKeptTests). *@
+<div class="ni-list-frame" id="@(_ListId + "-frame")" data-columns="@(_ColumnSet.Count > 0 ? "true" : null)"
+     style="@(_ColumnSet.Count > 0 ? "container-name: " + _ListId : null)">
+    <CascadingValue Value="_ColumnSet" IsFixed="true">@Columns</CascadingValue>
+    @if (_ColumnSet.Count > 0)
+    {
+        <style>@ContainerRule</style>
+    }
+    <div class="ni-list" @ref="_Root" id="@_ListId" role="grid" aria-label="@AccessibleName"
+         aria-rowcount="@ListAria.RowCount(_Controller.Count)" aria-multiselectable="true" aria-activedescendant="@_ActiveRowId"
+         aria-description="@_ActivePositionText" tabindex="0" style="@_RootStyle"
+         data-count="@_Text(_Controller.Count)" data-first="@_Text(_Controller.Window.First)"
+         data-rows="@_Text(_Controller.Window.Rows)" data-anchor="@_Text(_Controller.Window.AnchorRow)"
+         data-offset="@ListAria.Number(_Controller.Window.AnchorOffset)" data-share="@_ShareText" data-thumb="@_ThumbText"
+         data-range="@_RangeFlag" data-seq="@_Text(_Controller.Acknowledged)" data-generation="@_Text(_Controller.Generation)"
+         data-heights="@(_Controller.FixedHeights ? "fixed" : "measured")" data-loading="@_Text(_Loading)" data-failed="@_Text(_Failed)"
+         data-selected-count="@_Text(_Controller.Selection.Count)" data-enter="@(OnEnter.HasDelegate ? "true" : null)" data-probes="@_ProbesFlag"
+         data-tip-rows="@(RowTooltip is null ? null : "true")" data-more-tip="@_T.MoreActionsTip"
+         data-col-widths="@(_ColumnSet.Count > 0 ? _ColumnPx(false) : null)" data-col-mins="@(_ColumnSet.Count > 0 ? _ColumnPx(true) : null)">
+        @if (_ColumnSet.Count > 0)
+        {
+            @* The header row carries no aria-rowindex: aria-rowcount counts the data rows. *@
+            <div class="ni-list-head" role="rowgroup">
+                <div class="ni-list-headrow" role="row">
+                    @if (ShowRowNumbers)
+                    {
+                        <div class="ni-list-number" role="columnheader">#</div>
+                    }
+                    @for (int column = 0; column < _ColumnSet.Count; column++)
+                    {
+                        int current = column;
+                        ListColumnFacts facts = _ColumnSet.FactsAt(current);
+                        <div class="ni-list-colhead" role="columnheader" aria-sort="@_AriaSort(current)" data-column="@_Text(current)"
+                             data-align="@_AlignName(current)" @key="facts.Id">
+                            @if (facts.Sortable)
+                            {
+                                <button type="button" class="ni-list-sort" @onclick="() => _SortAsync(current)">
+                                    <span class="ni-list-coltitle">@facts.Title</span>
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="ni-list-coltitle">@facts.Title</span>
+                            }
+                            <div class="ni-list-colresize" role="separator" aria-orientation="vertical" tabindex="0"
+                                 aria-label="@_T.ListColumnWidth(facts.Title)" aria-valuenow="@WidthPx(current)"
+                                 aria-valuemin="@MinPx(current)" data-column="@_Text(current)"></div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+        else if (Head is not null)
+        {
+            @* The owner's heading row (EntryList's table form): the grid's first rowgroup, so its column headers reach assistive
+               technology with the rows; above the viewport, so it never scrolls. Like the column header it carries no
+               aria-rowindex. The module ignores a press on it (VirtualList.razor.js, .ni-list-head). *@
+            <div class="ni-list-head ni-list-headslot" role="rowgroup">@Head</div>
+        }
+        <div class="ni-list-viewport">
+            @if (_Controller.Count == 0)
+            {
+                <p class="ni-list-empty">@_T.ListEmpty</p>
+            }
+            else
+            {
+                <div class="ni-list-window" role="rowgroup">
+                    @for (long index = _Controller.Window.First; index < _Controller.Window.End; index++)
+                    {
+                        // The handler below captures `current`, not the loop variable: one `for` variable lives for the whole loop.
+                        long current = index;
+                        RowSlot slot = _Controller.Cache.State(current);
+                        <div @key="current" class="ni-list-row" id="@RowId(current)" role="row" aria-rowindex="@ListAria.RowIndex(current)"
+                             aria-selected="@(_Controller.Selection.Contains(current) ? "true" : "false")"
+                             aria-busy="@(slot is RowSlot.Missing or RowSlot.Loading ? "true" : null)"
+                             data-index="@_Text(current)" data-state="@_SlotName(slot)"
+                             data-active="@(current == _Controller.Selection.Active ? "true" : null)"
+                             style="@_PlaceholderHeight(current, slot)">
+                            @if (ShowRowNumbers)
+                            {
+                                @* The row's 1-based number first, on every row the window renders (placeholders and failed rows too):
+                                   the go-to input names rows by it. *@
+                                <span class="ni-list-number" role="rowheader">@NumberText(current)</span>
+                            }
+                            @if (slot == RowSlot.Ready && _ColumnSet.Count > 0)
+                            {
+                                TItem item = _Controller.Cache.Item(current);
+                                @for (int column = 0; column < _ColumnSet.Count; column++)
+                                {
+                                    ListColumn<TItem> cells = _ColumnSet[column];
+                                    <div class="ni-list-cell" role="gridcell" data-label="@cells.Title" data-align="@_AlignName(column)">
+                                        @if (cells.Cell is { } cell)
+                                        {
+                                            @cell(item)
+                                        }
+                                        else
+                                        {
+                                            <span class="ni-list-text">@cells.Text(item)</span>
+                                        }
+                                    </div>
+                                }
+                                @* The card's More button: the module opens the row menu for a press on any [data-list-more] (one
+                                   delegated listener, nothing per row); its tooltip is the root's data-more-tip (shell.js tipOf), so no row carries a
+                                   tip attribute; the table form hides it (ContainerRule). *@
+                                <div class="ni-list-morecell" role="gridcell">
+                                    <button type="button" class="ni-icon-button ni-list-more" data-list-more tabindex="-1"
+                                            aria-label="@_T.MoreActions" data-test="list-more">
+                                        <IconView Name="@Icons.More" />
+                                    </button>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="ni-list-cell ni-list-span" role="gridcell">
+                                    @if (slot == RowSlot.Ready)
+                                    {
+                                        @RowTemplate!(_Controller.Cache.Item(current))
+                                    }
+                                    else if (slot == RowSlot.Failed)
+                                    {
+                                        <span class="ni-list-failed">@_T.ListReadFailed(_Controller.Cache.Reason(current)!)</span>
+                                        <button type="button" class="ni-button ni-list-retry" @onclick="() => _Retry(current)">@_T.ListRetry</button>
+                                    }
+                                    else
+                                    {
+                                        <span class="ni-list-placeholder" aria-label="@_T.ListLoading"></span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        <div class="ni-list-track" aria-hidden="true"><div class="ni-list-thumb"></div></div>
+    </div>
+    <div class="ni-list-bar">
+        @if (ShowRowNumbers)
+        {
+            @* Only beside rows that show their numbers: a number to go to that no row shows is unusable. *@
+            <label class="ni-list-goto">
+                <span>@_T.ListGoTo</span>
+                <input class="ni-input" type="text" inputmode="numeric" maxlength="32" @bind="_GoToText" @bind:event="oninput"
+                       @onkeydown="_GoToKey" aria-describedby="@(_ListId + "-goto-help")"
+                       aria-invalid="@(_GoToProblem is null ? null : "true")" data-test="list-goto" />
+            </label>
+            <span id="@(_ListId + "-goto-help")" class="ni-list-goto-help" role="status">@_GoToProblem</span>
+        }
+        @if (_AnySortable)
+        {
+            @* Card form only (the container rule hides it where the headers show): headers are hidden in cards. *@
+            <span class="ni-list-sortbar">
+                <label>
+                    <span>@_T.ListSortBy</span>
+                    <select class="ni-input" data-test="list-sort-by" @onchange="_OnSortByAsync">
+                        <option value="" selected="@(_SortedColumn < 0)"></option>
+                        @for (int column = 0; column < _ColumnSet.Count; column++)
+                        {
+                            ListColumnFacts facts = _ColumnSet.FactsAt(column);
+                            @if (facts.Sortable)
+                            {
+                                <option value="@facts.Id" selected="@(facts.Sort is not null)">@facts.Title</option>
+                            }
+                        }
+                    </select>
+                </label>
+                <button type="button" class="ni-button" data-test="list-sort-direction" disabled="@(_SortedColumn < 0)" @onclick="_ToggleSortAsync">
+                    @(_SortedColumn >= 0 && _ColumnSet.FactsAt(_SortedColumn).Sort == ListSortDirection.Descending ? _T.ListSortDescending : _T.ListSortAscending)
+                </button>
+            </span>
+        }
+        @* The count only from two rows: for one row the highlight says it all, and "0 selected" says nothing. *@
+        @if (_Controller.Selection.Count > 1)
+        {
+            <output class="ni-list-count" data-test="list-selected">@_T.ListSelected(_Controller.Selection.Count)</output>
+        }
+        @if (_Controller.SelectionLeft > 0)
+        {
+            <output class="ni-list-count" data-test="list-selection-left">@_T.ListSelectionLeft(_Controller.SelectionLeft)</output>
+        }
+    </div>
+</div>

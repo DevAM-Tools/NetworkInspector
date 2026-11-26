@@ -119,26 +119,27 @@ internal sealed class PluginContextTests
     }
 
     [Test]
-    public async Task PluginSettingsAreRegisteredOnceWithTheirDefaults()
+    public async Task PluginLimitsAreRegisteredOnceWithTheirDefaults()
     {
         using SettingsManager manager = new();
 
         PluginPathsSetting.Register(manager);
         PluginPathsSetting.Register(manager);
-        PluginTimeoutSettings.Register(manager);
-        PluginTimeoutSettings.Register(manager);
+        PluginLimits.Register(manager);
+        PluginLimits.Register(manager);
 
-        ReadOnlySettingsManagerView view = manager.ReadOnly;
-        await Assert.That(manager.SettingCount).IsEqualTo(3);
+        await Assert.That(manager.SettingCount).IsEqualTo(1 + PluginLimits.All.Count);
         await Assert.That(manager.GetGroup("plugins")).IsNotNull();
-        await Assert.That(view.GetStringArraySetting("plugins.paths")).IsEmpty();
-        await Assert.That(view.GetI64Setting("plugins.startTimeoutSeconds")).IsEqualTo(120L);
-        await Assert.That(view.GetI64Setting("plugins.stopTimeoutSeconds")).IsEqualTo(60L);
-        await Assert.That(PluginTimeoutSettings.ReadStart(view)).IsEqualTo(TimeSpan.FromSeconds(120));
-        await Assert.That(PluginTimeoutSettings.ReadStop(view)).IsEqualTo(TimeSpan.FromSeconds(60));
-        Setting start = Expect.NotNull(manager.GetSetting("plugins.startTimeoutSeconds"));
-        await Assert.That(start.MinValue).IsEqualTo(SettingValue.I64(1));
-        await Assert.That(start.MaxValue).IsEqualTo(SettingValue.I64(2_147_483));
+        await Assert.That(manager.ReadOnly.GetStringArraySetting("plugins.paths")).IsEmpty();
+        Setting start = Expect.NotNull(manager.GetSetting("plugins.startTimeout"));
+        Setting stop = Expect.NotNull(manager.GetSetting("plugins.stopTimeout"));
+        await Assert.That(start.Type).IsEqualTo(SettingType.Limit);
+        await Assert.That(start.Value).IsEqualTo(SettingValue.Limit(LimitValue.Of(120_000)));
+        await Assert.That(stop.Value).IsEqualTo(SettingValue.Limit(LimitValue.Of(60_000)));
+        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.startTimeout")))).IsEqualTo(TimeSpan.FromSeconds(120));
+        await Assert.That(PluginLimits.TimeoutOf(Expect.NotNull(manager.GetLiveLimit("plugins.stopTimeout")))).IsEqualTo(TimeSpan.FromSeconds(60));
+        await Assert.That(PluginLimits.StartTimeout.TryValidateRange(LimitValue.Of(0), out string? problem)).IsFalse();
+        await Assert.That(Expect.NotNull(problem)).Contains("allowed");
     }
 
     [Test]
@@ -169,7 +170,7 @@ internal sealed class PluginContextTests
         using TempFolder folder = new("context-events");
         using SettingsManager application = new();
         using SettingsManager profile = new();
-        PluginTimeoutSettings.Register(application);
+        PluginLimits.Register(application);
         new SettingsRegistrar(profile).RegisterI64Setting("profile.level", "Level", string.Empty, 1);
         CapturingPluginLog log = new();
         using PluginContext context = new("Sample.Protocol", log, folder.FilePath("data"), application, profile);
@@ -177,7 +178,7 @@ internal sealed class PluginContextTests
         context.SettingsApplied += (_, _) => throw new InvalidOperationException("handler boom");
         context.SettingsApplied += (_, args) => second.AddRange(args.ChangedSettings);
 
-        Expect.NotNull(application.GetSetting("plugins.startTimeoutSeconds")).SetPendingValue(SettingValue.I64(5));
+        Expect.NotNull(application.GetSetting("plugins.startTimeout")).SetPendingValue(SettingValue.Limit(LimitValue.Of(5_000)));
         application.ApplyChanges();
         Expect.NotNull(profile.GetSetting("profile.level")).SetPendingValue(SettingValue.I64(7));
         profile.ApplyChanges();
@@ -195,14 +196,14 @@ internal sealed class PluginContextTests
         using TempFolder folder = new("context-events-log");
         using SettingsManager application = new();
         using SettingsManager profile = new();
-        PluginTimeoutSettings.Register(application);
+        PluginLimits.Register(application);
         using PluginContext context = new("Sample.Protocol", new ThrowingPluginLog(), folder.FilePath("data"), application, profile);
         int secondRan = 0;
         context.SettingsApplied += (_, _) => throw new InvalidOperationException("handler boom");
         context.SettingsApplied += (_, _) => secondRan++;
 
         // The log is broken, so the failure of the first handler cannot be reported; the apply must still end normally.
-        Expect.NotNull(application.GetSetting("plugins.startTimeoutSeconds")).SetPendingValue(SettingValue.I64(5));
+        Expect.NotNull(application.GetSetting("plugins.startTimeout")).SetPendingValue(SettingValue.Limit(LimitValue.Of(5_000)));
         application.ApplyChanges();
 
         await Assert.That(secondRan).IsEqualTo(1);
@@ -214,14 +215,14 @@ internal sealed class PluginContextTests
         using TempFolder folder = new("context-dispose");
         using SettingsManager application = new();
         using SettingsManager profile = new();
-        PluginTimeoutSettings.Register(application);
+        PluginLimits.Register(application);
         CapturingPluginLog log = new();
         PluginContext context = new("Sample.Protocol", log, folder.FilePath("data"), application, profile);
         int raised = 0;
         context.SettingsApplied += (_, _) => raised++;
         context.Dispose();
 
-        Expect.NotNull(application.GetSetting("plugins.startTimeoutSeconds")).SetPendingValue(SettingValue.I64(5));
+        Expect.NotNull(application.GetSetting("plugins.startTimeout")).SetPendingValue(SettingValue.Limit(LimitValue.Of(5_000)));
         application.ApplyChanges();
 
         await Assert.That(raised).IsEqualTo(0);
@@ -234,7 +235,7 @@ internal sealed class PluginContextTests
         using TempFolder folder = new("context-threads");
         using SettingsManager application = new();
         using SettingsManager profile = new();
-        PluginTimeoutSettings.Register(application);
+        PluginLimits.Register(application);
         CapturingPluginLog log = new();
         using PluginContext context = new("Sample.Protocol", log, folder.FilePath("data"), application, profile);
         using Barrier start = new(9);
@@ -257,10 +258,10 @@ internal sealed class PluginContextTests
         Task applier = Task.Factory.StartNew(() =>
         {
             start.SignalAndWait();
-            Setting setting = Expect.NotNull(application.GetSetting("plugins.startTimeoutSeconds"));
+            Setting setting = Expect.NotNull(application.GetSetting("plugins.startTimeout"));
             for (int loop = 0; loop < 500; loop++)
             {
-                setting.SetPendingValue(SettingValue.I64(2 + (loop % 2)));
+                setting.SetPendingValue(SettingValue.Limit(LimitValue.Of(2_000 + (1_000 * (loop % 2)))));
                 application.ApplyChanges();
             }
         }, TaskCreationOptions.LongRunning);
@@ -274,7 +275,7 @@ internal sealed class PluginContextTests
 
     #region Constants
 
-    private static readonly string[] _ChangedNamesBoth = ["plugins.startTimeoutSeconds", "profile.level"];
+    private static readonly string[] _ChangedNamesBoth = ["plugins.startTimeout", "profile.level"];
 
     #endregion
 }

@@ -15,9 +15,10 @@ internal sealed class FieldChunkPool
 {
     #region Configuration and state
 
-    // Limit: 1 024 slots (1 024 × 64 B = 64 KiB) per thread. It caps the memory a thread keeps pooled after parsing
-    // large frames, so retained memory is bounded by thread count × 64 KiB; chunks beyond the cap are dropped and left
-    // to the GC (see TryReturn). A fixed constant of this internal cache, not a setting.
+    // Tune: 1 024 slots (1 024 × 64 B = 64 KiB) per thread. It bounds the memory a thread keeps pooled after parsing large
+    // frames, so retained memory is bounded by thread count × 64 KiB; chunks beyond the cap are dropped and left to the GC
+    // (see TryReturn). Internal cache tuning, not a trust-boundary limit; a fixed constant, not a setting. Sync: FieldStorage
+    // slab capacity (both assume a FieldBody of 64 bytes, see SizeTests).
     /// <summary>Largest number of pooled slots per thread: 1 024 × 64 B = 64 KiB.</summary>
     internal const int MaxPooledSlots = 1024;
 

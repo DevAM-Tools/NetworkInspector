@@ -1,0 +1,10 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<div class="ni-loading" role="status" data-test="loading-screen">
+    <p class="ni-loading-title">@_Texts.Current.StartingPlugins</p>
+    <ul class="ni-loading-list">
+        @foreach (string name in _Starting)
+        {
+            <li @key="name">@name</li>
+        }
+    </ul>
+</div>

@@ -280,6 +280,10 @@ internal sealed class TcpConnectionState
     /// </summary>
     internal ProtocolId? HeuristicProtocolId { get; set; }
 
+    // At most 23 bytes, held only while a possible HTTP/2 connection preface is incomplete.
+    internal List<PrefaceSegment>? ForwardPreface;
+    internal List<PrefaceSegment>? ReversePreface;
+
     #endregion
 
     #region TCP Connection State Machine
@@ -359,3 +363,5 @@ internal enum TcpConnectionPhase : byte
     /// </summary>
     EstablishedMidStream,
 }
+
+internal readonly record struct PrefaceSegment(uint Sequence, byte[] Bytes, int PacketId);

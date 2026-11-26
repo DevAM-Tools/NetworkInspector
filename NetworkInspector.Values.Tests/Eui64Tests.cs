@@ -24,6 +24,39 @@ internal sealed class Eui64Tests
         await Assert.That(eui.RawValue).IsEqualTo(0UL);
     }
 
+    [Test]
+    public async Task IsZeroOnlyForAllZeroBits()
+    {
+        await Assert.That(default(Eui64).IsZero).IsTrue();
+        await Assert.That(new Eui64(1UL).IsZero).IsFalse();
+    }
+
+    [Test]
+    [Arguments(0x0000_0000_0000_0000UL, false, false)]
+    [Arguments(0x0100_0000_0000_0000UL, true, false)]
+    [Arguments(0x0200_0000_0000_0001UL, false, true)]
+    [Arguments(0x0300_0000_0000_0000UL, true, true)]
+    [Arguments(0xFCFF_FFFF_FFFF_FFFFUL, false, false)]
+    public async Task GroupAndLocalBitsComeFromTheFirstByte(ulong raw, bool multicast, bool local)
+    {
+        Eui64 eui = new(raw);
+
+        await Assert.That(eui.IsMulticast).IsEqualTo(multicast);
+        await Assert.That(eui.IsUnicast).IsEqualTo(!multicast);
+        await Assert.That(eui.IsLocal).IsEqualTo(local);
+        await Assert.That(eui.IsGlobal).IsEqualTo(!local);
+    }
+
+    [Test]
+    public async Task ToBytesArrayReturnsTheEightBigEndianBytes()
+    {
+        Eui64 eui = new(0x0011223344556677UL);
+
+        byte[] bytes = eui.ToBytesArray();
+
+        await Assert.That(bytes).IsEquivalentTo(new byte[] { 0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77 });
+    }
+
     // === Parsing ===
 
     [Test]

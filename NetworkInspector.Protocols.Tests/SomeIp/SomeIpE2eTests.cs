@@ -159,6 +159,20 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
     #region Verification
 
     [Test]
+    [Arguments((ushort)1)]
+    [Arguments((ushort)2)]
+    public async Task IncompleteProtectedMessagesExposeOnlyTheirStoredChecksum(ushort method)
+    {
+        using SomeIpTestStack s = _Stack(verify: true);
+        byte[] message = SomeIpBytes.Message(ServiceId, method, _Protected([7, 1, 2], 15, 1, 9));
+        Packet packet = s.Parse(SomeIpFrames.Udp(message[..^1]));
+        await Assert.That(s.Count(packet, "someip.error.truncated")).IsEqualTo(1);
+        await Assert.That(s.Count(packet, "someip.e2e.crc")).IsEqualTo(1);
+        await Assert.That(s.Count(packet, "someip.e2e.crc_calculated")).IsEqualTo(0);
+        await Assert.That(s.Count(packet, "someip.e2e.crc_valid")).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task AnIntactMessageVerifiesAndAFlippedByteOrAFlippedMessageTypeBitDoesNot()
     {
         using SomeIpTestStack s = _Stack(verify: true);

@@ -23,8 +23,7 @@ namespace NetworkInspector.Protocols.SomeIp;
 /// Whether a header must look like a header (protocol version 1, a defined base type) to start a message. On, a stream that
 /// lost its position is noticed at once; off, only the length rules apply and the first byte pattern is framed by its length.
 /// </param>
-/// <param name="maxMessageSize">The largest message in bytes, header included (<c>someip.tcp_max_message_size</c>).</param>
-internal sealed class SomeIpPduDetector(bool checkPlausibility, int maxMessageSize) : IPduBoundaryDetector
+internal sealed class SomeIpPduDetector(bool checkPlausibility) : IPduBoundaryDetector
 {
     /// <inheritdoc/>
     public PduBoundaryResult Detect(ReadOnlySpan<byte> data)
@@ -50,20 +49,12 @@ internal sealed class SomeIpPduDetector(bool checkPlausibility, int maxMessageSi
             return PduBoundaryResult.Invalid;
         }
 
-        // Limit someip.tcp_max_message_size. The sum is formed in long because the declared length can be 0xFFFFFFFF. A message
-        // above the limit is never framed: the detector keeps answering "incomplete", the stream buffer fills until its own limit
-        // (the message limit plus headroom, see the registration) is exceeded, and the buffer then drops the message in progress and
-        // the TCP layer reports it as a reassembly limit. Rejected alternative: answering "invalid", which sends the stream to
-        // resynchronization and, when nothing plausible is buffered yet, into its error state, where nothing is reported at all.
+        // Report the announced size as soon as the fixed header arrives. The direction owns the resolved
+        // message/buffer ceiling and its diagnostic, including an operator's stricter global setting.
         long total = SomeIpHeader.LengthPrefixSize + (long)header.Length;
-        if (total > maxMessageSize)
-        {
-            return PduBoundaryResult.Incomplete;
-        }
-
         return data.Length >= total
             ? PduBoundaryResult.Complete((int)total)
-            : PduBoundaryResult.Incomplete;
+            : PduBoundaryResult.AwaitingLength((int)Math.Min(total, int.MaxValue));
     }
 }
 
@@ -82,10 +73,15 @@ internal sealed class SomeIpPduDetector(bool checkPlausibility, int maxMessageSi
 internal sealed class SomeIpResyncHeuristic(int maxMessageSize) : IResyncHeuristic
 {
     /// <inheritdoc/>
+    public IResyncHeuristic WithMaximumPdu(int maximum) => maximum == maxMessageSize
+        ? this
+        : new SomeIpResyncHeuristic(maximum);
+
+    /// <inheritdoc/>
     public ResyncResult Resync(ReadOnlySpan<byte> data)
     {
         // The last offset that can still hold a complete header is Length - 16, inclusive.
-        for (int offset = 1; offset + SomeIpHeader.Size <= data.Length; offset++)
+        for (int offset = 1; offset <= data.Length - SomeIpHeader.Size; offset++)
         {
             SomeIpHeader candidate = SomeIpHeader.Parse(data[offset..]);
             if (candidate.IsPlausible && SomeIpHeader.LengthPrefixSize + (long)candidate.Length <= maxMessageSize)

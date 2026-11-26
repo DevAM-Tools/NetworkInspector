@@ -48,43 +48,30 @@ internal sealed class LimitOptionTests
     }
 
     /// <summary>A registry with the demo plugin, which records the limit its source and its format receive.</summary>
-    private sealed class DemoRegistry : IDisposable
+    private sealed class DemoRegistry(BuiltInRegistry holder, DemoPlugin plugin) : IDisposable
     {
-        private readonly string _Folder = Directory.CreateTempSubdirectory("ni-limit-registry-").FullName;
-
-        internal DemoRegistry()
+        /// <summary>Loads the demo plugin as a built-in into a new registry.</summary>
+        /// <returns>The registry and the plugin object the loader created.</returns>
+        internal static async Task<DemoRegistry> CreateAsync()
         {
-            Registry = new();
-            new PluginLoader(new PluginLoaderOptions(Path.Combine(_Folder, "cache.json"), [Plugin]))
-                .Load(PluginTier.Core, [], Registry, CancellationToken.None);
+            (BuiltInRegistry holder, PluginLoadReport report) = await BuiltInRegistry.LoadAsync([typeof(DemoPlugin)]);
+            return new DemoRegistry(holder, (DemoPlugin)Expect.NotNull(report.Plugins.Single().Instance));
         }
 
-        internal DemoPlugin Plugin { get; } = new();
+        internal DemoPlugin Plugin { get; } = plugin;
 
-        internal PluginRegistry Registry { get; }
+        internal PluginRegistry Registry => holder.Registry;
 
-        public void Dispose()
-        {
-            Registry.Dispose();
-            try
-            {
-                Directory.Delete(_Folder, recursive: true);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                // A temp folder that cannot be removed is left to the operating system; the test result does not depend on it.
-            }
-        }
+        public void Dispose() => holder.Dispose();
     }
 
     /// <summary>A plugin with one source kind and one packet format that both declare the limit as the option <c>maxSize</c>.</summary>
-    private sealed class DemoPlugin : IPlugin
+    [PluginEntry("Test.LimitDemo", "Limit demo", "Limit demo plugin.")]
+    public sealed class DemoPlugin : IPlugin
     {
         internal LimitValue? SeenBySource { get; private set; }
 
         internal LimitValue? SeenByFormat { get; private set; }
-
-        public PluginInfo Info { get; } = new("Test.LimitDemo", "1.0.0", "MIT", "Limit demo plugin.", []);
 
         public void Configure(IPluginBuilder builder)
         {
@@ -120,7 +107,7 @@ internal sealed class LimitOptionTests
 
     /// <summary>A path in the temp folder for the output file of one test; nothing is created there.</summary>
     private static string _TempPath() =>
-        Path.Combine(Path.GetTempPath(), "ni-limit-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".limitdemo");
+        Path.Combine(TestRunTemp.Root, "ni-limit-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture) + ".limitdemo");
 
     /// <summary>A stack whose settings hold the stored limit, as the stack of a run holds the profile settings.</summary>
     private static Stack _Stack(SettingsManager settings)
@@ -137,7 +124,7 @@ internal sealed class LimitOptionTests
     [Test]
     public async Task ASourceOptionStartsAtTheStoredLimitOfTheProfile()
     {
-        using DemoRegistry demo = new();
+        using DemoRegistry demo = await DemoRegistry.CreateAsync();
         using SettingsManager profile = _Profile(stored: 256 * _MiB);
         SourceConfig config = SourceConfig.Parse("limitdemo:", demo.Registry);
 
@@ -149,7 +136,7 @@ internal sealed class LimitOptionTests
     [Test]
     public async Task ASourceOptionStartsAtTheDefinitionDefaultWhenNothingIsStoredAndAnInlineTextOverridesAStoredLimit()
     {
-        using DemoRegistry demo = new();
+        using DemoRegistry demo = await DemoRegistry.CreateAsync();
         using SettingsManager empty = new();
         using SettingsManager profile = _Profile(stored: 256 * _MiB);
 
@@ -165,7 +152,7 @@ internal sealed class LimitOptionTests
     [Test]
     public async Task AStoredLimitThatTheOptionRefusesIsReportedAndTheDefaultApplies()
     {
-        using DemoRegistry demo = new();
+        using DemoRegistry demo = await DemoRegistry.CreateAsync();
         using SettingsManager profile = _Profile(stored: _KiB);
         List<PluginError> reported = [];
 
@@ -184,7 +171,7 @@ internal sealed class LimitOptionTests
     [Test]
     public async Task AFormatOptionStartsAtTheStoredLimitOfTheStackSettingsAndAnInlineTextOverridesIt()
     {
-        using DemoRegistry demo = new();
+        using DemoRegistry demo = await DemoRegistry.CreateAsync();
         SettingsManager profile = _Profile(stored: 256 * _MiB);
         using Stack stack = _Stack(profile);
         string path = _TempPath();
@@ -203,7 +190,7 @@ internal sealed class LimitOptionTests
     [Test]
     public async Task AStoredLimitThatTheFormatRefusesIsReportedAndTheDefaultApplies()
     {
-        using DemoRegistry demo = new();
+        using DemoRegistry demo = await DemoRegistry.CreateAsync();
         SettingsManager profile = _Profile(stored: _KiB);
         using Stack stack = _Stack(profile);
         string path = _TempPath();

@@ -21,11 +21,8 @@ namespace NetworkInspector.Sources.Cached;
 /// </para>
 /// <para>
 /// <b>Memory:</b> the cache holds one slot (the <see cref="Frame"/> struct) per frame read plus a one-byte valid flag, and
-/// it keeps every frame's payload reachable. There is no byte budget and no configurable limit: the only bound is host
-/// memory. When a chunk allocation throws <see cref="OutOfMemoryException"/> the cache stops caching for the rest of the
-/// lifetime (<see cref="IsCacheCapped"/>); frames read afterwards are still returned by <see cref="NextFrame"/> but are no
-/// longer retrievable through <see cref="FrameById"/> (unless the inner source can serve them). Nothing is evicted and
-/// the cache is not cleared by <see cref="Dispose"/>; it is released when the wrapper is collected.
+/// it retains each published payload. The live frames.maxCachedPayload budget applies independently to each cached source.
+/// The first excess frame stops capture before publication. Previously cached frames remain available for replay.
 /// </para>
 /// </summary>
 public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerantFrameSource
@@ -56,6 +53,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
 
     /// <summary>The wrapped source; its frames are pulled only by <see cref="NextFrame"/> (the single source thread).</summary>
     private readonly IFrameSource _Inner;
+    private readonly IFrameSourceStatistics? _InnerStatistics;
+    private readonly SaturatingVolatileCounter _ReturnedFrames = new();
 
     /// <summary>Inner source cast to IErrorTolerantFrameSource, or null if not supported.</summary>
     private readonly IErrorTolerantFrameSource? _InnerErrorTolerant;
@@ -85,10 +84,13 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     private volatile int _Disposed;
 
     /// <summary>
-    /// Set when an <see cref="OutOfMemoryException"/> occurs during chunk allocation.
+    /// Set when the next frame exceeds the budget or a chunk allocation fails.
     /// Inspected via <see cref="IsCacheCapped"/>.
     /// </summary>
     private volatile bool _CacheCapped;
+    private FrameInterfaceRegistry? _Registry;
+    private long _PayloadBytes;
+    private Exception? _CacheFailure;
 
     /// <summary>
     /// Highest cached frame id (-1 = none). Written by the source thread (single writer, so a plain compare-then-store is
@@ -144,6 +146,7 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         _Inner = inner;
+        _InnerStatistics = inner as IFrameSourceStatistics;
         _InnerErrorTolerant = inner as IErrorTolerantFrameSource;
         _InnerRandomAccess = inner as IRandomAccessFrameSource;
         _FrameChunks = new(_ChunkShift);
@@ -164,20 +167,18 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     public int? EstimatedFrameCount => _Inner.EstimatedFrameCount;
 
     /// <inheritdoc/>
-    public bool IsRunning => _Started && _Disposed == 0;
+    public bool IsRunning => _Started && !_CacheCapped && _Disposed == 0;
 
     /// <summary>
-    /// <see langword="true"/> if caching was disabled after an
-    /// <see cref="OutOfMemoryException"/> during chunk allocation.
+    /// Whether capture stopped at the payload budget or a chunk allocation failed.
     /// </summary>
     public bool IsCacheCapped => _CacheCapped;
 
     /// <summary>
     /// Sum of published <see cref="Frame.Data"/> lengths. Shared backing is counted once per slot,
-    /// not once per unique array. Walks every id up to the highest cached one (O(n) in the number of frames), so call it
-    /// for occasional diagnostics, not per frame.
+    /// not once per unique array. Read in constant time.
     /// </summary>
-    public long EstimatedPayloadBytes => _EstimateHoldPayloadBytes();
+    public long EstimatedPayloadBytes => Volatile.Read(ref _PayloadBytes);
 
     /// <summary>
     /// Allocated index backing: <see cref="Frame"/> slots at
@@ -193,9 +194,14 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
         ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
         ArgumentNullException.ThrowIfNull(registry);
 
         _Inner.Start(sourceId, registry);
+        _Registry = registry;
         _Started = true;
     }
 
@@ -213,11 +219,19 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
 
         // Pull the next frame from the inner source, then remember it. The frame itself is returned unchanged: the cache
         // stores the same Frame value (same payload memory), it never copies payload bytes.
+        if (_CacheFailure is not null)
+        {
+            throw new InvalidOperationException(_CacheFailure.Message, _CacheFailure);
+        }
         Frame? frame = _Inner.NextFrame(cancellationToken);
 
         if (frame is not null)
         {
             _CacheFrame(frame.Value);
+            if (_InnerStatistics is null)
+            {
+                _ReturnedFrames.Increment();
+            }
         }
 
         return frame;
@@ -244,60 +258,20 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     #region IErrorTolerantFrameSource Implementation
 
     /// <inheritdoc/>
-    public int ReadFrameCount
-    {
-        get
-        {
-            if (_InnerErrorTolerant is null)
-            {
-                return 0;
-            }
-
-            return _InnerErrorTolerant.ReadFrameCount;
-        }
-    }
+    public int ReadFrameCount => _InnerStatistics?.ReadFrameCount
+        ?? _ReturnedFrames.Value;
 
     /// <inheritdoc/>
-    public int SkippedFrameCount
-    {
-        get
-        {
-            if (_InnerErrorTolerant is null)
-            {
-                return 0;
-            }
-
-            return _InnerErrorTolerant.SkippedFrameCount;
-        }
-    }
+    public int SkippedFrameCount => _InnerStatistics?.SkippedFrameCount
+        ?? 0;
 
     /// <inheritdoc/>
-    public int ErrorCount
-    {
-        get
-        {
-            if (_InnerErrorTolerant is null)
-            {
-                return 0;
-            }
-
-            return _InnerErrorTolerant.ErrorCount;
-        }
-    }
+    public int ErrorCount => _InnerStatistics?.ErrorCount
+        ?? 0;
 
     /// <inheritdoc/>
-    public bool HasErrors
-    {
-        get
-        {
-            if (_InnerErrorTolerant is null)
-            {
-                return false;
-            }
-
-            return _InnerErrorTolerant.HasErrors;
-        }
-    }
+    public bool HasErrors => _InnerStatistics?.HasErrors
+        ?? false;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -428,8 +402,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _CacheFrame(Frame frame)
     {
-        // A frame without a valid id has no slot to live in; once capped, caching is off for the rest of the lifetime.
-        if (!frame.Id.IsValid || _CacheCapped)
+        // A frame without a valid id has no cache slot.
+        if (!frame.Id.IsValid)
         {
             return;
         }
@@ -437,6 +411,15 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         Core.Collections.ChunkedOuterArray<Frame[]> frames = _FrameChunks;
         Core.Collections.ChunkedOuterArray<bool[]> valid = _ValidChunks;
         (int chunkIdx, int slotIdx) = frames.DecomposeIndex(frame.Id.Value);
+        long proposed = _PayloadBytes + frame.Data.Length;
+        LimitValue budget = _Registry!.CachedPayloadLimit.Value; // Start binds the registry before the first frame.
+        if (proposed > budget.Ceiling)
+        {
+            string message = CoreLimits.MaxCachedPayload.HitMessage(Invariant($"Frame cache would retain {proposed} payload bytes"), budget);
+            _CacheFailure = new InvalidOperationException(message);
+            _CacheCapped = true;
+            throw _CacheFailure;
+        }
 
         try
         {
@@ -454,50 +437,14 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
             }
 
             Volatile.Write(ref validChunk[slotIdx], true);
+            Volatile.Write(ref _PayloadBytes, proposed);
         }
-        catch (OutOfMemoryException)
+        catch (OutOfMemoryException error)
         {
-            // Memory is exhausted: stop caching instead of failing the whole read. The frame is still returned by
-            // NextFrame; only its later random access is lost. Accepted residual risk: the cache itself has no size
-            // limit, so it keeps allocating until the host runs out of memory.
+            _CacheFailure = error;
             _CacheCapped = true;
+            throw;
         }
-    }
-
-    /// <summary>
-    /// Sums the payload lengths of all published slots. Reader-side walk (any thread), so it applies the same flag-before-slot
-    /// order as <see cref="_TryGetHeldFrame"/>; a slot being published concurrently is simply counted or not.
-    /// O(highest id): it visits every id, including ids that were never cached.
-    /// </summary>
-    private long _EstimateHoldPayloadBytes()
-    {
-        Core.Collections.ChunkedOuterArray<Frame[]> frames = _FrameChunks;
-        Core.Collections.ChunkedOuterArray<bool[]> valid = _ValidChunks;
-        long total = 0;
-        int highest = _HighestFrameId;
-        for (int id = 0; id <= highest; id++)
-        {
-            (int chunkIdx, int slotIdx) = frames.DecomposeIndex(id);
-            bool[]? validChunk = valid.GetChunk(chunkIdx);
-            if (validChunk is null || !Volatile.Read(ref validChunk[slotIdx]))
-            {
-                continue;
-            }
-
-            Frame[]? chunk = frames.GetChunk(chunkIdx);
-            if (chunk is null)
-            {
-                continue;
-            }
-
-            Frame stored = chunk[slotIdx];
-            if (stored.IsValid)
-            {
-                total += stored.Data.Length;
-            }
-        }
-
-        return total;
     }
 
     /// <summary>

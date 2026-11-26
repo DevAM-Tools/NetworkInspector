@@ -1091,42 +1091,6 @@ internal sealed class PacketExitPointTests
     }
 
     [Test]
-    public async Task MaterializeLazyField_PendingLazyWithNullPopulators_ReturnsFalse()
-    {
-        using Stack stack = _BuildStack();
-        Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
-        Packet packet;
-        {
-            ParseOptions options = new(
-                firstProtocol: stack.GetProtocolId("eth")!.Value);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                frame,
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
-
-        System.Reflection.FieldInfo? pendingField = typeof(Packet).GetField(
-            "_PendingLazyCount", BindingFlags.NonPublic | BindingFlags.Instance);
-        System.Reflection.FieldInfo? populatorsField = typeof(Packet).GetField(
-            "_LazyTable", BindingFlags.NonPublic | BindingFlags.Instance);
-        await Assert.That(pendingField).IsNotNull();
-        await Assert.That(populatorsField).IsNotNull();
-        pendingField!.SetValue(packet, 1);
-        populatorsField!.SetValue(packet, null);
-
-        bool materialized = packet.MaterializeLazyField(0);
-        await Assert.That(materialized).IsFalse();
-    }
-
-    [Test]
     public async Task SetError_InvalidPacketErrorFieldId_IsNoOp()
     {
         using Stack stack = _BuildStack();
@@ -1451,7 +1415,7 @@ internal sealed class PacketExitPointTests
     }
 
     [Test]
-    public async Task MaterializeAll_PostSealNestedAppendLazy_GrowsTableUnderParallelReaders()
+    public async Task MaterializeAll_PostSealNestedAppendLazy_FillsChildrenUnderParallelReaders()
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
@@ -1891,12 +1855,15 @@ internal sealed class PacketExitPointTests
             packet = parsed;
         }
 
+        await Assert.That(proto.DeepestCallback).IsEqualTo(127);
+        await Assert.That(proto.SiblingCallbacks).IsEqualTo(1);
+        await Assert.That(packet.ErrorCount).IsEqualTo(1);
+        await Assert.That(cache.GetSeries<string>(stack.PacketErrorFieldId)[0].Value).Contains("packet.maxLazyDepth");
         await Assert.That(packet.IsFinalized).IsTrue();
         await Assert.That(packet.HasFieldTree).IsFalse();
     }
 
     [Test]
-    [Repeat(16)]
     public async Task ParseFrame_MaterializeAllDuringParse_PreSealCompletes()
     {
         using SettingsManager settingsManager = new();
@@ -1925,6 +1892,8 @@ internal sealed class PacketExitPointTests
 
         await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
         await Assert.That(packet.IsFinalized).IsTrue();
+        await Assert.That(packet.ErrorCount).IsEqualTo(0);
+        await Assert.That(packet.IterFieldsFlat(false).Count(f => f.FieldId == proto.LeafId)).IsEqualTo(2);
     }
 
     [Test]
@@ -1956,122 +1925,9 @@ internal sealed class PacketExitPointTests
         packet.MaterializeAll();
 
         await Assert.That(packet.IsFinalized).IsTrue();
-        await Assert.That(packet.TryGetFieldValue(stack.PacketErrorFieldId, out _, materialize: false)
-            || packet.RootField().TryGetFirstChild(out _, materialize: false)).IsTrue();
-    }
-
-    [Test]
-    public async Task RegisterLazyPopulator_PreSealSlotExhaustion_SetsFieldError()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        ExhaustLazySlotsProtocol proto = new(postSeal: false);
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-
-        Packet packet;
-        {
-            ParseOptions options = new(firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                _MakeFrame(stack, new byte[14]),
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
-
-        await Assert.That(packet.IsFinalized).IsTrue();
-        await Assert.That(proto.RegisteredCount).IsGreaterThan(ushort.MaxValue - 2);
-    }
-
-    [Test]
-    public async Task RegisterLazyPopulator_PostSealSlotExhaustion_SetsFieldError()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        ExhaustLazySlotsProtocol proto = new(postSeal: true);
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-
-        Packet packet;
-        {
-            ParseOptions options = new(firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                _MakeFrame(stack, new byte[14]),
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
-        packet.MaterializeAll();
-
-        await Assert.That(packet.IsFinalized).IsTrue();
-        await Assert.That(proto.RegisteredCount).IsGreaterThan(ushort.MaxValue - 2);
-    }
-
-    [Test]
-    public async Task RegisterLazyPopulator_ConcurrentPostSealOnEmptyTable_GrowsWithoutThrow()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        OpenPacketProtocol proto = new();
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-
-        Packet packet;
-        {
-            ParseOptions options = new(firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                _MakeFrame(stack, new byte[14]),
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
-        FieldId leafId = proto.LeafFieldId;
-        const int n = 8;
-        using Barrier start = new(n);
-        Thread[] threads = new Thread[n];
-        for (int i = 0; i < n; i++)
-        {
-            threads[i] = new Thread(() =>
-            {
-                start.SignalAndWait();
-                packet.RegisterLazyPopulator(leafId, 0, FieldValue.None, default, static (in MutField _) => 0);
-            })
-            {
-                IsBackground = true
-            };
-            threads[i].Start();
-        }
-
-        for (int i = 0; i < n; i++)
-        {
-            _ = threads[i].Join(TimeSpan.FromSeconds(5));
-        }
-
-        await Assert.That(packet.HasUnpopulatedLazyFields).IsTrue();
+        await Assert.That(packet.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue error, materialize: false)).IsTrue();
+        await Assert.That(error.ToString(null, CultureInfo.InvariantCulture)).Contains("re-register");
+        await Assert.That(packet.ErrorCount).IsEqualTo(1);
     }
 
     [Test]
@@ -2154,20 +2010,45 @@ internal sealed class PacketExitPointTests
         ushort published = 0;
         using Barrier start = new(2);
 
-        Thread publisher = new(() =>
+        TimeSpan timeout = TimeSpan.FromSeconds(5);
+        using CancellationTokenSource stop = new();
+        Task waiter = DedicatedTestWorker.Start("field-publication-waiter", () =>
         {
-            start.SignalAndWait();
-            packet.MaterializeAll();
-        })
+            // The production wait has no cancellation parameter. Interrupt only this dedicated test thread when
+            // publication fails or times out, so it cannot keep spinning after the failed test.
+            using CancellationTokenRegistration interrupt = stop.Token.Register(Thread.CurrentThread.Interrupt);
+            try
+            {
+                start.SignalAndWait(stop.Token);
+                published = packet.WaitUntilFieldPublished(ahead);
+            }
+            catch (ThreadInterruptedException) when (stop.IsCancellationRequested)
+            {
+            }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+            }
+        });
+        try
         {
-            IsBackground = true
-        };
-        publisher.Start();
-        start.SignalAndWait();
-        published = packet.WaitUntilFieldPublished(ahead);
-        bool joined = publisher.Join(TimeSpan.FromSeconds(5));
+            Task publisher = DedicatedTestWorker.Start("field-publisher", () =>
+            {
+                if (!start.SignalAndWait(timeout))
+                {
+                    throw new TimeoutException("The publication waiter did not reach the barrier.");
+                }
 
-        await Assert.That(joined).IsTrue();
+                packet.MaterializeAll();
+            });
+            await publisher.WaitAsync(timeout);
+            await waiter.WaitAsync(timeout);
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await waiter;
+        }
+
         await Assert.That(published).IsEqualTo(ahead);
         await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(ahead);
     }
@@ -2854,6 +2735,8 @@ internal sealed class PacketExitPointTests
     private sealed class SkipDeepLazyProtocol : IProtocol
     {
         private FieldId _BoxId;
+        public int DeepestCallback { get; private set; } = -1;
+        public int SiblingCallbacks { get; private set; }
 
         public string Name => "skip.deep.lazy";
         public string UiName => "Skip Deep Lazy";
@@ -2866,6 +2749,7 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             _AppendNested(in parentField, 0);
+            parentField.AppendLazy(_BoxId, FieldValue.None, (in MutField _) => ++SiblingCallbacks);
             return data.Length;
         }
 
@@ -2879,6 +2763,7 @@ internal sealed class PacketExitPointTests
             FieldId boxId = _BoxId;
             parent.AppendLazy(boxId, FieldValue.None, (in MutField child) =>
             {
+                DeepestCallback = depth;
                 _AppendNested(in child, depth + 1);
                 return 0;
             });
@@ -2889,6 +2774,7 @@ internal sealed class PacketExitPointTests
     {
         private FieldId _ContainerId;
         private FieldId _LeafId;
+        public FieldId LeafId => _LeafId;
 
         public string Name => "materialize.during.parse";
         public string UiName => "Materialize During Parse";
@@ -2913,22 +2799,10 @@ internal sealed class PacketExitPointTests
                 nested.Append(nestedLeafId, FieldValue.NewU64(2));
                 return 0;
             });
-            ushort idx = container.StorageIndex;
-            Packet packet = parentField.Packet;
-            using Barrier start = new(2);
-            Thread other = new(() =>
-            {
-                start.SignalAndWait();
-                _ = packet.MaterializeLazyField(idx);
-            })
-            {
-                IsBackground = true
-            };
-            other.Start();
-            start.SignalAndWait();
-            _ = packet.MaterializeLazyField(idx);
-            _ = other.Join(TimeSpan.FromSeconds(5));
-            packet.MaterializeAll();
+            // The packet is still owned by the parse thread. Settle the first container by direct
+            // lookup, then let the bulk call find the remaining sibling.
+            _ = container.ChildCount(true);
+            parentField.Packet.MaterializeAll();
             return 14;
         }
     }
@@ -2954,63 +2828,6 @@ internal sealed class PacketExitPointTests
                 return 0;
             });
             return 14;
-        }
-    }
-
-    private sealed class ExhaustLazySlotsProtocol(bool postSeal) : IProtocol
-    {
-        private FieldId _ContainerId;
-        private FieldId _LeafId;
-
-        public string Name
-        {
-            get
-            {
-                if (postSeal)
-                {
-                    return "exhaust.lazy.post";
-                }
-
-                return "exhaust.lazy.pre";
-            }
-        }
-        public string UiName => "Exhaust Lazy";
-        public int RegisteredCount { get; private set; }
-
-        public void RegisterFields(StackBuilder builder, ProtocolId protocolId)
-        {
-            _ContainerId = builder.RegisterField(protocolId, Name + ".box", "Box", FieldType.None);
-            _LeafId = builder.RegisterField(protocolId, Name + ".leaf", "Leaf", FieldType.U64);
-        }
-
-        public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
-        {
-            FieldId leafId = _LeafId;
-            if (postSeal)
-            {
-                parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField field) =>
-                {
-                    _RegisterUntilFull(field.Packet, field.Packet.RootField().FieldId, 0);
-                    field.Append(leafId, FieldValue.NewU64(1));
-                    return 0;
-                });
-                return 14;
-            }
-
-            _RegisterUntilFull(parentField.Packet, parentField.FieldId, parentField.StorageIndex);
-            return 14;
-        }
-
-        private void _RegisterUntilFull(Packet packet, FieldId fieldId, ushort fieldIndex)
-        {
-            int count = 0;
-            for (int i = 0; i < ushort.MaxValue; i++)
-            {
-                packet.RegisterLazyPopulator(fieldId, fieldIndex, FieldValue.None, default, static (in MutField _) => 0);
-                count++;
-            }
-
-            RegisteredCount = count;
         }
     }
 

@@ -67,4 +67,64 @@ internal static class AutomotivePduBench
         Mux = null,
         MuxGroups = default,
     };
+
+    /// <summary>
+    /// One signal per non-unsigned value encoding, on the same PDU binding: a scaled signed 16-bit little-endian torque,
+    /// a little-endian float32 pressure, and a big-endian (Motorola) float64 angle across bytes 6–13.
+    /// </summary>
+    internal static SignalMessageLayout SignedAndFloatLayout
+    {
+        get;
+    } = new()
+    {
+        PduId = SignalMessageBenchId,
+        Name = "typed_message",
+        UiName = "Typed PDU",
+        ByteLength = 14,
+        Signals = ImmutableArray.Create(
+            new SignalSpec
+            {
+                Name = "Torque",
+                UiName = "Torque",
+                StartBit = 0,
+                BitLength = 16,
+                Endian = SignalEndian.Little,
+                Factor = 0.5,
+                Offset = 0.0,
+                Unit = "Nm",
+                ValueEncoding = SignalValueEncoding.Signed,
+            },
+            new SignalSpec
+            {
+                Name = "Pressure",
+                UiName = "Pressure",
+                StartBit = 16,
+                BitLength = 32,
+                Endian = SignalEndian.Little,
+                Factor = 1.0,
+                Offset = 0.0,
+                Unit = "bar",
+                ValueEncoding = SignalValueEncoding.Float,
+            },
+            new SignalSpec
+            {
+                Name = "Angle",
+                UiName = "Angle",
+                StartBit = 55,
+                BitLength = 64,
+                Endian = SignalEndian.Big,
+                Factor = 1.0,
+                Offset = 0.0,
+                Unit = "deg",
+                ValueEncoding = SignalValueEncoding.Float,
+            }),
+        DispatchBindings = ImmutableArray.Create(
+            new FrameDispatchBinding
+            {
+                Table = PduTransportProtocol.IdTableName,
+                Key = PduTransportWireId,
+            }),
+        Mux = null,
+        MuxGroups = default,
+    };
 }

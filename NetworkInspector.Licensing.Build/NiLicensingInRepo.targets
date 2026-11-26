@@ -1,0 +1,8 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project>
+  <PropertyGroup>
+    <NiLicensingToolPath Condition="'$(NiLicensingToolPath)' == ''">$(MSBuildThisFileDirectory)bin/$(Configuration)/net10.0/NetworkInspector.Licensing.Build.dll</NiLicensingToolPath>
+    <NiLicensingTextsPath Condition="'$(NiLicensingTextsPath)' == ''">$(MSBuildThisFileDirectory)texts</NiLicensingTextsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)build/NetworkInspector.Licensing.Build.targets" />
+</Project>

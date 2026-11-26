@@ -1,0 +1,100 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<div class="ni-field @(Compact ? "ni-field-compact" : null)" data-setting="@Row.Key">
+    <label class="ni-field-label" for="@_InputId">@Row.UiName</label>
+    @if (Compact && Row.Description.Length > 0)
+    {
+        @* Compact: one line cut by CSS; the tooltip (hover, keyboard focus, long-press) holds the full text with what the owner adds. *@
+        <p class="ni-field-description" id="@_DescriptionId" tabindex="0" data-tip="@(DescriptionTip ?? Row.Description)">@Row.Description</p>
+    }
+    else if (Row.Description.Length > 0)
+    {
+        <p class="ni-field-description" id="@_DescriptionId">@Row.Description</p>
+    }
+    @* The control and the problem in one box, so a compact row's grid places them as one part; outside a compact row the box takes
+       no part in the layout. *@
+    <div class="ni-field-control">
+        @switch (_Kind)
+        {
+            case EditorKind.Switch:
+                <button type="button" class="ni-switch" role="switch" id="@_InputId" aria-checked="@(_On ? "true" : "false")"
+                        aria-describedby="@_DescribedBy" @onclick="_ToggleAsync">
+                    <span class="ni-switch-knob"></span>
+                    <span>@(_On ? _T.On : _T.Off)</span>
+                </button>
+                break;
+            case EditorKind.Choice:
+                <select class="ni-input" id="@_InputId" aria-describedby="@_DescribedBy" value="@_Text" @onchange="_OnChoiceAsync">
+                    @* The value goes to the owner; the option shows the choice's name in the window language (Dark, Deutsch). *@
+                    @foreach (string choice in Row.Choices ?? [])
+                    {
+                        <option value="@choice" @key="choice">@SettingChoiceLabels.Label(Row.Key, choice, _T, _Languages)</option>
+                    }
+                </select>
+                @if (IsScaleRow(Row.Key))
+                {
+                    @* The scale note: hidden until shell.js (fillScaleNotes) finds this window too narrow for the chosen scale and fills
+                       the template with the shown and the chosen scale; it follows every resize without a round trip. *@
+                    <p class="ni-field-note" data-scale-note data-template="@_T.ScaleShownNote" aria-live="polite" hidden></p>
+                }
+                break;
+            case EditorKind.List:
+                <ul class="ni-list-editor" id="@_InputId" aria-describedby="@_DescribedBy">
+                    @for (int index = 0; index < _Items.Count; index++)
+                    {
+                        int at = index;
+                        @* The moves at the ends stay focusable and say why they do nothing (Sync: PathEditorTests, the tool name and
+                           aria-disabled with data-tip). *@
+                        ToolState up = MoveState(at, _Items.Count, -1, _T);
+                        ToolState down = MoveState(at, _Items.Count, 1, _T);
+                        <li class="ni-list-editor-row" @key="@(index + ":" + _Items[index])">
+                            <span class="ni-list-editor-text" data-tip-overflow>@_Items[at]</span>
+                            <IconButton Icon="@Icons.MoveUp" Label="@_T.MoveUp" Disabled="!up.Enabled" DisabledReason="@up.Reason"
+                                        OnClick="() => _MoveAsync(at, -1)" />
+                            <IconButton Icon="@Icons.MoveDown" Label="@_T.MoveDown" Disabled="!down.Enabled" DisabledReason="@down.Reason"
+                                        OnClick="() => _MoveAsync(at, 1)" />
+                            <IconButton Icon="@Icons.Remove" Label="@_T.Remove" Destructive="true" OnClick="() => _RemoveAsync(at)" />
+                        </li>
+                    }
+                </ul>
+                <div class="ni-list-editor-add">
+                    <input class="ni-input" type="text" aria-label="@_T.Add" placeholder="@(_IsPathList ? _T.PathPlaceholder : null)" @bind="_NewItem"
+                           @bind:event="oninput" @onkeydown="_OnAddKeyAsync" />
+                    <button type="button" class="ni-button" @onclick="_AddTypedAsync">@_T.Add</button>
+                    @if (_IsPathList)
+                    {
+                        <button type="button" class="ni-button" data-tip="@_T.AddFolderTip"
+                                @onclick="() => _BrowseAsync(FileBrowserMode.Folder)">@_T.FolderButton</button>
+                        <button type="button" class="ni-button" data-tip="@_T.AddFileTip"
+                                @onclick="() => _BrowseAsync(FileBrowserMode.Open)">@_T.FileButton</button>
+                    }
+                </div>
+                break;
+            default:
+                <div class="ni-input-row">
+                    <input class="ni-input" type="text" id="@_InputId" aria-describedby="@_DescribedBy" aria-invalid="@(_Problem is null ? null : "true")"
+                           value="@_Text" @onchange="_OnTextAsync" />
+                    @if (Row.Limit is { } limit)
+                    {
+                        <span class="ni-field-unit">@limit.Unit</span>
+                        @if (limit.AllowOff)
+                        {
+                            <button type="button" class="ni-switch" role="switch" aria-checked="@(_Text == "off" ? "true" : "false")"
+                                    aria-label="@_T.Off" @onclick="_ToggleOffAsync">
+                                <span class="ni-switch-knob"></span>
+                                <span>@_T.Off</span>
+                            </button>
+                        }
+                    }
+                </div>
+                break;
+        }
+        @if (_Problem is not null)
+        {
+            <p class="ni-problem" role="alert" id="@_ProblemId">@_Problem</p>
+        }
+    </div>
+    @if (RestoreDefault.HasDelegate && Row.ValueText != Row.DefaultText)
+    {
+        <button type="button" class="ni-button ni-link-button" @onclick="RestoreDefault">@Row.DefaultText</button>
+    }
+</div>

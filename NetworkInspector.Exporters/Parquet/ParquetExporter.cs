@@ -136,6 +136,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
     /// <param name="compressionLevel">The compression level of every file; validated by the builder.</param>
     /// <param name="writeMode">Whether full batches are written on a writer thread or inline.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
+    /// <param name="limits">Optional live limits.</param>
     private ParquetExporter(
         IExportTarget target,
         string uiName,
@@ -148,6 +149,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         CompressionMethod compressionMethod,
         CompressionLevel compressionLevel,
         ExportWriteMode writeMode,
+        ExporterLimits? limits,
         CancellationToken cancellationToken)
     {
         _Target = target;
@@ -163,7 +165,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
         _Pipeline = new BatchWriterPipeline<ColumnarPacketBatch>(
             "Parquet",
             writeMode,
-            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted),
+            () => new ColumnarPacketBatch(content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits),
             this);
 
         // The observer stages the first packet before the first OnPacket, so for the flat shapes the first batch is needed
@@ -388,7 +390,8 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
                 _Pipeline.Current.Discard();
             }
 
-            _Pipeline.Complete(firstItemIndex: PacketCount - _Pipeline.CurrentPacketCount);
+            _Core.AccountSubmittedBytes(_Pipeline.CurrentEstimatedSizeBytes);
+            _Pipeline.Complete(firstItemIndex: _Core.BatchFirstIndex);
         }
 
         // Lost batches first, so the counters match the files; then the footers and catalog.parquet.
@@ -434,6 +437,18 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
 
         /// <summary>Cooperative cancellation; <see cref="CancellationToken.None"/> by default.</summary>
         private CancellationToken _CancellationToken;
+
+        private ExporterLimits? _Limits;
+
+        /// <summary>Binds live settings to the batch flush and applicable nesting checks.</summary>
+        /// <param name="limits">The live exporter limits.</param>
+        /// <returns>This builder.</returns>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
 
         // Flush thresholds for the in-memory batch: see BatchLimits (range, threat, posture, who may change them). Defaults
         // 50 000 packets / 16 MiB, shared with the PBF, DuckDB, and BLF exporters; whichever limit is hit first triggers the flush.
@@ -702,6 +717,7 @@ public sealed class ParquetExporter : IPacketListener, IErrorTolerantExporter, I
                 _CompressionMethod,
                 _CompressionLevel,
                 _WriteMode,
+                _Limits,
                 _CancellationToken);
         }
     }

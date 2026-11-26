@@ -249,6 +249,59 @@ internal sealed class SettingValueTests
     }
 
     [Test]
+    public async Task ArrayFactoriesValidateTheSnapshotTheyPublish()
+    {
+        string[] strings = ["ok"];
+        long[] numbers = [1];
+        using CancellationTokenSource stop = new();
+        using ManualResetEventSlim started = new();
+        Task mutating = Task.Run(() =>
+        {
+            started.Set();
+            while (!stop.IsCancellationRequested)
+            {
+                Volatile.Write(ref strings[0], null!);
+                Volatile.Write(ref numbers[0], -1);
+                Volatile.Write(ref strings[0], "ok");
+                Volatile.Write(ref numbers[0], 1);
+            }
+        });
+        try
+        {
+            started.Wait();
+            for (int i = 0; i < 500; i++)
+            {
+                try
+                {
+                    SettingValue value = SettingValue.StringArray(strings);
+                    value.TryGetAsStringArray(out string[] copy);
+                    await Assert.That(copy[0]).IsEqualTo("ok");
+                }
+                catch (ArgumentNullException)
+                {
+                    // The captured value contained null.
+                }
+
+                try
+                {
+                    Setting setting = Setting.I64Array("a", "A", "", numbers, min: 0);
+                    setting.Value.TryGetAsI64Array(out long[] copy);
+                    await Assert.That(copy[0]).IsEqualTo(1L);
+                }
+                catch (ValidationSettingsException)
+                {
+                    // The captured default fell below the minimum.
+                }
+            }
+        }
+        finally
+        {
+            await stop.CancelAsync();
+            await mutating;
+        }
+    }
+
+    [Test]
     public void StringArrayNullArrayThrows() =>
         _ = Assert.Throws<ArgumentNullException>(() => SettingValue.StringArray(null!));
 

@@ -82,7 +82,7 @@ internal static class PrettyWriter
         // whether it is the last one.
         if (includeInfo)
         {
-            string info = packet.Info;
+            string info = ExportTextReader.ReadInfo(packet);
             if (info.Length > 0)
             {
                 buffer.Write(",\n"u8);
@@ -141,15 +141,29 @@ internal static class PrettyWriter
             _WriteIndent(ref buffer, 2);
             buffer.Write("\"fields\": [\n"u8);
 
-            bool first = true;
-            foreach (Field child in root.Children(materialize: true))
+            FieldTreeCursor tree = new(root);
+            while (tree.MoveNext())
             {
-                if (!first)
+                int depth = 1 + 2 * tree.Depth;
+                if (tree.Leaving)
+                {
+                    if (tree.ClosedChildren)
+                    {
+                        buffer.Write(_Nl);
+                        _WriteIndent(ref buffer, depth + 1);
+                        buffer.WriteByte((byte)']');
+                    }
+                    buffer.Write(_Nl);
+                    _WriteIndent(ref buffer, depth);
+                    buffer.WriteByte((byte)'}');
+                    continue;
+                }
+
+                if (!tree.FirstSibling)
                 {
                     buffer.Write(",\n"u8);
                 }
-                first = false;
-                _WriteFieldPretty(child, ref buffer, 3, includeCustomText, includeCustomRepresentation);
+                _WriteFieldPretty(tree.Node, ref buffer, depth, includeCustomText, includeCustomRepresentation);
             }
             buffer.Write(_Nl);
             _WriteIndent(ref buffer, 2);
@@ -165,8 +179,7 @@ internal static class PrettyWriter
     #region Field writing
 
     /// <summary>
-    /// Writes a single field object (and, recursively, its children) at the given indentation depth.
-    /// Recursion depth equals the nesting depth of the field tree, which is bounded by protocol nesting.
+    /// Writes the field attributes at the current indentation depth and opens its child array.
     /// </summary>
     /// <param name="field">The field to write.</param>
     /// <param name="buffer">Target output buffer.</param>
@@ -223,7 +236,7 @@ internal static class PrettyWriter
             buffer.Write(",\n"u8);
             _WriteIndent(ref buffer, depth + 1);
             buffer.Write("\"custom_representation\": "u8);
-            JsonHelpers.WriteJsonString(ref buffer, value.CustomRepresentation.AsString);
+            JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in value.CustomRepresentation));
         }
 
         if (includeCustomText)
@@ -234,7 +247,7 @@ internal static class PrettyWriter
                 buffer.Write(",\n"u8);
                 _WriteIndent(ref buffer, depth + 1);
                 buffer.Write("\"custom_text\": "u8);
-                JsonHelpers.WriteJsonString(ref buffer, customText.AsString);
+                JsonHelpers.WriteJsonString(ref buffer, ExportTextReader.Read(in customText));
             }
         }
 
@@ -245,24 +258,8 @@ internal static class PrettyWriter
             _WriteIndent(ref buffer, depth + 1);
             buffer.Write("\"children\": [\n"u8);
 
-            bool firstChild = true;
-            foreach (Field child in field.Children(materialize: true))
-            {
-                if (!firstChild)
-                {
-                    buffer.Write(",\n"u8);
-                }
-                firstChild = false;
-                _WriteFieldPretty(child, ref buffer, depth + 2, includeCustomText, includeCustomRepresentation);
-            }
-            buffer.Write(_Nl);
-            _WriteIndent(ref buffer, depth + 1);
-            buffer.WriteByte((byte)']');
         }
 
-        buffer.Write(_Nl);
-        _WriteIndent(ref buffer, depth);
-        buffer.WriteByte((byte)'}');
     }
 
     #endregion

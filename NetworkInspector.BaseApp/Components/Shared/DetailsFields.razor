@@ -1,0 +1,25 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the classes ni-details-fields, ni-details-field, ni-details-long, ni-details-pre ↔ Styles/listpages.css (each field's
+   wrapper is a grid of its dt over its dd); dd[data-field] and data-test=details-copy with data-field ↔ DetailsPanelTests and the
+   base pages' journeys; the name's data-tip and tabindex ↔ DetailsFieldTipsTests and wwwroot/shell.js (the one tooltip: hover,
+   keyboard focus, long press). A name with a tip takes the focus because a tooltip that only hover opens fails the keyboard. *@
+<dl class="ni-details-fields">
+    @foreach (DetailsField field in Fields)
+    {
+        <div class="ni-details-field" @key="field.Id">
+            <dt data-tip="@_TipOf(field)" tabindex="@(_TipOf(field) is null ? null : "0")">@field.Label</dt>
+            @if (field.Long)
+            {
+                <dd class="ni-details-long" data-field="@field.Id">
+                    <pre class="ni-details-pre">@field.Value</pre>
+                    <IconButton Icon="@Icons.Copy" Label="@_T.CopyField(field.Label)" OnClick="() => _CopyAsync(field)" data-test="details-copy"
+                                data-field="@field.Id" />
+                </dd>
+            }
+            else
+            {
+                <dd data-field="@field.Id">@field.Value</dd>
+            }
+        </div>
+    }
+</dl>

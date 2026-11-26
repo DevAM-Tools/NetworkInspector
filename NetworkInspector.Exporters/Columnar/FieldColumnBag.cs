@@ -332,7 +332,8 @@ internal sealed class FieldColumnBag
                 _EstimatedSizeAccumulator += 16;
                 break;
             case FieldType.String:
-                if (!data.TryGetAsString(out string stringValue))
+                // A deferred string whose formatter threw fails the packet with the cause; any other mismatch is a broken column type.
+                if (!ExportTextReader.TryReadString(in data, out string stringValue))
                 {
                     ThrowBrokenColumnType(FieldIdValue, FieldType.String, data.Type);
                 }
@@ -487,6 +488,10 @@ internal sealed class FieldColumnBag
         int packetId = _PacketIds[last];
         int position = _Positions[last];
         long sizeBeforeRow = _LastRowSizeBefore;
+        if (FieldType == FieldType.Bytes)
+        {
+            _Arena.Supersede(_ByteRefs[last]);
+        }
         TruncateTo(last, sizeBeforeRow);
         Add(packetId, position, in data, customRepresentation, customText);
     }

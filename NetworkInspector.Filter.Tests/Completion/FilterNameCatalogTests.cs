@@ -80,6 +80,25 @@ internal sealed class FilterNameCatalogTests
 
     #endregion
 
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task MixedAliasReportsNoCommonTypeInEitherOrder(bool containerFirst)
+    {
+        using SettingsManager settings = new();
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        LazyValueProtocol protocol = new();
+        ProtocolId id = builder.RegisterProtocol(protocol);
+        protocol.RegisterFields(builder, id);
+        FieldId[] members = containerFirst
+            ? [protocol.ContainerId, protocol.ValueId]
+            : [protocol.ValueId, protocol.ContainerId];
+        builder.RegisterFieldAliasGroup(id, "lazy.mixed", null, members);
+        using Stack stack = builder.Build();
+        FilterCompletions result = Filter.GetCompletions("lazy.mix", 8, stack);
+        await Assert.That(result.Items.Single(item => item.Text == "lazy.mixed").ValueType).IsEqualTo(FieldType.None);
+    }
+
     #region Suggestions
 
     [Test]

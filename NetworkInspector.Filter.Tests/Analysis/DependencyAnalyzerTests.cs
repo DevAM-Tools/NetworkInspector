@@ -11,7 +11,9 @@ internal sealed class DependencyAnalyzerTests
     {
         FilterLexer lexer = new(expression);
         List<Token> tokens = lexer.Tokenize().Value;
-        FilterProgram program = new FilterParser(tokens, expression, null, FilterBinder.DefaultRegexTimeout).Parse().Value;
+        FilterParser parser = new(tokens, expression, null, FilterBinder.DefaultRegexTimeout,
+            FilterLimits.Nesting.DefaultValue, FilterLimits.Terms.DefaultValue);
+        FilterProgram program = parser.Parse().Value;
         return DependencyAnalyzer.Analyze(program, new SymbolResolver(stack));
     }
 

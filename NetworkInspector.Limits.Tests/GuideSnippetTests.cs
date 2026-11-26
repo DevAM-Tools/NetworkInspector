@@ -4,11 +4,11 @@ namespace NetworkInspector.Limits.Tests;
 
 /// <summary>The code of the package README and of the guide, run as tests so that the documented example cannot go stale.</summary>
 /// <remarks>
-/// Sync: <c>NetworkInspector.Limits/README.md</c> § Quickstart and <c>docs/guides/limits.md</c> § Declare a limit show the body of
-/// <see cref="TheQuickstartWritesTheDocumentedOutput"/> line by line; only its first line differs (the documents write to
-/// <see cref="Console.Out"/>, the test to a <see cref="StringWriter"/>). A change of the snippet is made in the test and both
-/// documents together. The failure texts of the guide table are the ones <see cref="TheFailureTextsOfTheGuideAreTheTextsTheLibraryProduces"/>
-/// checks; the unit fragment of the guide is <see cref="TheOwnUnitExamplesOfTheGuideProduceTheDocumentedTexts"/>.
+/// Sync: <c>NetworkInspector.Limits/README.md</c> § Quickstart and <c>docs/guides/limits.md</c> § Declare a limit show the example run by
+/// <see cref="TheQuickstartWritesTheDocumentedOutput"/>. The test supplies the writer and can exercise invalid input.
+/// Keep both documents in sync with this test. The guide's failure texts are checked by
+/// <see cref="TheFailureTextsOfTheGuideAreTheTextsTheLibraryProduces"/> and its unit fragment by
+/// <see cref="TheOwnUnitExamplesOfTheGuideProduceTheDocumentedTexts"/>.
 /// </remarks>
 internal sealed class GuideSnippetTests
 {
@@ -19,6 +19,24 @@ internal sealed class GuideSnippetTests
     {
         StringWriter output = new();
 
+        _WriteQuickstart(output);
+        await Assert.That(output.ToString()).IsEqualTo(_Documented);
+    }
+
+    [Test]
+    public async Task TheQuickstartStopsWhenParsingFails()
+    {
+        using StringWriter output = new();
+        _WriteQuickstart(output, "invalid");
+        string[] lines = output.ToString().Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        await Assert.That(lines.Length).IsEqualTo(2);
+        await Assert.That(lines[0]).IsEqualTo("128 MiB");
+        await Assert.That(lines[1]).StartsWith("archive.maxEntrySize:");
+    }
+
+    /// <summary>Writes the quickstart results, stopping at the first failed update.</summary>
+    private static void _WriteQuickstart(TextWriter output, string input = "256 MiB")
+    {
         // 1. Declare the limit once: key, unit, default, hard range, and the seven texts that explain it.
         LimitDefinition maxEntrySize = new(
             "archive.maxEntrySize",
@@ -39,9 +57,10 @@ internal sealed class GuideSnippetTests
         output.WriteLine(maxEntrySize.Format(maxEntrySize.DefaultValue));
 
         // 3. Parse what a user wrote: a whole number with a unit, or off. Everything else is refused with a suggestion.
-        if (!maxEntrySize.TryParse("256 MiB", out LimitValue chosen, out string? problem))
+        if (!maxEntrySize.TryParse(input, out LimitValue chosen, out string? problem))
         {
             output.WriteLine(problem);
+            return;
         }
 
         output.WriteLine(maxEntrySize.Format(chosen));
@@ -56,20 +75,20 @@ internal sealed class GuideSnippetTests
         if (!writer.TrySet(chosen, out problem))
         {
             output.WriteLine(problem);
+            return;
         }
 
         long entrySize = 300L * 1024 * 1024;
-        if (entrySize > live.Ceiling)
+        LimitValue effective = live.Value;
+        if (entrySize > effective.Ceiling)
         {
             // Report the hit with the standard sentence; the application supplies how to change the limit.
-            output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", live.Value, "Change it with app set archive.maxEntrySize <value>."));
+            output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", effective, "Change it with app set archive.maxEntrySize <value>."));
         }
 
         // 5. Check the catalog once in a test: duplicate keys.
         IReadOnlyList<LimitCatalogProblem> problems = LimitCatalog.Check([maxEntrySize, maxEntrySize]);
         output.WriteLine(problems[0].Message);
-
-        await Assert.That(output.ToString()).IsEqualTo(_Documented);
     }
 
     /// <summary>The output block of the README quickstart and of the guide.</summary>
@@ -83,6 +102,42 @@ internal sealed class GuideSnippetTests
         string.Empty);
 
     #endregion
+
+    [Test]
+    public async Task ARefusedFractionNeverSuggestsATruncatedQuantity()
+    {
+        LimitDefinition bytes = LimitTestDefinitions.Bytes();
+        foreach (string input in new[] { "1.5 MB", "0.5 MB" })
+        {
+            await Assert.That(_Problem(bytes, input)).IsEqualTo(
+                "demo.maxSize: 'MB' is a decimal unit and is not accepted; express the full quantity as a whole number in a binary unit");
+        }
+        await Assert.That(_Problem(bytes, "1.5 MiB")).IsEqualTo("demo.maxSize: whole number expected; use 1536 KiB");
+        await Assert.That(bytes.TryParse("1536 KiB", out LimitValue exact, out _)).IsTrue();
+        await Assert.That(exact.Ceiling).IsEqualTo(1536L * 1024);
+    }
+
+    [Test]
+    public async Task BinaryExtensionsKeepDecimalSpellingsReserved()
+    {
+        UnitWordSet words = UnitWordSet.Binary("B");
+        foreach (string word in new[] { "MB", "mb", "mB" })
+        {
+            await Assert.That(() => words.With(word, 1L << 41)).Throws<ArgumentException>();
+        }
+        await Assert.That(LimitUnits.Bytes.Format(1L << 20)).IsEqualTo("1 MiB");
+    }
+
+    [Test]
+    public async Task TheHitUsesTheValueCapturedBeforeAConcurrentChange()
+    {
+        LimitDefinition definition = LimitTestDefinitions.Bytes(minimum: 0);
+        LimitWriter writer = new(definition);
+        LimitValue effective = writer.Limit.Value;
+        await Assert.That(writer.TrySet(LimitValue.Off, out _)).IsTrue();
+        await Assert.That(definition.HitMessage("Too large", effective, "Change it.")).Contains("128 MiB");
+        await Assert.That(writer.Limit.Ceiling).IsEqualTo(long.MaxValue);
+    }
 
     #region Failure texts
 

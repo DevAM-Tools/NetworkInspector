@@ -1,0 +1,26 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<section class="sample-ten ni-page-fill" data-test="ten-lists-page">
+    <label class="sample-ten-rate">
+        <span>@_T.Current.RowsPerSecond</span>
+        <select class="ni-input" data-test="ten-rate" @onchange="_OnRate">
+            @foreach (long rate in _Rates)
+            {
+                <option value="@_Raw(rate)" selected="@(rate == _Feeds.Rate)">@_N(rate)</option>
+            }
+        </select>
+    </label>
+    <div class="sample-ten-grid">
+        @for (int index = 0; index < _Feeds.Feeds.Count; index++)
+        {
+            GrowingFeed feed = _Feeds.Feeds[index];
+            <div class="sample-ten-list" data-test="ten-list" @key="index">
+                <VirtualList TItem="int" Source="feed.Source" AccessibleName="@_T.Current.TenListName(index + 1)"
+                             CopyText="static value => value.ToString(CultureInfo.InvariantCulture)">
+                    <RowTemplate Context="value">
+                        <span>@_N(value)</span>
+                    </RowTemplate>
+                </VirtualList>
+            </div>
+        }
+    </div>
+</section>

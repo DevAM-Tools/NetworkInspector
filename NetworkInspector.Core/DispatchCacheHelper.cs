@@ -33,13 +33,13 @@ namespace NetworkInspector.Core;
 /// <para>
 /// <b>ID caches</b> (<see cref="BuildU64IdCache"/>, <see cref="BuildU64SparseIdCache"/>)
 /// store <see cref="ProtocolId"/> values. Production dispatch uses these with
-/// <see cref="MutField.CallProtocol"/> so invalid ids return a <see cref="ParseError"/>.
+/// <see cref="MutField.CallCachedProtocolU64"/> so invalid ids return a <see cref="ParseError"/>.
 /// </para>
 /// <para>
 /// <b>Delegate caches</b> (<see cref="BuildU64DelegateCache"/>,
 /// <see cref="BuildU64SparseDelegateCache"/>) resolve <see cref="ProtocolId"/> to a
 /// <see cref="ParseDelegate"/>. Prefer ID caches plus
-/// <see cref="MutField.CallProtocol"/> when the caller needs invalid-id errors.
+/// <see cref="MutField.CallCachedProtocolU64"/> when the caller needs invalid-id errors.
 /// </para>
 /// </summary>
 public static class DispatchCacheHelper
@@ -93,7 +93,7 @@ public static class DispatchCacheHelper
             // The comparison is done in ulong so a key above int range cannot wrap into a valid index.
             if (key < (ulong)domainSize && kvp.Value.Length == 1)
             {
-                cache[key] = stack.ResolveParseDelegate(kvp.Value.Span[0]);
+                cache[key] = _CacheMatch(stack, tableId, kvp.Key, kvp.Value.Span[0]);
             }
         }
 
@@ -134,17 +134,25 @@ public static class DispatchCacheHelper
             // Skip multi-protocol entries — those require the full table dispatch path.
             if (kvp.Value.Length == 1)
             {
-                // A protocol id without a bound delegate is left out as well, so the key also falls back to table dispatch.
-                ParseDelegate? parse = stack.ResolveParseDelegate(kvp.Value.Span[0]);
-                if (parse is not null)
-                {
-                    result.Add((kvp.Key, parse));
-                }
+                result.Add((kvp.Key, _CacheMatch(stack, tableId, kvp.Key, kvp.Value.Span[0])));
             }
         }
 
         return [.. result];
     }
+
+    /// <summary>Binds the immutable match at startup. Each invocation supplies its actual caller and dispatch depth.</summary>
+    /// <param name="stack">The stack whose table was inspected.</param>
+    /// <param name="tableId">Table of the cached match.</param>
+    /// <param name="key">Key of the cached match.</param>
+    /// <param name="target">Unique protocol registered at the key.</param>
+    /// <returns>The guarded dispatch for this table entry.</returns>
+    private static ParseDelegate _CacheMatch(Stack stack, ProtocolTableId tableId, ulong key, ProtocolId target)
+        => (in MutField parent, ReadOnlyMemory<byte> data, in ParseContext context) =>
+        {
+            DispatchContext dispatch = DispatchContext.ForU64(tableId, key, context.SelfProtocolId);
+            return stack.CallDispatchedProtocol(target, in parent, data, in context, in dispatch);
+        };
 
     #endregion
 

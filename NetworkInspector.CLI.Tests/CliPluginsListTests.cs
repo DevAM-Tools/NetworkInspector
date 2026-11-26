@@ -27,18 +27,21 @@ internal sealed class CliPluginsListTests
 
         await Assert.That(text.Exit).IsEqualTo(0);
         await Assert.That(text.OutLines[0]).StartsWith("Pre-scan: 2 candidate files, 2 inspected, 0 from cache, 2 plugin assemblies,");
-        string[] builtIns = ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource", "NetworkInspector.Exporters"];
+        string[] builtIns = ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources",
+            "NetworkInspector.RandomSource", "NetworkInspector.Exporters"];
         foreach (string name in builtIns)
         {
-            await Assert.That(text.OutLines.Any(line => line.StartsWith(name + "  ", StringComparison.Ordinal) && line.Contains("  core  Loaded  ", StringComparison.Ordinal)))
+            await Assert.That(text.OutLines.Any(line => line.StartsWith(name + "  ", StringComparison.Ordinal)
+                && line.Contains("  networkinspector  Loaded  ", StringComparison.Ordinal)))
                 .IsTrue();
         }
 
         string sampleRow = text.OutLines.Single(static line => line.StartsWith("Sample.Protocol  ", StringComparison.Ordinal));
-        await Assert.That(sampleRow).StartsWith("Sample.Protocol  0.1.0  core  Loaded  -  ");
+        await Assert.That(sampleRow).StartsWith("Sample.Protocol  0.1.0  -  networkinspector  Loaded  -  ");
+        await Assert.That(sampleRow).Contains("  MIT  load ");
         await Assert.That(sampleRow).Contains("Protocol 2, Heuristic 1, PostParser 1, Setting 1, Source 1, Exporter 1");
         string startRow = text.OutLines.Single(static line => line.StartsWith("Test.StartThrows  ", StringComparison.Ordinal));
-        await Assert.That(startRow).Contains("  core  Failed  StartAsync failed: InvalidOperationException: start boom  ");
+        await Assert.That(startRow).Contains("  networkinspector  Failed  StartAsync failed: InvalidOperationException: start boom  ");
 
         // The JSON run lists the same plugins with the same states and reasons.
         using JsonDocument document = JsonDocument.Parse(json.Out);
@@ -48,12 +51,13 @@ internal sealed class CliPluginsListTests
         await Assert.That(jsonNames).IsEquivalentTo(textNames, CollectionOrdering.Matching);
         foreach (JsonElement plugin in plugins)
         {
-            foreach (string property in new[] { "name", "version", "tier", "state", "reason", "path", "builtIn", "license", "loadMs", "dependencies", "contributions" })
+            foreach (string property in new[] { "name", "uiName", "description", "version", "requiresHost", "kinds", "entryType", "state", "reason",
+                "path", "builtIn", "license", "loadMs", "dependencies", "contributions" })
             {
                 await Assert.That(plugin.TryGetProperty(property, out _)).IsTrue();
             }
 
-            await Assert.That(plugin.GetProperty("tier").GetString()).IsEqualTo("core");
+            await Assert.That(plugin.GetProperty("kinds").EnumerateArray().Single().GetString()).IsEqualTo("networkinspector");
         }
 
         string[] failed = [.. plugins.Where(static plugin => plugin.GetProperty("state").GetString() == "Failed")
@@ -97,10 +101,10 @@ internal sealed class CliPluginsListTests
     #region Plugin paths
 
     [Test]
-    public async Task ARelativePathIsStoredAsAFullPathAndFoundInNestedFolders()
+    public async Task ARelativePathIsStoredAsAFullPathAndFoundInThatFolder()
     {
         using CliSandbox sandbox = new();
-        string nested = Path.Combine(sandbox.Root, "plugins", "sample", "x");
+        string nested = Path.Combine(sandbox.Root, "plugins", "sample");
         Directory.CreateDirectory(nested);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "Sample.Protocol", "Sample.Protocol.dll"),
             Path.Combine(nested, "Sample.Protocol.dll"));
@@ -114,7 +118,25 @@ internal sealed class CliPluginsListTests
 
         await Assert.That(set.Exit).IsEqualTo(0);
         await Assert.That(set.OutLines).IsEquivalentTo([Invariant($"plugins.paths = [{JsonSerializer.Serialize(expected)}]")], CollectionOrdering.Matching);
-        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  core  Loaded");
+        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  -  networkinspector  Loaded");
+    }
+
+    [Test]
+    public async Task APluginInASubfolderOfAListedFolderIsNotListed()
+    {
+        using CliSandbox sandbox = new();
+        string listed = Path.Combine(sandbox.Root, "plugins", "sample");
+        string nested = Path.Combine(listed, "x");
+        Directory.CreateDirectory(nested);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "TestPlugins", "Sample.Protocol", "Sample.Protocol.dll"),
+            Path.Combine(nested, "Sample.Protocol.dll"));
+
+        CliResult set = await sandbox.RunAsync("settings", "set", "plugins.paths", listed, "--scope", "application");
+        CliResult list = await sandbox.RunAsync("plugins", "list");
+
+        await Assert.That(set.Exit).IsEqualTo(0);
+        await Assert.That(list.Exit).IsEqualTo(0);
+        await Assert.That(list.OutLines.Any(static line => line.StartsWith("Sample.Protocol  ", StringComparison.Ordinal))).IsFalse();
     }
 
     [Test]
@@ -132,7 +154,7 @@ internal sealed class CliPluginsListTests
         string[] warnings = [.. list.ErrorLines.Where(static line => line.StartsWith("Warning settings:", StringComparison.Ordinal))];
         await Assert.That(warnings.Length).IsEqualTo(1);
         await Assert.That(warnings[0]).Contains("'relative/folder' is not a full path and is ignored");
-        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  core  Loaded");
+        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  -  networkinspector  Loaded");
     }
 
     [Test]
@@ -148,8 +170,8 @@ internal sealed class CliPluginsListTests
         CliResult list = await sandbox.RunAsync("plugins", "list");
 
         await Assert.That(set.Exit).IsEqualTo(0);
-        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  core  Loaded");
-        await Assert.That(list.Out).Contains("Test.Healthy  1.0.0  core  Loaded");
+        await Assert.That(list.Out).Contains("Sample.Protocol  0.1.0  -  networkinspector  Loaded");
+        await Assert.That(list.Out).Contains("Test.Healthy  1.2.3  -  networkinspector  Loaded");
     }
 
     #endregion

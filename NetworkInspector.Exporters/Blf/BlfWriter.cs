@@ -218,13 +218,9 @@ internal sealed class BlfWriter : IBatchWriter<BlfContainer>
     /// <returns>The relative timestamp for the object header.</returns>
     internal ulong ToRelative(long timestampNs)
     {
-        long relativeNs = timestampNs - _StartNs;
-        if (relativeNs < 0)
-        {
-            relativeNs = 0;
-        }
-
-        return (ulong)relativeNs;
+        return timestampNs <= _StartNs
+            ? 0UL
+            : unchecked((ulong)timestampNs - (ulong)_StartNs);
     }
 
     /// <summary>Writes the initial 144-byte BLF file header with placeholder values.</summary>

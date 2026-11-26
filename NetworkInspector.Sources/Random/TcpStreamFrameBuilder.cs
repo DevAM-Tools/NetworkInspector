@@ -19,12 +19,8 @@ namespace NetworkInspector.Sources.Random;
 /// which is typically small (10–100).
 /// </para>
 /// <para>
-/// <b>Why stateless:</b> the source supports random access by frame id, so a frame must not depend on the frames
-/// generated before it. The alternative (a generator that carries the per-stream sequence state from frame to frame)
-/// would make <c>FrameById</c> replay the stream. The price is the repeated derivation of endpoints and sequence numbers
-/// per frame, acceptable for a synthetic test source. Sequence numbers are <see cref="uint"/> sums that wrap, which is
-/// exactly TCP's arithmetic modulo 2^32 (the project does not enable overflow checking). The generated TCP checksum is
-/// zero and the window is 65535; only the IPv4 header checksum is computed.
+/// Random lookup derives the prefix from the seed. Sequential reading keeps one cursor per active stream and derives
+/// each segment once. Both paths use the same frame assembly and payload generator.
 /// </para>
 /// <para><b>Thread-safety:</b> static and pure; safe from any thread.</para>
 /// </summary>
@@ -58,6 +54,19 @@ internal static class TcpStreamFrameBuilder
 
     #endregion
 
+    internal readonly record struct Cursor(TcpStreamEndpoints Endpoints, uint ClientSeq, uint ServerSeq)
+    {
+        internal static Cursor Create(ulong seed, int streamIndex, bool isIpv6)
+        {
+            TcpStreamEndpoints endpoints = new(seed, streamIndex, isIpv6);
+            return new Cursor(endpoints, unchecked(endpoints.ClientIsn + 1), unchecked(endpoints.ServerIsn + 1));
+        }
+
+        internal Cursor Advance(int step, int bytes) => (step & 1) == 0
+            ? this with { ClientSeq = unchecked(ClientSeq + (uint)bytes) }
+            : this with { ServerSeq = unchecked(ServerSeq + (uint)bytes) };
+    }
+
     #region Internal API
 
     /// <summary>
@@ -87,20 +96,42 @@ internal static class TcpStreamFrameBuilder
             return null;
         }
 
-        // Everything the frame needs is derived from (masterSeed, stream, local position): no state is carried over,
-        // which keeps any frame reproducible on its own (see the class remarks for the cost).
         TcpFrameLocation loc = location.Value;
-        TcpStreamEndpoints ep = new(masterSeed, loc.StreamIndex, isIpv6);
+        Cursor state = Cursor.Create(masterSeed, loc.StreamIndex, isIpv6);
         TcpFramePhase phase = layout.ClassifyPhase(loc.LocalFrameIndex);
         int step = layout.PhaseStep(loc.LocalFrameIndex);
-
-        return phase switch
+        int preceding = phase switch
         {
-            TcpFramePhase.Handshake => _BuildHandshakeFrame(ep, step, isIpv6),
-            TcpFramePhase.Data => _BuildDataFrame(layout, options, masterSeed, ep, loc.StreamIndex, step, isIpv6),
-            TcpFramePhase.Teardown => _BuildTeardownFrame(layout, options, masterSeed, ep, loc.StreamIndex, step, isIpv6),
-            _ => null,
+            TcpFramePhase.Data => step,
+            TcpFramePhase.Teardown => layout.DataFrames,
+            _ => 0,
         };
+        for (int i = 0; i < preceding; i++)
+        {
+            state = state.Advance(i, _DerivePayloadSize(masterSeed, loc.StreamIndex, i, options));
+        }
+        return BuildNext(layout, options, masterSeed, loc, isIpv6, ref state);
+    }
+
+    internal static byte[] BuildNext(in TcpStreamLayout layout, TcpStreamOptions options, ulong seed,
+        TcpFrameLocation location, bool isIpv6, ref Cursor state)
+    {
+        TcpFramePhase phase = layout.ClassifyPhase(location.LocalFrameIndex);
+        int step = layout.PhaseStep(location.LocalFrameIndex);
+        if (phase == TcpFramePhase.Handshake)
+        {
+            return _BuildHandshakeFrame(state.Endpoints, step, isIpv6);
+        }
+        if (phase == TcpFramePhase.Teardown)
+        {
+            return _BuildTeardownFrame(state.Endpoints, state.ClientSeq, state.ServerSeq, step, isIpv6);
+        }
+
+        int size = _DerivePayloadSize(seed, location.StreamIndex, step, options);
+        byte[] frame = _BuildDataFrame(state.Endpoints, state.ClientSeq, state.ServerSeq, step, size, isIpv6);
+        _FillPayload(seed, location.StreamIndex, step, frame.AsSpan(frame.Length - size));
+        state = state.Advance(step, size);
+        return frame;
     }
 
     #endregion
@@ -123,7 +154,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ClientIp, ep.ServerIp,
                 ep.ClientPort, ep.ServerPort,
                 ep.ClientIsn, 0,
-                _FlagSyn, ReadOnlySpan<byte>.Empty, isIpv6),
+                _FlagSyn, 0, isIpv6),
 
             // SYN-ACK: server → client, seq=server ISN, ack=client ISN+1
             1 => _AssembleFrame(
@@ -131,7 +162,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ServerIp, ep.ClientIp,
                 ep.ServerPort, ep.ClientPort,
                 ep.ServerIsn, unchecked(ep.ClientIsn + 1),
-                (byte)(_FlagSyn | _FlagAck), ReadOnlySpan<byte>.Empty, isIpv6),
+                (byte)(_FlagSyn | _FlagAck), 0, isIpv6),
 
             // ACK: client → server, seq=ISN+1, ack=server ISN+1
             _ => _AssembleFrame(
@@ -139,7 +170,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ClientIp, ep.ServerIp,
                 ep.ClientPort, ep.ServerPort,
                 unchecked(ep.ClientIsn + 1), unchecked(ep.ServerIsn + 1),
-                _FlagAck, ReadOnlySpan<byte>.Empty, isIpv6),
+                _FlagAck, 0, isIpv6),
         };
     }
 
@@ -150,54 +181,17 @@ internal static class TcpStreamFrameBuilder
     /// within the data phase. Computes accumulated sequence numbers by iterating
     /// all prior data segments' payload sizes.
     /// </summary>
-    private static byte[] _BuildDataFrame(
-        in TcpStreamLayout layout,
-        TcpStreamOptions options,
-        ulong masterSeed,
-        in TcpStreamEndpoints ep,
-        int streamIndex,
-        int dataStep,
-        bool isIpv6)
+    private static byte[] _BuildDataFrame(in TcpStreamEndpoints ep, uint clientSeq, uint serverSeq,
+        int dataStep, int payloadSize, bool isIpv6)
     {
-        // Compute accumulated sequence numbers up to this data frame.
-        // SYN consumes 1 seq byte for both client and server. The +1 applies even when the handshake is not generated:
-        // the data then looks like a capture that started after the handshake. Data segments alternate direction
-        // (even index client to server, odd server to client); a sender's sequence number advances by the payload
-        // size of every earlier segment it sent, and the acknowledgement number of a segment is the other side's
-        // current sequence number (everything it received so far).
-        // Sequence numbers are uint sums that wrap modulo 2^32, which is TCP's own arithmetic. The wrap is spelled out with
-        // unchecked instead of relying on the project's default, so a build with overflow checking cannot turn it into an
-        // OverflowException.
-        uint clientSeq = unchecked(ep.ClientIsn + 1);
-        uint serverSeq = unchecked(ep.ServerIsn + 1);
-
-        for (int i = 0; i < dataStep; i++)
-        {
-            int priorPayloadSize = _DerivePayloadSize(masterSeed, streamIndex, i, options);
-            bool priorIsClientToServer = (i % 2) == 0;
-            if (priorIsClientToServer)
-            {
-                clientSeq = unchecked(clientSeq + (uint)priorPayloadSize);
-            }
-            else
-            {
-                serverSeq = unchecked(serverSeq + (uint)priorPayloadSize);
-            }
-        }
-
-        // Current frame direction and payload
-        bool clientToServer = (dataStep % 2) == 0;
-        int payloadSize = _DerivePayloadSize(masterSeed, streamIndex, dataStep, options);
-        byte[] payload = _DerivePayload(masterSeed, streamIndex, dataStep, payloadSize);
-
-        if (clientToServer)
+        if ((dataStep & 1) == 0)
         {
             return _AssembleFrame(
                 ep.ClientMac, ep.ServerMac,
                 ep.ClientIp, ep.ServerIp,
                 ep.ClientPort, ep.ServerPort,
                 clientSeq, serverSeq,
-                (byte)(_FlagAck | _FlagPsh), payload, isIpv6);
+                (byte)(_FlagAck | _FlagPsh), payloadSize, isIpv6);
         }
         else
         {
@@ -206,7 +200,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ServerIp, ep.ClientIp,
                 ep.ServerPort, ep.ClientPort,
                 serverSeq, clientSeq,
-                (byte)(_FlagAck | _FlagPsh), payload, isIpv6);
+                (byte)(_FlagAck | _FlagPsh), payloadSize, isIpv6);
         }
     }
 
@@ -217,34 +211,9 @@ internal static class TcpStreamFrameBuilder
     /// 2=FIN-ACK(server→client), 3=final ACK(client→server).
     /// Sequence numbers include all prior data segment payloads.
     /// </summary>
-    private static byte[] _BuildTeardownFrame(
-        in TcpStreamLayout layout,
-        TcpStreamOptions options,
-        ulong masterSeed,
-        in TcpStreamEndpoints ep,
-        int streamIndex,
-        int teardownStep,
-        bool isIpv6)
+    private static byte[] _BuildTeardownFrame(in TcpStreamEndpoints ep, uint clientSeq, uint serverSeq,
+        int teardownStep, bool isIpv6)
     {
-        // Accumulate all data segment payload sizes (every data frame precedes the teardown, so all of them count).
-        // The loop re-derives each payload size from its seed, the same values the data frames used.
-        // uint sums that wrap modulo 2^32, spelled out with unchecked (see _BuildDataFrame).
-        uint clientSeq = unchecked(ep.ClientIsn + 1);
-        uint serverSeq = unchecked(ep.ServerIsn + 1);
-
-        for (int i = 0; i < layout.DataFrames; i++)
-        {
-            int size = _DerivePayloadSize(masterSeed, streamIndex, i, options);
-            if ((i % 2) == 0)
-            {
-                clientSeq = unchecked(clientSeq + (uint)size);
-            }
-            else
-            {
-                serverSeq = unchecked(serverSeq + (uint)size);
-            }
-        }
-
         return teardownStep switch
         {
             // FIN-ACK: client → server
@@ -253,7 +222,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ClientIp, ep.ServerIp,
                 ep.ClientPort, ep.ServerPort,
                 clientSeq, serverSeq,
-                (byte)(_FlagFin | _FlagAck), ReadOnlySpan<byte>.Empty, isIpv6),
+                (byte)(_FlagFin | _FlagAck), 0, isIpv6),
 
             // ACK of client's FIN: server → client
             1 => _AssembleFrame(
@@ -261,7 +230,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ServerIp, ep.ClientIp,
                 ep.ServerPort, ep.ClientPort,
                 serverSeq, unchecked(clientSeq + 1),  // FIN consumes 1 seq
-                _FlagAck, ReadOnlySpan<byte>.Empty, isIpv6),
+                _FlagAck, 0, isIpv6),
 
             // FIN-ACK: server → client
             2 => _AssembleFrame(
@@ -269,7 +238,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ServerIp, ep.ClientIp,
                 ep.ServerPort, ep.ClientPort,
                 serverSeq, unchecked(clientSeq + 1),
-                (byte)(_FlagFin | _FlagAck), ReadOnlySpan<byte>.Empty, isIpv6),
+                (byte)(_FlagFin | _FlagAck), 0, isIpv6),
 
             // Final ACK: client → server
             _ => _AssembleFrame(
@@ -278,7 +247,7 @@ internal static class TcpStreamFrameBuilder
                 ep.ClientPort, ep.ServerPort,
                 unchecked(clientSeq + 1),  // After client's FIN consumed 1
                 unchecked(serverSeq + 1),  // Server's FIN consumed 1
-                _FlagAck, ReadOnlySpan<byte>.Empty, isIpv6),
+                _FlagAck, 0, isIpv6),
         };
     }
 
@@ -334,16 +303,14 @@ internal static class TcpStreamFrameBuilder
     /// Deterministically produces payload bytes for data segment <paramref name="dataIndex"/>
     /// in connection <paramref name="streamIndex"/>.
     /// </summary>
-    private static byte[] _DerivePayload(
-        ulong masterSeed, int streamIndex, int dataIndex, int size)
+    private static void _FillPayload(
+        ulong masterSeed, int streamIndex, int dataIndex, Span<byte> payload)
     {
         ulong seed = Xoroshiro128PlusPlus.DeriveFrameSeed(
             masterSeed,
             SegmentSeedId(PayloadBytesNamespace, streamIndex, dataIndex));
         Xoroshiro128PlusPlus rng = new(seed);
-        byte[] payload = new byte[size];
         rng.FillBytes(payload);
-        return payload;
     }
 
     // ─── Frame assembly ───────────────────────────────────────────────────────
@@ -356,11 +323,11 @@ internal static class TcpStreamFrameBuilder
         byte[] srcIp, byte[] dstIp,
         ushort srcPort, ushort dstPort,
         uint seqNum, uint ackNum,
-        byte tcpFlags, ReadOnlySpan<byte> payload,
+        byte tcpFlags, int payloadLength,
         bool isIpv6)
     {
         int ipHeaderSize = isIpv6 ? _IPv6HeaderSize : _IPv4HeaderSize;
-        int totalSize = _EthHeaderSize + ipHeaderSize + _TcpHeaderSize + payload.Length;
+        int totalSize = _EthHeaderSize + ipHeaderSize + _TcpHeaderSize + payloadLength;
         byte[] frame = new byte[totalSize];
 
         // ── Ethernet header ──
@@ -374,20 +341,14 @@ internal static class TcpStreamFrameBuilder
 
         if (isIpv6)
         {
-            _WriteIpv6Header(frame, ipOffset, srcIp, dstIp, payload.Length);
+            _WriteIpv6Header(frame, ipOffset, srcIp, dstIp, payloadLength);
         }
         else
         {
-            _WriteIpv4Header(frame, ipOffset, srcIp, dstIp, payload.Length);
+            _WriteIpv4Header(frame, ipOffset, srcIp, dstIp, payloadLength);
         }
 
         _WriteTcpHeader(frame, tcpOffset, srcPort, dstPort, seqNum, ackNum, tcpFlags);
-
-        // ── Payload ──
-        if (payload.Length > 0)
-        {
-            payload.CopyTo(frame.AsSpan(tcpOffset + _TcpHeaderSize));
-        }
 
         return frame;
     }

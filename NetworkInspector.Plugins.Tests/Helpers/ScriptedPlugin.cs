@@ -6,7 +6,7 @@ namespace NetworkInspector.Plugins.Tests;
 /// A built-in test plugin whose <c>Configure</c> is a delegate, so that a test states the contributions it needs in place.
 /// Thread safety: the delegate runs on the loading thread.
 /// </summary>
-internal sealed class ScriptedPlugin : IPlugin
+internal sealed class ScriptedPlugin : INamedTestPlugin
 {
     #region Fields
 
@@ -21,7 +21,7 @@ internal sealed class ScriptedPlugin : IPlugin
     /// <param name="configure">What <c>Configure</c> does.</param>
     internal ScriptedPlugin(string name, Action<IPluginBuilder> configure)
     {
-        Info = new PluginInfo(name, "1.0.0", "MIT", "Scripted test plugin.", []);
+        Name = name;
         _Configure = configure;
     }
 
@@ -30,7 +30,7 @@ internal sealed class ScriptedPlugin : IPlugin
     #region IPlugin
 
     /// <inheritdoc/>
-    public PluginInfo Info { get; }
+    public string Name { get; }
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder) => _Configure(builder);

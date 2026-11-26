@@ -2,15 +2,17 @@
 
 # Contract Reference
 
-One entry per public type of [`NetworkInspector.Plugins`](../../NetworkInspector.Plugins/README.md), the core-tier
-plugin contract. The XML documentation of each type is the normative text; this page groups the types and shows how
+One entry per public type of [`NetworkInspector.Plugins`](../../NetworkInspector.Plugins/README.md), the contract of the kind `networkinspector`
+(and the types it uses from NetworkInspector.Plugins.Abstractions). The XML documentation of each type is the normative text; this page groups the types and shows how
 they are used together. How to build a plugin: [plugin guide](guide.md).
 
 | Group | Types |
 | --- | --- |
-| Entry and metadata | [`IPlugin`](#iplugin), [`PluginInfo`](#plugininfo), [`PluginDependency`](#plugindependency) |
-| Configuration | [`IPluginBuilder`](#ipluginbuilder) |
-| Running plugin | [`IPluginContext`](#iplugincontext), [`IPluginLog`](#ipluginlog) |
+| Entry and metadata | [`IPlugin`](#iplugin), [`IPluginModule`](#ipluginmodule), [`IPluginModule<TBuilder>`](#ipluginmoduletbuilder), [`PluginEntryAttribute`](#pluginentryattribute), [`PluginRequiresHostAttribute`](#pluginrequireshostattribute), [`SemanticVersion`](#semanticversion) |
+| Licenses | [Embedded inventory](#licenses) |
+| Selection | [One plugin per name](#selection) |
+| Configuration | [`IPluginBuilder`](#ipluginbuilder), [`IPluginBuilderStage`](#ipluginbuilderstage) |
+| Running plugin | [`IPluginContext`](#iplugincontext), [`IPluginLog`](#ipluginlog), [Calls into plugins](#calls-into-plugins) |
 | Sources | [`SourceRegistration`](#sourceregistration), [`SourceCreate`](#sourcecreate), [`SourceRequest`](#sourcerequest) |
 | Exporters | [`ExporterRegistration<TListener>`](#exporterregistrationtlistener), [`ExporterCreation<TListener>`](#exportercreationtlistener), [`StreamExportRequest`](#streamexportrequest), [`FileExportRequest`](#fileexportrequest), [`StreamExporterCreate<TListener>`, `FileExporterCreate<TListener>`](#streamexportercreatetlistener-and-fileexportercreatetlistener) |
 | Expected failures | [`PluginError`](#pluginerror), [`PluginErrorCode`](#pluginerrorcode) |
@@ -23,16 +25,16 @@ The contract adds registrations and a lifecycle only. Sources and exporters are 
 
 ### IPlugin
 
-The entry point of a plugin. The entry class is public, not abstract, not generic, has a public parameterless
-constructor, and lists `IPlugin` in its own interface list; the pre-scan finds it by that interface without loading the
-assembly.
+Network Inspector's plugin kind (`networkinspector`): `IPlugin : IPluginModule<IPluginBuilder>` with no member of its own.
+The entry class carries [`[PluginEntry]`](#pluginentryattribute) (its identity), is public, not abstract, not generic, has
+a public parameterless constructor, and lists `IPlugin` in its own interface list; the scan reads it from the file's
+metadata without loading the assembly. Its license inventory is embedded at build ([Licenses](#licenses)).
 
-| Member | Called | Bound |
+| Member (from `IPluginModule<IPluginBuilder>`) | Called | Bound |
 | --- | --- | --- |
-| `PluginInfo Info { get; }` | when the plugin is admitted | none |
-| `void Configure(IPluginBuilder builder)` | once, in load order, before the application is composed | none |
-| `ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken)` | once, in load order, after composition; default does nothing | `plugins.startTimeoutSeconds` |
-| `ValueTask StopAsync(CancellationToken cancellationToken)` | once, in reverse load order; default does nothing | `plugins.stopTimeoutSeconds` |
+| `void Configure(IPluginBuilder builder)` | once, in load order, after the licenses are accepted | `plugins.callTimeout` |
+| `ValueTask StartAsync(IPluginContext context, CancellationToken cancellationToken)` | once, in load order, after composition; default does nothing | `plugins.startTimeout` |
+| `ValueTask StopAsync(CancellationToken cancellationToken)` | once, in reverse load order; default does nothing | `plugins.stopTimeout` |
 
 A throw from any member marks only this plugin as failed. The application calls the members sequentially; state that
 stack contributions or event handlers use later must be thread-safe.
@@ -40,45 +42,93 @@ stack contributions or event handlers use later must be thread-safe.
 Usage:
 
 ```csharp
+[PluginEntry("My.Plugin", "My plugin", "My protocol on UDP 40000.")]
 public sealed class MyPlugin : IPlugin
 {
-    public PluginInfo Info { get; } = new("My.Plugin", "1.0.0", "MIT", "My protocol on UDP 40000.", []);
-
     public void Configure(IPluginBuilder builder) =>
         builder.AddStackContribution(static stack => MyRegistration.Register(stack));
 }
 ```
 
-### PluginInfo
+### IPluginModule
 
-`sealed record PluginInfo(string Name, string Version, string License, string Description,
-IReadOnlyList<PluginDependency> Dependencies)` — the identity of a plugin and what the application lists about it.
-`Name` has 1 to 256 characters, is a dot-separated identifier (`My.Plugin`), compares ignoring case, and names the
-plugin's data folder. The other texts may be empty, never `null`. The loader checks the record when the plugin is
-configured.
+`interface IPluginModule` in `NetworkInspector.Plugins.Abstractions` — the lifecycle every plugin has, whatever its kinds:
+`StartAsync` and `StopAsync` with default implementations that do nothing. The constructor and every `Configure` run
+after the licenses are accepted, `StartAsync` in load order, `StopAsync` in reverse load order; a throw or a timeout of
+any member fails only this plugin.
 
-Usage:
+### IPluginModule\<TBuilder\>
 
-```csharp
-new PluginInfo("Acme.CanTools", "2.1.0", "MIT", "CAN signal decoding for Acme ECUs.",
-    [new PluginDependency("Acme.Dbc", "4.0.1", "Apache-2.0", "Acme Corp.", "https://example.com/acme-dbc", "")]);
-```
+`interface IPluginModule<in TBuilder> : IPluginModule where TBuilder : class, IPluginBuilderStage` — one plugin kind. An
+application derives its plugin interface from it (`IPlugin : IPluginModule<IPluginBuilder>`); a plugin implements the
+interfaces of the kinds it contributes to and is configured once per kind the application defines. `Configure(TBuilder)`
+declares every contribution of the kind; nothing is visible before every configure call of the plugin succeeded and the
+application committed it.
 
-### PluginDependency
+### PluginEntryAttribute
 
-`sealed record PluginDependency(string Name, string Version, string License, string CopyrightHolder, string Link,
-string LicenseText)` — a library the plugin ships privately next to its assembly, with the information an application
-shows on its license page. `LicenseText` may be empty when the license name suffices.
+`sealed class PluginEntryAttribute(string name, string uiName, string description)` in
+`NetworkInspector.Plugins.Abstractions` — the identity of an entry type, read from the file without loading it.
 
-Usage: list every library of the plugin folder in `PluginInfo.Dependencies`; an empty list when there is none.
+| Value | Rule |
+| --- | --- |
+| `Name` | 1–256 characters of dot-separated identifiers (letters, digits, underscores); compares ignoring case |
+| `UiName` | 1–100 characters without control characters |
+| `Description` | At most 1,000 characters; line breaks are the only control characters allowed; may be empty |
+
+Only the name must be unique; two plugins may share a UI name or a description. A plugin that breaks a rule is listed as
+skipped with the reason. Usage: see [`IPlugin`](#iplugin).
+
+### PluginRequiresHostAttribute
+
+`sealed class PluginRequiresHostAttribute(string minimum)` with the optional property `string? MaximumExclusive`, in
+`NetworkInspector.Plugins.Abstractions` — the application versions the plugin runs on, as semantic versions. Without the
+attribute the plugin runs on every version. A value that is not a semantic version, or a maximum that is not above the
+minimum, lists the plugin as skipped.
+
+Usage: `[PluginRequiresHost("2.0.0", MaximumExclusive = "3.0.0")]` reads `2.0.0 ≤ host < 3.0.0`.
+
+### SemanticVersion
+
+`readonly record struct SemanticVersion : IComparable<SemanticVersion>` in `NetworkInspector.Plugins.Abstractions` — a
+SemVer 2.0.0 version. `TryParse` accepts three numeric parts without leading zeros, an optional pre-release of
+dot-separated identifiers, and build metadata, which it drops; at most 256 characters. Numbers compare numerically, a
+pre-release ranks below its release, and numeric pre-release identifiers rank below alphanumeric ones. A plugin's version
+is its assembly's informational version without build metadata and must parse.
+
+Usage: `SemanticVersion.TryParse("1.10.0", out SemanticVersion version)`; `version > new SemanticVersion(1, 9, 0)` is `true`.
+
+## Licenses
+
+A plugin's licenses are the inventory `NetworkInspector.Licenses.json` that
+[`NetworkInspector.Licensing.Build`](../../NetworkInspector.Licensing.Build/README.md) embeds in the plugin assembly: one
+entry of kind `plugin` for the plugin itself and one of kind `pluginDependency` per shipped package or project, each with
+license, holder, text, and link. The scan reads it from metadata with the entry attribute; the license column of a plugin
+list is the license of the `plugin` entry, `not stated` without an inventory or without such an entry. Project references
+with `Private="false"` are provided by the host and left out. Reading an inventory: `LicenseInventory.TryReadEmbedded` of
+[`NetworkInspector.Licensing`](../../NetworkInspector.Licensing/README.md).
+
+## Selection
+
+The scan admits at most one plugin per name (ignoring case), before any code runs, in this order:
+
+1. A row that does not fit the host (`needs <application> <range>, this is <host version>`) or whose version is not a
+   semantic version (`version '…' is not a semantic version`) is skipped first.
+2. A built-in plugin always wins; a file of its name is skipped: `a built-in plugin has this name`.
+3. Of the rest the highest semantic version wins; the others are skipped: `superseded by <name> <version> at <path>`.
+4. The same version found twice keeps the first in load order: `the same version was found first at <path>`.
+
+UI names and descriptions are free text and never unique. Enforced by `PluginSelection` and `HostRequirement` in
+[`NetworkInspector.Plugins.Loader`](../../NetworkInspector.Plugins.Loader/README.md); the reasons:
+[decision record](../decisions/plugin-version-selection.md).
 
 ## Configuration
 
 ### IPluginBuilder
 
-Collects the contributions of one plugin while `Configure` runs. Every rule violation throws inside `Configure`, so the
-plugin fails and the application continues; using the builder after `Configure` returned throws
-`InvalidOperationException`. Single-threaded.
+Network Inspector's builder (`IPluginBuilder : IPluginBuilderStage`): collects the contributions of one plugin while
+`Configure` runs. Every rule violation throws inside `Configure`, so the plugin fails and the application continues; using
+the builder after `Configure` returned throws `InvalidOperationException`. Single-threaded.
 
 | Member | Contributes |
 | --- | --- |
@@ -104,12 +154,20 @@ public void Configure(IPluginBuilder builder)
 }
 ```
 
+### IPluginBuilderStage
+
+`interface IPluginBuilderStage` in `NetworkInspector.Plugins.Abstractions` — the staging of one plugin's contributions for
+one kind, all or nothing. `IPluginBuilder` extends it. The loader calls `Commit()` on every builder of a plugin only when
+every configure call of that plugin succeeded, else `Discard()` on all of them; a `Discard()` after a successful `Commit()`
+withdraws what the commit published. A plugin receives the same object in `Configure`, so both calls are refused while a
+configure call of its plugin runs: a plugin that commits or discards its own builder fails and publishes nothing.
+
 ## Running plugin
 
 ### IPluginContext
 
-What a started plugin gets from the application. Members are thread-safe; events are raised on one application thread,
-and a throwing handler becomes one error log entry.
+Namespace `NetworkInspector.Plugins.Abstractions`. What a started plugin gets from the application. Members are
+thread-safe; events are raised on one application thread, and a throwing handler becomes one error log entry.
 
 | Member | Meaning |
 | --- | --- |
@@ -134,16 +192,27 @@ public ValueTask StartAsync(IPluginContext context, CancellationToken cancellati
 
 ### IPluginLog
 
-The log of one plugin; thread-safe. Each entry is one line. In `ni` an entry goes to the error output and to
+Namespace `NetworkInspector.Plugins.Abstractions`. The log of one plugin; thread-safe. Each entry is one line. In `ni` an entry goes to the error output and to
 `logs/ni.log` as `<level> <plugin>: <text>`; control characters become spaces.
 
 | Member | Use |
 | --- | --- |
 | `void Info(string text)` | Progress worth knowing |
 | `void Warning(string text)` | Something is off; the plugin keeps working |
-| `void Error(string text, Exception? exception = null)` | A failure; the exception adds its type and message, never its stack trace |
+| `void Error(string text, Exception? exception = null)` | A failure; the exception adds its type and message. `ni` never writes its stack trace; a base application keeps it in the message only while `messages.stackTraces` is on and always in its log file |
 
 Usage: `context.Log.Warning("configuration file not found; using defaults")`. Never log secrets or personal data.
+
+### Calls into plugins
+
+After the start the application calls plugin-provided code (stack contributions, factories, event handlers) through
+`PluginGuard` and `PluginCalls` of
+[`NetworkInspector.Plugins.Loader`](../../NetworkInspector.Plugins.Loader/README.md#guard-calls-into-plugins): an exception
+is reported once per plugin and contributor, a call that does not end within `plugins.callTimeout` is abandoned, and a
+plugin whose abandoned calls reach `plugins.abandonedCalls` is marked failed with its contributions disabled. A plugin
+call therefore returns promptly; long work is a job. Containment is not a sandbox: a thread the plugin created, an
+`async void` method, a stack overflow, and out-of-memory still end the process
+([decision record](../decisions/plugin-in-process.md)).
 
 ## Sources
 

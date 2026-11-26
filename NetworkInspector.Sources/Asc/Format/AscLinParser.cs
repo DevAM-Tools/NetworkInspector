@@ -72,7 +72,7 @@ internal static class AscLinParser
 
         // Channel token: "Li" is channel 1. "L2".."L255" are the other channels.
         if (!tokenizer.TryNextToken(out ReadOnlySpan<byte> chToken)
-            || !_TryParseLinChannel(chToken, out channel))
+            || !TryParseLinChannel(chToken, out channel))
         {
             return false;
         }
@@ -126,14 +126,18 @@ internal static class AscLinParser
             dlcTokenBytes = dirOrDlcToken;
         }
 
-        // The DLC token is parsed as decimal whatever the file base. It comes from the file, so it is clamped to the 8-byte LIN maximum before
-        // it bounds the loop and the stack scratch below.
-        if (!System.Buffers.Text.Utf8Parser.TryParse(dlcTokenBytes, out int dlc, out _))
+        // The DLC token is parsed as decimal whatever the file base. It comes from the file and bounds the loop and the stack
+        // scratch below, so the whole token must be a number of 0..8 (the LIN maximum): a larger value or trailing text is
+        // refused (and reported by the source), never clamped into a frame that looks valid.
+        if (!System.Buffers.Text.Utf8Parser.TryParse(dlcTokenBytes, out int dlc, out int dlcConsumed)
+            || dlcConsumed != dlcTokenBytes.Length
+            || dlc < 0
+            || dlc > _MaxLinDataLength)
         {
             return false;
         }
 
-        int dataLength = Math.Min(dlc, _MaxLinDataLength);
+        int dataLength = dlc;
 
         // Payload bytes go to an 8-byte stack scratch (no allocation); the frame is rented after the line is parsed. A line
         // with fewer data tokens than its DLC (or a trailing word such as "checksum") stops the loop early; parsedCount
@@ -276,7 +280,10 @@ internal static class AscLinParser
     /// <c>Li</c> is channel 1. <c>L2</c> through <c>L255</c> are the numbered channels.
     /// <c>L1</c> is not defined by the LIN ASC channel symbol.
     /// </summary>
-    private static bool _TryParseLinChannel(ReadOnlySpan<byte> token, out int channel)
+    /// <param name="token">The bus token.</param>
+    /// <param name="channel">The channel; 0 when the method returns false.</param>
+    /// <returns>False for any other token.</returns>
+    internal static bool TryParseLinChannel(ReadOnlySpan<byte> token, out int channel)
     {
         channel = 0;
         if (token.Length < 2 || (token[0] != (byte)'L' && token[0] != (byte)'l'))

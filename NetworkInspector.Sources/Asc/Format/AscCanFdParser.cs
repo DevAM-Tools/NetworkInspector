@@ -215,9 +215,12 @@ internal static class AscCanFdParser
             }
         }
 
-        // The data-length column comes from the file: clamp it to 64 so it can neither overrun the stack scratch below
-        // nor make the frame larger than a CAN FD payload can be.
-        dataLen = Math.Min(dataLen, _MaxDataLength);
+        // The data-length column comes from the file and sizes the stack scratch below: a value above 64 (the CAN FD maximum)
+        // is refused, never clamped, so a corrupt line is reported by the source instead of shown as a valid 64-byte frame.
+        if (dataLen > _MaxDataLength)
+        {
+            return false;
+        }
 
         // Compose the SocketCAN id word; the 29-bit mask keeps a malformed id from setting the flag bits (see AscCanParser).
         uint socketCanId = canId & 0x1FFFFFFF;

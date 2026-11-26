@@ -175,9 +175,202 @@ internal sealed class JobTests
             "Test job",
             JobStackBinding.StackBound,
             generation: 0,
-            work,
-            static (_, _) => { });
+            context => work(context.Cancellation),
+            static (_, _) => { },
+            Job.CreateManager());
     }
+
+    #region On the jobs library
+
+    /// <summary>A pending job on <paramref name="jobs"/> whose work receives the library context.</summary>
+    private static Job _CreateLibraryJob(
+        NetworkInspector.Jobs.JobManager jobs, string name, Action<NetworkInspector.Jobs.JobContext> work) =>
+        new(new JobId(7), name, "Test job", JobStackBinding.Independent, generation: -1, work, static (_, _) => { }, jobs);
+
+    [Test]
+    public async Task ACancelBeforeTheStartGivesTheWorkACancelledTokenAndKeepsTheReason()
+    {
+        bool sawCancel = false;
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "Early", context =>
+        {
+            sawCancel = context.Cancellation.IsCancellationRequested;
+            context.Cancellation.ThrowIfCancellationRequested();
+        });
+
+        job.Cancel(JobEndReason.SessionShutdown);
+        job.Start();
+        job.Join();
+
+        await Assert.That(sawCancel).IsTrue();
+        await Assert.That(job.Status).IsEqualTo(JobStatus.Cancelled);
+        await Assert.That(job.EndReason).IsEqualTo(JobEndReason.SessionShutdown);
+    }
+
+    [Test]
+    public async Task AReasonlessCancelEndsAsAUserCancel()
+    {
+        using ManualResetEventSlim running = new(false);
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "Waits", context =>
+        {
+            running.Set();
+            context.Cancellation.WaitHandle.WaitOne();
+            context.Cancellation.ThrowIfCancellationRequested();
+        });
+
+        job.Start();
+        running.Wait(_Timeout);
+        job.Cancel();
+        job.Join();
+
+        await Assert.That(job.Status).IsEqualTo(JobStatus.Cancelled);
+        await Assert.That(job.EndReason).IsEqualTo(JobEndReason.UserCancelled);
+    }
+
+    [Test]
+    public async Task ANameLongerThanTheManagerBoundStaysWholeInTheSessionView()
+    {
+        string name = new('n', 250);
+        string? threadName = null;
+        using Job job = _CreateLibraryJob(Job.CreateManager(), name, _ => threadName = Thread.CurrentThread.Name);
+
+        job.Start();
+        job.Join();
+
+        await Assert.That(new JobInfo(job).UiName).IsEqualTo(name);
+        await Assert.That(threadName).IsEqualTo("session-job-1-" + new string('n', 199) + "…");
+    }
+
+    [Test]
+    public async Task ACutBeforeASurrogatePairKeepsThePairOut()
+    {
+        // The 199th character is the high surrogate of an emoji: the display copy keeps 198 characters, never half a pair.
+        string name = new string('n', 198) + "\U0001F600" + new string('m', 20);
+        string? threadName = null;
+        using Job job = _CreateLibraryJob(Job.CreateManager(), name, _ => threadName = Thread.CurrentThread.Name);
+
+        job.Start();
+        job.Join();
+
+        await Assert.That(threadName).IsEqualTo("session-job-1-" + new string('n', 198) + "…");
+        await Assert.That(job.UiName).IsEqualTo(name);
+    }
+
+    [Test]
+    public async Task AnEmptyListenerNameGetsTheDisplayNameSessionJob()
+    {
+        string? threadName = null;
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "", _ => threadName = Thread.CurrentThread.Name);
+
+        job.Start();
+        job.Join();
+
+        await Assert.That(job.Status).IsEqualTo(JobStatus.Completed);
+        await Assert.That(threadName).IsEqualTo("session-job-1-session job");
+    }
+
+    [Test]
+    public async Task ForgetRemovesAnEndedJobFromTheManagerAndLeavesARunningOne()
+    {
+        NetworkInspector.Jobs.JobManager manager = Job.CreateManager();
+        using ManualResetEventSlim gate = new(false);
+        using Job ended = _CreateLibraryJob(manager, "Ended", static _ => { });
+        using Job running = _CreateLibraryJob(manager, "Running", _ => gate.Wait(_Timeout));
+        ended.Start();
+        ended.Join();
+        running.Start();
+
+        int before = manager.Read().Count;
+        ended.Forget();
+        running.Forget();
+        int after = manager.Read().Count;
+        gate.Set();
+        running.Join();
+
+        await Assert.That(before).IsEqualTo(2);
+        await Assert.That(after).IsEqualTo(1);
+        await Assert.That(manager.Read()[0].Request.UiName).IsEqualTo("Running");
+    }
+
+    [Test]
+    public async Task TheProgressOfTheWorkIsReadThroughJobInfo()
+    {
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "Counts", static context => context.Progress.SetCount(3, 10));
+        JobInfo info = new(job);
+        JobProgressSnapshotProbe before = new(info.Progress.Count, info.Progress.Total);
+
+        job.Start();
+        job.Join();
+
+        await Assert.That(before).IsEqualTo(new JobProgressSnapshotProbe(0, -1));
+        await Assert.That(info.Progress.Count).IsEqualTo(3L);
+        await Assert.That(info.Progress.Total).IsEqualTo(10L);
+        await Assert.That(info.Progress.Fraction).IsEqualTo(0.3);
+    }
+
+    /// <summary>Count and total of a progress reading, for one comparison.</summary>
+    private readonly record struct JobProgressSnapshotProbe(long Count, long Total);
+
+    [Test]
+    public async Task JoinWithTimeoutReportsAJobThatEndedDuringTheWait()
+    {
+        using ManualResetEventSlim running = new(false);
+        using ManualResetEventSlim gate = new(false);
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "Late", _ =>
+        {
+            running.Set();
+            gate.Wait(_Timeout);
+        });
+        job.Start();
+        running.Wait(_Timeout);
+
+        bool timedOut = !job.Join(TimeSpan.FromMilliseconds(1));
+        gate.Set();
+        bool ended = job.Join(_Timeout);
+
+        await Assert.That(timedOut).IsTrue();
+        await Assert.That(ended).IsTrue();
+        await Assert.That(job.Status).IsEqualTo(JobStatus.Completed);
+    }
+
+    [Test]
+    [Arguments(JobStatus.Completed)]
+    [Arguments(JobStatus.Cancelled)]
+    [Arguments(JobStatus.Failed)]
+    public async Task TheStatusFollowsTheManagerFromRunningToEachEndState(JobStatus end)
+    {
+        using ManualResetEventSlim running = new(false);
+        using ManualResetEventSlim gate = new(false);
+        using Job job = _CreateLibraryJob(Job.CreateManager(), "States", context =>
+        {
+            running.Set();
+            _ = gate.Wait(_Timeout, context.Cancellation);
+            if (end == JobStatus.Failed)
+            {
+                throw new IOException("disk full");
+            }
+        });
+        job.Start();
+        running.Wait(_Timeout);
+        JobStatus whileRunning = job.Status;
+
+        if (end == JobStatus.Cancelled)
+        {
+            job.Cancel(JobEndReason.UserCancelled);
+        }
+        else
+        {
+            gate.Set();
+        }
+
+        job.Join();
+
+        await Assert.That(whileRunning).IsEqualTo(JobStatus.Running);
+        await Assert.That(job.Status).IsEqualTo(end);
+        await Assert.That(job.EndTime).IsNotNull();
+        await Assert.That(job.FailureException is IOException).IsEqualTo(end == JobStatus.Failed);
+    }
+
+    #endregion
 
     #region Binding and end reason
 

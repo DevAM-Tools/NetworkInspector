@@ -7,11 +7,9 @@ namespace NetworkInspector.Plugins.Tests.TestPlugins;
 /// healthy plugin's, so the healthy plugin is admitted first and keeps the name (the entry types of one assembly load in
 /// ordinal order of their full names).
 /// </summary>
+[PluginEntry("Test.Healthy", "Late duplicate name", "Same name as the healthy plugin.")]
 public sealed class LateDuplicateNamePlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.Healthy", "9.9.9", "MIT", "Same name as the healthy plugin.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {

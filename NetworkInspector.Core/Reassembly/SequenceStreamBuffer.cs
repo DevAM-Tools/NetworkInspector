@@ -238,6 +238,11 @@ public sealed class SequenceStreamBuffer
             throw new ArgumentOutOfRangeException(nameof(count), count, "Consume cannot pass the contiguous prefix.");
         }
 
+        if (count == 0)
+        {
+            return;
+        }
+
         // Consuming only advances the read offset (no copy). From now on the left edge is fixed, so a later segment
         // that lies before the origin is a retransmission and is dropped instead of rebasing.
         _Offset += count;

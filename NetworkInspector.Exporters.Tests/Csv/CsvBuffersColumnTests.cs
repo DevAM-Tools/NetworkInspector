@@ -50,7 +50,8 @@ internal sealed class CsvBuffersColumnTests
 
     #region Refusals
 
-    /// <summary>Proves that building a CSV exporter with a buffers column and a long layout is refused with the layout message, in either call order.</summary>
+    /// <summary>Proves that building a CSV exporter with a buffers column and a long layout is refused with the layout message,
+    /// in either call order.</summary>
     /// <param name="shape">The long layout under test.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]

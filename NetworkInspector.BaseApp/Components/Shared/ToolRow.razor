@@ -1,0 +1,36 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The tools inline in declaration order, then the More button with the folded tools as menu entries built from the same data (the
+   module hides the folded buttons and shows the More button). Sync: Styles/shell.css (.ni-tool-row, .ni-tool-row-more,
+   .ni-tool-menu), ToolRow.razor.js (data-tool, data-priority, .ni-tool-row-more), wwwroot/shell.js popoverTrigger (data-tool-row,
+   data-test=tools-more), the UI tests (ToolFoldTests, ToolStatesTests, PageTopRowTests: data-test=tool-menu). *@
+@{
+    IReadOnlyList<ShownTool> shown = _Shown();
+    IReadOnlyList<ShownTool> folded = _FoldedOf(shown);
+}
+<div class="ni-tool-row" role="toolbar" aria-label="@AccessibleName" data-tool-row @ref="_Root">
+    @foreach (ShownTool item in shown)
+    {
+        <IconButton @key="item.Tool.Id" Icon="@item.Tool.Icon" Label="@item.Tool.Label" Disabled="@(!item.State.Enabled)"
+                    DisabledReason="@item.State.Reason" Pressed="@item.State.Pressed" Destructive="@item.Tool.Destructive"
+                    OnClick="@RunOf(item.Tool, this)" Extra="@_HooksOf(item)" />
+    }
+    <span class="ni-tool-row-more" hidden>
+        <IconButton Icon="@Icons.More" Label="@_Texts.Current.MoreTools" OnClick="_ToggleMore" Extra="@_MoreHooks" />
+        <Popover Id="@_MoreId" Label="@_Texts.Current.MoreTools">
+            <div class="ni-tool-menu" role="menu" aria-label="@AccessibleName" data-test="tool-menu">
+                @foreach (ShownTool item in folded)
+                {
+                    ShownTool entry = item;
+                    <button type="button" class="ni-context-entry @(entry.Tool.Destructive ? "ni-destructive" : null)"
+                            role="@(entry.State.Pressed is null ? "menuitem" : "menuitemcheckbox")"
+                            aria-checked="@(entry.State.Pressed is bool pressed ? (pressed ? "true" : "false") : null)"
+                            aria-disabled="@(entry.State.Enabled ? null : "true")" data-tool="@entry.Tool.Id" data-tip="@TipOf(entry)"
+                            @key="entry.Tool.Id" @onclick="() => _RunFromMenuAsync(entry)">
+                        <IconView Name="@entry.Tool.Icon" />
+                        <span class="ni-context-label">@entry.Tool.Label</span>
+                    </button>
+                }
+            </div>
+        </Popover>
+    </span>
+</div>

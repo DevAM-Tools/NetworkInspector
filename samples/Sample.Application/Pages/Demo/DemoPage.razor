@@ -1,0 +1,42 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the section ids (messages, jobs, popups) and the data-test hooks are the contract of the UI tests (SampleTryoutTests,
+   StatusBarTests: demo-page, demo-message-info, -warning, -error, -exception, -burst, demo-job-start, demo-job-stop-all, demo-job-fail,
+   demo-job-long, demo-popup-stack, demo-popup-widget) and of wwwroot/sample.css (.sample-demo, .sample-demo-section). *@
+<PageTopRow />
+<div class="sample-demo" data-test="demo-page">
+    @if (_Problem is not null)
+    {
+        <p class="ni-problem" role="alert">@_Problem</p>
+    }
+    <section id="messages" class="sample-demo-section" aria-labelledby="demo-messages-heading">
+        <h2 id="demo-messages-heading" class="sample-demo-heading">@_T.Current.DemoMessagesHeading</h2>
+        <p class="ni-reading">@_T.Current.MessagesDemoIntro</p>
+        <div class="sample-demo-actions">
+            <button type="button" class="ni-button" data-test="demo-message-info" @onclick="@(() => _EmitAsync(Info))">@_T.Current.DemoInfo</button>
+            <button type="button" class="ni-button" data-test="demo-message-warning" @onclick="@(() => _EmitAsync(Warning))">@_T.Current.DemoWarning</button>
+            <button type="button" class="ni-button" data-test="demo-message-error" @onclick="@(() => _EmitAsync(Error))">@_T.Current.DemoError</button>
+            <button type="button" class="ni-button" data-test="demo-message-exception" @onclick="@(() => _EmitAsync(ErrorWithException))">
+                @_T.Current.DemoErrorWithException
+            </button>
+            <button type="button" class="ni-button" data-test="demo-message-burst" @onclick="@(() => _EmitAsync(Burst))">@_T.Current.DemoBurst</button>
+        </div>
+    </section>
+    <section id="jobs" class="sample-demo-section" aria-labelledby="demo-jobs-heading">
+        <h2 id="demo-jobs-heading" class="sample-demo-heading">@_T.Current.DemoJobsHeading</h2>
+        <p class="ni-reading">@_T.Current.JobsDemoIntro</p>
+        <div class="sample-demo-actions">
+            <button type="button" class="ni-button" data-test="demo-job-start" @onclick="_StartJobAsync">@_T.Current.StartJob</button>
+            <button type="button" class="ni-button" data-test="demo-job-stop-all" @onclick="_StopAllAsync">@_T.Current.StopAll</button>
+            <button type="button" class="ni-button" data-test="demo-job-fail" @onclick="_FailJobAsync">@_T.Current.StartFailingJob</button>
+            <button type="button" class="ni-button" data-test="demo-job-long" @onclick="_LongStatusJobAsync">@_T.Current.StartLongStatusJob</button>
+        </div>
+    </section>
+    <section id="popups" class="sample-demo-section" aria-labelledby="demo-popups-heading">
+        <h2 id="demo-popups-heading" class="sample-demo-heading">@_T.Current.DemoPopupsHeading</h2>
+        <p class="ni-reading">@_T.Current.PopupsDemoIntro</p>
+        <div class="sample-demo-actions">
+            <button type="button" class="ni-button" data-test="demo-popup-stack" @onclick="_OpenStackAsync">@_T.Current.OpenPopupStack</button>
+            <button type="button" class="ni-button" data-test="demo-popup-widget" @onclick="_OpenWidgetPopupAsync">@_T.Current.OpenWidgetPopup</button>
+        </div>
+    </section>
+</div>

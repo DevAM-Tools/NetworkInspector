@@ -122,6 +122,12 @@ public sealed partial class DtlsProtocol : IProtocol
     // group to a delegate allocates on every conversion, so doing it per packet would add garbage on the parse path.
     private LazyPopulator _Populator = null!; // null-forgiving: always assigned in _OnStartCustom, which runs before the first Parse
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     /// <summary>Creates the shared lazy populator delegate once, after the stack is built.</summary>
     partial void _OnStartCustom(Stack stack) => _Populator = _PopulateDtls;
 
@@ -172,14 +178,18 @@ public sealed partial class DtlsProtocol : IProtocol
         // content type 22 (and ≥ 12 bytes of handshake header), and dtls.handshake.fragment
         // fields only when a handshake message is fragmented. Replicating that walk here keeps
         // the presence index complete and content-consistent (no false positives or negatives).
-        _DetectHandshakeGroups(data.Span, out bool hasHandshake, out bool hasHandshakeFragment);
-        if (hasHandshake)
+        // This discovery walk only serves the presence index. An unopened, unindexed parse can skip it.
+        if (context.HasIndex)
         {
-            context.RecordGroupPresence(_DtlsHandshakeGroupId);
-        }
-        if (hasHandshakeFragment)
-        {
-            context.RecordGroupPresence(_DtlsHandshakeFragmentGroupId);
+            _DetectHandshakeGroups(data.Span, out bool hasHandshake, out bool hasHandshakeFragment);
+            if (hasHandshake)
+            {
+                context.RecordGroupPresence(_DtlsHandshakeGroupId);
+            }
+            if (hasHandshakeFragment)
+            {
+                context.RecordGroupPresence(_DtlsHandshakeFragmentGroupId);
+            }
         }
 
         parentField.AppendLazyWithCustomText(
@@ -232,7 +242,7 @@ public sealed partial class DtlsProtocol : IProtocol
                 ReadOnlySpan<byte> hsData = span[recordStart..recordEnd];
 
                 // _ParseHandshake emits handshake fields only when the full 12-byte handshake header fits.
-                if (hsData.Length >= 12)
+                while (hsData.Length >= 12)
                 {
                     hasHandshake = true;
 
@@ -246,6 +256,7 @@ public sealed partial class DtlsProtocol : IProtocol
                     {
                         hasHandshakeFragment = true;
                     }
+                    hsData = hsData[Math.Min(hsData.Length, 12 + (int)fragLength)..];
                 }
             }
 
@@ -317,7 +328,13 @@ public sealed partial class DtlsProtocol : IProtocol
             // meaningless fields. The record header is still shown.
             if (record.ContentType == _ContentTypeHandshake && record.Epoch == 0 && recordEnd > recordStart)
             {
-                _ParseHandshake(in container, span[recordStart..recordEnd]);
+                ReadOnlySpan<byte> messages = span[recordStart..recordEnd];
+                while (messages.Length >= 12)
+                {
+                    _ParseHandshake(in container, messages);
+                    int length = (messages[9] << 16) | (messages[10] << 8) | messages[11];
+                    messages = messages[Math.Min(messages.Length, 12 + length)..];
+                }
             }
 
             offset = recordEnd;

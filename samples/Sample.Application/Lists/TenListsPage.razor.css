@@ -1,0 +1,37 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* Ten lists: one column on a phone, two from 744 layout px, five from 1920 (bands are @container ni-window queries in rem, so
+   they follow the UI scale); the lists share the page height, each at least 6 rem. Base tokens only otherwise. */
+.sample-ten {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-8);
+    min-width: 0;
+}
+
+/* The grid takes the height the rate control leaves; its rows share it equally, each at least 6 rem, so ten lists fill the page
+   at every band and a phone (one column) scrolls the page instead. */
+.sample-ten-grid {
+    display: grid;
+    flex: 1 1 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: minmax(6rem, 1fr);
+    gap: var(--space-8);
+}
+
+.sample-ten-list {
+    min-height: 0;
+    min-width: 0;
+}
+
+@container ni-window (min-width: 46.5rem) {
+    .sample-ten-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container ni-window (min-width: 120rem) {
+    .sample-ten-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+}

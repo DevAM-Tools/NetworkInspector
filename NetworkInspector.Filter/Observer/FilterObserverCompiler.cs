@@ -146,13 +146,13 @@ internal static class FilterObserverCompiler
 
             // Same dense-table idea for the flank sample field: the observer must know for every delivered field
             // whether it feeds the flank tracker, even when no leaf tests that field.
-            bool[] flankByFieldId = new bool[_Stack.FieldCount];
+            int[] flankRank = new int[_FlankIds.Length > 0 ? _Stack.FieldCount : 0];
             for (int i = 0; i < _FlankIds.Length; i++)
             {
                 int raw = _FlankIds[i].Value;
-                if ((uint)raw < (uint)flankByFieldId.Length)
+                if ((uint)raw < (uint)flankRank.Length)
                 {
-                    flankByFieldId[raw] = true;
+                    flankRank[raw] = i + 1;
                 }
             }
 
@@ -172,7 +172,7 @@ internal static class FilterObserverCompiler
                 _Flank,
                 _WhenRoot,
                 _FlankLeaf,
-                flankByFieldId,
+                flankRank,
                 slotByFieldId);
         }
 
@@ -207,17 +207,14 @@ internal static class FilterObserverCompiler
                 return accessor.Error;
             }
 
-            // A direct field compares the delivered value as is; a slice or length operand needs the accessor to
-            // derive the compared value first. The accessor is stored only for that case so the common comparison
-            // takes no extra indirection per delivered field.
+            // Every value read checks deferred formatter errors before applying its predicate.
             LeafKind kind = valueAccessor.Kind == ValueAccessorKind.Direct ? LeafKind.Compare : LeafKind.Transform;
             return _AddLeaf(
                 new Leaf
                 {
                     Kind = kind,
-                    Op = node.Op,
-                    Literal = node.Right,
-                    Accessor = kind == LeafKind.Transform ? valueAccessor : null,
+                    Compare = new ComparePredicate(node.Op, node.Right),
+                    Accessor = valueAccessor,
                 },
                 valueAccessor.Fields);
         }
@@ -231,7 +228,7 @@ internal static class FilterObserverCompiler
             }
 
             return _AddLeaf(
-                new Leaf { Kind = LeafKind.Set, Set = node.ValueArray, Accessor = valueAccessor },
+                new Leaf { Kind = LeafKind.Set, Set = new SetPredicate(node.ValueArray), Accessor = valueAccessor },
                 valueAccessor.Fields);
         }
 
@@ -247,8 +244,7 @@ internal static class FilterObserverCompiler
                 new Leaf
                 {
                     Kind = LeafKind.Range,
-                    Literal = node.Low,
-                    LiteralHigh = node.High,
+                    Range = new RangePredicate(node.Low, node.High),
                     Accessor = valueAccessor,
                 },
                 valueAccessor.Fields);
@@ -298,6 +294,11 @@ internal static class FilterObserverCompiler
             // passing FieldId.Invalid into FieldWatch.Only (which throws).
             if (symbol.Kind == FilterSymbolKind.Protocol)
             {
+                if (symbol.Name == "root")
+                {
+                    // The synthetic packet root is present on every parse and never produces an observer event.
+                    return _Const(true);
+                }
                 if (!symbol.ContainerField.IsValid)
                 {
                     return FilterError.NeedsFieldTree();
@@ -376,8 +377,19 @@ internal static class FilterObserverCompiler
         /// latched when any of those fields is delivered.
         /// </summary>
         /// <returns>The index of the new boolean node.</returns>
-        private int _AddLeaf(Leaf leaf, FieldId[] fields)
+        private int _AddLeaf(Leaf leaf, ReadOnlySpan<FieldId> fields)
         {
+            // Tree evaluation reads an alias in registration order. Keep each member's first hit or failure
+            // separately so observer delivery order cannot put a later member's outcome first.
+            if (leaf.Accessor is not null && fields.Length > 1)
+            {
+                int middle = fields.Length / 2;
+                int left = _AddLeaf(leaf, fields[..middle]);
+                int right = _AddLeaf(leaf, fields[middle..]);
+                int combined = _Nodes.Count;
+                _Nodes.Add(new BitNode { Op = BitOp.Or, Left = left, Right = right, LeafIndex = -1 });
+                return combined;
+            }
             int leafIndex = _Leaves.Count;
             _Leaves.Add(leaf);
             for (int i = 0; i < fields.Length; i++)

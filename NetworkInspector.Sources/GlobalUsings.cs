@@ -33,6 +33,9 @@ global using NetworkInspector.Core.Concurrency;
 global using NetworkInspector.Core.Errors;
 global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Infos;
+global using NetworkInspector.Core.Limits;
+global using NetworkInspector.Limits;
+global using NetworkInspector.Limits.Utility;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Values;
 #endregion

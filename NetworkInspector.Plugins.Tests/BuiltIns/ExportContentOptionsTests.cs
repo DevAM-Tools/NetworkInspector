@@ -792,6 +792,24 @@ internal sealed class ExportContentOptionsTests
     }
 
     [Test]
+    public async Task TypedPacketThresholdFlushesTheFirstPbfBlock()
+    {
+        using TempFolder folder = new("opt-live-batch");
+        Stack stack = _Stack();
+        (IPacketListener? listener, PluginError? error) = RegistrationRunner.Create(_Packet("PBF"), _Target(folder, "PBF", "limits"), stack,
+            ("maxBatchPackets", SettingValue.Limit(LimitValue.Of(1))),
+            ("maxBatchSize", SettingValue.Limit(LimitValue.Off)),
+            ("maxNestingDepth", SettingValue.Limit(LimitValue.Off)),
+            ("writeMode", SettingValue.Enum("sync", 1)));
+        await Assert.That(error).IsNull();
+        using PbfExporter exporter = (PbfExporter)Expect.NotNull(listener);
+        Frame frame = SmallTraceWriter.Generate(1, 7, stack.FrameInterfaceRegistry)[0];
+        exporter.OnPacket(SampleStack.Parse(stack, frame));
+        await Assert.That(exporter.BlockCount).IsEqualTo(1);
+        await Assert.That(LimitCatalog.Check(ExporterLimits.All).Count).IsEqualTo(0);
+    }
+
+    [Test]
     public async Task ValidBatchValuesAndTheSyncWriteModeBuildTheExporter()
     {
         using TempFolder folder = new("opt-batch");

@@ -8,6 +8,33 @@ namespace NetworkInspector.Core.Tests;
 internal sealed class FrameSourceInfoTests
 {
     [Test]
+    public async Task StopKeepsANewRegistrationOfTheSameCallback()
+    {
+        FrameSourceInfo source = new(new FrameSourceId(0), null);
+        using ManualResetEventSlim started = new(false);
+        using ManualResetEventSlim release = new(false);
+        Func<bool> callback = () =>
+        {
+            started.Set();
+            return release.Wait(TimeSpan.FromSeconds(5));
+        };
+        source.RegisterStopCallback(callback);
+        Task stopping = Task.Run(source.Stop);
+        try
+        {
+            await Assert.That(started.Wait(TimeSpan.FromSeconds(5))).IsTrue();
+            source.ClearStopCallback();
+            source.RegisterStopCallback(callback);
+        }
+        finally
+        {
+            release.Set();
+            await stopping;
+        }
+        await Assert.That(source.IsStoppable).IsTrue();
+    }
+
+    [Test]
     public async Task UiName_WithoutSource_FallsBackToIdString()
     {
         FrameSourceInfo info = new(new FrameSourceId(7), source: null);

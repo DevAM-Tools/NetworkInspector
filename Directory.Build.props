@@ -56,13 +56,15 @@
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
 
     <!-- Version & package metadata -->
-    <Version>0.22.0</Version>
+    <Version>0.23.0</Version>
     <Authors>DevAM</Authors>
     <Company>DevAM</Company>
     <Copyright>Copyright © 2026 DevAM. All rights reserved.</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <PackageProjectUrl>https://github.com/DevAM-Tools/NetworkInspector</PackageProjectUrl>
+    <!-- Sync: SampleApplication.RepositoryLink in samples/Sample.Application/SampleApplication.cs (the same repository; the sample
+         links its documents below it). -->
     <RepositoryUrl>https://github.com/DevAM-Tools/NetworkInspector</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
@@ -80,12 +82,16 @@
     <PackageOutputPath>$(RepoRoot)artifacts\$(Version)\</PackageOutputPath>
   </PropertyGroup>
 
-  <!-- Test projects -->
-  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
+  <!-- Test projects: unit and integration (*.Tests) and browser journeys (*.UiTest). Test hosts collect with workstation GC:
+       server GC keeps one heap per logical processor in every test process and every in-process host, which multiplied the
+       memory of a parallel run. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) or $(MSBuildProjectName.EndsWith('.UiTest'))">
     <IsTestProject>true</IsTestProject>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <!-- Exe / test / dev-tool projects do not publish XML docs -->

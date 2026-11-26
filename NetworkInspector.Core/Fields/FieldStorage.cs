@@ -42,6 +42,10 @@ internal struct FieldStorage
     /// </summary>
     internal const int ChunkSize = 16;
 
+    /// <summary>After early spins, yield repeatedly before sleeping a timer tick for a preceding slot or chunk writer.
+    /// A prolonged stall still backs off. Uncontended reads and inserts never enter these waits.</summary>
+    internal const int PublicationSleepThreshold = 256;
+
     /// <summary>Slots of the root plus a materialized frame without interface: root, frame node, five frame fields.</summary>
     internal const int FrameFieldBudget = 7;
 
@@ -106,6 +110,17 @@ internal struct FieldStorage
         internal int Allocated;
     }
 
+    /// <summary>
+    /// 1 once appending a follow-up chunk threw (out of memory) since the last recycle. Waiters of a chunk that its owner could
+    /// not add check it and stop with a <c>FieldAppendException</c> instead of spinning for ever; a reader asks
+    /// <see cref="IsAddressable"/> before it touches a slot that may belong to such a chunk. Written by the failing appender,
+    /// cleared by <see cref="ResetForReuse"/> (exclusive).
+    /// </summary>
+    private volatile int _ChunkFailure;
+
+    /// <summary>Whether appending a follow-up chunk failed since the last recycle (see <see cref="_ChunkFailure"/>).</summary>
+    internal readonly bool HasChunkFailure => _ChunkFailure != 0;
+
     /// <summary>Whether <see cref="Initialize"/> ran (Build-mode packets; a Skip-only packet never initializes).</summary>
     internal readonly bool IsInitialized => _First is not null;
 
@@ -128,7 +143,7 @@ internal struct FieldStorage
     /// <summary>Allocates the first chunk of a fresh packet from the thread-local slab.</summary>
     internal void Initialize()
     {
-        Packet.AllocateFromSlab(ref _Slab, _SlabCapacity, FirstChunkSize, out FieldBody[] buffer, out int offset);
+        SlabAllocation.Allocate(ref _Slab, _SlabCapacity, FirstChunkSize, out FieldBody[] buffer, out int offset);
         _First = buffer;
         _FirstOffset = offset;
         _Chunks = null;
@@ -142,6 +157,9 @@ internal struct FieldStorage
     /// <exception cref="NullReferenceException">The storage was never initialized (a caller bug; recycle checks <see cref="IsInitialized"/> first).</exception>
     internal void ResetForReuse(int usedSlots)
     {
+        // 0. A new parse starts without the chunk failure of the last one (exclusive access: no waiter exists).
+        _ChunkFailure = 0;
+
         // 1. Clear GC-visible references in the used first-chunk slots (unused tail slots are still zero).
         int firstUsed = Math.Min(usedSlots, FirstChunkSize);
         Array.Clear(_First!, _FirstOffset, firstUsed); // Invariant: a packet that is reset was initialized (Build mode) first.
@@ -190,7 +208,7 @@ internal struct FieldStorage
             return ref _First![_FirstOffset + index]; // Invariant: slots are only addressed on an initialized (Build-mode) packet.
         }
 
-        return ref _ChunkSlot(index);
+        return ref _ChunkSlot(_Chunks!, (uint)(index - FirstChunkSize));
     }
 
     /// <summary>
@@ -199,23 +217,42 @@ internal struct FieldStorage
     /// </summary>
     /// <param name="reservedIndex">The slot index the caller reserved.</param>
     /// <param name="postSeal">Whether the packet is sealed (other threads may reserve slots concurrently).</param>
+    /// <returns>The stable address for the new body. The common first-chunk path needs one bounds check.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void EnsureSlot(int reservedIndex, bool postSeal)
+    internal ref FieldBody EnsureSlot(int reservedIndex, bool postSeal)
     {
-        if (reservedIndex < FirstChunkSize)
+        if ((uint)reservedIndex < FirstChunkSize)
         {
-            return;
+            return ref _First![_FirstOffset + reservedIndex];
         }
 
-        // reservedIndex ≥ FirstChunkSize here, so the uint division is exact and cheap (shift for a power of two).
-        int chunkIndex = (int)((uint)(reservedIndex - FirstChunkSize) / ChunkSize);
+        uint relative = (uint)(reservedIndex - FirstChunkSize);
+        int chunkIndex = (int)(relative / ChunkSize);
         ChunkTable? table = _Chunks;
-        if (table is not null && chunkIndex < table.Count)
+        if (table is null || chunkIndex >= table.Count)
         {
-            return;
+            _EnsureChunk(chunkIndex, reservedIndex, postSeal);
+            table = _Chunks;
+        }
+        // Growth publishes an immutable descriptor for this slot. A concurrent later resize preserves it.
+        return ref _ChunkSlot(table!, relative);
+    }
+
+    /// <summary>
+    /// Whether slot <paramref name="index"/> lies in a chunk that exists: the first chunk, or a follow-up chunk that readers can
+    /// see. After a chunk failure (<see cref="HasChunkFailure"/>) a published index can belong to a chunk that was never added.
+    /// </summary>
+    /// <param name="index">A slot index below the packet's published field count.</param>
+    /// <returns><see langword="false"/> when the slot has no storage; <see cref="Slot"/> must not be called for it.</returns>
+    internal readonly bool IsAddressable(int index)
+    {
+        if ((uint)index < FirstChunkSize)
+        {
+            return true;
         }
 
-        _EnsureChunk(chunkIndex, reservedIndex, postSeal);
+        int chunkIndex = (int)((uint)(index - FirstChunkSize) / ChunkSize);
+        return chunkIndex < _VisibleChunks();
     }
 
     /// <summary>
@@ -223,15 +260,14 @@ internal struct FieldStorage
     /// checked array accesses on purpose (see <see cref="Slot"/>). Division and modulo by the constant power-of-two
     /// <see cref="ChunkSize"/> on a <see langword="uint"/> compile to a shift and a mask.
     /// </summary>
-    /// <param name="index">Slot index of at least <see cref="FirstChunkSize"/>.</param>
+    /// <param name="table">The published table containing the requested chunk.</param>
+    /// <param name="relative">Slot index relative to the end of the first chunk.</param>
     /// <returns>A reference to the slot inside its follow-up chunk.</returns>
     // Follow-up path, inlined: with small first chunks most protocol fields live here. A negative index wraps to a huge
     // uint and fails the descriptor bounds check; a missing table or buffer throws NullReferenceException.
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private readonly ref FieldBody _ChunkSlot(int index)
+    private static ref FieldBody _ChunkSlot(ChunkTable table, uint relative)
     {
-        uint relative = (uint)(index - FirstChunkSize);
-        ChunkTable table = _Chunks!; // Invariant: callers pass a published index, so the chunk that holds it was appended before.
         ref FieldBodyChunk chunk = ref table.Chunks[relative / ChunkSize];
         return ref chunk.Buffer[chunk.Offset + (int)(relative % ChunkSize)];
     }
@@ -263,7 +299,7 @@ internal struct FieldStorage
             // Pre-Seal: reservations are sequential, so chunkIndex is exactly the next chunk.
             if (!postSeal)
             {
-                _AppendChunk();
+                _AppendChunkOrFlag();
                 return;
             }
 
@@ -276,14 +312,47 @@ internal struct FieldStorage
                 SpinWait spin = default;
                 while (_VisibleChunks() < chunkIndex)
                 {
-                    spin.SpinOnce();
+                    // The owner of an earlier chunk failed: this chunk can never become visible in order.
+                    _ThrowIfChunkFailed();
+                    spin.SpinOnce(PublicationSleepThreshold);
                 }
 
-                _AppendChunk();
+                _AppendChunkOrFlag();
                 return;
             }
 
-            waiter.SpinOnce();
+            // Not the owner: the chunk shows up when its owner added it. If the owner failed, nobody will, so stop instead of
+            // spinning for ever (the insert then ends in a tombstone like any failed insert).
+            _ThrowIfChunkFailed();
+            waiter.SpinOnce(PublicationSleepThreshold);
+        }
+    }
+
+    /// <summary>
+    /// Appends one follow-up chunk and records a failure for the waiters: an exception of <see cref="_AppendChunk"/> (out of
+    /// memory) sets <see cref="_ChunkFailure"/> before it propagates. The owner's own insert fails with that exception.
+    /// </summary>
+    private void _AppendChunkOrFlag()
+    {
+        try
+        {
+            _AppendChunk();
+        }
+        catch
+        {
+            // Rethrown at once: the flag exists only so that threads waiting for this chunk do not wait for ever.
+            _ChunkFailure = 1;
+            throw;
+        }
+    }
+
+    /// <summary>Throws when a chunk append failed, so a waiter ends instead of spinning for a chunk that will not come.</summary>
+    /// <exception cref="Errors.FieldAppendException">A follow-up chunk could not be added since the last recycle.</exception>
+    private readonly void _ThrowIfChunkFailed()
+    {
+        if (_ChunkFailure != 0)
+        {
+            ThrowHelpers.ThrowFieldAppend(ParseError.Custom("packet", "Field storage chunk could not be added"));
         }
     }
 
@@ -334,7 +403,7 @@ internal struct FieldStorage
             FieldChunkPool? pool = _Pool;
             if (pool is null || !pool.TryRent(out chunk))
             {
-                Packet.AllocateFromSlab(ref _Slab, _SlabCapacity, ChunkSize, out chunk.Buffer, out chunk.Offset);
+                SlabAllocation.Allocate(ref _Slab, _SlabCapacity, ChunkSize, out chunk.Buffer, out chunk.Offset);
             }
 
             table.Allocated = count + 1;
@@ -372,8 +441,10 @@ internal struct FieldStorage
 
         table.Allocated = _RetainedChunks;
 
-        // A large frame grew the descriptor table (up to 4 096 entries, 64 KiB, at the field limit). Do not keep it: a small
-        // table with the retained chunks replaces it, and the next large frame grows it again.
+        // This method runs only when the table holds more chunks than it retains (Allocated > _RetainedChunks), and a table with
+        // that many chunks always has more descriptors than the small table (_RetainedDescriptors), so the table is always
+        // replaced here. A large frame grew it (up to 4 096 entries, 64 KiB, at the field limit); a small table with the
+        // retained chunks replaces it, and the next large frame grows it again.
         if (table.Chunks.Length > _RetainedDescriptors)
         {
             FieldBodyChunk[] chunks = new FieldBodyChunk[_RetainedDescriptors];

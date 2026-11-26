@@ -43,7 +43,13 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     private volatile IReadOnlyDictionary<(byte BusType, byte Channel), string> _ChannelNamesSnapshot =
         new Dictionary<(byte BusType, byte Channel), string>();
-    private readonly long _MaxUncompressedContainerSize;
+    private int _MaxObjectSize => _Options?.MaxObjectSize
+        ?? BlfConstants.MaxBlockReadSize;
+    private readonly long _FallbackSize;
+    private readonly BlfSource.DecompressionGate? _Gate;
+    private readonly BlfSourceOptions? _Options;
+    private long _MaxUncompressedContainerSize => _Options?.MaxUncompressedContainerSize
+        ?? _FallbackSize;
 
     // Outer loop state. All scanner fields below are touched by the scanning thread only; the failure counters are plain
     // longs on purpose (the owner polls them from the same thread that calls ScanNext, so no Interlocked is needed).
@@ -135,15 +141,21 @@ internal sealed class BlfIncrementalScanner
     /// Maximum allowed uncompressed size per container in bytes.
     /// A value of <c>0</c> disables the check.
     /// </param>
+    /// <param name="gate">Shared admission for scanner and random readers.</param>
+    /// <param name="options">Source limits used during scanning.</param>
     internal BlfIncrementalScanner(
         BlfDataBackend backend,
         BlfFileInfo fileInfo,
         BlfFrameIndex index,
-        long maxUncompressedContainerSize = 0)
+        long maxUncompressedContainerSize = 0,
+        BlfSource.DecompressionGate? gate = null,
+        BlfSourceOptions? options = null)
     {
         _Backend = backend;
         _Index = index;
-        _MaxUncompressedContainerSize = maxUncompressedContainerSize;
+        _FallbackSize = maxUncompressedContainerSize;
+        _Gate = gate;
+        _Options = options;
         _FileOffset = fileInfo.HeaderSize; // Objects start after file header
     }
 
@@ -190,23 +202,25 @@ internal sealed class BlfIncrementalScanner
     /// <summary>Objects cut by the end of the file; reported as <c>TruncatedStream</c>.</summary>
     internal long TruncatedFileObjectCount => _TruncatedFileObjectCount;
 
-    /// <summary>All failure counters at this moment, for owners that report them after the scanner is released.</summary>
-    internal BlfScanDiagnostics Diagnostics => new(
-        _DecompressionFailures,
-        _CorruptedContainerCount,
-        _TruncatedObjectCount,
-        _UnparsableObjectCount,
-        _CorruptedInnerObjectCount,
-        _TruncatedFileObjectCount);
+    private long _ReportedMarks;
+    private bool _ReportedLimit;
+    internal int UnreportedSkips { get; private set; }
 
     /// <summary>
-    /// When true (full scans), every counted failure also appends a <see cref="BlfScanDiagnosticsMark"/> to
+    /// When enabled, each reportable failure appends a <see cref="BlfScanDiagnosticsMark"/> to
     /// <see cref="Marks"/> with the number of frames indexed at that moment, so the owner can report each failure in
-    /// file order after the scan. Lazy scans poll <see cref="Diagnostics"/> instead and leave this off.
+    /// file order after the scan. Lazy scans detach marks after each batch.
     /// </summary>
     internal bool RecordMarks
     {
         get; init;
+    }
+
+    internal List<BlfScanDiagnosticsMark>? TakeMarks()
+    {
+        List<BlfScanDiagnosticsMark>? marks = Marks;
+        Marks = null;
+        return marks;
     }
 
     /// <summary>Failure marks in file order; null unless <see cref="RecordMarks"/> is set and a failure was counted.</summary>
@@ -240,7 +254,7 @@ internal sealed class BlfIncrementalScanner
         // uncompressed size) per call, not one frame.
         if (_PendingContainer is not null)
         {
-            if (_DrainPendingContainer())
+            if (_DrainPendingContainer(cancellationToken))
             {
                 return true;
             }
@@ -260,9 +274,14 @@ internal sealed class BlfIncrementalScanner
             // Block header, LOBJ signature, and skip distance (the same rules random access uses for raw objects). Any
             // violation — a bad signature, a header shorter than 16 bytes, object_length 0 (an endless loop at one
             // offset), or a skip beyond MaxBlockReadSize — triggers corruption recovery: scan for the next LOBJ magic.
-            if (!BlfBlockHeader.TryGetSkipDistance(blockData, out BlfBlockHeader blockHeader, out int skipDistance))
+            if (!BlfBlockHeader.TryGetSkipDistance(blockData, out BlfBlockHeader blockHeader, out int skipDistance, _MaxObjectSize))
             {
-                if (!_ScanForMagic())
+                if (blockHeader.Signature == BlfConstants.ObjectMagic && blockHeader.ObjectLength > _MaxObjectSize && _Options is not null)
+                {
+                    _RecordMark(FrameReadErrorKind.Other, BlfSource.MaxContainerSizeLimit.HitMessage(
+                        Invariant($"BLF object of {blockHeader.ObjectLength} bytes exceeds the container and header allowance"), _Options.MaxContainerSize));
+                }
+                if (!_ScanForMagic(cancellationToken))
                 {
                     _MarkExhausted();
                 }
@@ -277,7 +296,7 @@ internal sealed class BlfIncrementalScanner
             if (_FileOffset + skipDistance > _Backend.FileSize)
             {
                 _TruncatedFileObjectCount++;
-                _RecordMark();
+                _RecordMark(FrameReadErrorKind.TruncatedStream, "BLF object is truncated by the end of the file.");
                 _MarkExhausted();
                 return false;
             }
@@ -292,7 +311,7 @@ internal sealed class BlfIncrementalScanner
             {
                 // Process container: decompress and set up inner iteration
                 _ProcessContainer(fullObjectData, headerSz, currentOffset);
-                if (_PendingContainer is not null && _DrainPendingContainer())
+                if (_PendingContainer is not null && _DrainPendingContainer(cancellationToken))
                 {
                     return true;
                 }
@@ -314,6 +333,20 @@ internal sealed class BlfIncrementalScanner
             }
         }
 
+        int remaining = (int)Math.Min(BlfConstants.BlockHeaderSize - 1, _Backend.FileSize - _FileOffset);
+        if (!_Exhausted && remaining > 0)
+        {
+            ReadOnlySpan<byte> tail = _Backend.GetSpan(_FileOffset, remaining);
+            while (!tail.IsEmpty && tail[0] == 0)
+            {
+                tail = tail[1..];
+            }
+            if (!tail.IsEmpty && tail[..Math.Min(4, tail.Length)].SequenceEqual(BlfConstants.ObjectMagicBytes[..Math.Min(4, tail.Length)]))
+            {
+                _TruncatedFileObjectCount++;
+                _RecordMark(FrameReadErrorKind.TruncatedStream, "Truncated BLF object header.");
+            }
+        }
         _MarkExhausted();
         return false;
     }
@@ -325,16 +358,33 @@ internal sealed class BlfIncrementalScanner
     /// <summary>Ends the scan: no further object is read, and the index seals its last partial groups.</summary>
     private void _MarkExhausted()
     {
+        _DropCarryAsTruncated();
         _Exhausted = true;
         _Index.Complete();
     }
 
-    /// <summary>Appends a mark for the failure just counted (full scans only, see <see cref="RecordMarks"/>).</summary>
-    private void _RecordMark()
+    /// <summary>Appends a mark for the failure just counted (see <see cref="RecordMarks"/>).</summary>
+    private void _RecordMark(FrameReadErrorKind kind, string message)
     {
-        if (RecordMarks)
+        if (!RecordMarks)
         {
-            (Marks ??= []).Add(new BlfScanDiagnosticsMark(_Index.Count, Diagnostics));
+            return;
+        }
+        LimitValue limit = _Options?.MaxReportedSkips ?? BlfSource.MaxReportedSkipsLimit.DefaultValue;
+        if (_ReportedMarks < limit.Ceiling)
+        {
+            _ReportedMarks++;
+            (Marks ??= []).Add(new(_Index.Count, kind, message));
+        }
+        else if (!_ReportedLimit)
+        {
+            _ReportedLimit = true;
+            (Marks ??= []).Add(new(_Index.Count, FrameReadErrorKind.Other,
+                BlfSource.MaxReportedSkipsLimit.HitMessage("Further scan problems are counted without individual reports", limit)));
+        }
+        else if (UnreportedSkips < int.MaxValue)
+        {
+            UnreportedSkips++;
         }
     }
 
@@ -359,7 +409,7 @@ internal sealed class BlfIncrementalScanner
         {
             _DropCarryAsTruncated();
             _CorruptedContainerCount++;
-            _RecordMark();
+            _RecordMark(FrameReadErrorKind.CorruptedBlock, "Container header offset out of bounds.");
             return;
         }
 
@@ -371,7 +421,7 @@ internal sealed class BlfIncrementalScanner
             // lost can never vanish without a diagnostic.
             _DropCarryAsTruncated();
             _CorruptedContainerCount++;
-            _RecordMark();
+            _RecordMark(FrameReadErrorKind.CorruptedBlock, "Container header offset out of bounds.");
             return;
         }
 
@@ -383,7 +433,7 @@ internal sealed class BlfIncrementalScanner
             ? objectData[payloadOffset..]
             : ReadOnlySpan<byte>.Empty;
 
-        if (payloadData.IsEmpty)
+        if (payloadData.IsEmpty && uncompressedSize == 0)
         {
             // Empty payload cannot complete a carried object; keep carry for a later container.
             return;
@@ -391,8 +441,16 @@ internal sealed class BlfIncrementalScanner
 
         try
         {
-            byte[] decoded = BlfContainer.Decompress(payloadData, compressionMethod, uncompressedSize,
-                _MaxUncompressedContainerSize);
+            byte[] decoded;
+            _Gate?.Wait();
+            try
+            {
+                decoded = BlfContainer.Decompress(payloadData, compressionMethod, uncompressedSize, _MaxUncompressedContainerSize);
+            }
+            finally
+            {
+                _Gate?.Release();
+            }
 
             // Register the row before any object of this container is indexed: its virtual start resolves positions.
             _CurrentRow = _Index.AddContainer(fileOffset, decoded.Length);
@@ -402,6 +460,13 @@ internal sealed class BlfIncrementalScanner
             _PendingContainer = _PrependCarry(decoded);
             _ContainerOffset = 0;
             _ContainerFileOffset = fileOffset;
+        }
+        catch (BlfDecompressionLimitExceededException ex) when (_Options is { ThrowsOnContainerLimit: false })
+        {
+            _DropCarryAsTruncated();
+            _PendingContainer = null;
+            _DecompressionFailures++;
+            _RecordMark(FrameReadErrorKind.DecompressionFailure, ex.Message);
         }
         catch (Exception ex) when (ex is BlfException or OutOfMemoryException)
         {
@@ -414,7 +479,7 @@ internal sealed class BlfIncrementalScanner
             _DropCarryAsTruncated();
             _PendingContainer = null;
             _DecompressionFailures++;
-            _RecordMark();
+            _RecordMark(FrameReadErrorKind.Other, "Container decompression failed.");
         }
     }
 
@@ -447,7 +512,7 @@ internal sealed class BlfIncrementalScanner
     /// Drains objects from the pending decompressed container.
     /// Returns true if at least one frame-producing object was found.
     /// </summary>
-    private bool _DrainPendingContainer()
+    private bool _DrainPendingContainer(CancellationToken cancellationToken)
     {
         if (_PendingContainer is null)
         {
@@ -462,6 +527,7 @@ internal sealed class BlfIncrementalScanner
         // the blob; a tail shorter than a block header is handled by _FinishContainer (carry, padding, or garbage).
         while (_ContainerOffset + BlfConstants.BlockHeaderSize <= containerSpan.Length)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ReadOnlySpan<byte> objectData = containerSpan[_ContainerOffset..];
 
             if (!BlfObjectHeaderParser.TryParse(objectData, _ContainerFileOffset + _ContainerOffset,
@@ -480,7 +546,7 @@ internal sealed class BlfIncrementalScanner
                 if (!BlfContainerCarry.IsAllZeros(containerSpan.Slice(_ContainerOffset, 1 + nextMagic)))
                 {
                     _CorruptedInnerObjectCount++;
-                    _RecordMark();
+                    _RecordMark(FrameReadErrorKind.CorruptedBlock, "Corrupt object inside a container skipped by LOBJ resynchronisation.");
                 }
 
                 _ContainerOffset += 1 + nextMagic;
@@ -507,7 +573,7 @@ internal sealed class BlfIncrementalScanner
             if (!BlfFrameDispatcher.TryGetChannel(objInfo.ObjectType, objInfo.Payload, out ushort ch))
             {
                 _UnparsableObjectCount++;
-                _RecordMark();
+                _RecordMark(FrameReadErrorKind.MalformedHeader, "Frame object could not be parsed (header or channel field cut off).");
                 continue;
             }
 
@@ -539,7 +605,7 @@ internal sealed class BlfIncrementalScanner
     private void _FinishContainer(ReadOnlySpan<byte> containerSpan)
     {
         ReadOnlySpan<byte> tail = _ContainerOffset < containerSpan.Length ? containerSpan[_ContainerOffset..] : [];
-        switch (BlfContainerCarry.ClassifyTail(tail))
+        switch (BlfContainerCarry.ClassifyTail(tail, _MaxObjectSize))
         {
             case BlfContainerTailKind.PartialObject:
                 _CarryOver = tail.ToArray();
@@ -554,7 +620,7 @@ internal sealed class BlfIncrementalScanner
                 break;
             case BlfContainerTailKind.Garbage:
                 _TruncatedObjectCount++;
-                _RecordMark();
+                _RecordMark(FrameReadErrorKind.CorruptedBlock, "Truncated BLF object at container boundary.");
                 _CarryOver = null;
                 break;
             default:
@@ -573,7 +639,7 @@ internal sealed class BlfIncrementalScanner
         if (_CarryOver is { Length: > 0 })
         {
             _TruncatedObjectCount++;
-            _RecordMark();
+            _RecordMark(FrameReadErrorKind.CorruptedBlock, "Truncated BLF object at container boundary.");
         }
 
         _CarryOver = null;
@@ -591,7 +657,7 @@ internal sealed class BlfIncrementalScanner
             || !BlfFrameDispatcher.TryGetChannel(objInfo.ObjectType, objInfo.Payload, out ushort channel))
         {
             _UnparsableObjectCount++;
-            _RecordMark();
+            _RecordMark(FrameReadErrorKind.MalformedHeader, "Frame object could not be parsed (header or channel field cut off).");
             return;
         }
 
@@ -621,8 +687,15 @@ internal sealed class BlfIncrementalScanner
     /// </summary>
     private void _ProcessAppTextPayload(ReadOnlySpan<byte> payload)
     {
-        if (Format.Objects.AppTextParser.TryParseChannelName(
-                payload, out byte channelNumber, out byte busType, out string? name))
+        LimitValue limit = _Options?.MaxChannelNameLength ?? BlfSource.MaxChannelNameLengthLimit.DefaultValue;
+        AppTextChannelName result = AppTextParser.ParseChannelName(payload, limit.Ceiling,
+            out byte channelNumber, out byte busType, out string? name, out long length);
+        if (result == AppTextChannelName.TooLong)
+        {
+            string message = BlfSource.MaxChannelNameLengthLimit.HitMessage(Invariant($"BLF channel name of {length} characters was skipped"), limit);
+            _RecordMark(FrameReadErrorKind.Other, message);
+        }
+        if (result == AppTextChannelName.Valid)
         {
             _ChannelNames[(busType, channelNumber)] = name!;
             _ChannelNamesSnapshot = new Dictionary<(byte BusType, byte Channel), string>(_ChannelNames);
@@ -637,7 +710,7 @@ internal sealed class BlfIncrementalScanner
     /// chunk boundary is not missed.
     /// </summary>
     /// <returns>True if magic was found and <c>_FileOffset</c> was updated.</returns>
-    private bool _ScanForMagic()
+    private bool _ScanForMagic(CancellationToken cancellationToken)
     {
         // Search starting from the byte after the current position
         long searchFrom = _FileOffset + 1;
@@ -645,6 +718,7 @@ internal sealed class BlfIncrementalScanner
 
         while (searchFrom < fileSize - 3)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             // Fetch a chunk for magic scanning. The overlap of 3 bytes ensures
             // that a 4-byte magic sequence that spans a chunk boundary is found
             // in the next iteration.

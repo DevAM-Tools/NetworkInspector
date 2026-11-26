@@ -97,12 +97,18 @@ public sealed partial class JsonProtocol : IProtocol
     // Pre-allocated populator: one delegate for all packets, so Parse does not allocate a closure per payload.
     private LazyPopulator _Populator = null!;
 
+    /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
+    partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
+    {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
+    }
+
     partial void _OnStartCustom(Stack stack) =>
         _Populator = _PopulateJsonFields;
 
     /// <summary>
-    /// Parses a JSON payload. Uses lazy population to defer recursive parsing: only the null-value scan runs
-    /// eagerly (see <see cref="_JsonContainsNull"/>), the field tree is built when the children are first accessed.
+    /// Parses a JSON payload. An indexed parse scans for null tokens at ingest. The JSON subtree is deferred
+    /// until a reader or selection requests it, or built inline when a containing protocol already owns the lazy level.
     /// An empty payload consumes nothing and appends no container. The payload is not validated here; malformed
     /// JSON is never an error and shows as far as it could be read.
     /// <para>Thread safety: stateless; may be called concurrently.</para>
@@ -125,7 +131,7 @@ public sealed partial class JsonProtocol : IProtocol
         // document contains a null value token. Per the index-is-authoritative contract the
         // group must be recorded eagerly here, so the presence is decided up front by scanning
         // the raw bytes. This intentionally duplicates the scan the populator performs later.
-        if (_JsonContainsNull(data.Span))
+        if (context.HasIndex && _JsonContainsNull(data.Span))
         {
             context.RecordGroupPresence(_JsonNullGroupId);
         }

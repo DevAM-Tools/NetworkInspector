@@ -216,49 +216,38 @@ internal sealed class EffectStoreTests
     }
 
     [Test]
-    public async Task TryGet_ClearRefillDisjointIds_LookupOfOldIdMisses()
+    public async Task TryGet_ClearRefillNeverReturnsAnotherPacketsNestedEffect()
     {
         EffectStore<int> store = new(chunkShift: 4);
-        const int layerKey = 7;
-        int foreign = 0;
-        int startedRefill = 0;
-        int finished = 0;
-
+        using Barrier start = new(2);
         Task writer = Task.Run(() =>
         {
-            for (int i = 0; i < 64; i++)
+            start.SignalAndWait();
+            for (int i = 0; i < 2000; i++)
             {
-                store.Record(i, layerKey, i);
+                int packetId = i & 1;
+                store.Clear();
+                store.Record(packetId, 1, packetId);
+                store.Record(packetId, 2, packetId + 20);
             }
-
-            store.Clear();
-            Volatile.Write(ref startedRefill, 1);
-            for (int i = 0; i < 64; i++)
-            {
-                store.Record(1_000_000 + i, layerKey, 1_000_000 + i);
-            }
-
-            Volatile.Write(ref finished, 1);
         });
 
-        Task reader = Task.Run(() =>
+        start.SignalAndWait();
+        bool foreign = false;
+        for (int i = 0; i < 5000; i++)
         {
-            while (Volatile.Read(ref finished) == 0)
+            int packetId = i & 1;
+            if (store.TryGet(packetId, 2, out int effect) && effect != packetId + 20)
             {
-                if (Volatile.Read(ref startedRefill) == 1
-                    && store.TryGet(10, layerKey, out int effect)
-                    && effect != 10)
-                {
-                    _ = Interlocked.Exchange(ref foreign, 1);
-                    return;
-                }
+                foreign = true;
+                break;
             }
-        });
+        }
 
         await writer;
-        await reader;
-        await Assert.That(Volatile.Read(ref foreign)).IsEqualTo(0);
-        await Assert.That(store.TryGet(10, layerKey, out _)).IsFalse();
+        await Assert.That(foreign).IsFalse();
+        await Assert.That(store.TryGet(1, 2, out int last)).IsTrue();
+        await Assert.That(last).IsEqualTo(21);
     }
 
     [Test]

@@ -1,0 +1,8 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Sample.Application.Plugin.Greeting</RootNamespace>
+    <Description>A private dependency of the sample plugin: loaded into the plugin's own load context.</Description>
+  </PropertyGroup>
+</Project>

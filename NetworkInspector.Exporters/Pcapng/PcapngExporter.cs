@@ -53,11 +53,11 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     private PcapngWriter? _Writer;
 
     /// <summary>
-    /// Interface tracking: (FrameInterfaceId, LinkType) → pcapng interface ID.
+    /// Interface tracking: (FrameInterfaceRegistry, FrameInterfaceId, LinkType) → pcapng interface ID.
     /// The key includes the link type because a PCAPNG Interface Description Block carries exactly one link type: the
     /// same source interface delivering frames of two link types needs two IDBs.
     /// </summary>
-    private readonly Dictionary<(FrameInterfaceId, LinkType), uint> _Interfaces = new();
+    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId, LinkType), uint> _Interfaces = new();
 
     /// <summary>
     /// Names of the options the writer left out of the IDB being written. Reused for every IDB (cleared before each
@@ -68,8 +68,12 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <summary>PCAPNG interface id of the next IDB; ids are dense from 0 in IDB order (EPBs refer to them).</summary>
     private uint _NextInterfaceId;
 
+    private long _FinalBytes;
+
     /// <summary>Whether a fatal error stopped the export (strict skip, failed start, or failed finish).</summary>
     private bool _HasError;
+
+    private int _InputIndex = -1;
 
     /// <summary>Whether the lazy init ran (successfully or not); it runs at most once.</summary>
     private bool _Started;
@@ -159,7 +163,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             PcapngWriter? writer = _Writer;
             if (writer is null)
             {
-                return 0L;
+                return _FinalBytes;
             }
 
             return writer.EstimatedOutputBytes;
@@ -255,6 +259,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     private void _ReturnWriterBuffers()
     {
         PcapngWriter? writer = _Writer;
+        _FinalBytes = EstimatedOutputBytes;
         _Writer = null;
         writer?.ReturnBuffers();
     }
@@ -280,7 +285,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = FrameCount,
+            ItemIndex = _InputIndex,
             Kind = kind,
             Message = message,
         });
@@ -295,6 +300,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
     /// <returns>False when the target count is reached or a strict-mode skip stopped the export; true otherwise.</returns>
     private bool _HandleFrame(Frame frame)
     {
+        _InputIndex++;
         // Target reached: refuse further frames so the caller stops feeding the exporter.
         if (_TargetFrameCount > 0 && FrameCount >= _TargetFrameCount)
         {
@@ -304,7 +310,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         // Map the frame's source interface to a PCAPNG interface; an IDB must precede the first EPB that uses it.
         FrameInterfaceId interfaceId = frame.InterfaceId;
         LinkType linkType = frame.LinkType;
-        (FrameInterfaceId, LinkType) key = (interfaceId, linkType);
+        (FrameInterfaceRegistry, FrameInterfaceId, LinkType) key = (frame.Registry, interfaceId, linkType);
 
         // Probe the dictionary without mutating it yet.  The interface ID is
         // committed to the dict only after WriteInterfaceDescription succeeds so
@@ -341,7 +347,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
             {
                 ItemSkipped?.Invoke(this, new ExportErrorEventArgs
                 {
-                    ItemIndex = FrameCount,
+                    ItemIndex = _InputIndex,
                     Kind = ExportErrorKind.SerializationError,
                     Message = Invariant($"PCAPNG: frames longer than the snap length ({_SnapLength} bytes) are truncated; ")
                         + "raise it with WithSnapLength. Further truncations are counted in TruncatedFrameCount.",
@@ -402,7 +408,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
                 : ExportErrorKind.SerializationError;
             failure = new ExportErrorEventArgs
             {
-                ItemIndex = FrameCount,
+                ItemIndex = _InputIndex,
                 Kind = kind,
                 Message = Invariant($"Write failed: {ex.Message}"),
             };
@@ -415,7 +421,7 @@ public sealed class PcapngExporter : IFrameListener, IErrorTolerantExporter, IDi
         {
             ItemSkipped?.Invoke(this, new ExportErrorEventArgs
             {
-                ItemIndex = FrameCount,
+                ItemIndex = _InputIndex,
                 Kind = ExportErrorKind.SerializationError,
                 Message = Invariant($"PCAPNG interface {pcapngId}: options left out because their value cannot be stored ")
                     + Invariant($"(a number must be non-negative, a text at most 65535 UTF-8 bytes): {string.Join(", ", _OmittedOptions)}."),

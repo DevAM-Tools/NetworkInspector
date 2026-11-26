@@ -37,15 +37,27 @@ internal sealed class SizeTests
     }
 
     /// <summary>
-    /// Field caches FieldId in its padding bytes. Must stay at 16 bytes (Packet ref + ushort index + FieldId).
-    /// Growing beyond 16 bytes would mean the FieldId cache occupies extra space rather than free padding.
+    /// FieldStorage, FieldChunkPool, and the slab capacity keep 1 024 slots (64 KiB) below the large-object threshold, which holds
+    /// at 64 bytes per slot. A field added to FieldBody would put every slab on the large-object heap after the first slab.
+    /// Sync: FieldStorage._SlabCapacity, FieldChunkPool.MaxPooledSlots.
+    /// </summary>
+    [Test]
+    public async Task FieldBodyIsSixtyFourBytes()
+    {
+        await Assert.That(Unsafe.SizeOf<FieldBody>()).IsEqualTo(64);
+    }
+
+    /// <summary>
+    /// Field caches FieldId and the parse generation in its padding bytes. Must stay at 16 bytes (Packet ref + ushort index +
+    /// ushort generation + FieldId). Growing beyond 16 bytes would mean the cache occupies extra space rather than free padding.
     /// </summary>
     [Test]
     public async Task Field_Size_Must_Stay_At_16_Bytes()
     {
         int fieldSize = Unsafe.SizeOf<Field>();
+        await Assert.That(Unsafe.SizeOf<MutField>()).IsEqualTo(16);
 
-        // Layout: _Packet(8) + _Index(2) + alignment-pad(2) + _FieldId(4) = 16
+        // Layout: _Packet(8) + _Index(2) + _Generation(2) + _FieldId(4) = 16
         await Assert.That(fieldSize).IsEqualTo(16);
     }
 

@@ -160,6 +160,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// <param name="isTimestampSorted">Whether packets arrive in non-decreasing timestamp order (metadata only).</param>
     /// <param name="writeMode">Background writer thread or inline writes.</param>
     /// <param name="cancellationToken">Cooperative cancellation.</param>
+    /// <param name="limits">Optional live limits.</param>
     private PbfExporter(
         ExportOutput output,
         string uiName,
@@ -173,6 +174,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
         ExportContent content,
         bool isTimestampSorted,
         ExportWriteMode writeMode,
+        ExporterLimits? limits,
         CancellationToken cancellationToken)
     {
         _Output = output;
@@ -195,8 +197,8 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
             "PBF",
             writeMode,
             () => format == PbfExportFormat.Columnar
-                ? new PbfBlock(null, new ColumnarBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted))
-                : new PbfBlock(new StandardBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize), null),
+                ? new PbfBlock(null, new ColumnarBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, isTimestampSorted, limits))
+                : new PbfBlock(new StandardBlockBuilder(_MaxFieldId, content, maxPacketsPerBlock, maxBlockSize, limits), null),
             this);
 
         // The observer stages the first packet before the first OnPacket, so for the columnar flat shapes the first block (and
@@ -293,16 +295,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
     /// Bytes already written plus the pending (uncompressed) content of the open block; an estimate that ignores
     /// compression of the pending block and the trailer. Computed from in-memory counters, no file-system probe.
     /// </remarks>
-    public long EstimatedOutputBytes
-    {
-        get
-        {
-            long committed = _BlockWriter is null
-                ? 0L
-                : _BlockWriter.CommittedBytes;
-            return committed + _Pipeline.CurrentEstimatedSizeBytes;
-        }
-    }
+    public long EstimatedOutputBytes => _Pipeline.EstimateOutput();
 
     /// <inheritdoc/>
     public int SkippedCount => _Core.SkippedCount;
@@ -387,7 +380,9 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
             // _Magic + header writes go straight to the underlying stream and may
             // throw on a broken target — surface as an export error rather than
             // bubbling out to the caller.
-            _BlockWriter = new PbfBlockWriter(underlyingStream, _Compressed, _MaxFieldId / 8);
+            _BlockWriter = new PbfBlockWriter(underlyingStream, _Compressed, _MaxFieldId / 8, _IncludeTrailerIndex);
+            PbfBlockWriter writer = _BlockWriter;
+            _Pipeline.TrackOutput(() => writer.CommittedBytes);
             _BlockWriter.WriteDirect(_Magic);
             _WriteHeader();
         }
@@ -567,7 +562,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
                 _ = _Core.PassesNestingCheck(_Pipeline.Current);
             }
 
-            _Pipeline.Complete(firstItemIndex: PacketCount - _Pipeline.CurrentPacketCount);
+            _Pipeline.Complete(firstItemIndex: _Core.BatchFirstIndex);
         }
 
         // Lost blocks first, so the packet count of the trailer states only what is in the file.
@@ -622,6 +617,18 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
 
         /// <summary>Cooperative cancellation; <see langword="default"/> never cancels.</summary>
         private CancellationToken _CancellationToken;
+
+        private ExporterLimits? _Limits;
+
+        /// <summary>Binds live settings to the batch flush and applicable nesting checks.</summary>
+        /// <param name="limits">The live exporter limits.</param>
+        /// <returns>This builder.</returns>
+        public Builder WithLimits(ExporterLimits limits)
+        {
+            ArgumentNullException.ThrowIfNull(limits);
+            _Limits = limits;
+            return this;
+        }
 
         /// <summary>The block layout.</summary>
         private PbfExportFormat _Format = PbfExportFormat.Standard;
@@ -892,6 +899,7 @@ public sealed class PbfExporter : IPacketListener, IErrorTolerantExporter, IPars
                 content,
                 _IsTimestampSorted,
                 _WriteMode,
+                _Limits,
                 _CancellationToken);
         }
     }

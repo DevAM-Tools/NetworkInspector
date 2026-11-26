@@ -26,11 +26,11 @@ internal sealed class PduTransportStandaloneTsharkTests
             pduWireId: AutomotivePduBench.PduTransportWireId,
             signalMessage: rawInner);
 
-        string work = Path.Combine(Path.GetTempPath(), "ni_pt_stshark_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string work = Path.Combine(TestRunTemp.Root, "ni_pt_stshark_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(work);
         string pduJson = Path.Combine(work, "pdutr.json");
 
-        string personalRoot = Path.Combine(Path.GetTempPath(), "ni_ws_personal_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string personalRoot = Path.Combine(TestRunTemp.Root, "ni_ws_personal_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(personalRoot);
         try
         {

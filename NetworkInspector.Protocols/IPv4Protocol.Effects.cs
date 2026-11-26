@@ -12,7 +12,7 @@ public sealed partial class IPv4Protocol
     /// <see cref="ReassembledDatagram"/> is non-<see langword="null"/> only for the fragment that
     /// completed a datagram.
     /// </summary>
-    private readonly record struct DefragLayerEffect(byte[]? ReassembledDatagram);
+    private readonly record struct DefragLayerEffect(byte[]? ReassembledDatagram, string? LimitMessage);
 
     #endregion
 
@@ -47,19 +47,20 @@ public sealed partial class IPv4Protocol
     /// <param name="id">The packet being parsed.</param>
     /// <param name="layerKey">The IPv4 layer within the packet.</param>
     /// <param name="reassembled">The completed datagram payload, or <see langword="null"/> when the fragment did not complete one.</param>
-    private void _RecordDefragEffect(PacketId id, int layerKey, byte[]? reassembled) =>
-        _Effects.Record(id.Value, layerKey, new DefragLayerEffect(reassembled));
+    /// <param name="limitMessage">Loss reported by this admission under its effective settings, or null.</param>
+    private void _RecordDefragEffect(PacketId id, int layerKey, byte[]? reassembled, string? limitMessage) =>
+        _Effects.Record(id.Value, layerKey, new DefragLayerEffect(reassembled, limitMessage));
 
     /// <summary>
-    /// Finds the defragmentation outcome recorded for the given layer, or <see langword="null"/> when
+    /// Finds the defragmentation outcome recorded for the given layer, or its empty default when
     /// the layer never reached the defragmenter.
     /// </summary>
     /// <param name="id">The packet being replayed.</param>
     /// <param name="layerKey">The IPv4 layer within the packet.</param>
-    private byte[]? _FindReassembledDatagram(PacketId id, int layerKey) =>
+    private DefragLayerEffect _FindDefragEffect(PacketId id, int layerKey) =>
         _Effects.TryGet(id.Value, layerKey, out DefragLayerEffect effect)
-            ? effect.ReassembledDatagram
-            : null;
+            ? effect
+            : default;
 
     #endregion
 }

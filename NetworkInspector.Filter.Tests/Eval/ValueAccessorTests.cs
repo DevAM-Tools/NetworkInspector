@@ -157,7 +157,7 @@ internal sealed class ValueAccessorTests
     }
 
     [Test]
-    public async Task Slice_ReusesItsBuffer()
+    public async Task ByteSlicesAliasTheirOwnSource()
     {
         ValueAccessor accessor = ValueAccessor.Slice([new FieldId(1)], 0, 2);
 
@@ -169,8 +169,8 @@ internal sealed class ValueAccessorTests
         _ = accessor.TryTransform(FieldValueData.NewBytes(secondSource), out FieldValueData second);
         _ = second.TryGetAsBytes(out ReadOnlyMemory<byte> secondBytes);
 
-        await Assert.That(firstBytes.ToArray()).IsEquivalentTo(new byte[] { 9, 8 });
-        await Assert.That(secondBytes.ToArray()).IsEquivalentTo(new byte[] { 9, 8 });
+        await Assert.That(firstBytes.Equals(firstSource.AsMemory(0, 2))).IsTrue();
+        await Assert.That(secondBytes.Equals(secondSource.AsMemory(0, 2))).IsTrue();
     }
 
     #endregion

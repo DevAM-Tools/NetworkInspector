@@ -1,0 +1,21 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the Jobs journeys (jobs-page, jobs-hint; the tools jobs-clear-ended,
+   jobs-clear-ended-cancel; the entry hooks of Lists/EntryList.razor; the narrow bar's hooks and the facet
+   ids state, instance of NarrowingTests). *@
+<div class="ni-list-page ni-page-fill" data-test="jobs-page">
+    <PageTopRow Tools="@_Tools" />
+    <NarrowBar PageId="@BasePages.JobsId" Facets="_Facets" Hidden="_Source.Hidden" NarrowChanged="_OnNarrowAsync" />
+    @* The hint line takes the muted note look of the list pages (Styles/listpages.css .ni-note); ni-hint names its role. *@
+    <p class="ni-note ni-hint" data-test="jobs-hint">@_T.JobsHint</p>
+    <div class="ni-list-page-list">
+        <DetailsPanel TItem="JobSnapshot" @ref="_Details" PageId="@BasePages.JobsId" Selected="_Selected" Gone="_SelectedGone"
+                      DetailsTitle="_ => _T.JobDetails" OpenChanged="_OnDetailsOpenChanged">
+            <List>
+                <EntryList TItem="JobSnapshot" @ref="_List" Source="_Source" AccessibleName="@_T.JobsTitle" Entry="_EntryOf" EmptyText="@_EmptyText"
+                           CopyText="_CopyLine" ContextMenu="_RowMenu" FactNames="_FactNames" Table="_Table" SelectionChanged="_OnSelectionAsync"
+                           OnEnter="_OnEnterAsync" />
+            </List>
+            <Details Context="job"><DetailsFields Fields="DetailsOf(job, _T, _Zone.Zone, _TextsOf(job))" /></Details>
+        </DetailsPanel>
+    </div>
+</div>

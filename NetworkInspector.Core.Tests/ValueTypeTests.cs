@@ -17,11 +17,10 @@ internal sealed class ValueTypeTests
     }
 
     [Test]
-    public async Task MacAddress_ConstructionMasks48Bits()
+    public async Task MacAddressConstructionRefusesBitsAboveFortyEight()
     {
-        // Upper bits beyond 48 should be masked off
-        MacAddress mac = new(0xFFFF_001122334455);
-        await Assert.That(mac.RawValue).IsEqualTo(0x001122334455UL);
+        // A value wider than 48 bits is not a MAC address; the constructor refuses it instead of dropping bits.
+        await Assert.That(() => new MacAddress(0xFFFF_001122334455)).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

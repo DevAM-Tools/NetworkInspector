@@ -3,14 +3,15 @@
 namespace NetworkInspector.Plugins.Loader;
 
 /// <summary>
-/// The application setting <c>plugins.paths</c>: the folders and files plugins are loaded from. Entries are full paths;
+/// The application setting <c>plugins.paths</c>: the folders and files plugins are loaded from. A folder contributes the
+/// <c>.dll</c> files directly inside it, not those in its subfolders (a plugin in a subfolder needs its own entry). Entries are full paths;
 /// applications that accept relative input (the CLI) resolve it against the current directory before storing. Stateless;
 /// <see cref="Read"/> is thread-safe. <see cref="Register"/> checks and then registers, which is not atomic: call it from one
 /// thread per settings manager (the loading thread).
 /// </summary>
 public static class PluginPathsSetting
 {
-    #region Constants
+    #region Setting identity
 
     /// <summary>Name of the setting.</summary>
     public const string Name = "plugins.paths";
@@ -20,7 +21,7 @@ public static class PluginPathsSetting
 
     #endregion
 
-    #region Public API
+    #region Registration and reading
 
     /// <summary>
     /// Registers the group <c>plugins</c> and the setting (a string array, empty by default) on the application settings
@@ -40,7 +41,8 @@ public static class PluginPathsSetting
         if (applicationSettings.GetSetting(Name) is null)
         {
             applicationSettings.RegisterSetting(Setting.StringArray(Name, "Plugin paths", GroupName, [],
-                "Plugin files and folders (full paths); folders are searched recursively.", SettingActivation.Restart));
+                "Plugin files and folders (full paths, any number); a folder contributes the .dll files directly inside it, not those in its subfolders.",
+                SettingActivation.Restart));
         }
     }
 

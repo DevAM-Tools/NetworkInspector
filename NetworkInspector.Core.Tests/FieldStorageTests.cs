@@ -649,7 +649,7 @@ internal sealed class FieldStorageTests
 
     /// <summary>
     /// Builds a packet with 40 eager children and 200 lazy containers. Container k's populator appends three children
-    /// (values 3k, 3k+1, 3k+2); every tenth also registers a nested lazy container with three more children.
+    /// (values 3k, 3k+1, 3k+2); every tenth also requests an inner container whose callback immediately adds three children.
     /// </summary>
     private static Packet _LazyPacket(Fields fields)
     {
@@ -804,13 +804,12 @@ internal sealed class FieldStorageTests
         await Assert.That(inPopulator.Wait(TimeSpan.FromSeconds(30))).IsTrue();
         Task<int> waiting = Task.Run(() => _MaterializedChildCount(packet));
 
-        // The smallest wait that can show "still blocked": a reader that does not wait finishes within microseconds.
-        bool returnedWhileParked = await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromMilliseconds(50))) == waiting;
+        bool joined = SpinWait.SpinUntil(() => packet.ActiveLazyMaterializations >= 2, TimeSpan.FromSeconds(10));
         release.Set();
         int populatingCount = await populating.WaitAsync(TimeSpan.FromSeconds(30));
         int waitingCount = await waiting.WaitAsync(TimeSpan.FromSeconds(30));
 
-        await Assert.That(returnedWhileParked).IsFalse();
+        await Assert.That(joined).IsTrue();
         await Assert.That(populatingCount).IsEqualTo(3);
         await Assert.That(waitingCount).IsEqualTo(3);
     }

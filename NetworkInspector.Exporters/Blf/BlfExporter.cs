@@ -75,7 +75,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// Channel facts per interface. Interfaces are immutable once registered, so the registry and property bag are
     /// consulted once per interface instead of once per frame.
     /// </summary>
-    private readonly Dictionary<FrameInterfaceId, InterfaceTarget> _InterfaceTargets = [];
+    private readonly Dictionary<(FrameInterfaceRegistry, FrameInterfaceId), InterfaceTarget> _InterfaceTargets = [];
 
     /// <summary>(AppText bus type, channel) pairs whose channel name was already written.</summary>
     private readonly HashSet<(byte BusType, ushort Channel)> _NamedChannels = [];
@@ -84,7 +84,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// (interface, object type) pairs whose channel name was already judged by <see cref="_WriteChannelNameOnce"/>. The
     /// verdict never changes for a pair, so later frames skip the default-name string it would otherwise build per frame.
     /// </summary>
-    private readonly HashSet<(FrameInterfaceId Interface, uint ObjectType)> _JudgedInterfaces = [];
+    private readonly HashSet<(FrameInterfaceRegistry Registry, FrameInterfaceId Interface, uint ObjectType)> _JudgedInterfaces = [];
 
     /// <summary>Output target. Cleared to <c>null</c> after disposal to prevent a double dispose.</summary>
     private ExportOutput? _Output;
@@ -129,6 +129,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
     /// <summary>Latched fatal state (start failure or Strict-mode error); every later <see cref="OnFrame"/> returns <c>false</c>.</summary>
     private bool _HasError;
+    private int _InputIndex = -1;
+    private int _ContainerFirstIndex;
 
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
     private bool _Started;
@@ -188,21 +190,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     public int WrittenCount => FrameCount;
 
     /// <inheritdoc/>
-    public long EstimatedOutputBytes
-    {
-        get
-        {
-            // Header + containers already written + the uncompressed content of the open container: an estimate that ignores
-            // compression of the pending container. Computed from in-memory counters, no file-system probe.
-            BlfWriter? writer = _Writer;
-            if (writer is null)
-            {
-                return 0L;
-            }
-
-            return BlfWriter.FileHeaderSize + writer.BytesWritten + _Pipeline.CurrentEstimatedSizeBytes;
-        }
-    }
+    public long EstimatedOutputBytes => _Pipeline.EstimateOutput();
 
     /// <inheritdoc/>
     public int SkippedCount
@@ -315,7 +303,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         // currentIndex counts written plus skipped frames, i.e. the position of this frame among the frames offered.
         ReadOnlySpan<byte> data = frame.Data.Span;
         long timestampNs = frame.Timestamp.AsNanos;
-        int currentIndex = FrameCount + SkippedCount;
+        int currentIndex = ++_InputIndex;
 
         // Channel facts are resolved once per interface (cached) with the lookup shared with the ASC exporter, so the
         // registry and the property bag are not consulted on every frame.
@@ -514,7 +502,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             // frame of that channel so a reader names the interface before it registers it.
             if (target.ChannelName is { } channelName)
             {
-                _WriteChannelNameOnce(frame.InterfaceId, objectType, channel, channelName, timestampNs);
+                _WriteChannelNameOnce((frame.Registry, frame.InterfaceId), objectType, channel, channelName, timestampNs);
             }
 
             // Only LIN_MESSAGE2 is written with object_version 1; every other object type is written with version 0.
@@ -538,6 +526,10 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         }
 
         // The frame is part of the open container from here on (the pipeline counts frames for the lost-container accounting).
+        if (_Pipeline.Current.PacketCount == 0)
+        {
+            _ContainerFirstIndex = currentIndex;
+        }
         _Pipeline.Current.CountFrame();
         FrameCount++;
         // Update _MaxTimestampNs here — after the write — so the BLF end_date only
@@ -632,7 +624,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
 
         // Cache hit: no registry lookup and no property parsing per frame. Dictionary is safe here because the exporter is
         // single-threaded (see the class remarks).
-        if (_InterfaceTargets.TryGetValue(frame.InterfaceId, out InterfaceTarget cached))
+        if (_InterfaceTargets.TryGetValue((frame.Registry, frame.InterfaceId), out InterfaceTarget cached))
         {
             return cached;
         }
@@ -660,7 +652,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             };
         }
 
-        _InterfaceTargets[frame.InterfaceId] = target;
+        _InterfaceTargets[(frame.Registry, frame.InterfaceId)] = target;
         return target;
     }
 
@@ -669,12 +661,13 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// default <c>"{bus} {channel}"</c>, names the AppText encoding cannot carry (<c>;</c>, NUL, channel above 255),
     /// and object types without an AppText bus type are not written.
     /// </summary>
-    private void _WriteChannelNameOnce(FrameInterfaceId interfaceId, uint objectType, ushort channel, string name, long timestampNs)
+    private void _WriteChannelNameOnce((FrameInterfaceRegistry Registry, FrameInterfaceId Id) interfaceId,
+        uint objectType, ushort channel, string name, long timestampNs)
     {
         // Runs for every frame of an interface with a name, so the cheap exit comes first: the verdict for an
         // (interface, object type) pair is the same for all its frames, and building the default name below allocates a
         // string. The set lookup allocates nothing.
-        if (!_JudgedInterfaces.Add((interfaceId, objectType)))
+        if (!_JudgedInterfaces.Add((interfaceId.Registry, interfaceId.Id, objectType)))
         {
             return;
         }
@@ -720,7 +713,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         ulong relative = _Writer!.ToRelative(timestampNs); // Invariant: a started export has a writer.
         if (!_Pipeline.Current.TryAppendObject(objectType, objectVersion, relative, payload))
         {
-            _Pipeline.Submit(firstItemIndex: FrameCount - _Pipeline.Current.PacketCount);
+            _Pipeline.Submit(firstItemIndex: _ContainerFirstIndex);
 
             // An empty container always takes the object (an oversized object gets a container of its own).
             _ = _Pipeline.Current.TryAppendObject(objectType, objectVersion, relative, payload);
@@ -822,6 +815,8 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
             // Writer ctor writes the file header — failures here must be reported
             // through the standard error pipeline rather than escaping to the caller.
             _Writer = new BlfWriter(underlyingStream, _FirstTimestampNs, _MaxContainerSize, _Compression, _TimestampTimeZone);
+            BlfWriter writer = _Writer;
+            _Pipeline.TrackOutput(() => BlfWriter.FileHeaderSize + writer.BytesWritten);
         }
         catch (Exception ex)
         {
@@ -890,7 +885,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         // Last (possibly partial) container; Complete joins the writer thread, which makes everything it wrote visible here.
         if (!_Pipeline.IsCompleted)
         {
-            _Pipeline.Complete(firstItemIndex: FrameCount - _Pipeline.CurrentPacketCount);
+            _Pipeline.Complete(firstItemIndex: _ContainerFirstIndex);
         }
 
         // Lost containers first, so the counters describe what is really in the file.

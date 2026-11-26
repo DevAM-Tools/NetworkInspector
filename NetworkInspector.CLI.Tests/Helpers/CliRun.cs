@@ -30,7 +30,7 @@ internal static class CliRun
     {
         string? privateBase = args.Contains("--settings-path", StringComparer.OrdinalIgnoreCase)
             ? null
-            : Directory.CreateTempSubdirectory("ni-cli-base-").FullName;
+            : TestRunTemp.CreateFolder("ni-cli-base-").FullName;
         try
         {
             string[] effective = privateBase is null
@@ -49,7 +49,7 @@ internal static class CliRun
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
-                    // The operating system cleans the temp area; a leftover folder is harmless.
+                    // The folder lies below the run folder of TestRunTemp: the next run's sweep removes what stays.
                 }
             }
         }

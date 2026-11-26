@@ -223,7 +223,8 @@ internal sealed class TextPresenceTests
             case Scenario.ParquetHierarchy:
             case Scenario.ParquetAllFields:
             case Scenario.ParquetSelectedFields:
-                return await TextPresenceReaders.ReadParquetAsync(output.Target ?? throw new InvalidOperationException("The Parquet run wrote to disk."), probe);
+                return await TextPresenceReaders.ReadParquetAsync(
+                    output.Target ?? throw new InvalidOperationException("The Parquet run wrote to disk."), probe);
             case Scenario.PbfStandardHierarchy:
             case Scenario.PbfStandardAllFields:
             case Scenario.PbfStandardSelectedFields:

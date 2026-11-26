@@ -223,27 +223,33 @@ thread.
 | `FrameById`, ids in order, 4 threads | +209 % | +288 % |
 | `FrameById`, random ids, 4 threads | +36 % | — |
 
+### Source limits and existing options
+
+Run `ni settings describe --limits` for the keys, defaults, ranges, units and effects of `off`. All file readers use a 256 MiB preload threshold by default. A BLF file reader allows eight concurrent container decompressions across scanning, sequential reading and lookup by ID. A changed profile value applies when the reader next makes the corresponding decision. Preloading is decided when the file opens.
+
+| Existing request option | Typed request option | Meaning of the existing option |
+|---|---|---|
+| `preloadBudgetBytes` | `maxPreloadSize` | Zero selects disk-backed access. |
+| `cacheBudgetBytes` | `containerCacheSize` | Zero disables the BLF container cache. |
+| `maxContainerBytes` | `maxContainerSize` | Zero disables the BLF size check. |
+| `maxDecompressionConcurrency` | `maxParallelDecompressions` | A positive integer sets the number of slots. |
+
+An explicit legacy option takes precedence over its typed counterpart for that request. An explicit typed option overrides the profile for that source. The full profile key includes its format, for example `blf.maxContainerSize`. Typed options accept `off` as a separate value.
+
 ### Configure Large BLF Files
 
 BLF log containers are decompressed into memory. Bound the peak with `BlfSourceOptions`:
 
 ```csharp
+using NetworkInspector.Limits;
 using NetworkInspector.Sources.Blf;
 
 BlfSourceOptions options = new()
 {
-    // Reject containers larger than 128 MiB before allocation (default).
-    // Set to 0 only when you trust the capture source.
-    MaxUncompressedContainerSize = BlfSourceOptions.DefaultMaxUncompressedContainerSize,
-
-    // Limit simultaneous decompressions (default: ProcessorCount).
-    MaxDecompressionConcurrency = 2,
-
-    // Memory-map instead of preloading files larger than 64 MiB (default: 256 MiB on 64-bit).
-    PreloadBudget = 64L * 1024 * 1024,
-
-    // Bound the 2Q container cache (default: 32 MiB).
-    CacheBudget = 16 * 1024 * 1024,
+    MaxContainerSize = LimitValue.Of(128L << 20),
+    MaxParallelDecompressions = LimitValue.Of(2),
+    MaxPreloadSize = LimitValue.Of(64L << 20),
+    ContainerCacheSize = LimitValue.Of(16L << 20),
 };
 
 using BlfSource source = BlfSource.Open("bus.blf", options);
@@ -305,7 +311,7 @@ Measured on 50 000 PCAPNG frames with 64 KiB slabs (`NetworkInspector.Profiling`
 
 - `NextFrame` is single-consumer: call it from one thread. `FrameById`, `FramesById`, and the statistics may be used
   from any thread.
-- `Dispose` waits for `FrameById`/`FramesById` calls running on other threads (at most one frame, or one chunk of 64
+- On PCAP, PCAPNG and BLF mappings, `Dispose` waits for `FrameById`/`FramesById` calls running on other threads (at most one frame, or one chunk of 64
   ids of a range read) before it releases the memory-mapped file. A call that starts after `Dispose` throws
   `ObjectDisposedException`; a PCAPNG call that was already running when disposal began returns `null` for the frames
   it could no longer read. It never waits for `NextFrame`, so an error handler inside `NextFrame` may dispose the source.

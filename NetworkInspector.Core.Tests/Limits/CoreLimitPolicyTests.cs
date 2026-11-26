@@ -45,6 +45,7 @@ internal sealed class CoreLimitPolicyTests
         string[] members = [.. typeof(CoreLimitPolicy).GetMembers(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Select(member => member.Name)];
 
-        await Assert.That(members).IsEquivalentTo(["HitMessage"]);
+        // The policy holds the hit sentence and its change hint only: no reference machine, budget, or catalog member.
+        await Assert.That(members).IsEquivalentTo(["ChangeHint", "HitMessage"]);
     }
 }

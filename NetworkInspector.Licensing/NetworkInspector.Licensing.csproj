@@ -1,0 +1,14 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>License inventory for any .NET application: one entry per shipped component with license, holder, and text; a strict JSON form; reading an inventory embedded in an assembly with a size bound; and a SHA-256 hash that names exactly what a person accepted. It depends on nothing but the .NET runtime.</Description>
+    <PackageTags>licenses;inventory;compliance;sha256;third-party-notices;networkinspector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <!-- The package lists no dependency: formatting uses string.Create with the invariant culture. -->
+    <ReferenceInvariantStringHelper>false</ReferenceInvariantStringHelper>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetworkInspector.Licensing.Tests" />
+  </ItemGroup>
+</Project>

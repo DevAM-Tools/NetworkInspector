@@ -55,7 +55,7 @@ internal sealed class SomeIpTestStack : IDisposable
         Action<StackBuilder>? customize,
         Action<StackBuilder>? prepare = null)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(directory);
         Directory.CreateDirectory(Path.Combine(directory, "folder"));
 

@@ -1,0 +1,16 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Parquet.Net" Version="6.1.0" />
+    <ProjectReference Include="../LicensedLib/LicensedLib.csproj" />
+    <ProjectReference Include="../../../NetworkInspector.Licensing/NetworkInspector.Licensing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <NiLicenseAsset Include="assets/fixture-font-license.txt" Name="Fixture Font" Version="1.0" License="OFL-1.1" Holder="Copyright (c) Ni Fixture Fonts" />
+  </ItemGroup>
+</Project>

@@ -35,7 +35,7 @@ public sealed partial class BlfSource
     {
         // RecordMarks: the scanner notes every failure with the frame count at that moment (also inside a container), so
         // NextFrame can report each one before the frame that follows it — strict mode in file order.
-        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, _Options.MaxUncompressedContainerSize) { RecordMarks = true };
+        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore, options: _Options) { RecordMarks = true };
         scanner.OnContainerDecoded = _OnContainerDecoded;
         while (scanner.ScanNext())
         {
@@ -44,7 +44,8 @@ public sealed partial class BlfSource
 
         // Keep what the source needs (channel names, failure marks) and release the scanner with its carry buffers.
         _ChannelNames = scanner.ChannelNames;
-        _PendingScanDiagnostics = scanner.Marks;
+        _PendingScanDiagnostics = scanner.TakeMarks();
+        _UnreportedSkips = scanner.UnreportedSkips;
         _FullyScanned = true;
 
         // The scan left the last container in the sequential holder, but reading starts at the first one: holding it
@@ -59,7 +60,7 @@ public sealed partial class BlfSource
     /// </summary>
     private void _InitializeLazyScanner()
     {
-        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, _Options.MaxUncompressedContainerSize) { RecordMarks = true };
+        BlfIncrementalScanner scanner = new(_Backend, _FileInfo, _Index, gate: _DecompressionSemaphore, options: _Options) { RecordMarks = true };
         scanner.OnContainerDecoded = _OnContainerDecoded;
         _Scanner = scanner;
     }
@@ -92,51 +93,8 @@ public sealed partial class BlfSource
 
         lock (_ContainerCacheLock)
         {
-            _ContainerCache.Put(containerFileOffset, decoded);
+            _CurrentCache.Put(containerFileOffset, decoded);
         }
-    }
-
-    /// <summary>
-    /// Raises one <see cref="FrameSkipped"/> per scanner failure counted since the last call. Returns false when strict
-    /// mode aborted the read.
-    /// </summary>
-    private bool _ReportScannerDiagnostics(in BlfScanDiagnostics counts)
-    {
-        return _ReportNew(ref _LastReportedDecompressionFailures, counts.DecompressionFailures,
-                FrameReadErrorKind.Other, "Container decompression failed (failure #{0}).")
-            && _ReportNew(ref _LastReportedCorruptedContainerCount, counts.CorruptedContainers,
-                FrameReadErrorKind.CorruptedBlock, "Container header offset out of bounds (corrupted container #{0}).")
-            && _ReportNew(ref _LastReportedTruncatedObjectCount, counts.TruncatedObjects,
-                FrameReadErrorKind.CorruptedBlock, "Truncated BLF object at container boundary (dropped #{0}).")
-            && _ReportNew(ref _LastReportedUnparsableObjectCount, counts.UnparsableObjects,
-                FrameReadErrorKind.MalformedHeader, "Frame object could not be parsed (header or channel field cut off, #{0}).")
-            && _ReportNew(ref _LastReportedCorruptedInnerObjectCount, counts.CorruptedInnerObjects,
-                FrameReadErrorKind.CorruptedBlock, "Corrupt object inside a container skipped by LOBJ resynchronisation (#{0}).")
-            && _ReportNew(ref _LastReportedTruncatedFileObjectCount, counts.TruncatedFileObjects,
-                FrameReadErrorKind.TruncatedStream, "BLF object is truncated by the end of the file (#{0}).");
-    }
-
-    /// <summary>Reports the increments of one counter. Returns false when strict mode aborted the read.</summary>
-    private bool _ReportNew(ref long lastReported, long current, FrameReadErrorKind kind, string messageFormat)
-    {
-        while (lastReported < current)
-        {
-            lastReported++;
-            _HandleSkip(new FrameReadErrorEventArgs
-            {
-                FrameIndex = _NextFrameIndex,
-                FileOffset = -1,
-                Kind = kind,
-                Message = string.Format(CultureInfo.InvariantCulture, messageFormat, lastReported),
-            });
-
-            if (_Aborted)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     /// <summary>
@@ -266,7 +224,7 @@ public sealed partial class BlfSource
         {
             // Raw object: the skip-distance rules of the scanner's outer loop give the object length.
             ReadOnlySpan<byte> header = _Backend.GetSpan(location.ContainerOffset, BlfConstants.BlockHeaderSize);
-            if (!BlfBlockHeader.TryGetSkipDistance(header, out _, out int rawLength)
+            if (!BlfBlockHeader.TryGetSkipDistance(header, out _, out int rawLength, _Options.MaxObjectSize)
                 || location.ContainerOffset + rawLength > _Backend.FileSize)
             {
                 return null;
@@ -439,7 +397,7 @@ public sealed partial class BlfSource
             // Raw file object — sequential path uses the primary mmap/in-memory span; the outer-loop skip rules give
             // the object length.
             ReadOnlySpan<byte> header = _Backend.GetSpan(location.ContainerOffset, BlfConstants.BlockHeaderSize);
-            if (!BlfBlockHeader.TryGetSkipDistance(header, out _, out int rawLength)
+            if (!BlfBlockHeader.TryGetSkipDistance(header, out _, out int rawLength, _Options.MaxObjectSize)
                 || location.ContainerOffset + rawLength > _Backend.FileSize)
             {
                 _HandleSkip(new FrameReadErrorEventArgs
@@ -575,7 +533,7 @@ public sealed partial class BlfSource
 
         lock (_ContainerCacheLock)
         {
-            if (_ContainerCache.TryGet(containerFileOffset, out byte[]? cached))
+            if (_CurrentCache.TryGet(containerFileOffset, out byte[]? cached))
             {
                 return cached;
             }
@@ -600,7 +558,7 @@ public sealed partial class BlfSource
             lock (_ContainerCacheLock)
             {
                 // Winner succeeded: the result is in the cache, or handed over directly when the cache did not keep it.
-                if (_ContainerCache.TryGet(containerFileOffset, out byte[]? cached))
+                if (_CurrentCache.TryGet(containerFileOffset, out byte[]? cached))
                 {
                     return cached;
                 }
@@ -610,7 +568,7 @@ public sealed partial class BlfSource
                     return shared;
                 }
 
-                if (work.Error is BlfDecompressionLimitExceededException limit)
+                if (work.Error is BlfDecompressionLimitExceededException limit && _Options.ThrowsOnContainerLimit)
                 {
                     throw limit;
                 }
@@ -646,7 +604,7 @@ public sealed partial class BlfSource
                 // work entry dangling in _PendingDecompressions if the winner is cancelled while
                 // holding the semaphore, deadlocking all waiters for this container. The token is
                 // already checked at the FrameById entry point before this code is reached.
-                _DecompressionSemaphore.Wait(CancellationToken.None);
+                _DecompressionSemaphore.Wait();
                 try
                 {
                     _ = Interlocked.Increment(ref _SourceDecompressionCount);
@@ -689,7 +647,7 @@ public sealed partial class BlfSource
             Interlocked.Increment(ref _RandomAccessFailureCount);
         }
 
-        if (failure is BlfDecompressionLimitExceededException)
+        if (failure is BlfDecompressionLimitExceededException && _Options.ThrowsOnContainerLimit)
         {
             throw failure;
         }
@@ -733,7 +691,7 @@ public sealed partial class BlfSource
 
         lock (_ContainerCacheLock)
         {
-            if (_ContainerCache.TryGet(containerFileOffset, out byte[]? cached))
+            if (_CurrentCache.TryGet(containerFileOffset, out byte[]? cached))
             {
                 return _HoldSequentialContainer(containerFileOffset, cached);
             }
@@ -757,7 +715,7 @@ public sealed partial class BlfSource
 
             lock (_ContainerCacheLock)
             {
-                if (_ContainerCache.TryGet(containerFileOffset, out byte[]? cached))
+                if (_CurrentCache.TryGet(containerFileOffset, out byte[]? cached))
                 {
                     return _HoldSequentialContainer(containerFileOffset, cached);
                 }
@@ -768,7 +726,7 @@ public sealed partial class BlfSource
                     return _HoldSequentialContainer(containerFileOffset, shared);
                 }
 
-                if (work.Error is BlfDecompressionLimitExceededException limit)
+                if (work.Error is BlfDecompressionLimitExceededException limit && _Options.ThrowsOnContainerLimit)
                 {
                     throw limit;
                 }
@@ -816,7 +774,7 @@ public sealed partial class BlfSource
                 // work entry dangling in _PendingDecompressions if the winner is cancelled while
                 // holding the semaphore, deadlocking all waiters for this container. The token is
                 // already checked at the NextFrame call chain entry point before this code is reached.
-                _DecompressionSemaphore.Wait(CancellationToken.None);
+                _DecompressionSemaphore.Wait();
                 try
                 {
                     _ = Interlocked.Increment(ref _SourceDecompressionCount);
@@ -857,7 +815,7 @@ public sealed partial class BlfSource
             _PublishContainerWork(containerFileOffset, work, decompressed, failure);
         }
 
-        if (failure is BlfDecompressionLimitExceededException)
+        if (failure is BlfDecompressionLimitExceededException && _Options.ThrowsOnContainerLimit)
         {
             throw failure;
         }
@@ -897,7 +855,7 @@ public sealed partial class BlfSource
                 {
                     // Hand the bytes over first: if the cache refuses them, the waiters still get the result.
                     work.Result = decompressed;
-                    _ContainerCache.Put(containerFileOffset, decompressed);
+                    _CurrentCache.Put(containerFileOffset, decompressed);
                 }
                 else
                 {
@@ -946,7 +904,7 @@ public sealed partial class BlfSource
         bool reportErrors,
         CancellationToken cancellationToken)
     {
-        if (objectOffset < 0 || objectLength <= 0 || objectLength > BlfConstants.MaxBlockReadSize)
+        if (objectOffset < 0 || objectLength <= 0 || objectLength > _Options.MaxObjectSize)
         {
             if (reportErrors)
             {
@@ -1092,7 +1050,7 @@ public sealed partial class BlfSource
             long objSkip = Math.Max(
                 Math.Max((long)BlfConstants.BlockHeaderSize, block.ObjectLength),
                 block.HeaderSize);
-            if (objSkip > BlfConstants.MaxBlockReadSize)
+            if (objSkip > _Options.MaxObjectSize)
             {
                 searchFrom = pos + 1;
                 continue;
@@ -1160,10 +1118,11 @@ public sealed partial class BlfSource
             return false;
         }
 
-        if (totalSizeLong > BlfConstants.MaxBlockReadSize)
+        if (totalSizeLong > _Options.MaxObjectSize)
         {
             errorKind = FrameReadErrorKind.MalformedHeader;
-            errorMessage = Invariant($"Container at offset {containerFileOffset} claims size {totalSizeLong} which exceeds the {BlfConstants.MaxBlockReadSize} byte block-read cap.");
+            errorMessage = Invariant($"Container at offset {containerFileOffset} claims size {totalSizeLong} ")
+                + Invariant($"which exceeds the {_Options.MaxObjectSize} byte block-read cap.");
             return false;
         }
 

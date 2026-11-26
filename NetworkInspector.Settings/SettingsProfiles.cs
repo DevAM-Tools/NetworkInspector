@@ -4,10 +4,10 @@ namespace NetworkInspector.Settings;
 
 /// <summary>
 /// Profile folders under a settings base, on <see cref="ProfileNames"/> and <see cref="StorageNames"/>. Profile names compare
-/// case-insensitively. Every member validates its arguments and leaves the base unchanged on failure, except that a delete
+/// case-insensitively. Mutations coordinate through the persistent .profiles.lock file in the base. A delete
 /// which fails midway can leave a partly emptied profile folder (see <see cref="TryDelete"/>). Thread safety: the
-/// members are file-system operations; concurrent creates of one name end with exactly one success, because each creator
-/// builds the profile in a hidden folder of its own and moves it into place, which only one mover can do. A profile service
+/// mutating members take a shared base-folder file lock across processes, including on case-sensitive file systems. Each creator
+/// publishes a complete hidden work folder with a single move. A profile service
 /// of the application adds the active-profile and in-use refusals on top.
 /// </summary>
 public static class SettingsProfiles
@@ -81,6 +81,19 @@ public static class SettingsProfiles
             return false;
         }
 
+        if (copyFrom is not null && !Directory.Exists(settingsBase))
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{copyFrom}' does not exist.");
+            return false;
+        }
+
+        using SettingsManager.FolderLock? mutationLock = _TryLockBase(settingsBase, create: true, out string lockError);
+        if (mutationLock is null)
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{name}' cannot be created: {lockError}");
+            return false;
+        }
+
         // The source must exist and the target must not (case-insensitively); both before anything is written.
         Entry? source = null;
         if (copyFrom is not null)
@@ -105,10 +118,9 @@ public static class SettingsProfiles
         // create leave or mix a partly filled profile under the real name.
         string storageName = StorageNames.ToStorageName(name);
         string work = Path.Combine(settingsBase, _WorkFolderPrefix + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        bool sidecarCreated = false;
         try
         {
-            // The base must exist before the sidecar below can be written into it.
-            Directory.CreateDirectory(settingsBase);
             Directory.CreateDirectory(work);
             if (source is not null)
             {
@@ -119,11 +131,14 @@ public static class SettingsProfiles
             // hash collision with another name) returns here; the finally block removes the work folder. A creator never
             // rewrites a sidecar that exists (overwriteCaseOnlyDifference: false): the loser of a race for the same name must
             // not change the spelling that the winner wrote.
+            bool hadSidecar = File.Exists(Path.Combine(settingsBase, storageName + StorageNames.NameFileExtension));
             if (!StorageNames.TryWriteNameFile(settingsBase, name, StorageNames.ToStorageName, overwriteCaseOnlyDifference: false, out string? sidecarProblem))
             {
                 error = sidecarProblem;
                 return false;
             }
+
+            sidecarCreated = !hadSidecar && StorageNames.IsMapped(storageName);
 
             // Only one mover can win: Directory.Move refuses an existing target folder with an IOException. A loser sees the
             // folder of the winner and reports the profile as existing (first catch block); the winner's sidecar stays.
@@ -139,7 +154,7 @@ public static class SettingsProfiles
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             // Nothing is left half-way: the sidecar belongs to a profile that does not exist, so it goes with the work folder.
-            if (!Directory.Exists(Path.Combine(settingsBase, storageName)))
+            if (sidecarCreated && !Directory.Exists(Path.Combine(settingsBase, storageName)))
             {
                 StorageNames.DeleteNameFile(settingsBase, storageName);
             }
@@ -168,6 +183,19 @@ public static class SettingsProfiles
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(settingsBase);
         ArgumentNullException.ThrowIfNull(layout);
+        if (!Directory.Exists(settingsBase))
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{oldName}' does not exist.");
+            return false;
+        }
+
+        using SettingsManager.FolderLock? mutationLock = _TryLockBase(settingsBase, create: false, out string lockError);
+        if (mutationLock is null)
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{oldName}' cannot be renamed: {lockError}");
+            return false;
+        }
+
         Entry? existing = oldName is null
             ? null
             : _Find(settingsBase, layout, oldName);
@@ -272,6 +300,19 @@ public static class SettingsProfiles
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(settingsBase);
         ArgumentNullException.ThrowIfNull(layout);
+        if (!Directory.Exists(settingsBase))
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{name}' does not exist.");
+            return false;
+        }
+
+        using SettingsManager.FolderLock? mutationLock = _TryLockBase(settingsBase, create: false, out string lockError);
+        if (mutationLock is null)
+        {
+            error = string.Create(CultureInfo.InvariantCulture, $"Profile '{name}' cannot be deleted: {lockError}");
+            return false;
+        }
+
         Entry? existing = name is null
             ? null
             : _Find(settingsBase, layout, name);
@@ -281,9 +322,7 @@ public static class SettingsProfiles
             return false;
         }
 
-        // At least one listable profile must remain. This first count only refuses early; it is not atomic with the delete,
-        // because this class takes no lock across profiles: two concurrent deletes of the last two profiles could both pass
-        // it. The count after the claim below is the one that decides.
+        // Preserve at least one listable profile while the base lock is held.
         if (_Entries(settingsBase, layout).Count <= 1)
         {
             error = string.Create(CultureInfo.InvariantCulture, $"Profile '{existing.Name}' is the last profile and cannot be deleted.");
@@ -341,6 +380,26 @@ public static class SettingsProfiles
     #endregion
 
     #region Folder helpers
+
+    /// <summary>Serializes name lookup, sidecar publication and folder moves for all writers in this base.</summary>
+    private static SettingsManager.FolderLock? _TryLockBase(string settingsBase, bool create, out string error)
+    {
+        try
+        {
+            if (create)
+            {
+                Directory.CreateDirectory(settingsBase);
+            }
+
+            error = string.Empty;
+            return SettingsManager.FolderLock.Acquire(settingsBase, ".profiles.lock", SettingsLimits.FolderLockTimeout.DefaultValue);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PersistenceSettingsException)
+        {
+            error = ex.Message;
+            return null;
+        }
+    }
 
     /// <summary>A profile found on disk: its full name and the name of its folder.</summary>
     /// <param name="Name">The full profile name.</param>

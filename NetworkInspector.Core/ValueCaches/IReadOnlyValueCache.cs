@@ -27,6 +27,24 @@ public interface IReadOnlyValueCache
 {
     #region Cache state
 
+    /// <summary>Reads the owned bytes of a published row without copying. The memory remains valid after packet reuse or cache eviction.
+    /// Call <c>ToArray()</c> when a mutable copy is needed. Existing generic byte-array accessors expose shared backing storage.</summary>
+    /// <param name="fieldId">Registered byte field.</param>
+    /// <param name="row">Zero-based row in its series.</param>
+    /// <param name="bytes">The cached bytes on success.</param>
+    /// <returns>False for a missing byte series or a row outside its published prefix.</returns>
+    bool TryGetBytes(FieldId fieldId, int row, out ReadOnlyMemory<byte> bytes)
+    {
+        if (TryGetSeries(fieldId, out ReadOnlyValueCacheSeries<byte[]> series) && (uint)row < (uint)series.Count)
+        {
+            bytes = series.GetValue(row);
+            return true;
+        }
+
+        bytes = default;
+        return false;
+    }
+
     /// <summary>Whether the aliased writer was evicted.</summary>
     bool IsAbandoned
     {
@@ -69,9 +87,15 @@ public interface IReadOnlyValueCache
         get;
     }
 
+    /// <summary>Whether the writer has ever refused a row at the configured budget.</summary>
+    bool IsRecordingIncomplete => RecordingLimitMessage is not null;
+
+    /// <summary>The diagnostic captured at the first refusal. Null before a refusal or for a legacy reader that supplies
+    /// no budget diagnostics. Adapters around a Core cache should forward its recorded status.</summary>
+    string? RecordingLimitMessage => null;
+
     /// <summary>
-    /// Sticky materialization-cap flag: set when expanding lazy containers hit the pass cap, so some columns may be
-    /// incomplete. Never reset.
+    /// A pull from within a populator encountered required fields still being populated. The flag stays set.
     /// </summary>
     bool IsMaterializationIncomplete
     {

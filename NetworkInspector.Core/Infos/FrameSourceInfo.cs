@@ -66,7 +66,11 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
     /// lock is needed, and the callback (which calls back into the session) is invoked without holding any lock of this
     /// class.
     /// </summary>
-    private volatile Func<bool>? _StopCallback;
+    private volatile StopRegistration? _StopCallback;
+
+    /// <summary>Identity of one registration, even if a source reinstalls the same callback.</summary>
+    /// <param name="Callback">Requests a stop for this registration.</param>
+    private sealed record StopRegistration(Func<bool> Callback);
 
     /// <summary>
     /// Registers a callback that will be invoked when <see cref="Stop"/> is called.
@@ -84,7 +88,7 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
 
         // Atomic "register if none": the compare-exchange installs the callback only while the slot is empty, so two
         // racing registrations cannot both succeed and silently replace each other.
-        if (Interlocked.CompareExchange(ref _StopCallback, callback, null) is not null)
+        if (Interlocked.CompareExchange(ref _StopCallback, new StopRegistration(callback), null) is not null)
         {
             throw new InvalidOperationException("A stop callback is already registered.");
         }
@@ -119,21 +123,21 @@ public sealed class FrameSourceInfo(FrameSourceId id, IFrameSource? source)
     {
         // Read the callback once into a local so the invocation and the later clear refer to the same delegate even if
         // another thread clears or re-registers in between. A source that is not stoppable (or already stopped) is a no-op.
-        Func<bool>? callback = _StopCallback;
-        if (callback is null)
+        StopRegistration? registration = _StopCallback;
+        if (registration is null)
         {
             return;
         }
 
         // A refused stop (false) keeps the callback registered so the caller can retry.
-        if (!callback())
+        if (!registration.Callback())
         {
             return;
         }
 
-        // Clear only if the slot still holds the delegate that just succeeded: a callback registered meanwhile by
+        // Clear only if the slot still holds the registration that just succeeded: a callback registered meanwhile by
         // someone else must not be dropped.
-        Interlocked.CompareExchange(ref _StopCallback, null, callback);
+        Interlocked.CompareExchange(ref _StopCallback, null, registration);
     }
 
     #endregion

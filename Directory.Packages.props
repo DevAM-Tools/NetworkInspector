@@ -14,7 +14,17 @@
     <PackageVersion Include="Microsoft.CodeAnalysis.Analyzers" Version="4.14.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <PackageVersion Include="TUnit" Version="1.*" />
+    <PackageVersion Include="TUnit.Playwright" Version="1.*" />
+    <PackageVersion Include="ModelContextProtocol.AspNetCore" Version="2.4.0" />
     <PackageVersion Include="Parquet.Net" Version="6.1.0" />
     <PackageVersion Include="DuckDB.NET.Data.Full" Version="1.5.6.1" />
+    <!-- Desktop window of the base app (NetworkInspector.BaseApp.Desktop). MIT, owner approved. Avalonia.Controls.WebView
+         asks for Avalonia 12.0.0 or later; the pin below resolves it to 12.1.6 for every project. -->
+    <PackageVersion Include="Avalonia" Version="12.1.6" />
+    <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageVersion Include="Avalonia.Controls.WebView" Version="12.1.2" />
+    <!-- Headless window platform for the desktop shell tests (NetworkInspector.BaseApp.Desktop.Tests): no native window, an in-memory
+         clipboard. MIT, owner approved 2026-11-19. -->
+    <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
   </ItemGroup>
 </Project>

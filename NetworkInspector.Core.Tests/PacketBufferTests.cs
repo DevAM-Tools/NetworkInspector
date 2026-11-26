@@ -35,12 +35,16 @@ internal sealed class PacketBufferTests
 
         byte[] extra1 = [0x01, 0x02];
         byte[] extra2 = [0x03, 0x04, 0x05];
-        int idx1 = packet.AddBuffer(extra1);
-        int idx2 = packet.AddBuffer(extra2);
+        bool bound1 = packet.TryBindBuffer(extra1, out _, out _);
+        int idx1 = packet.BufferCount - 1;
+        bool bound2 = packet.TryBindBuffer(extra2, out _, out _);
+        int idx2 = packet.BufferCount - 1;
         packet.Seal();
         ReadOnlyMemory<byte>? buf1 = packet.Buffer(1);
         ReadOnlyMemory<byte>? buf2 = packet.Buffer(2);
 
+        await Assert.That(bound1).IsTrue();
+        await Assert.That(bound2).IsTrue();
         await Assert.That(idx1).IsEqualTo(1);
         await Assert.That(idx2).IsEqualTo(2);
         await Assert.That(packet.BufferCount).IsEqualTo(3);
@@ -55,7 +59,7 @@ internal sealed class PacketBufferTests
     }
 
     [Test]
-    public async Task AddBuffer_AfterSeal_DoesNotStore()
+    public async Task TryBindBuffer_AfterSeal_DoesNotStore()
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
@@ -76,28 +80,27 @@ internal sealed class PacketBufferTests
             packet = parsed;
         }
 
-        int idx = packet.AddBuffer(new byte[] { 0x01 });
+        bool bound = packet.TryBindBuffer(new byte[] { 0x02 }, out _, out BufferBindFailure bindFailure);
 
-        await Assert.That(idx).IsEqualTo(0);
-        await Assert.That(packet.BufferCount).IsEqualTo(1);
-        await Assert.That(packet.TryBindBuffer(new byte[] { 0x02 }, out _, out BufferBindFailure bindFailure)).IsFalse();
+        await Assert.That(bound).IsFalse();
         await Assert.That(bindFailure).IsEqualTo(BufferBindFailure.Sealed);
+        await Assert.That(packet.BufferCount).IsEqualTo(1);
     }
 
     [Test]
-    public async Task AddBuffer_StopsAt255Additional()
+    public async Task TryBindBuffer_StopsAt255Additional()
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
         Packet packet = new(0, stack, frame);
 
-        int last = 0;
+        bool lastBound = false;
         for (int i = 0; i < 256; i++)
         {
-            last = packet.AddBuffer(new byte[] { (byte)(i & 0xFF) });
+            lastBound = packet.TryBindBuffer(new byte[] { (byte)(i & 0xFF) }, out _, out _);
         }
 
-        await Assert.That(last).IsEqualTo(255);
+        await Assert.That(lastBound).IsFalse();
         await Assert.That(packet.BufferCount).IsEqualTo(256);
     }
 
@@ -110,7 +113,7 @@ internal sealed class PacketBufferTests
 
         for (int i = 0; i < 255; i++)
         {
-            _ = packet.AddBuffer(new byte[] { (byte)i });
+            _ = packet.TryBindBuffer(new byte[] { (byte)i }, out _, out _);
         }
 
         await Assert.That(packet.BufferCount).IsEqualTo(256);
@@ -198,36 +201,22 @@ internal sealed class PacketBufferTests
     }
 
     [Test]
-    public async Task Info_AppendAndPrepend()
+    public async Task Info_AppendAndPrependDuringParseArePublishedAtSeal()
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
-        Packet packet;
-        {
-            ParseOptions options = new(
-                firstProtocol: stack.GetProtocolId("eth")!.Value);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                frame,
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
+        Packet packet = new(0, stack, frame);
+        MutField cursor = packet.RootFieldMut();
+        cursor.SetPacketInfo("middle");
+        cursor.PrependToPacketInfo("prefix: ");
+        cursor.AppendToPacketInfo(" suffix");
+        packet.Seal();
 
-            packet = parsed;
-        }
-
-        LazyString prefix = new("prefix: ");
-        LazyString suffix = new(" suffix");
-        packet.PrependToInfo(prefix);
-        packet.AppendToInfo(suffix);
-
-        string info = packet.InfoLazy.AsString;
-        await Assert.That(info.StartsWith("prefix: ", StringComparison.Ordinal)).IsTrue();
-        await Assert.That(info.EndsWith(" suffix", StringComparison.Ordinal)).IsTrue();
+        await Assert.That(packet.Info).IsEqualTo("prefix: middle suffix");
+        await Assert.That(() => packet.SetInfo("replaced")).Throws<InvalidOperationException>();
+        await Assert.That(() => packet.PrependToInfo("later ")).Throws<InvalidOperationException>();
+        await Assert.That(() => packet.AppendToInfo(" later")).Throws<InvalidOperationException>();
+        await Assert.That(packet.Info).IsEqualTo("prefix: middle suffix");
     }
 
     [Test]
@@ -298,7 +287,7 @@ internal sealed class PacketBufferTests
         byte[] data = FrameBuilders.GenerateStaticUdpFrame(64);
         Frame frame1 = _MakeFrame(stack, data, 1);
         Packet packet = new(0, stack, frame1, FieldTreeMode.Build);
-        packet.AddBuffer(new byte[] { 0xFF });
+        _ = packet.TryBindBuffer(new byte[] { 0xFF }, out _, out _);
         packet.Seal();
 
         Frame frame2 = _MakeFrame(stack, data, 2);
@@ -344,24 +333,11 @@ internal sealed class PacketBufferTests
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
-        Packet packet;
-        {
-            ParseOptions options = new(
-                firstProtocol: stack.GetProtocolId("eth")!.Value);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                frame,
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
+        // An unsealed packet, like every production caller of SetError (parse boundaries run before Seal); after Seal an append
+        // under the root is refused (see PostSealAppendUnderSealedParentThrows).
+        Packet packet = new(0, stack, frame, FieldTreeMode.Build);
         packet.SetError("parse failed");
+        packet.Seal();
 
         bool found = packet.TryGetFieldValue(
             stack.PacketErrorFieldId, out FieldValue err, materialize: true); // materialize: true — need complete field tree for assertion
@@ -482,25 +458,13 @@ internal sealed class PacketBufferTests
     {
         using Stack stack = _BuildStack();
         Frame frame = _MakeFrame(stack, FrameBuilders.GenerateStaticUdpFrame(64));
-        Packet packet;
-        {
-            ParseOptions options = new(
-                firstProtocol: stack.GetProtocolId("eth")!.Value);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                frame,
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
+        // An unsealed packet (see SetError_OnPacket_AddsErrorField).
+        Packet packet = new(0, stack, frame, FieldTreeMode.Build);
         packet.SetFieldError(0, "field error");
-        await Assert.That(packet.FieldCount(materialize: true)).IsGreaterThan(1); // materialize: true — count after full materialization
+        packet.Seal();
+
+        await Assert.That(packet.FieldCount(materialize: true)).IsEqualTo(2); // materialize: true — count after full materialization
+        await Assert.That(packet.RootField().ChildCount(materialize: false)).IsEqualTo(1);
     }
 
     [Test]

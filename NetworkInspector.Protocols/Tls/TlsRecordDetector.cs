@@ -21,14 +21,14 @@ namespace NetworkInspector.Protocols;
 /// that is itself split by a record boundary is handled the same way as a split body.
 /// </para>
 /// <para>
-/// <b>Cost:</b> stateless; the whole buffered prefix is walked again on every call. The walk reads only record headers and
+/// <b>Cost:</b> the buffered cleartext prefix is walked again on every call. The walk reads only record headers and
 /// handshake headers (a few bytes per record), and a unit is bounded by the reassembly <c>MaxPduSize</c> of the registration, so
 /// the repeated walk is cheap compared with the segment copy the stream buffer makes. Only the prefix of the current unit is
 /// walked: the walk stops at the first record that ends a unit.
 /// </para>
-/// <para><b>Thread safety:</b> stateless; safe to share.</para>
+/// <para>Each stack owns a detector. Only its ordered TCP framing path updates directional protection state.</para>
 /// </remarks>
-internal sealed class TlsRecordDetector : IPduBoundaryDetector
+internal sealed class TlsRecordDetector : IStreamPduBoundaryDetector
 {
     #region Constants
 
@@ -63,6 +63,24 @@ internal sealed class TlsRecordDetector : IPduBoundaryDetector
         };
     }
 
+    private readonly TlsProtection _Protection = new();
+
+    public PduBoundaryResult Detect(ReadOnlySpan<byte> data, in StreamDetectionContext context)
+    {
+        bool encrypted = _Protection.IsProtected(context.StreamId, context.IsForward);
+        UnitState state = TryGetUnit(data, 0, out int end, out _, encrypted);
+        if (state == UnitState.Complete)
+        {
+            _Protection.Observe(context.StreamId, context.IsForward, data[..end]);
+            return PduBoundaryResult.Complete(end);
+        }
+        return state == UnitState.Incomplete
+            ? PduBoundaryResult.Incomplete
+            : PduBoundaryResult.Invalid;
+    }
+
+    public void ResetStream(ulong streamId) => _Protection.Forget(streamId);
+
     /// <summary>The outcome of walking one unit.</summary>
     internal enum UnitState
     {
@@ -89,7 +107,8 @@ internal sealed class TlsRecordDetector : IPduBoundaryDetector
     /// <param name="unitEnd">Offset after the last record of the unit when the result is <see cref="UnitState.Complete"/>.</param>
     /// <param name="recordCount">Number of records in the unit when the result is <see cref="UnitState.Complete"/>.</param>
     /// <returns>Whether the unit is complete, needs more bytes, or is not TLS.</returns>
-    internal static UnitState TryGetUnit(ReadOnlySpan<byte> data, int start, out int unitEnd, out int recordCount)
+    /// <param name="encrypted">Only outer record framing is available for protected data.</param>
+    internal static UnitState TryGetUnit(ReadOnlySpan<byte> data, int start, out int unitEnd, out int recordCount, bool encrypted = false)
     {
         unitEnd = start;
         recordCount = 0;
@@ -124,7 +143,7 @@ internal sealed class TlsRecordDetector : IPduBoundaryDetector
                 return UnitState.Incomplete;
             }
 
-            if (contentType != _ContentTypeHandshake)
+            if (encrypted || contentType != _ContentTypeHandshake)
             {
                 // A non-handshake record cannot continue a handshake message (RFC 8446 section 5.1): the unit is invalid when
                 // a message was still pending, and this record alone otherwise.
@@ -213,4 +232,78 @@ internal sealed class TlsRecordDetector : IPduBoundaryDetector
     }
 
     #endregion
+}
+
+/// <summary>Tracks TLS 1.2 write cipher activation separately in each direction; TLS 1.3 compatibility CCS has no effect.</summary>
+internal sealed class TlsProtection
+{
+    private readonly HashSet<(ulong Stream, bool Forward)> _Protected = [];
+    private readonly HashSet<ulong> _Tls13 = [];
+
+    internal bool IsProtected(ulong stream, bool forward) => _Protected.Contains((stream, forward));
+
+    internal bool IsTls13(ulong stream) => _Tls13.Contains(stream);
+
+    internal void Forget(ulong stream)
+    {
+        _Protected.Remove((stream, true));
+        _Protected.Remove((stream, false));
+        _Tls13.Remove(stream);
+    }
+
+    internal void Observe(ulong stream, bool forward, ReadOnlySpan<byte> unit)
+    {
+        while (unit.Length >= 5)
+        {
+            int size = BinaryPrimitives.ReadUInt16BigEndian(unit[3..]);
+            if (size > unit.Length - 5)
+            {
+                return;
+            }
+            ReadOnlySpan<byte> payload = unit.Slice(5, size);
+            if (unit[0] == 22 && !IsProtected(stream, forward) && _SelectsTls13(payload))
+            {
+                Forget(stream);
+                _Tls13.Add(stream);
+            }
+            if (unit[0] == 20 && payload.SequenceEqual("\x01"u8) && !_Tls13.Contains(stream))
+            {
+                _Protected.Add((stream, forward));
+            }
+            unit = unit[(size + 5)..];
+        }
+    }
+
+    private static bool _SelectsTls13(ReadOnlySpan<byte> message)
+    {
+        if (message.Length < 44 || message[0] != 2)
+        {
+            return false;
+        }
+        int extensions = 42 + message[38];
+        if (extensions + 2 > message.Length)
+        {
+            return false;
+        }
+        int size = BinaryPrimitives.ReadUInt16BigEndian(message[extensions..]);
+        if (size > message.Length - extensions - 2)
+        {
+            return false;
+        }
+        ReadOnlySpan<byte> remaining = message.Slice(extensions + 2, size);
+        while (remaining.Length >= 4)
+        {
+            int length = BinaryPrimitives.ReadUInt16BigEndian(remaining[2..]);
+            if (length > remaining.Length - 4)
+            {
+                return false;
+            }
+            if (remaining[..2].SequenceEqual("\x00+"u8) && length == 2 && remaining.Slice(4, 2).SequenceEqual("\x03\x04"u8))
+            {
+                return true;
+            }
+            remaining = remaining[(4 + length)..];
+        }
+        return false;
+    }
 }

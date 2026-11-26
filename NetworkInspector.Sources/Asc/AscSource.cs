@@ -6,7 +6,7 @@ namespace NetworkInspector.Sources.Asc;
 /// Random-access frame source for Vector ASC (ASCII trace) files.
 /// Implements <see cref="IRandomAccessFrameSource"/> and <see cref="IErrorTolerantFrameSource"/>.
 /// <para>
-/// On open, the file is either loaded into memory (if its size is within <see cref="AscSourceOptions.PreloadBudget"/>)
+/// On open, the file is either loaded into memory (if its size is within <see cref="AscSourceOptions.MaxPreloadSize"/>)
 /// or read from disk through the guarded file handle. In both cases the file is scanned once. The index
 /// (<see cref="AscFrameIndex"/>) keeps only the byte offset of every frame line, the relative clock where the line cannot
 /// reproduce it, and, for the disk backend, one read-window size per group of 64 frames. A frame is re-read from its offset
@@ -23,6 +23,87 @@ namespace NetworkInspector.Sources.Asc;
 /// </summary>
 public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSource
 {
+    #region Limits
+
+    /// <summary>
+    /// The largest ASC file that is read into memory as one array (key <c>asc.maxPreloadSize</c>, default 256 MiB, range 0 to
+    /// <see cref="Array.MaxLength"/> bytes); larger files are read line by line from disk. Limit record: <see cref="PreloadDecision.DeclareLimit"/>.
+    /// </summary>
+    public static LimitDefinition MaxPreloadSizeLimit { get; } = PreloadDecision.DeclareLimit("asc", "ASC", "are read line by line from disk");
+
+    /// <summary>
+    /// The longest line of an ASC file in bytes, without its line end (key <c>asc.maxLineLength</c>); it applies to every line,
+    /// header lines included, in the in-memory, disk and stream readers.
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 64 KiB, range 8 KiB to 64 MiB bytes, <c>off</c> allowed · threat: a line that never ends makes the disk
+    /// scan and <see cref="AscStreamSource"/> buffer it (their carry buffer grows with the line), header lines are copied into
+    /// strings, and a disk read of the frame reads the whole line again · INPUT, configurable by every front end (settings file,
+    /// <c>ni settings set</c>, <c>--set</c>) and by library callers through <see cref="AscSourceOptions.LineLengthLimitValue"/> ·
+    /// secure by default: the longest ordinary line is a CAN XL frame with 2 048 data bytes, about 6.2 KB, so 64 KiB holds it
+    /// ten times; the floor of 8 KiB still holds it · read at each use. A hit skips the line and reports it with
+    /// the hit sentence (the skip is counted; Strict stops there); the line moves no relative clock and ends an open Ethernet
+    /// packet. <c>off</c> lets a line grow to the file size (in memory) or to one array of about 2 GiB (disk, stream); a disk
+    /// line longer than the largest read window of <see cref="AscFrameIndex"/> (1 GiB) is then refused with its own sentence.
+    /// <para>Sync: <see cref="AscFrameIndex.MaxWindowShift"/> (the read window covers every line this limit admits).</para>
+    /// </remarks>
+    public static LimitDefinition MaxLineLengthLimit { get; } = new(
+        "asc.maxLineLength",
+        LimitUnits.Bytes,
+        defaultValue: 64L << 10,
+        minimum: 8L << 10,
+        maximum: 64L << 20,
+        new LimitTexts(
+            Title: "Longest ASC line",
+            Description: "The longest line of an ASC file in bytes, without its line end; a longer line is skipped and reported, "
+                + "header lines included.",
+            Reason: "A line that never ends makes the reader buffer it, and a header line is copied into text, so one line "
+                + "without a line feed could fill the memory.",
+            Benefit: "A broken file with an endless line is reported instead of filling the memory, while the longest ordinary "
+                + "line, a CAN XL frame of about 6 KB, passes ten times over.",
+            SmallerValues: "Long lines are skipped: 8 KiB still reads every CAN XL frame but skips a comment line of 10 KB.",
+            LargerValues: "More memory per reader: 64 MiB lets one line take 64 MiB in the reader and in every read of its frame "
+                + "from disk.",
+            OffEffect: "A line can be as long as the file, up to about 2 GiB in one buffer, and a file without line feeds can "
+                + "fill the memory."));
+
+    /// <summary>
+    /// The most bytes of text one Ethernet packet of an ASC file may take (key <c>asc.maxEthernetRecordSize</c>): its packet
+    /// line and its hex continuation lines, joined by one line feed each, without carriage returns.
+    /// </summary>
+    /// <remarks>
+    /// Limit record: 32 KiB, range 8 KiB to 16 MiB bytes, <c>off</c> allowed · threat: the hex of a packet may continue on the
+    /// following lines, so text that never ends the packet would make every reader walk it, and the stream reader copy it,
+    /// without end · INPUT, configurable by every front end and through <see cref="AscSourceOptions.MaxEthernetRecordSize"/> ·
+    /// secure by default: the largest ordinary record, 1 518 bytes as <c>xx </c> groups, is about 4.6 KB of text, so 32 KiB
+    /// holds it more than four times, also when it is wrapped one byte per line · read at each use. A hit skips
+    /// the packet with the same hit sentence in all three readers (the skip is counted; Strict stops there); its continuation
+    /// lines are still consumed, so none of them is read as a line of its own. <c>off</c> lets one packet's text run to the end
+    /// of the file, and the stream reader keep it in one buffer of up to about 2 GiB.
+    /// <para>Sync: <see cref="AscFrameIndex.MaxWindowShift"/> (the read window covers every record this limit admits).</para>
+    /// </remarks>
+    public static LimitDefinition MaxEthernetRecordSizeLimit { get; } = new(
+        "asc.maxEthernetRecordSize",
+        LimitUnits.Bytes,
+        defaultValue: 32L << 10,
+        minimum: 8L << 10,
+        maximum: 16L << 20,
+        new LimitTexts(
+            Title: "Largest ASC Ethernet packet text",
+            Description: "The most bytes of text one Ethernet packet of an ASC file may take, its line and its hex continuation "
+                + "lines together; a larger packet is skipped and reported.",
+            Reason: "The hex of an Ethernet packet may continue on the following lines, and text that never ends the packet "
+                + "would make the reader walk and copy it without end.",
+            Benefit: "A packet of 1518 bytes, about 4.6 KB of text, passes four times over, while text that never ends a packet "
+                + "is reported.",
+            SmallerValues: "Wrapped packets are skipped: 8 KiB skips a packet of 1518 bytes written one byte per indented line.",
+            LargerValues: "More work and memory per packet: 16 MiB lets the text of one packet take 16 MiB in the stream reader "
+                + "and in every read of it from disk.",
+            OffEffect: "The text of one packet can run to the end of the file, and the stream reader keeps all of it in "
+                + "memory."));
+
+    #endregion
+
     #region Fields
 
     /// <summary>
@@ -71,14 +152,14 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// <summary>
     /// Maps (busType, channel) → FrameInterfaceId. Pre-populated in <see cref="Start"/>
     /// from the scanned interface set. A lazy fallback path in
-    /// <see cref="_RegisterInterface"/> may add entries after Start returns;
+    /// <see cref="_TryRegisterInterface"/> may add entries after Start returns;
     /// every access (read and write) is guarded by <see cref="_InterfaceLock"/> to preserve
     /// the thread-safety guarantee of <see cref="FrameById"/>.
     /// </summary>
     private readonly Dictionary<(AscBusType, int), FrameInterfaceId> _InterfaceMap = [];
 
     /// <summary>
-    /// Synchronises concurrent <see cref="_RegisterInterface"/> calls that arrive via
+    /// Synchronises concurrent <see cref="_TryRegisterInterface"/> calls that arrive via
     /// the thread-safe <see cref="FrameById"/> path. Reads and writes of <see cref="_InterfaceMap"/> both take this
     /// lock: a <see cref="Dictionary{TKey,TValue}"/> is not safe for a reader while another thread resizes it, and the
     /// lock is uncontended in the common case (all interfaces are registered in <see cref="Start"/>).
@@ -99,6 +180,22 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
 
     /// <summary><see cref="AscSourceOptions.FrameSlabSize"/> of the options this source was opened with.</summary>
     private readonly int _FrameSlabSize;
+
+    /// <summary>The value of <see cref="MaxLineLengthLimit"/> the source was opened with; read once.</summary>
+    private readonly AscSourceOptions _ReaderOptions;
+    private LimitValue _MaxLineLength => _ReaderOptions.LineLengthLimitValue;
+
+    /// <summary>The value of <see cref="MaxEthernetRecordSizeLimit"/> the source was opened with; read once.</summary>
+    private LimitValue _MaxEthernetRecordSize => _ReaderOptions.MaxEthernetRecordSize;
+
+    /// <summary>
+    /// What the open-time scan found and skipped (over-long lines, a file without data), in file order: reported by
+    /// <see cref="NextFrame"/> before the frame each one precedes. Read-only after construction.
+    /// </summary>
+    private readonly AscScanProblem[] _ScanProblems;
+
+    /// <summary>The next entry of <see cref="_ScanProblems"/> to report. <see cref="NextFrame"/> thread only.</summary>
+    private int _NextScanProblem;
 
     /// <summary>Frame slab allocator of the sequential path; null when slabs are off. NextFrame thread only.</summary>
     private FrameSlabAllocator? _Slabs;
@@ -121,6 +218,16 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
 
     #region Construction
 
+    /// <summary>Creates the source from the result of an open-time scan.</summary>
+    /// <param name="inMemoryData">The whole file (in-memory backend); empty for the disk backend.</param>
+    /// <param name="isInMemory">True for the in-memory backend.</param>
+    /// <param name="guard">The file guard, or null for in-memory text and data.</param>
+    /// <param name="header">The parsed header.</param>
+    /// <param name="frameIndex">The completed index.</param>
+    /// <param name="discoveredInterfaces">The interfaces the scan saw.</param>
+    /// <param name="scanProblems">What the scan skipped, in file order.</param>
+    /// <param name="options">The options the source was opened with; the limit values are read once here.</param>
+    /// <param name="uiName">The display name.</param>
     private AscSource(
         ReadOnlyMemory<byte> inMemoryData,
         bool isInMemory,
@@ -128,8 +235,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         AscHeader header,
         AscFrameIndex frameIndex,
         HashSet<(AscBusType, int, LinkType)> discoveredInterfaces,
-        ErrorToleranceMode errorTolerance,
-        int frameSlabSize,
+        List<AscScanProblem> scanProblems,
+        AscSourceOptions options,
         string uiName)
     {
         _InMemoryData = inMemoryData;
@@ -138,9 +245,11 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         _Header = header;
         _FrameIndex = frameIndex;
         _DiscoveredInterfaces = discoveredInterfaces;
+        _ScanProblems = [.. scanProblems];
         UiName = uiName;
-        ErrorTolerance = errorTolerance;
-        _FrameSlabSize = frameSlabSize;
+        ErrorTolerance = options.ErrorTolerance;
+        _FrameSlabSize = options.FrameSlabSize;
+        _ReaderOptions = options;
     }
 
     #endregion
@@ -188,7 +297,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
 
     /// <summary>
     /// Opens an ASC file from disk and builds the frame index.
-    /// Files within <see cref="AscSourceOptions.PreloadBudget"/> are fully loaded into memory;
+    /// Files within <see cref="AscSourceOptions.MaxPreloadSize"/> are fully loaded into memory;
     /// larger files use a disk-based backend that re-reads each frame's record with one positional read sized by the
     /// index (in-order reads are served from a per-thread 64 KiB read-ahead window).
     /// </summary>
@@ -222,7 +331,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         try
         {
             // Small file: one buffer for zero-seek random access. Large file: scan once, re-read lines on demand.
-            AscSource source = PreloadDecision.ShouldPreload(guard.Length, options.PreloadBudget)
+            AscSource source = PreloadDecision.ShouldPreload(guard.Length, options.MaxPreloadSize)
                 ? _BuildFromInMemory(guard.ReadAll(), options, uiName, guard)
                 : _BuildFromDisk(guard, options, uiName);
 
@@ -288,6 +397,12 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// <inheritdoc/>
     public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry)
     {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (_Started)
+        {
+            throw new InvalidOperationException("The source has already been started.");
+        }
+
         ArgumentNullException.ThrowIfNull(registry);
         _SourceId = sourceId;
         _Registry = registry;
@@ -297,10 +412,15 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         // Pre-register all interfaces discovered during index building.
         // In the common case every (busType, channel) is seen here, making
         // _InterfaceMap effectively read-only afterwards.  A thread-safe lazy
-        // fallback in _RegisterInterface handles any channel missed by the scanner.
+        // fallback in _TryRegisterInterface handles any channel missed by the scanner.
+        // A full registry (the interface limit of the stack) stops the pre-registration without an exception: the frames of
+        // the interfaces not registered are then skipped one by one with the registry's sentence when they are read.
         foreach ((AscBusType busType, int channel, LinkType linkType) in _DiscoveredInterfaces)
         {
-            _RegisterInterface(registry, busType, channel, linkType);
+            if (!_TryRegisterInterface(registry, busType, channel, linkType, out _, out _))
+            {
+                break;
+            }
         }
 
         _Started = true;
@@ -322,9 +442,22 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         }
 
         // Loop to skip over errored frames in tolerant mode
-        while (_NextFrameIndex < _FrameIndex.Count)
+        while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            // What the scan skipped in front of the next frame is reported first, so the events keep file order. A report
+            // in Strict mode stops the read, like a frame error.
+            if (_NextScanProblem < _ScanProblems.Length && !_ReportScanProblems(_NextFrameIndex))
+            {
+                return null;
+            }
+
+            if (_NextFrameIndex >= _FrameIndex.Count)
+            {
+                break;
+            }
+
             int frameIndex = _NextFrameIndex++;
             if (!_CheckFileUnchanged(frameIndex))
             {
@@ -386,6 +519,39 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             Kind = FrameReadErrorKind.SourceFileChanged,
             Message = "The capture file changed while it was being read.",
         });
+    }
+
+    /// <summary>
+    /// Reports every scan problem that precedes frame <paramref name="nextFrame"/> (all remaining ones once the index is
+    /// exhausted): one <see cref="FrameSkipped"/> event each, counted as a skip when an item was skipped.
+    /// </summary>
+    /// <param name="nextFrame">The id the sequential read builds next (<see cref="AscFrameIndex.Count"/> at the end).</param>
+    /// <returns>False when the read must stop: Strict mode after a report.</returns>
+    /// <exception cref="ObjectDisposedException">A <see cref="FrameSkipped"/> handler disposed the source.</exception>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private bool _ReportScanProblems(int nextFrame)
+    {
+        while (_NextScanProblem < _ScanProblems.Length && _ScanProblems[_NextScanProblem].BeforeFrame <= nextFrame)
+        {
+            AscScanProblem problem = _ScanProblems[_NextScanProblem++];
+            FrameReadErrorEventArgs error = new()
+            {
+                FrameIndex = problem.BeforeFrame,
+                FileOffset = problem.Offset,
+                Kind = AscReadProblems.Kind(problem.Kind),
+                Message = AscReadProblems.Message(in problem),
+            };
+            _Report(error, AscReadProblems.CountsAsSkip(problem.Kind));
+
+            // A handler may dispose the source: that is reported as such, not as the end of the frames.
+            ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+            if (_Aborted)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     #endregion
@@ -469,17 +635,36 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         ReadOnlySpan<byte> bytes = data.Span;
         AscLineReader reader = new(bytes);
 
-        // Phase 1: parse header. The first line that is not a header line starts the data.
-        int start = 0;
-        int length = 0;
+        // Read at each use. Security: the line limit holds in memory too, so a file gives the same frames and reports in both
+        // backends whatever its size; the bytes are in memory already, the limit keeps a header line from becoming a string
+        // of the file size and a frame line from being parsed again at that size on every read.
+        List<AscScanProblem> problems = [];
+
+        // Phase 1: parse header. The first line that is not a header line starts the data; an over-long line is skipped and
+        // reported wherever it lies.
+        int start;
+        int length;
         bool hasDataLine = false;
         while (reader.TryNext(out start, out length))
         {
+            LimitValue lineLimit = options.LineLengthLimitValue;
+            if (length > lineLimit.Ceiling)
+            {
+                problems.Add(new AscScanProblem(0, AscScanProblemKind.LineLimit, start, length, lineLimit));
+                continue;
+            }
+
             if (!header.TryParseLine(AscTokenizerBytes.TrimAscii(bytes.Slice(start, length))))
             {
                 hasDataLine = true;
                 break;
             }
+        }
+
+        // A file that never leaves the header opens with no frame; one event says so instead of an empty, silent source.
+        if (!hasDataLine)
+        {
+            problems.Add(new AscScanProblem(0, AscScanProblemKind.NoDataLine, 0, 0));
         }
 
         // Phase 2: classify and index frame-producing lines.
@@ -496,6 +681,17 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             ReadOnlySpan<byte> physicalLine = bytes.Slice(start, length);
             ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(physicalLine);
 
+            // An over-long line is skipped and reported; it also ends an open packet (the read walk of the packet stops at
+            // it as well, in every backend: AscEthernetParser.TryFindRecord).
+            LimitValue lineLimit = options.LineLengthLimitValue;
+            if (length > lineLimit.Ceiling)
+            {
+                problems.Add(new AscScanProblem(index.Count, AscScanProblemKind.LineLimit, start, length, lineLimit));
+                ethernetOpen = false;
+                hasDataLine = reader.TryNext(out start, out length);
+                continue;
+            }
+
             // A hex continuation of the open packet is payload, never a logging event. Without this skip a payload line
             // written with blanks and starting with decimal digits ("56 78") was classified as a CAN message ("<time>
             // <channel> ..."): a phantom frame that could only fail later, while the packet itself was cut short.
@@ -511,7 +707,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             }
 
             if (!continuation && !trimmed.IsEmpty
-                && _IndexFrameLine(trimmed, start, ref runningClock, relativeClock, index, discovered, out AscLineType lineType))
+                && _IndexFrameLine(trimmed, start, ref runningClock, relativeClock, header.NumericBase, index, discovered,
+                    out AscLineType lineType))
             {
                 ethernetOpen = lineType == AscLineType.EthernetPacket
                     && AscEthernetParser.HeaderFitsLine(trimmed, header.NumericBase);
@@ -521,7 +718,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         }
 
         index.Complete();
-        return new AscSource(data, isInMemory: true, guard, header, index, discovered, options.ErrorTolerance, options.FrameSlabSize, uiName);
+        return new AscSource(data, isInMemory: true, guard, header, index, discovered, problems, options, uiName);
     }
 
     /// <summary>
@@ -573,252 +770,256 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// to build an index of line byte offsets, without keeping all lines in memory.
     /// The byte offset of each frame-producing line is stored so it can be re-read on demand.
     /// </summary>
+    /// <remarks>
+    /// The lines come from <see cref="AscChunkLineReader"/>, which applies <see cref="MaxLineLengthLimit"/> to every line
+    /// wherever it lies in the chunks (inside one chunk or across two), so a long line is skipped and reported here exactly
+    /// as in the in-memory backend: both backends index the same frames.
+    /// </remarks>
     private static AscSource _BuildFromDisk(CaptureFileGuard guard, AscSourceOptions options, string uiName)
     {
-        AscHeader header = new()
-        {
-            TimestampTimeZone = options.TimestampTimeZone
-        };
-        bool headerDone = false;
-
-        // Created when the header ends: the clock mode decides whether relative clocks are stored.
-        AscFrameIndex? index = null;
-        HashSet<(AscBusType, int, LinkType)> discovered = [];
-        AscTimestamp runningClock = default;
-        bool relativeClock = false;
-
-        // Primary read buffer — raw bytes from disk, no string conversions during the scan pass. One large buffer (4 MiB,
-        // allocated once per open, so it lives on the large object heap) keeps the number of positional reads of a multi-GB
-        // file low; lines are cut out of it as spans, so the scan allocates nothing per line.
-        byte[] buffer = new byte[AscSourceOptions.DiskReadBufferSize];
-
-        // Carry-over buffer: holds bytes of a line that started in the previous chunk and has not yet been terminated by \n.
-        // Fixed at MaxLineLength: a straddling line that outgrows it is not buffered further (this keeps the scan's memory
-        // bounded however long a line is); it is marked too long and skipped once its LF arrives. Lines that lie wholly
-        // inside one chunk are not carried and are therefore not subject to this limit.
-        byte[] carryBuffer = new byte[AscSourceOptions.MaxLineLength];
-        int carryLen = 0;               // valid bytes in carryBuffer
-        bool carryTooLong = false;      // line in carry exceeded MaxLineLength — skip once complete
-
-        // Positional reads through the guarded handle: no second handle, and the handle keeps no file position.
+        // Positional reads through the guarded handle: no second handle, and the handle keeps no file position. One large
+        // chunk (4 MiB, allocated once per open, so it lives on the large object heap) keeps the number of positional reads of
+        // a multi-GB file low; lines are cut out of it as spans, so the scan allocates nothing per line.
         SafeFileHandle handle = guard.Handle;
-
-        long chunkStartOffset = 0;      // file offset of buffer[0] in the current read
-        long lineStartOffset = 0;       // file offset of the first byte of the current line
-
-        // Ethernet packet whose read window is still open: its hex may continue on the following lines.
-        PendingRecord pending = new(-1, 0);
-
+        AscChunkLineReader reader = new((buffer, offset) => RandomAccess.Read(handle, buffer, offset), options);
+        DiskScan scan = new(options);
         while (true)
         {
-            int bytesRead = RandomAccess.Read(handle, buffer, chunkStartOffset);
-            if (bytesRead == 0)
+            AscLineRead read = reader.Next(out ReadOnlySpan<byte> line, out long offset, out long end);
+            if (read == AscLineRead.End)
             {
-                // EOF: flush any remaining carry-over bytes as the last (unterminated) line
-                if (carryLen > 0 && !carryTooLong)
-                {
-                    ReadOnlySpan<byte> lastLine = carryBuffer.AsSpan(0, carryLen);
-                    _ProcessDiskLine(
-                        lastLine,
-                        AscTokenizerBytes.TrimAscii(lastLine),
-                        lineStartOffset,
-                        lineEnd: chunkStartOffset,
-                        ref pending,
-                        ref header, ref headerDone, ref runningClock, ref relativeClock, ref index, discovered);
-                }
-
-                // A packet still open at the end of the file reads up to the end of the file.
-                if (pending.Frame >= 0)
-                {
-                    index!.RequireReadBytes(pending.Frame, chunkStartOffset - pending.Start);
-                }
-
                 break;
             }
 
-            int inChunkLineStart = 0;   // index inside `buffer` where the current line starts
-
-            for (int i = 0; i < bytesRead; i++)
+            if (read == AscLineRead.Line)
             {
-                if (buffer[i] != (byte)'\n')
-                {
-                    continue;
-                }
-
-                // ── Complete line found at buffer[i] ──────────────────────────────
-                ReadOnlySpan<byte> inChunkPart = buffer.AsSpan(inChunkLineStart, i - inChunkLineStart);
-                ReadOnlySpan<byte> rawLine;
-
-                if (carryLen > 0)
-                {
-                    // Line started in a previous chunk — append in-chunk part to carry
-                    if (!carryTooLong)
-                    {
-                        int needed = carryLen + inChunkPart.Length;
-                        if (needed <= carryBuffer.Length)
-                        {
-                            inChunkPart.CopyTo(carryBuffer.AsSpan(carryLen));
-                            carryLen = needed;
-                            rawLine = carryBuffer.AsSpan(0, carryLen);
-                        }
-                        else
-                        {
-                            // Carry overflowed: skip this line
-                            carryTooLong = true;
-                            rawLine = [];
-                        }
-                    }
-                    else
-                    {
-                        rawLine = [];
-                    }
-                }
-                else
-                {
-                    // Line fully contained within the current chunk
-                    rawLine = inChunkPart;
-                }
-
-                if (!rawLine.IsEmpty)
-                {
-                    // The Ethernet record tracking needs the line as the parser sees it, CR included.
-                    ReadOnlySpan<byte> physicalLine = rawLine;
-
-                    // Strip trailing \r (CRLF files)
-                    if (rawLine[rawLine.Length - 1] == (byte)'\r')
-                    {
-                        rawLine = rawLine[..^1];
-                    }
-
-                    _ProcessDiskLine(
-                        physicalLine,
-                        AscTokenizerBytes.TrimAscii(rawLine),
-                        lineStartOffset,
-                        lineEnd: chunkStartOffset + i + 1,
-                        ref pending,
-                        ref header, ref headerDone, ref runningClock, ref relativeClock, ref index, discovered);
-                }
-
-                // Reset carry and advance line pointers
-                carryLen = 0;
-                carryTooLong = false;
-                inChunkLineStart = i + 1;
-                lineStartOffset = chunkStartOffset + i + 1;
+                scan.ProcessLine(line, offset, end);
             }
-
-            // ── End of chunk reached without a final \n ────────────────────────────
-            // Accumulate the tail of the chunk into carryBuffer for the next iteration.
-            ReadOnlySpan<byte> tail = buffer.AsSpan(inChunkLineStart, bytesRead - inChunkLineStart);
-            if (!tail.IsEmpty && !carryTooLong)
+            else
             {
-                int needed = carryLen + tail.Length;
-                if (needed <= carryBuffer.Length)
-                {
-                    tail.CopyTo(carryBuffer.AsSpan(carryLen));
-                    carryLen = needed;
-                }
-                else
-                {
-                    // Partial line already exceeds the limit — mark as too long
-                    carryTooLong = true;
-                    carryLen = 0;
-                }
+                scan.SkipLine(read, offset, end, lineLimit: reader.LineLimit);
             }
-
-            chunkStartOffset += bytesRead;
         }
 
-        // A file of header lines only never reached the data: the clock mode still comes from the header.
-        index ??= new AscFrameIndex(header.TimestampFormat == "relative", trackReadWindows: true);
-        index.Complete();
+        AscFrameIndex index = scan.Finish(reader.ConsumedBytes);
         return new AscSource(
-            ReadOnlyMemory<byte>.Empty, isInMemory: false, guard, header, index, discovered, options.ErrorTolerance, options.FrameSlabSize, uiName);
+            ReadOnlyMemory<byte>.Empty, isInMemory: false, guard, scan.Header, index, scan.Discovered, scan.Problems, options,
+            uiName);
     }
 
-    /// <summary>An Ethernet frame of the disk scan whose record may still continue: its index and line start offset.</summary>
-    private record struct PendingRecord(int Frame, long Start);
-
     /// <summary>
-    /// Processes a single line from the disk scan pass. Updates the header state, or adds an index entry when the line
-    /// produces a frame, and records the span the frame's read window must cover (<see cref="AscFrameIndex.RequireReadBytes"/>).
+    /// State of the disk scan: the header, the index, the interfaces seen, the problems found, and the Ethernet packet whose
+    /// record is still open. One instance per <see cref="_BuildFromDisk"/>; single-threaded.
     /// </summary>
-    /// <param name="physicalLine">The line without its LF, CR and blanks kept (what the Ethernet hex scan sees).</param>
-    /// <param name="trimmed">The line without line terminator and surrounding blanks.</param>
-    /// <param name="lineByteOffset">File offset of the line start.</param>
-    /// <param name="lineEnd">File offset after the line's LF (the end of the file for a last line without LF).</param>
-    /// <param name="pending">The Ethernet frame whose record is still open, or frame −1.</param>
-    /// <param name="header">Header state.</param>
-    /// <param name="headerDone">Whether the header ended.</param>
-    /// <param name="runningClock">Running clock of the scan.</param>
-    /// <param name="relativeClock">Whether the header says <c>timestamps relative</c>.</param>
-    /// <param name="index">The index, created when the header ends.</param>
-    /// <param name="discovered">Interfaces seen so far.</param>
-    private static void _ProcessDiskLine(
-        ReadOnlySpan<byte> physicalLine, ReadOnlySpan<byte> trimmed, long lineByteOffset, long lineEnd,
-        ref PendingRecord pending,
-        ref AscHeader header, ref bool headerDone,
-        ref AscTimestamp runningClock, ref bool relativeClock,
-        ref AscFrameIndex? index,
-        HashSet<(AscBusType, int, LinkType)> discovered)
+    private sealed class DiskScan
     {
-        if (!headerDone)
+        /// <summary>Ceiling of <see cref="MaxEthernetRecordSizeLimit"/> in effect.</summary>
+        private readonly AscSourceOptions _Options;
+        private long _MaxRecordSize => _Options.MaxEthernetRecordSize.Ceiling;
+
+        /// <summary>Whether the header ended.</summary>
+        private bool _HeaderDone;
+
+        /// <summary>Running clock of the scan.</summary>
+        private AscTimestamp _RunningClock;
+
+        /// <summary>Whether the header says <c>timestamps relative</c>.</summary>
+        private bool _RelativeClock;
+
+        /// <summary>The index, created when the header ends.</summary>
+        private AscFrameIndex? _Index;
+
+        /// <summary>The Ethernet frame whose record may still continue, or −1.</summary>
+        private int _PendingFrame = -1;
+
+        /// <summary>File offset of the packet line of <see cref="_PendingFrame"/>.</summary>
+        private long _PendingStart;
+
+        /// <summary>
+        /// Record size of <see cref="_PendingFrame"/> so far: its lines without line ends, joined by one byte each (the measure
+        /// of <see cref="AscEthernetParser.TryFindRecord"/>).
+        /// </summary>
+        private long _PendingSize;
+
+        /// <summary>
+        /// True when the window of <see cref="_PendingFrame"/> is final although its record goes on: the record crossed
+        /// <see cref="MaxEthernetRecordSizeLimit"/> (the window holds the crossing line, so the read refuses it the same way)
+        /// or the largest read window. Its continuation lines are still consumed.
+        /// </summary>
+        private bool _PendingFinal;
+
+        /// <summary>Creates the state for one scan.</summary>
+        /// <param name="options">The options of the source.</param>
+        internal DiskScan(AscSourceOptions options)
         {
-            if (!header.TryParseLine(trimmed))
+            Header = new AscHeader { TimestampTimeZone = options.TimestampTimeZone };
+            _Options = options;
+        }
+
+        /// <summary>The header as parsed so far.</summary>
+        internal AscHeader Header { get; }
+
+        /// <summary>Interfaces seen so far.</summary>
+        internal HashSet<(AscBusType, int, LinkType)> Discovered { get; } = [];
+
+        /// <summary>What the scan skipped, in file order.</summary>
+        internal List<AscScanProblem> Problems { get; } = [];
+
+        /// <summary>Frames indexed so far: the id a problem found now precedes.</summary>
+        private int _FrameCount => _Index is null
+            ? 0
+            : _Index.Count;
+
+        /// <summary>
+        /// Processes one line within the line limit. Updates the header state, or adds an index entry when the line produces
+        /// a frame, and records the span the frame's read window must cover (<see cref="AscFrameIndex.RequireReadBytes"/>).
+        /// </summary>
+        /// <param name="line">The line without LF and CR (what the Ethernet hex scan and the length measure see).</param>
+        /// <param name="lineOffset">File offset of the line start.</param>
+        /// <param name="lineEnd">File offset after the line's LF (the end of the file for a last line without LF).</param>
+        internal void ProcessLine(ReadOnlySpan<byte> line, long lineOffset, long lineEnd)
+        {
+            ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(line);
+            if (!_HeaderDone)
             {
-                headerDone = true;
-                relativeClock = header.TimestampFormat == "relative";
-                runningClock = _InitialClock(header);
-                index = new AscFrameIndex(relativeClock, trackReadWindows: true);
-                // Fall through: the first data line may produce a frame
+                if (Header.TryParseLine(trimmed))
+                {
+                    return;
+                }
+
+                // Fall through: the first data line may produce a frame.
+                _HeaderDone = true;
+                _RelativeClock = Header.TimestampFormat == "relative";
+                _RunningClock = _InitialClock(Header);
+                _Index = new AscFrameIndex(_RelativeClock, trackReadWindows: true);
             }
-            else
+
+            AscFrameIndex index = _Index!; // Invariant: created above when the header ended.
+
+            // Only with the line limit off: a line the disk index cannot read back is skipped like an over-long line.
+            if (lineEnd - lineOffset > AscFrameIndex.MaxWindow)
+            {
+                SkipLine(AscLineRead.BeyondBuffer, lineOffset, lineEnd - lineOffset, beyondWindow: true);
+                return;
+            }
+
+            // An open Ethernet record runs over blank and hex continuation lines. The first other line ends it, and the
+            // window must hold that whole line, because the read walk classifies it to decide that the packet ended.
+            if (_PendingFrame >= 0)
+            {
+                bool? endsPacket = AscEthernetParser.EndsPacket(line);
+                if (endsPacket == true)
+                {
+                    _RequirePending(lineEnd);
+                    _PendingFrame = -1;
+                }
+                else
+                {
+                    // A blank or hex continuation line is payload, not a logging event. Without this return a payload line
+                    // written with blanks and starting with decimal digits ("56 78") fell through to the classifier, which
+                    // reads "<digits> <digit>..." as a CAN message: the line became a phantom frame that could only fail
+                    // later. Security: once the record crossed its limit the window stays where it is; the rest of the
+                    // packet is consumed here and costs no memory.
+                    _PendingSize += 1 + line.Length;
+                    if (_PendingSize > _MaxRecordSize)
+                    {
+                        _RequirePending(lineEnd);
+                        _PendingFinal = true;
+                    }
+
+                    return;
+                }
+            }
+
+            if (trimmed.IsEmpty)
             {
                 return;
             }
-        }
 
-        // An open Ethernet record runs over blank and hex continuation lines. The first other line ends it, and the
-        // window must hold that whole line, because the parser reads all of it to decide that the packet ended.
-        if (pending.Frame >= 0)
-        {
-            bool? endsPacket = AscEthernetParser.EndsPacket(physicalLine);
-            if (endsPacket == true)
+            int frame = index.Count;
+            if (!_IndexFrameLine(trimmed, lineOffset, ref _RunningClock, _RelativeClock, Header.NumericBase, index, Discovered,
+                    out AscLineType lineType))
             {
-                index!.RequireReadBytes(pending.Frame, lineEnd - pending.Start);
-                pending = new(-1, 0);
-            }
-            else if (endsPacket == false)
-            {
-                // A hex continuation of the open packet is payload, not a logging event. Without this return a payload line
-                // written with blanks and starting with decimal digits ("56 78") fell through to the classifier, which reads
-                // "<digits> <digit>..." as a CAN message: the line became a phantom frame that could only fail later.
                 return;
             }
-        }
 
-        if (trimmed.IsEmpty)
-        {
-            return;
-        }
-
-        int frame = index!.Count;
-        if (!_IndexFrameLine(trimmed, lineByteOffset, ref runningClock, relativeClock, index, discovered, out AscLineType lineType))
-        {
-            return;
-        }
-
-        // Read window of the new frame: its line through the LF. An Ethernet packet stays open for continuation lines;
-        // one whose header does not parse from its own line gets the parser's full window, as before.
-        index.RequireReadBytes(frame, lineEnd - lineByteOffset);
-        if (lineType == AscLineType.EthernetPacket)
-        {
-            if (AscEthernetParser.HeaderFitsLine(trimmed, header.NumericBase))
+            // Read window of the new frame: its line through the LF (within the largest window, checked above). An Ethernet
+            // packet whose header parses from its own line stays open for continuation lines; one whose header does not is
+            // read as its first line only, where it fails like in the stream reader.
+            _ = index.RequireReadBytes(frame, lineEnd - lineOffset);
+            if (lineType == AscLineType.EthernetPacket && AscEthernetParser.HeaderFitsLine(trimmed, Header.NumericBase))
             {
-                pending = new(frame, lineByteOffset);
+                _PendingFrame = frame;
+                _PendingStart = lineOffset;
+                _PendingSize = line.Length;
+                _PendingFinal = _PendingSize > _MaxRecordSize;
             }
-            else
+        }
+
+        /// <summary>
+        /// Records a line that was consumed but not indexed: above the line limit, beyond one buffer, or beyond the largest
+        /// read window. The line ends an open Ethernet record (the read walk stops at it too).
+        /// </summary>
+        /// <param name="read">What the line reader found.</param>
+        /// <param name="lineOffset">File offset of the line.</param>
+        /// <param name="value">The length the reader measured (see <see cref="AscChunkLineReader.Next"/>).</param>
+        /// <param name="beyondWindow">True when the line is refused because the disk index cannot read it back.</param>
+        /// <param name="lineLimit">The line limit in effect when the bytes were counted.</param>
+        internal void SkipLine(AscLineRead read, long lineOffset, long value, bool beyondWindow = false, LimitValue lineLimit = default)
+        {
+            AscScanProblemKind kind = beyondWindow
+                ? AscScanProblemKind.LineBeyondWindow
+                : read == AscLineRead.TooLong
+                    ? AscScanProblemKind.LineLimit
+                    : AscScanProblemKind.LineBeyondBuffer;
+            Problems.Add(new AscScanProblem(_FrameCount, kind, lineOffset, value, lineLimit));
+            if (_PendingFrame >= 0)
             {
-                index.RequireReadBytes(frame, AscEthernetParser.MaxRecordBytes);
+                _RequirePending(lineOffset);
+                _PendingFrame = -1;
+            }
+        }
+
+        /// <summary>Ends the scan: closes an open record at the end of the file and completes the index.</summary>
+        /// <param name="fileEnd">The bytes the scan read.</param>
+        /// <returns>The completed index.</returns>
+        internal AscFrameIndex Finish(long fileEnd)
+        {
+            // A file of header lines only never reached the data: one event says so, and the clock mode still comes from
+            // the header.
+            if (!_HeaderDone)
+            {
+                Problems.Add(new AscScanProblem(0, AscScanProblemKind.NoDataLine, 0, 0));
+            }
+
+            // A packet still open at the end of the file reads up to the end of the file.
+            if (_PendingFrame >= 0)
+            {
+                _RequirePending(fileEnd);
+            }
+
+            AscFrameIndex index = _Index ?? new AscFrameIndex(Header.TimestampFormat == "relative", trackReadWindows: true);
+            index.Complete();
+            return index;
+        }
+
+        /// <summary>
+        /// Raises the window of the open record to reach <paramref name="end"/>, unless it is final. A record the largest
+        /// window cannot hold (a limit off) is reported and made final.
+        /// </summary>
+        /// <param name="end">File offset the window must reach.</param>
+        private void _RequirePending(long end)
+        {
+            if (_PendingFinal)
+            {
+                return;
+            }
+
+            if (!_Index!.RequireReadBytes(_PendingFrame, end - _PendingStart)) // Invariant: a pending frame was indexed.
+            {
+                Problems.Add(new AscScanProblem(
+                    _FrameCount, AscScanProblemKind.RecordBeyondWindow, _PendingStart, end - _PendingStart));
+                _PendingFinal = true;
             }
         }
     }
@@ -828,12 +1029,21 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// Non-frame lines return false; a timestamped one still moves the clock. Continuation hex is not a logging
     /// event, so it is not indexed.
     /// </summary>
+    /// <param name="trimmed">The trimmed line.</param>
+    /// <param name="location">Offset of the line.</param>
+    /// <param name="runningClock">Running clock of the scan.</param>
+    /// <param name="relativeClock">Whether the header says <c>timestamps relative</c>.</param>
+    /// <param name="numericBase">16 or 10 from the header.</param>
+    /// <param name="index">The index to add to.</param>
+    /// <param name="discovered">Interfaces seen so far; only channels inside the range of their bus are added.</param>
+    /// <param name="lineType">The line type.</param>
     /// <returns>True when the line was added to <paramref name="index"/>.</returns>
     private static bool _IndexFrameLine(
         ReadOnlySpan<byte> trimmed,
         long location,
         ref AscTimestamp runningClock,
         bool relativeClock,
+        int numericBase,
         AscFrameIndex index,
         HashSet<(AscBusType, int, LinkType)> discovered,
         out AscLineType lineType)
@@ -846,20 +1056,16 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             return false;
         }
 
-        // A line that is not a timestamp still gets an entry so the skip is visible at parse time.
-        if (!folded)
-        {
-            clock = runningClock;
-        }
-
+        // A line whose clock did not fold still gets an entry, so the skip is visible (and reported) at parse time; the index
+        // keeps no clock for it (AscFrameIndex.Add).
         (AscBusType busType, LinkType linkType) = _ResolveInterface(trimmed, lineType);
-        int channel = _PeekChannel(trimmed, lineType);
+        int channel = _PeekChannel(trimmed, lineType, numericBase);
         if (channel >= 0)
         {
             discovered.Add((busType, channel, linkType));
         }
 
-        // Only the line offset (and a clock the line cannot reproduce); the type is re-classified from the line.
+        // Only the line offset (and a relative clock the line cannot reproduce); the type is re-classified from the line.
         index.Add(location, clock, folded);
         return true;
     }
@@ -892,14 +1098,20 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         {
             // Re-derive the line exactly as the scan saw it (cut at LF, drop CR, trim), then classify it again.
             ReadOnlySpan<byte> data = _InMemoryData.Span;
-            ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(_InMemoryLine(data, lineOffset));
+            ReadOnlySpan<byte> line = _InMemoryLine(data, lineOffset);
+            if (!_AcceptIndexedLine(line.Length, lineOffset, frameIndex, reportErrors))
+            {
+                return null;
+            }
+            ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(line);
             AscLineType lineType = AscLineClassifier.Classify(trimmed);
 
-            // Ethernet may continue on the next physical lines, so the window includes the bytes after this line.
-            ReadOnlySpan<byte> span = lineType == AscLineType.EthernetPacket
-                ? _InMemoryWindow(data, lineOffset)
-                : trimmed;
-            return _ParseIndexedLine(registry, span, trimmed, lineType, lineOffset, frameIndex, reportErrors);
+            // Ethernet may continue on the next physical lines: the record walk starts at the line and may run to the end of
+            // the file (all of it is in memory).
+            return lineType == AscLineType.EthernetPacket
+                ? _ParseEthernetRecord(registry, data[(int)lineOffset..], dataReachesEnd: true, trimmed, lineOffset, frameIndex,
+                    reportErrors)
+                : _ParseIndexedLine(registry, trimmed, trimmed, lineType, lineOffset, frameIndex, reportErrors);
         }
 
         // Disk path: one positional read of the frame's read window, which the index sized at scan time to hold the
@@ -928,8 +1140,7 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// <summary>
     /// Parses the frame whose record starts <paramref name="data"/>: the first <paramref name="window"/> bytes at the
     /// line offset, fewer only at the end of the file. The line is cut at its LF and classified again; an Ethernet
-    /// packet gets the data from the line start, capped at <see cref="AscEthernetParser.MaxRecordBytes"/> like the
-    /// in-memory backend, because its hex may continue on the following lines.
+    /// packet gets the record the walk finds from the line start (<see cref="_ParseEthernetRecord"/>), as in memory.
     /// </summary>
     private Frame? _BuildFromDiskRecord(
         FrameInterfaceRegistry registry, ReadOnlySpan<byte> data, int window, long lineOffset, int frameIndex, bool reportErrors)
@@ -951,55 +1162,118 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
             return null;
         }
 
-        // The window holds the LF of every indexed line. A full window without one means the bytes changed after the
-        // scan (only possible on Linux/macOS before the change check latches): read the longest line, as before.
+        // The scan sized the window to hold the LF of every indexed line. A full window without one means the bytes changed
+        // after the scan (only possible on Linux/macOS before the change check latches): report it, never parse a cut line.
+        bool dataReachesEnd = data.Length < window;
         int newline = data.IndexOf((byte)'\n');
-        if (newline < 0 && data.Length == window && window < AscSourceOptions.MaxLineLength)
+        if (newline < 0 && !dataReachesEnd)
         {
-            return _BuildFromLongWindow(registry, lineOffset, frameIndex, reportErrors);
+            if (reportErrors)
+            {
+                _HandleSkip(new FrameReadErrorEventArgs
+                {
+                    FrameIndex = frameIndex,
+                    FileOffset = lineOffset,
+                    Kind = FrameReadErrorKind.Other,
+                    Message = Invariant($"The line at offset {lineOffset} does not end within its read window of {window} bytes ")
+                        + Invariant($"(frame {frameIndex}); the file changed after it was scanned."),
+                });
+            }
+
+            return null;
         }
 
         int end = newline >= 0 ? newline : data.Length;
-        ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(data[..AscLineReader.LineLength(data, 0, end)]);
-        AscLineType lineType = AscLineClassifier.Classify(trimmed);
-        if (lineType != AscLineType.EthernetPacket)
+        int length = AscLineReader.LineLength(data, 0, end);
+        if (!_AcceptIndexedLine(length, lineOffset, frameIndex, reportErrors))
         {
-            return _ParseIndexedLine(registry, trimmed, trimmed, lineType, lineOffset, frameIndex, reportErrors);
+            return null;
         }
-
-        // Ethernet continues on the next physical lines. The clock comes from the first line only, which the data starts with.
-        ReadOnlySpan<byte> record = data.Length > AscEthernetParser.MaxRecordBytes
-            ? data[..AscEthernetParser.MaxRecordBytes]
-            : data;
-        return _ParseIndexedLine(registry, record, trimmed, lineType, lineOffset, frameIndex, reportErrors);
+        ReadOnlySpan<byte> trimmed = AscTokenizerBytes.TrimAscii(data[..length]);
+        AscLineType lineType = AscLineClassifier.Classify(trimmed);
+        return lineType == AscLineType.EthernetPacket
+            ? _ParseEthernetRecord(registry, data, dataReachesEnd, trimmed, lineOffset, frameIndex, reportErrors)
+            : _ParseIndexedLine(registry, trimmed, trimmed, lineType, lineOffset, frameIndex, reportErrors);
     }
 
-    /// <summary>Cold path of <see cref="_BuildFromDiskRecord"/>: re-reads the record with a <see cref="AscSourceOptions.MaxLineLength"/> window.</summary>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private Frame? _BuildFromLongWindow(FrameInterfaceRegistry registry, long lineOffset, int frameIndex, bool reportErrors)
+    private bool _AcceptIndexedLine(int length, long offset, int frameIndex, bool reportErrors)
     {
-        byte[] rented = ArrayPool<byte>.Shared.Rent(AscSourceOptions.MaxLineLength);
-        try
+        LimitValue limit = _MaxLineLength;
+        if (length <= limit.Ceiling)
         {
-            int read = ReadAt(_Guard!, lineOffset, rented.AsSpan(0, AscSourceOptions.MaxLineLength));
-            return _BuildFromDiskRecord(
-                registry, rented.AsSpan(0, read), AscSourceOptions.MaxLineLength, lineOffset, frameIndex, reportErrors);
+            return true;
         }
-        finally
+        if (reportErrors)
         {
-            ArrayPool<byte>.Shared.Return(rented);
+            _HandleSkip(new FrameReadErrorEventArgs
+            {
+                FrameIndex = frameIndex,
+                FileOffset = offset,
+                Kind = FrameReadErrorKind.Other,
+                Message = AscReadProblems.LineTooLong(offset, length, limit),
+            });
         }
+        return false;
+    }
+
+    /// <summary>
+    /// Parses an Ethernet packet whose line starts <paramref name="data"/>. The record is the packet line and the blank and hex
+    /// continuation lines after it, found by <see cref="AscEthernetParser.TryFindRecord"/> with the rule of every reader, so
+    /// the parser sees what the stream reader collects; a record above <see cref="MaxEthernetRecordSizeLimit"/> is refused
+    /// with the hit sentence. A packet whose header does not parse from its own line is parsed from that line alone, where it
+    /// fails like in the stream reader.
+    /// </summary>
+    /// <param name="registry">The registry snapshot of this call.</param>
+    /// <param name="data">The bytes from the line start: the rest of the file (memory) or the read window (disk).</param>
+    /// <param name="dataReachesEnd">True when <paramref name="data"/> runs to the end of the file.</param>
+    /// <param name="trimmed">The trimmed packet line.</param>
+    /// <param name="lineOffset">File offset of the packet line.</param>
+    /// <param name="frameIndex">Frame id.</param>
+    /// <param name="reportErrors">True on the sequential path.</param>
+    /// <returns>The frame, or null when the packet is refused or does not parse.</returns>
+    private Frame? _ParseEthernetRecord(
+        FrameInterfaceRegistry registry, ReadOnlySpan<byte> data, bool dataReachesEnd, ReadOnlySpan<byte> trimmed,
+        long lineOffset, int frameIndex, bool reportErrors)
+    {
+        if (!AscEthernetParser.HeaderFitsLine(trimmed, _Header.NumericBase))
+        {
+            return _ParseIndexedLine(
+                registry, trimmed, trimmed, AscLineType.EthernetPacket, lineOffset, frameIndex, reportErrors);
+        }
+
+        LimitValue recordLimit = _MaxEthernetRecordSize;
+        if (!AscEthernetParser.TryFindRecord(data, dataReachesEnd, _MaxLineLength.Ceiling, recordLimit.Ceiling,
+                out int recordLength, out long recordSize))
+        {
+            if (reportErrors)
+            {
+                _HandleSkip(new FrameReadErrorEventArgs
+                {
+                    FrameIndex = frameIndex,
+                    FileOffset = lineOffset,
+                    Kind = FrameReadErrorKind.Other,
+                    Message = AscReadProblems.RecordTooLarge(lineOffset, recordSize, recordLimit),
+                });
+            }
+
+            return null;
+        }
+
+        // The clock comes from the first line only, which the record starts with.
+        return _ParseIndexedLine(
+            registry, data[..recordLength], trimmed, AscLineType.EthernetPacket, lineOffset, frameIndex, reportErrors);
     }
 
     /// <summary>
     /// Resolves the clock of an indexed line and parses it. A line that is no longer a frame line, or whose clock can
-    /// no longer be derived, fails like any parse failure (reported in the sequential path, null for random access).
+    /// not be used, fails like any parse failure (reported in the sequential path, null for random access).
     /// </summary>
     private Frame? _ParseIndexedLine(
         FrameInterfaceRegistry registry, ReadOnlySpan<byte> span, ReadOnlySpan<byte> trimmedLine, AscLineType lineType,
         long location, int frameIndex, bool reportErrors)
     {
-        if (!_IsFrameProducingType(lineType) || !_FrameIndex.TryGetClock(frameIndex, trimmedLine, out AscTimestamp clock))
+        bool frameLine = _IsFrameProducingType(lineType);
+        if (!frameLine || !_FrameIndex.TryGetClock(frameIndex, trimmedLine, out AscTimestamp clock))
         {
             if (reportErrors)
             {
@@ -1008,14 +1282,16 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
                     FrameIndex = frameIndex,
                     FileOffset = location,
                     Kind = FrameReadErrorKind.Other,
-                    Message = Invariant($"Indexed line at offset {location} is no longer a frame line (frame {frameIndex})."),
+                    Message = frameLine
+                        ? AscReadProblems.UnusableClock(lineType, location, frameIndex)
+                        : Invariant($"Indexed line at offset {location} is no longer a frame line (frame {frameIndex})."),
                 });
             }
 
             return null;
         }
 
-        return _ParseAndBuildFrame(registry, span, lineType, clock, location, frameIndex, reportErrors);
+        return _ParseAndBuildFrame(registry, span, trimmedLine, lineType, clock, location, frameIndex, reportErrors);
     }
 
     /// <summary>The in-memory line at <paramref name="offset"/>: up to the next LF, without one trailing CR.</summary>
@@ -1030,20 +1306,6 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         int newline = data[start..].IndexOf((byte)'\n');
         int end = newline >= 0 ? start + newline : data.Length;
         return data.Slice(start, AscLineReader.LineLength(data, start, end));
-    }
-
-    /// <summary>
-    /// Bytes from the start of an in-memory line through the following file bytes, capped so a wrapped
-    /// Ethernet packet fits. The slice includes newlines, which the Ethernet parser treats as continuation.
-    /// </summary>
-    private static ReadOnlySpan<byte> _InMemoryWindow(ReadOnlySpan<byte> data, long offset)
-    {
-        int start = (int)offset;
-        int available = data.Length - start;
-        int take = available < AscEthernetParser.MaxRecordBytes
-            ? available
-            : AscEthernetParser.MaxRecordBytes;
-        return data.Slice(start, take);
     }
 
     /// <summary>
@@ -1084,7 +1346,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// Used by the disk-backed path and for in-memory lines (zero-copy byte span).
     /// </summary>
     /// <param name="registry">The registry snapshot of this call (see <see cref="_BuildFrame"/>); never null.</param>
-    /// <param name="span">Trimmed UTF-8 bytes for the line to parse (a multi-line window for Ethernet).</param>
+    /// <param name="span">Trimmed UTF-8 bytes for the line to parse (the packet record for Ethernet).</param>
+    /// <param name="trimmedLine">The trimmed first line (failure descriptions read its channel token).</param>
     /// <param name="lineType">The line type, classified from the line exactly as the scan classified it.</param>
     /// <param name="clock">The frame clock (absolute line time or accumulated relative time).</param>
     /// <param name="location">Byte offset of the line (error reporting).</param>
@@ -1094,8 +1357,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// <c>false</c>, failures yield a silent <c>null</c> (random-access path).
     /// </param>
     private Frame? _ParseAndBuildFrame(
-        FrameInterfaceRegistry registry, ReadOnlySpan<byte> span, AscLineType lineType, AscTimestamp clock,
-        long location, int frameIndex, bool reportErrors)
+        FrameInterfaceRegistry registry, ReadOnlySpan<byte> span, ReadOnlySpan<byte> trimmedLine, AscLineType lineType,
+        AscTimestamp clock, long location, int frameIndex, bool reportErrors)
     {
         bool parsed;
         int channel;
@@ -1166,6 +1429,8 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         if (!parsed
             || !AscTimestamp.TryToUnixNanos(_Header.StartUnixNanos, clock, out long absoluteNanos))
         {
+            // Cold path: the sentence says why when the reason is cheap to find (a channel outside the bus range, a clock
+            // outside the timestamp range), else names the line.
             if (reportErrors)
             {
                 _HandleSkip(new FrameReadErrorEventArgs
@@ -1173,17 +1438,35 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
                     FrameIndex = frameIndex,
                     FileOffset = location,
                     Kind = FrameReadErrorKind.Other,
-                    Message = Invariant($"Failed to parse {lineType} (frame {frameIndex})."),
+                    Message = parsed
+                        ? AscReadProblems.UnusableClock(lineType, location, frameIndex)
+                        : DescribeParseFailure(trimmedLine, lineType, _Header.NumericBase, location, frameIndex),
                 });
             }
+
             return null;
         }
 
-        // Always go through _RegisterInterface: it performs the locked cache lookup and
+        // Always go through _TryRegisterInterface: it performs the locked cache lookup and
         // returns the existing ID without registering a duplicate. A bare _InterfaceMap
         // read here would race with concurrent FrameById writers (Dictionary is not safe
-        // for a reader during a writer's resize).
-        FrameInterfaceId interfaceId = _RegisterInterface(registry, busType, channel, linkType);
+        // for a reader during a writer's resize). A refused registration (the interface limit of the stack) skips the frame
+        // with the registry's sentence, which names the limit; it never throws out of NextFrame or FrameById.
+        if (!_TryRegisterInterface(registry, busType, channel, linkType, out FrameInterfaceId interfaceId, out string? problem))
+        {
+            if (reportErrors)
+            {
+                _HandleSkip(new FrameReadErrorEventArgs
+                {
+                    FrameIndex = frameIndex,
+                    FileOffset = location,
+                    Kind = FrameReadErrorKind.UnresolvedInterface,
+                    Message = problem,
+                });
+            }
+
+            return null;
+        }
 
         ParseResult<Frame> result = Frame.Create(
             frameIndex,
@@ -1240,6 +1523,57 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
         }
     }
 
+    /// <summary>
+    /// Reports one problem of the scan: counted as a skip (<see cref="_HandleSkip"/>) when an item was skipped, else only as
+    /// an error. Strict mode stops the sequential read either way.
+    /// </summary>
+    /// <param name="error">The event.</param>
+    /// <param name="countsAsSkip">True when a line or packet was skipped.</param>
+    private void _Report(FrameReadErrorEventArgs error, bool countsAsSkip)
+    {
+        if (countsAsSkip)
+        {
+            _HandleSkip(error);
+            return;
+        }
+
+        _ErrorCount.Increment();
+        FrameSkipped?.Invoke(this, error);
+        if (ErrorTolerance == ErrorToleranceMode.Strict)
+        {
+            _Aborted = true;
+        }
+    }
+
+    /// <summary>
+    /// The sentence of a frame line the parser refused: names the channel when it lies outside the range of its bus (the
+    /// common forged value), else the line. Cold path; the line is tokenized again only here.
+    /// </summary>
+    /// <param name="trimmedLine">The trimmed frame line.</param>
+    /// <param name="lineType">Its line type.</param>
+    /// <param name="numericBase">16 or 10 from the header (the new FlexRay layout writes the channel in the file base).</param>
+    /// <param name="location">Offset of the line.</param>
+    /// <param name="frameIndex">Frame id.</param>
+    /// <returns>One sentence.</returns>
+    internal static string DescribeParseFailure(
+        ReadOnlySpan<byte> trimmedLine, AscLineType lineType, int numericBase, long location, int frameIndex)
+    {
+        if (_TryFindChannelToken(trimmedLine, lineType, out ReadOnlySpan<byte> token, out bool newFlexRay)
+            && !_TryParseBusChannel(token, lineType, newFlexRay, numericBase, out _))
+        {
+            ReadOnlySpan<byte> digits = lineType == AscLineType.LinMessage && token.Length > 1
+                ? token[1..]
+                : token;
+            long? number = System.Buffers.Text.Utf8Parser.TryParse(digits, out long value, out int consumed)
+                && consumed == digits.Length
+                    ? value
+                    : null;
+            return AscReadProblems.InvalidChannel(lineType, location, frameIndex, number);
+        }
+
+        return AscReadProblems.ParseFailed(lineType, location, frameIndex);
+    }
+
     #endregion
 
     #region Interface Registration
@@ -1253,34 +1587,58 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
     /// <see cref="Dictionary{TKey,TValue}"/> is not safe for a concurrent reader during
     /// any mutation — a concurrent resize tears the buckets array.
     /// </summary>
-    private FrameInterfaceId _RegisterInterface(FrameInterfaceRegistry registry,
-        AscBusType busType, int channel, LinkType linkType)
+    /// <param name="registry">The registry snapshot of the caller.</param>
+    /// <param name="busType">Bus of the interface.</param>
+    /// <param name="channel">Channel, inside the range of its bus (the parsers refuse others).</param>
+    /// <param name="linkType">Link type of the interface.</param>
+    /// <param name="id">The interface id on success; <see cref="FrameInterfaceId.Invalid"/> otherwise.</param>
+    /// <param name="problem">
+    /// Why the registry refused a new interface (its sentence names the interface limit of the stack,
+    /// <c>frames.maxInterfaces</c>, or the id range); null on success.
+    /// </param>
+    /// <returns>False when the registry refused the interface.</returns>
+    /// <remarks>
+    /// The registry signals a full table with <see cref="InvalidOperationException"/> because registering is a setup call for
+    /// it; for this source the interfaces come from the file, so a full table is an expected per-frame result and is turned
+    /// into one. Interface names are built from a number, so the name checks of the registry never throw.
+    /// </remarks>
+    private bool _TryRegisterInterface(FrameInterfaceRegistry registry,
+        AscBusType busType, int channel, LinkType linkType, out FrameInterfaceId id, [NotNullWhen(false)] out string? problem)
     {
         (AscBusType, int) key = (busType, channel);
+        problem = null;
 
         // All accesses (read and write) must be locked: Dictionary is not safe for
         // a concurrent reader during a writer's resize. The lock is uncontended in
         // the common case so the cost is a single CAS on the fast path.
         lock (_InterfaceLock)
         {
-            if (_InterfaceMap.TryGetValue(key, out FrameInterfaceId existing))
+            if (_InterfaceMap.TryGetValue(key, out id))
             {
-                return existing;
+                return true;
             }
 
             string displayName = busType.ToDisplayName();
             string interfaceName = Invariant($"{displayName} {channel}");
-
-            FrameInterfaceId id = registry.Register(
-                _SourceId, interfaceName, null, linkType,
-                new Dictionary<string, object>
-                {
-                    [AscInterfacePropertyKeys.Channel] = (long)channel,
-                    [AscInterfacePropertyKeys.BusType] = displayName,
-                });
+            try
+            {
+                id = registry.Register(
+                    _SourceId, interfaceName, null, linkType,
+                    new Dictionary<string, object>
+                    {
+                        [AscInterfacePropertyKeys.Channel] = (long)channel,
+                        [AscInterfacePropertyKeys.BusType] = displayName,
+                    });
+            }
+            catch (InvalidOperationException full)
+            {
+                id = FrameInterfaceId.Invalid;
+                problem = full.Message;
+                return false;
+            }
 
             _InterfaceMap[key] = id;
-            return id;
+            return true;
         }
     }
 
@@ -1335,112 +1693,101 @@ public sealed class AscSource : IRandomAccessFrameSource, IErrorTolerantFrameSou
 
     /// <summary>
     /// Quickly extracts the channel number from a trimmed ASC line for interface pre-discovery.
-    /// Returns -1 if the channel cannot be determined cheaply.
+    /// Returns -1 if the channel cannot be determined cheaply or lies outside the range of its bus (the parser refuses such
+    /// a line, so its interface must not be registered either).
     /// A full parse via the individual parsers is done again in <see cref="_ParseAndBuildFrame"/>.
     /// Byte-span variant, used by both backends' scan (avoids UTF-16 conversion). This is the open-time hot path: it runs
     /// once per frame line, reads at most a handful of tokens and allocates nothing. It exists so the scan can pre-register
     /// every interface without running the (more expensive) frame parsers, which build the frame bytes.
     /// </summary>
-    private static int _PeekChannel(ReadOnlySpan<byte> line, AscLineType lineType)
+    /// <param name="line">The trimmed frame line.</param>
+    /// <param name="lineType">Its line type.</param>
+    /// <param name="numericBase">16 or 10 from the header.</param>
+    /// <returns>The channel, or -1.</returns>
+    private static int _PeekChannel(ReadOnlySpan<byte> line, AscLineType lineType, int numericBase) =>
+        _TryFindChannelToken(line, lineType, out ReadOnlySpan<byte> token, out bool newFlexRay)
+            && _TryParseBusChannel(token, lineType, newFlexRay, numericBase, out int channel)
+            ? channel
+            : -1;
+
+    /// <summary>
+    /// Finds the channel token of a frame line. The channel sits at a different token position per line layout: after the
+    /// timestamp for classic CAN and error frames, after the CANFD / CANXL / ETH keyword for those, in the bus token for LIN
+    /// ("Li", "L2"..), and behind RMSG/PDU, cluster and client for the new FlexRay layout.
+    /// </summary>
+    /// <param name="line">The trimmed frame line.</param>
+    /// <param name="lineType">Its line type.</param>
+    /// <param name="token">The channel token when the method returns true.</param>
+    /// <param name="newFlexRay">True for the RMSG/PDU FlexRay layout, whose channel is written in the file base.</param>
+    /// <returns>False when the line is too short to hold one.</returns>
+    private static bool _TryFindChannelToken(
+        ReadOnlySpan<byte> line, AscLineType lineType, out ReadOnlySpan<byte> token, out bool newFlexRay)
     {
+        token = default;
+        newFlexRay = false;
         AscTokenizerBytes tok = new(line);
 
-        // Token 0: timestamp — skip
+        // Token 0: timestamp — skip.
         if (!tok.TryNextToken(out _))
         {
-            return -1;
+            return false;
         }
 
-        // The channel sits at a different token position per line layout: after the timestamp for classic CAN and error
-        // frames, after the CANFD / CANXL / ETH keyword for those, in the bus token for LIN ("Li", "L2"..), and behind
-        // RMSG/PDU, cluster and client for the new FlexRay layout. A line that does not fit yields -1: the interface is
-        // then registered lazily by _RegisterInterface when its frame is built.
         switch (lineType)
         {
             case AscLineType.CanMessage:
-                if (tok.TryNextToken(out ReadOnlySpan<byte> ch)
-                    && System.Buffers.Text.Utf8Parser.TryParse(ch, out int canCh, out _))
-                {
-                    return canCh;
-                }
-
-                break;
+            case AscLineType.CanErrorFrame:
+            case AscLineType.CanOverloadFrame:
+            case AscLineType.LinMessage:
+                return tok.TryNextToken(out token);
 
             case AscLineType.CanFdMessage:
             case AscLineType.CanXlMessage:
-                if (tok.TryNextToken(out _) && tok.TryNextToken(out ReadOnlySpan<byte> fdCh)
-                    && System.Buffers.Text.Utf8Parser.TryParse(fdCh, out int canFdCh, out _))
-                {
-                    return canFdCh;
-                }
-
-                break;
-
-            case AscLineType.CanErrorFrame:
-            case AscLineType.CanOverloadFrame:
-                if (tok.TryNextToken(out ReadOnlySpan<byte> errCh)
-                    && System.Buffers.Text.Utf8Parser.TryParse(errCh, out int errChannel, out _))
-                {
-                    return errChannel;
-                }
-
-                break;
-
-            case AscLineType.LinMessage:
-                if (tok.TryNextToken(out ReadOnlySpan<byte> linToken)
-                    && linToken.Length >= 2
-                    && (linToken[0] == (byte)'L' || linToken[0] == (byte)'l'))
-                {
-                    if (linToken.Length == 2 && (linToken[1] == (byte)'i' || linToken[1] == (byte)'I'))
-                    {
-                        return 1;
-                    }
-
-                    if (System.Buffers.Text.Utf8Parser.TryParse(linToken[1..], out int linCh, out _))
-                    {
-                        return linCh;
-                    }
-                }
-
-                break;
+            case AscLineType.EthernetPacket:
+                return tok.TryNextToken(out _) && tok.TryNextToken(out token);
 
             case AscLineType.FlexRayMessage:
-                if (tok.TryNextToken(out _) && tok.TryNextToken(out ReadOnlySpan<byte> frKind))
+                if (!tok.TryNextToken(out _) || !tok.TryNextToken(out ReadOnlySpan<byte> frKind))
                 {
-                    bool newFormat = frKind.Length == 4
-                        && (AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "RMSG"u8)
-                            || AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "PDU"u8));
-                    if (newFormat)
-                    {
-                        // cluster, client, then the application channel
-                        if (tok.TryNextToken(out _)
-                            && tok.TryNextToken(out _)
-                            && tok.TryNextToken(out ReadOnlySpan<byte> appChannel)
-                            && System.Buffers.Text.Utf8Parser.TryParse(appChannel, out int newCh, out _))
-                        {
-                            return newCh;
-                        }
-                    }
-                    else if (System.Buffers.Text.Utf8Parser.TryParse(frKind, out int flexCh, out _))
-                    {
-                        return flexCh;
-                    }
+                    return false;
                 }
 
-                break;
-
-            case AscLineType.EthernetPacket:
-                if (tok.TryNextToken(out _) && tok.TryNextToken(out ReadOnlySpan<byte> ethCh)
-                    && System.Buffers.Text.Utf8Parser.TryParse(ethCh, out int ethChannel, out _))
+                newFlexRay = frKind.Length == 4
+                    && (AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "RMSG"u8)
+                        || AscLineClassifier.StartsWithAsciiIgnoreCase(frKind, "PDU"u8));
+                if (!newFlexRay)
                 {
-                    return ethChannel;
+                    token = frKind;
+                    return true;
                 }
 
-                break;
+                // Cluster, client, then the application channel.
+                return tok.TryNextToken(out _) && tok.TryNextToken(out _) && tok.TryNextToken(out token);
+
+            default:
+                return false;
         }
-
-        return -1;
     }
+
+    /// <summary>
+    /// Parses a channel token with the rule of its bus, the rule the parsers apply: CAN, CAN FD, CAN XL, error frames and
+    /// FlexRay 1..<see cref="AscCanParser.MaxChannel"/>; Ethernet 1..255; LIN <c>Li</c> or <c>L2</c>..<c>L255</c>.
+    /// </summary>
+    /// <param name="token">The channel token.</param>
+    /// <param name="lineType">Its line type.</param>
+    /// <param name="newFlexRay">True for the RMSG/PDU FlexRay layout (number in the file base).</param>
+    /// <param name="numericBase">16 or 10 from the header.</param>
+    /// <param name="channel">The channel when the method returns true.</param>
+    /// <returns>False when the token is no channel of that bus.</returns>
+    private static bool _TryParseBusChannel(
+        ReadOnlySpan<byte> token, AscLineType lineType, bool newFlexRay, int numericBase, out int channel) => lineType switch
+    {
+        AscLineType.LinMessage => AscLinParser.TryParseLinChannel(token, out channel),
+        AscLineType.EthernetPacket => AscEthernetParser.TryParseEthernetChannel(token, out channel),
+        AscLineType.FlexRayMessage when newFlexRay =>
+            AscFlexRayParser.TryParseNewLayoutChannel(token, numericBase == 16, out channel),
+        _ => AscCanParser.TryParseChannel(token, out channel),
+    };
 
     /// <summary>
     /// Relative split files start at the previous file's last absolute timestamp.

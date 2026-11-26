@@ -239,7 +239,7 @@ they are not invoked for every packet. The dense check lives on the `Stack`, whi
 | `IPv4Protocol` | `_Defragmenter` (`FragmentReassembler<DatagramFragmentKey>`, preset `IPv4`) fragment buffers | `IngestGate` + `EffectStore<DefragLayerEffect>` holding the reassembled datagram (only for the completing fragment). Re-parse without effect → fragment fields, no reassembly. See §22. |
 | `IPv6Protocol` | `_Defragmenter` (`FragmentReassembler<IPv6DatagramFragmentKey>`, preset `IPv6`) fragment buffers | Same as IPv4. |
 | `SomeIpProtocol` | the acceptance decision of a unit that is not on a bound port (decrypted hand-off, content-based detection, learned ports); the segment sessions of SOME/IP-TP (`FragmentReassembler<SomeIpTpKey>` behind `SomeIpTpSessions`); the ports learned from service discovery; the pending requests of method timing (`SomeIpTimingTracker`, no lock: only the ordered first parse touches it) | `IngestGate` + `EffectStore<SomeIpMessageEffect>` (one record per key: the unit decision, and for a segmented message its `FragmentOutcome`; a message at the key of its unit shares the record; a response also stores its timing pair there). A unit on a bound port decides from the published ports alone and records nothing. Re-parse without effect → the decision is evaluated again from immutable state, a segment shows its TP word and a named `someip.tp.error.dropped`. The segment list is lazy and reads only the published effect. |
-| `EthernetProtocol`, `IPv4Protocol`, `IPv6Protocol` | address caches | `[ThreadStatic]` — thread-local, safe as-is. |
+| `IPv4Protocol`, `IPv6Protocol`, `VlanProtocol` | Active network addresses and VLAN tag | Scoped to the synchronous payload dispatch and keyed by packet object. Nested calls restore the enclosing layer. |
 | `SignalMessageProtocol`, `CanProtocol`, the `SomeIpCompiledModel` and `SomeIpSettings` of `SomeIpProtocol`, all `*SparseCache` / `*DelegateCache` | dispatch and display lookups | Written during registration / `OnStart` only, immutable during parsing — safe as-is. |
 
 All other protocols hold no cross-packet mutable state.
@@ -542,104 +542,20 @@ if (_IpSrcFieldId.IsValid
 
 ### Thread-Local Address Caches
 
-The sibling-walk approach above is a safe fallback, but it is **not the primary
-pattern for hot-path cross-protocol data** such as IP addresses for checksum
-validation. The production pattern is a **per-thread, per-packet cache** stored
-in a `[ThreadStatic]` field on the *providing* protocol class. `UdpPortCache` and `TcpPortCache` (the source and destination port of the datagram or segment being dispatched, guarded by the packet id and withdrawn when the dispatch is done) are the same pattern for application protocols that are reached without a dispatch key (the heuristic tables, framed TCP messages, the single-owner port cache of TCP) and have to know the port they were reached on. `PlaintextHandoff` is the same pattern for a protocol that decrypts a transport: it publishes the transport and the connection port before it hands the plaintext on, and the receiving protocol compares the port with the ports its configuration lists for that transport; the decrypting protocol withdraws it in a `finally`. The decrypting protocol also owns the dispatch table of its transport (`tls.port`, `dtls.port`, keyed by the server port), where SOME/IP binds the ports its configuration lists; when no such table exists at SOME/IP's registration, which is the case in the shipped stack because its TLS and DTLS parsers do not decrypt, SOME/IP reports one warning per non-empty list.
+IPv4, IPv6 and VLAN publish their addresses or VLAN tag before invoking downstream protocols. TCP and UDP can then
+build a stream key or checksum pseudoheader even in a parse without a field tree. The thread-local entry identifies the
+actual packet object. Two captures may assign the same number to unrelated packets. Each provider restores its previous
+entry in a `finally`, so nested tunnels see their innermost layer and returning from the outermost call releases the packet.
 
-**Why thread-local instead of sibling walk?**
+TCP and UDP choose the enclosing IP family from the calling protocol on the current dispatch. The TCP checksum
+populator uses the nearest active IP scope in a tree-free parse. A reader opening a protocol later can instead retrieve
+the addresses from the permanent tree. [IPv4 provider](IPv4Protocol.cs) · [TCP](TcpProtocol.cs) · [UDP](UdpProtocol.cs)
 
-The parse thread owns the stack exclusively (§2). A `[ThreadStatic]` field read
-or write is a single load/store with no heap allocation, no lock, and no field-tree
-traversal. It is the correct choice for data that is:
-- Produced unconditionally by an upstream protocol for every packet, and
-- Consumed by one or more immediate downstream protocols on the same thread.
-
-**Pattern — provider side** (e.g., `IPv4Protocol`):
-
-```csharp
-#region Thread-Local Address Cache
-
-/// <summary>
-/// Per-thread cache for the current packet's IPv4 src/dst addresses.
-/// Written by <see cref="Parse"/> before dispatching; consumed by TCP, UDP.
-/// Null is the correct default for <see langword="[ThreadStatic]"/>.
-/// </summary>
-[ThreadStatic]
-private static (int PacketId, IPv4Address Src, IPv4Address Dst)? _ThreadCache;
-
-[MethodImpl(MethodImplOptions.AggressiveInlining)]
-internal static void SetCachedAddresses(PacketId packetId, IPv4Address src, IPv4Address dst)
-    => _ThreadCache = (packetId.Value, src, dst);
-
-[MethodImpl(MethodImplOptions.AggressiveInlining)]
-internal static bool TryGetCachedAddresses(PacketId packetId, out IPv4Address src, out IPv4Address dst)
-{
-    (int PacketId, IPv4Address Src, IPv4Address Dst)? c = _ThreadCache;
-    if (c.HasValue && c.Value.PacketId == packetId.Value)
-    {
-        src = c.Value.Src;
-        dst = c.Value.Dst;
-        return true;
-    }
-    src = default;
-    dst = default;
-    return false;
-}
-
-#endregion
-```
-
-Key design decisions:
-- The cache stores `(PacketId, Src, Dst)` — the `PacketId` guards against stale
-  entries left from the previous packet on the same thread.
-- `null` is the correct initial value for `[ThreadStatic]` fields (no explicit
-  initialization needed; `null` means "no data cached yet on this thread").
-- The methods are `internal static` so only sibling protocols in the same assembly
-  can read the cache — they are not part of the public API.
-
-**Call site in `Parse()` — write before dispatch:**
-
-```csharp
-// Cache src/dst on the parse thread so downstream protocols can read them
-// without a field-tree walk. Must be called BEFORE dispatching to the next protocol.
-SetCachedAddresses(parentField.Packet.Id, src, dst);
-
-// Now dispatch — TCP/UDP will read the cache during their Parse() call
-ParseResult result = DispatchIpProtocol(in parentField, proto, payload, in context);
-```
-
-**Pattern — consumer side** (e.g., `UdpProtocol`):
-
-When multiple parent protocols share the same dispatch table and one of them is
-a tunnel (e.g., IPv6-in-IPv4), both caches may hold valid entries for the same
-`PacketId`. Use `context.Dispatch.CallerProtocolId` to decide which cache to
-read first — this prevents selecting the outer tunnel endpoints instead of the
-inner transport endpoints:
-
-```csharp
-PacketId packetId = parentField.Packet.Id;
-
-// CallerProtocolId tells us which IP version dispatched us in this invocation.
-// In tunnel scenarios (e.g., 6in4) both caches hold valid data for the same
-// PacketId — check the correct one first.
-bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
-bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
-
-if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packetId, out IPv4Address src4, out IPv4Address dst4))
-{
-    // Use IPv4 addresses
-}
-else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packetId, out IPv6Address src6, out IPv6Address dst6))
-{
-    // Use IPv6 addresses
-}
-else
-{
-    // Fallback: walk previous siblings for edge cases (custom stacks, unusual encapsulations)
-    TryFindPreviousIpAddressesFallback(in parentField, out IPv4Address fbSrc4, out IPv4Address fbDst4, in context);
-}
-```
+The source and destination ports published by TCP and UDP are valid during the synchronous application dispatch.
+A heuristic match and a framed TCP message can use these ports when the invocation has no table key.
+`PlaintextHandoff` similarly publishes the transport and server port while a decryptor dispatches a plaintext unit.
+The publisher withdraws that marker in a `finally`. The standard TLS and DTLS parsers do not decrypt payloads.
+[Transport handoff](Helpers/PlaintextHandoff.cs)
 
 **Summary — when to use thread-local caches vs. sibling walk:**
 
@@ -824,25 +740,51 @@ payloads (HTTP content-type, WebSocket, …). It is not the leftover fallback.
 
 ### 9.1 Why Lazy?
 
-Lazy materialization provides a ~3× throughput improvement on the parse hot path.
-Instead of building the complete field tree for every packet, `Parse()` records
-only the minimum information (index presence, dispatch keys) and defers the
-expensive field tree construction to a `LazyPopulator` that runs **only when
-someone reads the fields** (UI, filter, exporter).
+An ordinary group anywhere in the tree can defer its children. Readers, a field watch, or a value cache can trigger
+the outer callback. Once inside a lazy container, use ordinary appends. All lazy insertion overloads below it execute
+their callbacks immediately and retain the resulting fields. Independent sibling containers remain eligible for deferral.
+
+Choose the first lazy boundary around a protocol whose descriptive tree is expensive and often goes unread.
+For every valid HTTP/1 message, the ordinary `http` field holds the message bytes. A decoder selected by
+`http.content_type`, by the JSON/text fallback, or by `http.upgrade` appends its fields first. The following
+value-less `http.details` sibling owns the start line, header list, well-known header fields, raw and admitted
+decoded payloads, and HTTP limit diagnostics. Header-only messages have `http.details` as their sole HTTP child.
+Opening the details leaves a deferred body decoder such as JSON unopened. Opening JSON leaves the details
+unopened. This independence also applies to a field observer or value cache that requests one protocol's values.
+If an outer lazy callback dispatches HTTP during ingest, Core completes both siblings during that callback.
+Run protocol dispatch before sealing so the parser can still publish packet metadata, index entries and admitted body buffers.
+The `http.details` callback counts toward `packet.maxLazyDepth` in both Build and Skip. A refused expansion records a
+packet error and leaves the start-line and header fields absent from that projection.
+
+Consumers navigating direct children of `http` should descend through `http.details` for descriptive fields.
+Field-name lookups such as `http.request.method` and `http.payload` use the same registered names. A malformed
+start line that fails HTTP recognition still emits its diagnostic directly at the dispatch site.
+
+HTTP's ordinary details callback reads the raw message from its parent. Parser extensions that use `MutField.SetValue`
+on the `http` field before sealing should open its details before replacing the bytes to preserve the original fields.
+Replacing unopened raw bytes changes their later interpretation, while the body dispatch and presence index already
+describe the message seen at ingest. A replacement of a different value type produces a details error.
+
+A populator that emits only its protocol's fields can declare that fact with
+`IStackBuilder.DeclareProtocolLocalLazyContainer` after field registration. Selective readers may then skip this
+callback for unrelated protocols. Leave callbacks that may emit another protocol's fields undeclared.
+Guard pure presence scans with `context.HasIndex`. Validation, dispatch and connection-state updates must run
+whenever the parse requires them, even without an index. [HTTP](HttpProtocol.cs) · [JSON](JsonProtocol.cs) · [HTTP/2](Http2Protocol.cs)
 
 ### 9.2 The Pre-Allocated Populator Pattern
 
-**Inline lambda closures per packet are prohibited.** Every lazy populator must be
-a **pre-allocated delegate** created once in `OnStartCustom()`:
+Use a populator delegate created once at stack startup for ordinary messages. A decoder that must retain
+an admitted representation or a per-message diagnostic can capture that result for affected messages. For example,
+HTTP shares its cached delegate for raw messages and retains the admitted bytes for a successfully decoded body.
+A later read then shows the same bytes dispatched at ingest, without repeating decompression or byte-budget admission.
 
 ```csharp
 // The delegate field — lives on the protocol instance
 private LazyPopulator _Populator = null!;
 
-partial void OnStartCustom(Stack stack)
+partial void _OnStartCustom(Stack stack)
 {
-    // Allocate once — captures only 'this' (the singleton protocol instance)
-    _ = PopulateUdpFields(in container);
+    _Populator = _PopulateUdpFields;
 }
 ```
 
@@ -863,7 +805,7 @@ parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, summary, 
 In the populator method, re-read and re-parse from the stored bytes:
 
 ```csharp
-private ParseResult PopulateIPv4Fields(in LazyField container)
+private ParseResult PopulateIPv4Fields(in MutField container)
 {
     // Re-read the header bytes stored in the container's field value
     ReadOnlyMemory<byte> headerBytes = container.Value.Data.AsBytes();
@@ -883,13 +825,13 @@ private ParseResult PopulateIPv4Fields(in LazyField container)
 ### 9.4 LazyPopulator Delegate
 
 ```csharp
-public delegate ParseResult LazyPopulator(in LazyField parentField);
+public delegate ParseResult LazyPopulator(in MutField parentField);
 ```
 
-- Called **exactly once** on first access to the container's children.
+- Called at most once per insertion. A deferred container can remain unread for the lifetime of the packet.
 - **Must NOT** call `TryCallNextProtocol*()` — dispatch belongs in `Parse()`.
 - **Must NOT** call `context.RecordGroupPresence()` — index recording belongs in `Parse()`.
-- Returns `ParseResult` — errors propagate to the caller that triggered materialization.
+- Returns `ParseResult`. Core records a callback error at its container.
 
 ### 9.5 Eager Append for Cross-Protocol Fields
 
@@ -1151,11 +1093,9 @@ public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in 
 **Important caveats:**
 - `CallerProtocolId` is only valid when `context.Dispatch.HasDispatch == true`.
   When a protocol is invoked directly via `CallProtocol()` or as the root packet
-  protocol, `HasDispatch` is `false` and `CallerProtocolId` is undefined.
-- `context.SelfProtocolId` equals `default(ProtocolId)` (Value=0, `IsValid=true`)
-  for `default(ParseContext)` and inside lazy populators — since `ParseContext` is a
-  `readonly ref struct`, it cannot be captured in closures. Do not use `SelfProtocolId`
-  inside lazy populator lambdas.
+  protocol, or on a heuristic match, `HasDispatch` is `false` and `CallerProtocolId` equals `ProtocolId.Invalid`.
+  Cached U64 table matches retain their own table, key and caller, exactly as the table lookup does.
+- `context.SelfProtocolId` equals `ProtocolId.Invalid` in an empty context. A lazy callback has no parse context.
 - Both IDs are set automatically — protocols never need to pass their own ID explicitly.
 
 ### 10.7 Reading the Dispatch Key from Context
@@ -1204,8 +1144,12 @@ detected and never throw. A faulty signal does not take down the rest of that me
 |----------------|---------|
 | `byte_length` | Compile-only floor: must be `>= RequiredByteLength` of the **remaining** signals after per-signal skips (max exclusive end byte over static + mux + mux-group signals). Not stored on `CompiledSignalMessage`. |
 | Signal `name` / `ui_name` | JSON values are the registered field name / UI name. The parser does not prefix `{message}.`. Optional protocol suffixes `.raw`, `.enum`, and mux `.value` are appended to that name. Invalid or duplicate names skip that signal, as does a `value_names` object with two keys that denote the same number (for example `"1"` and `"01"`). Config providers (e.g. the FrameBuilder test bridge) may write `{message}.{signal}` as the JSON `name`. |
-| CustomText cache | Signal bit length `<= 12` precomputes `{ui_name}: {phys:F}[ {unit}] ({raw})[ [{enum}]]` for every raw value at registration (4096 strings at 12 bits). Wider signals format on materialize. |
-| `byte_order` | Required (`little_endian` / `big_endian`). Null/whitespace skips that signal with a warning; later signals and messages still compile. |
+| CustomText cache | Signal bit length `<= 12` precomputes the CustomText (hot-path step 5) for every raw value at registration (4096 strings at 12 bits). Wider signals format on materialize. |
+| `byte_order` | Defaults to `big_endian`. Set `little_endian` for Intel bit order. An explicitly empty or unsupported value skips the signal with a warning. |
+| `value_type` | Optional, case-insensitive. A missing or null type selects `unsigned`. Choose `signed` for two's complement or `float` for IEEE 754 at 32 or 64 bits. An unknown type or invalid float width skips that signal with a warning. The mux selector is unsigned. |
+| `value_names` | Keys are decimal integers in the range of the value type: `0..2^n-1` for `unsigned`, `-2^(n-1)..2^(n-1)-1` for `signed` (`"-1"` names the all-ones pattern; `"255"` is rejected at 8 bits). Keys are stored as raw bit patterns, so the enum lookup is the same for both. A `float` signal with `value_names` is skipped with a warning. |
+| `factor` / `offset` | For integer signals using automatic or configured precision, display text rounds away binary residue at the resolution of the scale and offset. For example, raw `−3` at factor `0.1` and offset `0.3` displays as `0`. |
+| `significant_digits` | Optional display precision from 1 to 17 significant digits. Automatic formatting uses the short single-precision representation for float32 with factor 1 and offset 0. Other typed signals, including scaled floats, use up to 15 significant digits of the physical F64 value. A missing or null type with no precision setting keeps the legacy two-decimal display. |
 | `mux_signal` / `mux_groups` | Invalid mux selector skips mux and groups, static signals remain. `mux_groups` without `mux_signal` are ignored with a warning. Duplicate or out-of-range `mux_value` skips that group. Selector bit length `<= 8` builds a dense `muxValue → SignalInfo[]` table (256 slots at 8 bits). Wider selectors keep a linear group scan. |
 
 **Hot-path contract for message `Parse`:**
@@ -1218,16 +1162,24 @@ detected and never throw. A faulty signal does not take down the rest of that me
    turned into a sibling `data` protocol; frame-level tails become
    `packet.unparsed_data` (§8).
 4. Inside the container populator: unchecked `ulong` extract per signal
-   (`SignalMessageBits.ExtractRawUnchecked`; raw is always unsigned).
+   (`SignalMessageBits.ExtractRawUnchecked`; the result is the raw bit pattern
+   for every value type).
    Byte-aligned little-endian 8/16/32/64-bit signals use a single load
    (`BinaryPrimitives`); unaligned 64-bit LE uses two `ulong`s (low 8 bytes +
    9th byte), never `UInt128` and never `ulong << 64`.
 5. Append each signal under the container: **`FieldValue` = physical F64**
-   (`raw × factor + offset`). `FieldInfo.FieldType` is `F64` for the parent
-   signal, `U64` for optional `.raw`, `String` for optional `.enum`.
-   CustomText is `{ui_name}: {phys:F}[ {unit}] ({raw})[ [{enum}]]`
-   (invariant culture). For bit length `<= 12` that string is looked up from
-   a table built at registration; wider signals call `_BuildCustomText`.
+   (`value × factor + offset`, `SignalMessageBits.ToPhysical`), where `value`
+   is the pattern read as `value_type`: unsigned, sign-extended two's
+   complement, or IEEE 754 single/double. `FieldInfo.FieldType` is `F64` for
+   the parent signal; the optional `.raw` is `I64` (signed value) for `signed`
+   and `U64` (bit pattern) for `unsigned` and `float`; `String` for optional
+   `.enum`. CustomText is `{ui_name}: {physical}[ {unit}] ({raw})[ [{enum}]]`
+   (invariant culture): the physical value rounded to the signal step and
+   formatted by `significant_digits` (table above), the raw value signed for `signed`, decimal for
+   `unsigned`, and the hexadecimal pattern for `float` — for example
+   `Temperature: -0.1 °C (-1)` or `Pressure: 0.1 bar (0x3DCCCCCD)`.
+   For bit length `<= 12` that string is looked up from a table built at
+   registration; wider signals call `_BuildCustomText`.
    Enum name lookup on materialize runs only when CustomText is not cached
    and `signal.Enums.Kind != None`, or when a `.enum` child is registered.
 
@@ -1243,10 +1195,10 @@ detected and never throw. A faulty signal does not take down the rest of that me
 
 `context.Stack` is needed only in rare cases — for example, building a
 `new ParseContext(container.Packet.Stack)` is not needed inside a lazy populator.
-`LazyField.Append*()` methods do not require a `ParseContext`:
+`MutField.Append*()` methods do not require a `ParseContext`:
 
 ```csharp
-private ParseResult PopulateMyFields(in LazyField container)
+private ParseResult PopulateMyFields(in MutField container)
 {
     container.Append(_MyFieldId, FieldValue.NewU64(value));
     return 0;
@@ -1315,7 +1267,7 @@ Group JSON and referenced `*_config_file` JSON are capped by `SettingsLimits.Max
 | Setting | Default | Role |
 |---------|---------|------|
 | `signal_message.config_file` | `""` | JSON of message protocols + `dispatch_bindings`. Empty = no Signal Message dissectors. |
-| `signal_message.show_raw` | `false` | Append `{signal}.raw` (U64) under each signal. |
+| `signal_message.show_raw` | `false` | Append `{signal}.raw` as I64 for signed integers or U64 for unsigned integers and IEEE 754 bit patterns. |
 | `signal_message.show_enum` | `false` | Append `{signal}.enum` when a `value_names` hit occurs. |
 | `signal_message.max_enum_values` | `4096` | Cap on `value_names` entries per signal. Range 1 or more; `0` is refused (reported as `OutOfRange`) and the default stays. |
 
@@ -1763,23 +1715,24 @@ Tests assert this via `AssertDisplayText(stack, packet, "eth.dst", "…")`.
 
 ## 13b. Eager / Lazy Field Layout
 
-Every in-scope protocol (`eth`, `ip`, `ipv6`, `udp`, `tcp`, `tls`, `dtls`)
-splits its work between **eager** fields appended during `Parse()` (small,
-summary-critical, or required by downstream protocols) and **lazy** fields
-materialised by a single per-protocol populator when the protocol container
-is first accessed. All decoded fields are direct children of the protocol
-container — there is no nested `*.hdr` intermediate container.
+Protocol containers retain the field paths below. A parser can emit identifiers and stateful results
+during the parse and defer descriptive work to a shared callback. With Skip and no field consumer,
+the standard parsers may omit display-only work. Index groups, packet summaries and stream or fragment effects
+are computed whenever their consumers need them.
 
-### 13b.1 Required Layout
+### 13b.1 Field layout
 
-| Protocol | Eager (Parse) | Lazy populator children (direct under protocol container) |
-|----------|---------------|------------------------------------------------------------|
-| `eth`    | —             | `eth.dst`, `eth.src` (+ ig/lg CustomText), `eth.type` / `eth.len`, padding, … |
-| `ip`     | `ip.src`, `ip.dst` (required by transport protocols) | version, hlen, dscp/ecn, flags, ttl, proto, checksum, options |
-| `ipv6`   | `ipv6.src`, `ipv6.dst` (required by transport protocols) | version, tclass, flow, payload length, next header, hop limit, extension headers |
-| `udp`    | —             | `udp.srcport`, `udp.dstport`, checksum (+status), length, payload |
-| `tcp`    | —             | ports, checksum, seq/ack, hdr_len, flags (+ sub-flags), window, urgent ptr, options, len, payload |
-| `tls`    | —             | per record: `tls.record` (content_type, version, length) followed by handshake/alert as siblings |
+| Protocol | Eager fields and state | Lazy details |
+|----------|------------------------|--------------|
+| `frame` | Packet metadata and link dispatch | Frame identity, time, link type, length, bytes and interface fields. |
+| `eth` | MAC addresses, type or length, padding, trailer and optional FCS | None. |
+| `ip` | Source, destination, protocol number and fragment outcomes | Version, header length, DSCP/ECN, flags, TTL, checksum and options. |
+| `ipv6` | Source, destination, next-header number, extension-chain dispatch and fragment outcomes | Header and extension-header fields. |
+| `udp` | Ports, length, checksum and optional status, payload, stream tracking and diagnostics | None. |
+| `tcp` | Ports, displayed seq/ack and next sequence, stream analysis and reassembly outcomes | Header details including raw seq/ack, flags and their children, checksum, urgent pointer, options and payload. |
+| `http` | Scan headers and dispatch the body under an ordinary HTTP field. | `http.details` holds all descriptive fields even without a body. A lazy body decoder such as `json` is an independent sibling. |
+| `websocket` | Unmask frames, assemble data messages by TCP direction, inflate negotiated messages, record groups and dispatch the completed payload. | Each frame owns its descriptive callback. It reads the immutable result used for dispatch, including a message completed by a continuation frame. |
+| `tls` | Track directional cipher changes and record index presence. | Record headers and available cleartext handshake or alert fields. |
 | `dtls`   | —             | per record: `dtls.record` (content_type, version, epoch, seq, length) followed by handshake as siblings; the handshake header is decoded only for epoch 0, and a connection ID record (type 25) has no `length` field and ends the walk |
 | `someip` | the message tree: container, the ten header fields, `msgtype` children, names, diagnostics, the service node and the method node (filter names from the description; exact groups) and the raw `someip.payload` of every payload no other parser took (the packet index must see every group at parse time, and the fields are cheap); for a discovery message the eager scan of its payload | `someip_sd` (flags, entries, options, their diagnostics), expanded from the stored payload bytes; the scan and the population are two visitors of one walk, so the groups the scan records equal the fields the population appends. the method node of a configured member (typed parameters, array elements, TLV members, unions, bits, diagnostics), decoded from the stored payload bytes by the populator of its member direction; the group of the member direction is a superset (13c.3) |
 | signal message (`SignalMessageProtocol`) | — | static signals (physical F64); mux container + `.value` + matching mux-group signals; optional `.raw` / `.enum` |
@@ -1792,7 +1745,7 @@ private LazyPopulator _Populator = null!;
 
 partial void OnStartCustom(Stack stack) => _Populator = PopulateFoo;
 
-private ParseResult PopulateFoo(in LazyField container)
+private ParseResult PopulateFoo(in MutField container)
 {
     // Append all decoded fields directly under the protocol container.
     // For ip/ipv6: src/dst stay in Parse (eager); everything else goes here.
@@ -1827,7 +1780,7 @@ deferred until (or if) a container is later expanded.
 
 A lazy populator must **never** mutate the index, record presence, or dispatch.
 It only builds the field tree. This is enforced by the type system: a populator
-receives a `LazyField` / `MutField` cursor with **no `ParseContext`**, so it has
+receives a `MutField` cursor with **no `ParseContext`**, so it has
 no API surface to touch the index. Everything index-affecting happens during the
 eager `Parse()` pass.
 
@@ -1878,19 +1831,12 @@ field the populator's per-access overhead is not worth it — append eagerly and
 omit the populator. (Recording the group eagerly per §13c.3 is required either
 way.)
 
-### 13c.5 Follow the approved eager/lazy cut
+### 13c.5 Choose the lazy boundary
 
-The authoritative eager/lazy split for the in-scope protocols is the table in
-**§13b.1** and is binding:
-
-- `ip` / `ipv6` keep **only** `*.src` and `*.dst` eager, because transport
-  demux reads them during its own `Parse()`; every other field is lazy.
-- `tcp.flags` (and all other TCP fields) are **lazy**.
-- `eth`, `udp`, `tls`, `dtls` are **fully lazy** — no eager descriptive fields —
-  while still recording their presence and applicable groups eagerly per §13c.3.
-
-Any new protocol must document its cut as a row consistent with §13b.1 before
-implementation.
+Use the field layout in §13b.1 to keep tree paths, parse-time effects and indexed presence consistent.
+Filters and caches can request lazy fields during parse. After sealing, a reader can materialize an unopened
+protocol without touching other protocol containers. A new lazy request inside that callback executes immediately.
+Choose a group of expensive, optional fields that readers commonly skip together.
 
 ---
 
@@ -1905,7 +1851,7 @@ Follow this strict priority order:
 |----------|---------|------------|-------------|
 | 1 | `DisplayTables.Get*(value)` | **Zero** | Value from precomputed static table |
 | 2 | Literal string `"constant text"` | **Zero** | Well-known constant text |
-| 3 | `$"text {var}"` in lazy populator | **Deferred** | Dynamic text inside a populator (runs only on access) |
+| 3 | `$"text {var}"` in lazy populator | **Deferred** | Dynamic text built when the populator runs (on demand, or immediately below a lazy ancestor) |
 | 4 | `LazyString.FormatLazy(tuple, static …)` | **One state box** per packet | Summary text, packet info |
 | 5 | `$"text {var}"` in Parse() | **One string** per packet | **Avoid** — only if no other option |
 
@@ -2595,7 +2541,7 @@ Fixed limits of the other application and bus protocols (constants, not settings
 
 - DNS over TCP: the reassembly accepts a PDU of up to 65537 bytes, the largest legal message (65535 bytes) plus its 2-byte length prefix.
 - JSON: a key or string value longer than 65536 (bytes without escapes, characters with escapes) is cut, and `json.error.string_limit` follows the field and names the limit.
-- SOME/IP: the eleven limits of the group `someip` (README, "SOME/IP configuration") are settings, not constants. A message above `someip.tcp_max_message_size` is never framed from a TCP stream; the drop is reported as `tcp.error.reassembly_limit`. A unit with more than `someip.max_messages_per_unit` messages shows the rest as raw trailing bytes under the last decoded message, with `someip.error.unit_limit`.
+- SOME/IP: the `someip` group exposes parser, reassembly, timing, endpoint-learning and configuration limits. Their finite defaults apply unless the operator loads another value. Existing numeric profiles and `off` are supported. Wire-format and runtime bounds still apply with `off`. See the [SOME/IP configuration guide](README.md#someip-configuration). A message above `someip.tcp_max_message_size` is never framed from a TCP stream; the drop is reported as `tcp.error.reassembly_limit`. A unit with more than `someip.max_messages_per_unit` messages shows the rest as raw trailing bytes under the last decoded message, with `someip.error.unit_limit`.
 - Reassembled IPv4 or IPv6 datagrams and framed TCP messages are bound to the packet as additional buffers; a packet holds at most 255 of them, and a reassembly that would exceed it is reported as a parse error that names the limit.
 
 HTTP on TCP ports 80 and 8080 is reassembled with `Http1MessageDetector` before `HttpProtocol.Parse`. A port that has more than one registered protocol is not reassembled; every registered parser is still tried.
@@ -2611,12 +2557,19 @@ What the TCP layer adds beyond the header, and the limits behind it:
 - **Stream lifecycle.** A FIN from both sides or an RST ends the reassembly of a stream. A new SYN on the same address and port pair after the close starts a new stream and sets `tcp.analysis.reused_ports`.
 - **Reassembled protocols.** DNS, HTTP/1, TLS, HTTP/2 and SOME/IP are reassembled per direction, each with its own framing detector. A protocol that the heuristic table (`tcp.heuristic`) picks gets the same reassembly. A reassembled PDU lists the packets that delivered it (`tcp.segments`), and each segment shows `tcp.segment.count`. A reassembly that reaches its limit sets `tcp.error.reassembly_limit` and names the limit; nothing is truncated silently. When a stream loses its message boundary and the protocol's resynchronization heuristic skips bytes to find the next one, the segment that carried them shows `tcp.error.resync` with the number of skipped bytes, and the message behind them is extracted by the same call (the buffer looks again right after a successful resynchronization, so it does not wait for the next segment). TCP publishes the ports of the segment through `TcpPortCache` for the whole payload dispatch, first parse and replay alike.
 
-| Protocol | Largest PDU | Buffer per direction | Why |
-|----------|-------------|----------------------|-----|
-| DNS | 65537 bytes | 1 MiB | The largest legal message plus its length prefix. |
-| HTTP/1 | 16 MiB | 16 MiB | A message is delivered whole; open by default, configurable by the registering code. |
-| TLS | 2 MiB | 4 MiB | One record or a handshake message that spans records; a hostile length cannot fill the buffer. |
-| HTTP/2 | frame header + 16 MiB - 1 | 16 MiB | The largest legal frame; the detector follows the peer's `SETTINGS_MAX_FRAME_SIZE`. |
+| Protocol | Default complete PDU | Default buffer per direction | Policy source |
+|----------|----------------------|------------------------------|---------------|
+| DNS | 65,537 bytes | 1 MiB | Two-byte length plus its prefix. The buffer uses the generic setting. |
+| HTTP/1 | 16 MiB | 16 MiB | `http.maxStreamPduSize` and `http.maxStreamBufferSize`. |
+| TLS | 2 MiB | 4 MiB | `tls.maxStreamPduSize` and `tls.maxStreamBufferSize`. One handshake may span records. |
+| HTTP/2 | 16,777,224 bytes | 16,777,224 bytes | A 24-bit payload length plus the nine-byte frame header. `http2.maxStreamBufferSize` controls retained data. |
+| SOME/IP | 16 MiB | 17 MiB | `someip.tcp_max_message_size` plus 1 MiB of buffer headroom so one segment can cross a message boundary. |
+
+New stream directions take a snapshot. A stored or applied `reassembly.maxStreamPduSize` or
+`reassembly.maxStreamBufferSize` caps the corresponding protocol policy, even when explicitly set to the displayed
+global default. Resetting or unsetting the global value restores protocol defaults. With a global value of `off`,
+protocol-local settings and wire-format bounds still apply. A complete message must also fit the effective buffer.
+The generic buffer and message defaults apply directly when a protocol supplies no policy for that budget.
 
 HTTP/2 header blocks are decoded with a stateful HPACK decoder per direction (RFC 7541 dynamic table, at most 64 KiB; header block fragments across CONTINUATION frames are joined up to 256 KiB). The decoder state is built during the first parse and replayed read-only afterwards, like all cross-packet state.
 

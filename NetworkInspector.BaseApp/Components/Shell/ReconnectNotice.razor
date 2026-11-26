@@ -1,0 +1,5 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Static: Blazor finds it by id and reports its reconnect states to it; shell.js shows one of the two texts.
+   Sync: BaseTexts.Reconnecting and BaseTexts.Ended. *@
+<div id="components-reconnect-modal" class="ni-reconnect" role="status" aria-live="assertive" data-test="reconnect"
+     data-reconnecting="@_Texts.Reconnecting" data-ended="@_Texts.Ended(_Identity.DisplayName)" hidden></div>

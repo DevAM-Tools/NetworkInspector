@@ -41,7 +41,9 @@ global using NetworkInspector.Exporters.Json;
 global using NetworkInspector.Exporters.Pbf;
 global using NetworkInspector.Exporters.Text;
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 global using NetworkInspector.Plugins.Loader;
+global using NetworkInspector.Plugins.Registry;
 global using NetworkInspector.Protocols;
 global using NetworkInspector.Values;
 global using NetworkInspector.Sources.Random;
@@ -53,4 +55,8 @@ global using PacketFilter = NetworkInspector.Filter.Filter;
 #region NetworkInspector.CLI
 global using NetworkInspector.CLI;
 global using NetworkInspector.CLI.Commands;
+#endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
 #endregion

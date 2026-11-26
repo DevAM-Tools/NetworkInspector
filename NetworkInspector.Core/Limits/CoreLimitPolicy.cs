@@ -16,6 +16,19 @@ namespace NetworkInspector.Core.Limits;
 /// <seealso cref="LimitMessages"/>
 public static class CoreLimitPolicy
 {
+    /// <summary>The change hint of <c>ni</c> for one limit: the settings command and the <c>--set</c> option.</summary>
+    /// <param name="definition">The limit.</param>
+    /// <returns><c>Change it with ni settings set {key} &lt;value&gt; or --set {key}=&lt;value&gt;.</c></returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
+    /// <remarks>The one home of the hint: <see cref="HitMessage"/> and the plugin limit texts of <c>ni</c> use it. Sync:
+    /// <c>custom_instructions.md</c> § Trust-boundary limits (the change hint names the settings command and <c>--set</c>).</remarks>
+    public static string ChangeHint(LimitDefinition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        return string.Create(CultureInfo.InvariantCulture,
+            $"Change it with ni settings set {definition.Key} <value> or --set {definition.Key}=<value>.");
+    }
+
     /// <summary>
     /// Builds the hit sentence of <paramref name="definition"/> with the change hint of <c>ni</c>: the settings command and the
     /// <c>--set</c> option.
@@ -31,8 +44,6 @@ public static class CoreLimitPolicy
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        string changeHint = string.Create(CultureInfo.InvariantCulture,
-            $"Change it with ni settings set {definition.Key} <value> or --set {definition.Key}=<value>.");
-        return definition.HitMessage(eventText, effective, changeHint);
+        return definition.HitMessage(eventText, effective, ChangeHint(definition));
     }
 }

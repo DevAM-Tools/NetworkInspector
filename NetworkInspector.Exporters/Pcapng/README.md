@@ -16,7 +16,7 @@ reader can open. It is a frame exporter (`IFrameListener`): no protocol parsing 
   reader stores (`if.hardware`, `if.os`, `if.speed`, `if.txspeed`, `if.rxspeed`, `if.filter`, `if.fcs_length`)
   are written back. The section header falls back to the source file's `capture.*` values.
 - **Any link type.** DLT values are passed through, also values outside the `LinkType` enum.
-- **Multi-interface output.** One IDB is created on demand for each `(FrameInterfaceId, LinkType)` pair.
+- **Multi-interface output.** One IDB is created on demand for each `(registry, FrameInterfaceId, LinkType)` pair.
 - **Nanosecond timestamps by default**, configurable from 10⁰ to 10⁻¹⁹ seconds; resolutions finer than 10⁻¹⁰ saturate for current dates (the 64-bit tick count overflows).
 
 ## Quick Start

@@ -70,6 +70,7 @@ output.WriteLine(maxEntrySize.Format(maxEntrySize.DefaultValue));
 if (!maxEntrySize.TryParse("256 MiB", out LimitValue chosen, out string? problem))
 {
     output.WriteLine(problem);
+    return;
 }
 
 output.WriteLine(maxEntrySize.Format(chosen));
@@ -84,13 +85,15 @@ Limit live = writer.Limit;
 if (!writer.TrySet(chosen, out problem))
 {
     output.WriteLine(problem);
+    return;
 }
 
 long entrySize = 300L * 1024 * 1024;
-if (entrySize > live.Ceiling)
+LimitValue effective = live.Value;
+if (entrySize > effective.Ceiling)
 {
     // Report the hit with the standard sentence; the application supplies how to change the limit.
-    output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", live.Value, "Change it with app set archive.maxEntrySize <value>."));
+    output.WriteLine(maxEntrySize.HitMessage("Entry is 300 MiB", effective, "Change it with app set archive.maxEntrySize <value>."));
 }
 
 // 5. Check the catalog once in a test: duplicate keys.
@@ -124,6 +127,8 @@ A user writes a value as a whole number with an optional unit word, or `off`. Di
 | any | `off` | The limit is switched off; `Limit.Ceiling` is then `long.MaxValue`. A definition may refuse it |
 
 No sign, no fraction, no hexadecimal form. An ambiguous or inexact text is refused with the exact text to write instead.
+Space, tab, carriage return, and line feed around the value are ignored, as in the parsers of `NetworkInspector.Values`; other
+white space, such as a no-break space, is refused like any other character.
 Words compare ignoring case, so `Mbit/s` and `mbit/s` are the same word of a decimal set.
 
 <!-- Sync: NetworkInspector.Limits/Utility/TableUnit.cs (grammar and refusal texts). -->
@@ -140,6 +145,8 @@ The library has no opinion on these; each is a parameter or your own code.
 | Whether a limit offers `off` to your users | `allowOff` of the constructor (default `true`); a ceiling that protects other users says `false` |
 | Whether a limit can change after creation | `readOnly` of the constructor (default `false`); a read-only limit accepts only its default |
 | Units of your domain (frames, connections, bit rates) | `new TableUnit(...)` with a `UnitWordSet`, or your own `ILimitUnit` |
+
+Use `LimitDefinition.FromLegacyKey` when migrating a published setting whose key already contains a unit suffix. This preserves the key used by existing profiles while applying the shared range and value checks.
 
 ## Build and test
 

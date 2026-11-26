@@ -3,6 +3,7 @@
 #region System
 global using System;
 global using System.Diagnostics.CodeAnalysis;
+global using System.IO;
 global using System.Threading;
 global using System.Threading.Tasks;
 #endregion
@@ -19,4 +20,5 @@ global using NetworkInspector.Settings;
 
 #region NetworkInspector.Plugins
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 #endregion

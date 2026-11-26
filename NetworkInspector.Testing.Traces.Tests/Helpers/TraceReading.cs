@@ -34,6 +34,16 @@ internal static class TraceReading
         public void AddPacketExporter(ExporterRegistration<IPacketListener> exporter)
         {
         }
+
+        /// <summary>The recorder of this test keeps nothing to publish.</summary>
+        public void Commit()
+        {
+        }
+
+        /// <summary>The recorder of this test keeps nothing to publish.</summary>
+        public void Discard()
+        {
+        }
     }
 
     /// <summary>A frame read back from a trace with the parsed packet.</summary>

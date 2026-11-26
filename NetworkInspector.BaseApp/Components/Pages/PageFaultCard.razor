@@ -1,0 +1,6 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<Card Title="@Title" data-test="page-fault">
+    <p role="alert">@_Texts.Current.PageFault(Title)</p>
+    <p class="ni-problem">@ContributionBoundary.SafeMessage(Failure)</p>
+    <button type="button" class="ni-button" data-test="try-again" @onclick="OnTryAgain">@_Texts.Current.TryAgain</button>
+</Card>

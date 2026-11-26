@@ -147,8 +147,8 @@ A listener or value cache added after packets exist is notified at once for the 
 
 ## 5. Threads and callbacks
 
-- Every listener and every runtime value cache has its **own thread** (`session-job-{id}-{UiName}`). All its
-  callbacks run there, one at a time. Different listeners run in parallel.
+- Every listener and every runtime value cache has its **own thread** (`session-job-{n}-{UiName}`, where `n` is the job id of
+  the session's job manager, see § 8.5). All its callbacks run there, one at a time. Different listeners run in parallel.
 - **Do not block** in a callback for long: it delays only that listener, but its flags keep coalescing.
 - A UI must **marshal** to its UI thread inside the callback (for example `Dispatcher.UIThread.Post`). Hand
   over plain data (ids, counts, strings), not packets from a recycled buffer (section 7.4).
@@ -421,9 +421,7 @@ rebuild them when the generation moved; one observer instance per parse at a tim
 
 `TryAddJob(uiName, description, work, …)` runs `work(cancellationToken)` on its own thread and shows it in
 `GetJobs()` (exports, statistics). It is allowed until shutdown starts; `Shutdown` cancels it, waits for it (within
-the shutdown time budget), and disposes it, so the work must observe its token. It must not call `Shutdown`,
-`TryRestart`, or `WaitForCompletion` once shutdown has begun (`Shutdown` waits for the job while it holds the lock
-those calls need). `TryUnsubscribe(job)` cancels it early; `TryRemoveJob` removes a finished job from the list and
+the shutdown time budget), and disposes it, so the work must observe its token. Calling `Shutdown` from a job that shutdown joins would wait for the calling job itself. A restart attempted during shutdown is refused. `TryUnsubscribe(job)` cancels it early; `TryRemoveJob` removes a finished job from the list and
 refuses a pending or running one (`false` with `JobStillRunning`).
 
 **Binding.** A job declares whether it depends on the stack:
@@ -445,13 +443,18 @@ that sees `Cancelled` also sees why: `Completed`, `UserCancelled`, `StackReplace
 on the new stack), `SessionShutdown`, or `Failed` (see `FailureException`). The first reason wins, except that a job
 that fails is always `Failed`.
 
+**Threads and progress.** Each job runs on a thread of the session's job manager (`NetworkInspector.Jobs`), named
+`session-job-{n}-{name}`; `n` is the manager's job id (from 1, per session), not the session-wide `JobInfo.Id` (from 0). The
+work reports progress through `JobContext.Progress` (a status text, a fraction, or a count with a total; any number of
+writers, no allocation per report), and any thread reads it through `JobInfo.Progress`.
+
 ### 8.6 Export a range (any shape, optional filter)
 
 `SessionExport.TryStart` runs an export as a stack-bound job by the pull principle: the job thread pulls the range in windows
 of 4 096 ids through `TryVisitPackets`, parses only what the exporter and the filter demand (a selected-fields export never
 builds a field tree), commits matching packets with `OnPacket`, and finishes the exporter in every outcome. Progress:
-`VisitedCount` and `ExportedCount` on the returned `SessionExportJob`, with the range (`FromId`, `ToIdExclusive`); a UI computes
-the rate from two samples.
+`export.Job.Progress` counts visited packets against the range (count, total, fraction, and rate); `ExportedCount` and `Failure`
+stay on the returned `SessionExportJob`, with `VisitedCount` and the range (`FromId`, `ToIdExclusive`).
 
 ```csharp
 if (SessionExport.TryStart(
@@ -643,10 +646,13 @@ for a running restart.
 - `Shutdown(timeout)`: cancels sources and user jobs, waits for them (one shared time budget for both; `null` waits
   forever), drains and unsubscribes every listener (status `SessionEnded`; a flag raised before the cancellation is
   still delivered), disables reads, disposes jobs, sources and owned stacks (a replaced stack that a read still uses is waited for within
-  the same time budget, then disposed anyway). A listener, value cache, or job added
+  the same time budget, then disposed anyway). Graceful shutdown also drains in-flight source reads. With a finite timeout,
+  a source may be disposed under a read when the remaining budget expires. Invoke graceful shutdown from outside
+  a visitor or source read callback so the callback can return and release its lease. A listener, value cache, or job added
   while the shutdown starts is either part of it or refused with `InvalidPhase`.
   It is idempotent and safe from several threads. Disposal errors are collected into one
-  `AggregateException`; `Dispose()` stores them in `ShutdownErrors` instead of throwing.
+  `AggregateException`; `Dispose()` stores them in `ShutdownErrors`. A stack that finishes disposing after a timed
+  shutdown publishes its late diagnostics through the same property.
 - A source that ignores cancellation and returns after `Shutdown(timeout)` ends `Cancelled`; its late frame is
   not parsed.
 
@@ -685,8 +691,9 @@ for a running restart.
   rules packets out; that parse opens the lazy containers of the watched fields' protocols, as a field-tree lookup
   would, and the field-tree filter still decides every returned packet. When most packets match, this
   pre-check switches itself off for a while, so match-all filters do not pay for it.
-- Memory: stream sources are cached (`CachedFrameSource` holds every frame for the session's lifetime). For
-  long live captures plan for that growth, or use a random-access source.
+- Each cached source accepts up to 4 GiB of frame payload by default. Set `frames.maxCachedPayload` to change the
+  live budget or use `off` to remove it. The source job fails before announcing the first excess frame. Other sources
+  continue, and the session can still read or replay frames already accepted. Slot and index storage cost additional memory.
 
 ## 13. Limits
 

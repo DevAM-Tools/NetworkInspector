@@ -29,9 +29,6 @@ public sealed class FieldSelection
 {
     #region Configuration and state
 
-    /// <summary>The resolved fields in request order.</summary>
-    private readonly SelectedField[] _Fields;
-
     /// <summary>Creates the selection from fields that <see cref="TryCreate"/> already validated.</summary>
     /// <param name="stack">The stack the names were resolved against.</param>
     /// <param name="fields">The resolved fields in request order.</param>
@@ -40,7 +37,7 @@ public sealed class FieldSelection
     private FieldSelection(IStack stack, SelectedField[] fields, FieldWatch watch, FieldWatch displayWatch)
     {
         Stack = stack;
-        _Fields = fields;
+        Fields = Array.AsReadOnly(fields);
         Watch = watch;
         DisplayWatch = displayWatch;
     }
@@ -49,7 +46,7 @@ public sealed class FieldSelection
     public IStack Stack { get; }
 
     /// <summary>The resolved fields in request order.</summary>
-    public IReadOnlyList<SelectedField> Fields => _Fields;
+    public IReadOnlyList<SelectedField> Fields { get; }
 
     /// <summary>The watch a tree-free parse needs to deliver every selected field (see the remarks).</summary>
     public FieldWatch Watch { get; }

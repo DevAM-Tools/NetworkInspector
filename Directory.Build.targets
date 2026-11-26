@@ -38,8 +38,13 @@
     Mitigation: each folder is removed only when it lies below the project directory. Rejected: deleting without the
     check. Residual risk: none for folders inside the project directory; they only hold build output.
   -->
+  <!--
+    A solution pack builds every project before it runs their Pack targets (SDK 10.0.4xx), so a clean here would delete the
+    fresh build and the cached Build target would not run again (NU5026, CS0006). In a solution pack Directory.Solution.targets
+    therefore cleans every project once before anything builds; this target cleans only in the pack of one project.
+  -->
   <Target Name="_CleanOutputsBeforePack"
-          Condition="'$(NoBuild)' != 'true' and '$(IsTestProject)' != 'true'">
+          Condition="'$(NoBuild)' != 'true' and '$(IsTestProject)' != 'true' and ('$(SolutionPath)' == '' or '$(SolutionPath)' == '*Undefined*')">
     <PropertyGroup>
       <_PackProjectDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)'))</_PackProjectDir>
       <_PackBinDir>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(BaseOutputPath)', '$(Configuration)'))</_PackBinDir>
@@ -76,15 +81,18 @@
 
   <!--
     InvariantStringHelper: Invariant($"…") for every .NET 6+ consumer (the package has no netstandard2.0 build).
-    NetworkInspector.Limits is left out: it uses string.Create directly, so its package lists no dependency.
+    A project that sets ReferenceInvariantStringHelper to false (Limits, Jobs, Licensing, Licensing.Build) is left out: it
+    formats with string.Create and the invariant culture, so its package lists no dependency beyond its own libraries.
+    Sync: custom_instructions.md § Invariant text.
   -->
-  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(MSBuildProjectName)' != 'NetworkInspector.Limits'">
+  <ItemGroup Condition="'$(TargetFrameworkIdentifier)' == '.NETCoreApp' and '$(ReferenceInvariantStringHelper)' != 'false'">
     <PackageReference Include="InvariantStringHelper" />
   </ItemGroup>
 
-  <!-- TUnit on all test projects -->
+  <!-- TUnit on all test projects, and the shared test-run files: below-normal priority, budgets, and the run guard. -->
   <ItemGroup Condition="'$(IsTestProject)' == 'true'">
     <PackageReference Include="TUnit" />
+    <Compile Include="$(MSBuildThisFileDirectory)NetworkInspector.Testing.TestRun\*.cs" Link="TestRun\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Keep generated source files out of the compile graph -->
@@ -112,4 +120,22 @@
       <None Include="@(_GeneratorDll)" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     </ItemGroup>
   </Target>
+
+  <!--
+    License inventory inside this repository: a project that sets NiLicenseInRepo to true collects and embeds its inventory
+    with the build package taken from source (the tool is built by a ProjectReference that only orders the build). The tool
+    project and the test projects never set it. Sync: NetworkInspector.Licensing.Build/NiLicensingInRepo.props and .targets.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)NetworkInspector.Licensing.Build/NiLicensingInRepo.props"
+          Condition="'$(NiLicenseInRepo)' == 'true'" />
+  <Import Project="$(MSBuildThisFileDirectory)NetworkInspector.Licensing.Build/NiLicensingInRepo.targets"
+          Condition="'$(NiLicenseInRepo)' == 'true'" />
+
+  <!--
+    License facts: every project of this repository answers NiGetLicenseFacts, so an application or plugin that collects its
+    inventory finds the facts of the repository projects it references. Only the fact targets, never the collector.
+    Sync: NetworkInspector.Licensing.Build/build/NetworkInspector.Licensing.Build.Facts.targets.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)NetworkInspector.Licensing.Build/build/NetworkInspector.Licensing.Build.Facts.targets"
+          Condition="'$(NiLicenseFactsImported)' != 'true'" />
 </Project>

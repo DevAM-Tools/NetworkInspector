@@ -857,6 +857,14 @@ and a selected-fields export of the same packet show the same text; changing it 
 while the parse runs keeps the `LazyString` and evaluates it in `EndPacket`, never in `OnField` (a deferred text may be completed
 until the parse of the packet ends). See the protocol guide ("Custom text is final at append").
 
+**A text whose formatter fails.** Core contains the fault where a text is read: `LazyString.AsString`, `Field.ToString()`, and
+`Packet.Info` return `LazyString.FormatFailedText` instead of throwing, so a UI list never crashes. An exporter must not write that
+stand-in as if it were the text. Read every deferred text through the Try members of Core — `LazyString.TryGetString`,
+`FieldValueData.TryGetAsString(out text, out error)`, `Packet.TryGetInfo` — which return `false` for a failed text on every read,
+also after another reader already contained the fault. The built-in exporters do this through `ExportTextReader` (`Read`,
+`ReadInfo`, `ThrowIfFailedString`): the fault becomes an exception that the packet boundary of the exporter catches, so the packet
+is skipped (or the batch refused) with an export error that names the cause, and the next packet is written.
+
 ### 12.2 Field Value Formatting
 
 Path-specific writers format `FieldValue` / `FieldValueData` for text-oriented
@@ -1022,7 +1030,7 @@ no heap allocation on the hot path.
 
 | Scenario | API to use | Why |
 |----------|-----------|-----|
-| Format requires nesting (JSON, PBF rows, indented text) | Recursive `field.Children(materialize: true)` | Each level generates its own output; depth is tracked via call stack |
+| Format requires nesting (JSON, PBF rows, indented text) | `FieldTreeCursor` entry and exit visits | Parent and sibling links supply depth, separators and closing records |
 | Flat DFS over all descendants (columnar PBF, field lookup) | `field.Descendants(materialize: true)` | Single `FieldDescendantEnumerator` with `InlineStack16`; avoids per-level stack frame growth |
 | Eager-only walk (no lazy population) | `Children`/`HasChildren` with `materialize: false` | Leaves unpopulated lazy containers empty |
 | Flat shapes fed from a packet with a tree | `ExportTreeWalker.WalkValues` into the shape's `ExportFieldCollector` | The same collector the observer feeds, so both feeds give the same values and occurrences (§14) |
@@ -1386,3 +1394,9 @@ Where feasible, use external tools to verify exported files:
 - [ ] Write tests for all scenarios in §18.2
 - [ ] Add external validation tests where feasible
 - [ ] Register in project file if needed
+
+## Live batch and nesting settings
+
+PBF, Parquet and DuckDB read `maxBatchPackets` (50,000 packets) and `maxBatchSize` (16 MiB) at each flush decision. The packet which reaches either threshold stays in that batch. A single large packet can exceed the size threshold. The existing numeric options `batchPackets` and `batchBytes` retain their names and override a corresponding live setting when explicitly assigned. Library callers can bind the same settings with `WithLimits`.
+
+PBF Standard checks `maxNestingDepth` once per packet. The first excluded field depth defaults to 16, with top-level fields at depth one. Tolerant mode reports the omitted subtree and writes the remaining block. Strict mode drops that block. Each limit accepts `off`. Switching off both batch limits keeps packets until finish.

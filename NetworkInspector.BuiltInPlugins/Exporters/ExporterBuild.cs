@@ -5,7 +5,7 @@ namespace NetworkInspector.BuiltInPlugins;
 /// <summary>
 /// Shared construction step of the exporter registrations: runs the Core exporter builder and maps the expected failures
 /// to <see cref="PluginError"/>, so that no registration throws for a bad option value or an unwritable target. The
-/// application decides existence and overwrite of the target before the call (<c>ExportTargets</c> of the loader), so
+/// application decides existence and overwrite of the target before the call (<c>ExportTargets</c> of the registry), so
 /// this step never deletes or replaces anything. Stateless; thread-safe.
 /// </summary>
 internal static class ExporterBuild

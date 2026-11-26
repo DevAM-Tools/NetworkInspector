@@ -35,6 +35,15 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     // the immutable snapshot a Setting publishes to lock-free readers. The price is one allocation per array read; a caller
     // that needs the array repeatedly should keep the copy it received.
 
+    /// <summary>Private copies exposed internally as read-only spans for validation before publication.</summary>
+    internal ReadOnlySpan<double> F64Elements => (double[]?)_ReferenceValue;
+
+    /// <summary>Signed elements of an I64 array, for validation of its private copy.</summary>
+    internal ReadOnlySpan<long> I64Elements => (long[]?)_ReferenceValue;
+
+    /// <summary>Unsigned elements of a U64 array, for validation of its private copy.</summary>
+    internal ReadOnlySpan<ulong> U64Elements => (ulong[]?)_ReferenceValue;
+
     /// <summary>Returns the type discriminant for this value.</summary>
     public SettingType Type { get; }
 
@@ -160,12 +169,13 @@ public readonly struct SettingValue : IEquatable<SettingValue>, ISpanFormattable
     public static SettingValue StringArray(string[] value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        for (int i = 0; i < value.Length; i++)
+        string[] copy = value.ToArray();
+        foreach (string element in copy)
         {
-            ArgumentNullException.ThrowIfNull(value[i]);
+            ArgumentNullException.ThrowIfNull(element);
         }
 
-        return new(SettingType.StringArray, 0L, value.ToArray());
+        return new(SettingType.StringArray, 0L, copy);
     }
 
     /// <summary>Creates an F64 array setting value. The array is defensively copied to prevent external mutation.</summary>

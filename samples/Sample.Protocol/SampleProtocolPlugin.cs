@@ -3,15 +3,16 @@
 namespace Sample.Protocol;
 
 /// <summary>
-/// Tier 1 sample plugin; found by the pre-scan because it implements <see cref="IPlugin"/> itself (no attribute). It shows
-/// every core-tier extension point: a protocol with a port registration, a heuristic parser, a post-parser, a source, an
-/// exporter, and an application setting.
+/// Sample plugin of Network Inspector's plugin kind; its identity is the <see cref="PluginEntryAttribute"/> below and its
+/// license is the inventory the build embeds. It shows every extension point of the kind: a protocol with a port
+/// registration, a heuristic parser, a post-parser, a source, an exporter, and an application setting.
 /// <para>
 /// Thread safety: <see cref="StartAsync"/> and <see cref="StopAsync"/> run sequentially; the context reference is published
 /// with <see cref="Volatile"/> so that a plugin which logs from a stack contribution (any thread) would see it. This sample logs
 /// only in <see cref="StartAsync"/> and <see cref="StopAsync"/>.
 /// </para>
 /// </summary>
+[PluginEntry("Sample.Protocol", "Sample protocol", "Sample protocol on UDP 40000 with a NIS1 TCP heuristic, a post-parser, a generator source, a text exporter, and a setting.")]
 public sealed class SampleProtocolPlugin : IPlugin
 {
     #region Constants
@@ -28,10 +29,6 @@ public sealed class SampleProtocolPlugin : IPlugin
     #endregion
 
     #region IPlugin
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Sample.Protocol", "0.1.0", "MIT",
-        "Sample protocol on UDP 40000 with a NIS1 TCP heuristic, a post-parser, a generator source, a text exporter, and a setting.", []);
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

@@ -148,9 +148,6 @@ internal static class BlfContainer
             using UnmanagedMemoryStream compressedStream = new(p, compressedData.Length);
             using ZLibStream zlibStream = new(compressedStream, CompressionMode.Decompress);
 
-            // Read until the declared size is filled or the stream ends. Inflating stops once the buffer is full, so a
-            // stream that holds more data than declared is cut at uncompressedSize and not reported; a stream that holds
-            // less is caught by the size check after the loop.
             int totalRead = 0;
             try
             {
@@ -163,6 +160,11 @@ internal static class BlfContainer
                     }
 
                     totalRead += bytesRead;
+                }
+
+                if (totalRead == output.Length && zlibStream.ReadByte() >= 0)
+                {
+                    throw new BlfException(Invariant($"BLF zlib output exceeds the declared {uncompressedSize} bytes."));
                 }
             }
             catch (InvalidDataException ex)

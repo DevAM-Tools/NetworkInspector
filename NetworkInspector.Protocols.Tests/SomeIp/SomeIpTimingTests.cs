@@ -20,13 +20,15 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
 
     /// <summary>A UDP frame with one message of the test service; client and session identify the request.</summary>
     private static byte[] _Message(byte messageType, ushort session, ushort client = 2, ushort method = 1, byte[]? payload = null) =>
-        SomeIpFrames.Udp(SomeIpBytes.Message(ServiceId, method, payload ?? [1], client, session, messageType));
+        FrameBuilderTestExtensions.WrapRawUdp(SomeIpBytes.Message(ServiceId, method, payload ?? [1], client, session, messageType), 40000, 30490,
+            reverse: (messageType & 0x80) != 0);
 
     private static long _At(double seconds) => (long)(seconds * _Second);
 
     /// <summary>A 16-byte segment of a segmented message of the test service (client 2, session 3).</summary>
     private static byte[] _Segment(uint offset, bool more, byte messageType) =>
-        SomeIpFrames.TpFrame(offset, new byte[16], more, ServiceId, 1, 2, 3, messageType);
+        FrameBuilderTestExtensions.WrapRawUdp(SomeIpFrames.TpMessage(offset, new byte[16], more, ServiceId, 1, 2, 3, messageType), 40000, 30490,
+            reverse: (messageType & 0x80) != 0);
 
     #region Opt-in
 
@@ -73,6 +75,20 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
     #endregion
 
     #region Pairing
+
+    [Test]
+    public async Task ADiscardedSegmentStartCannotReplaceAPendingRequest()
+    {
+        using SomeIpTestStack s = _Stack();
+        Packet request = s.ParseAt(_Message(0x00, 3), _At(1));
+        Packet rejected = s.ParseAt(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, [1], true, ServiceId, 1, 2, 3, 0x20)), _At(2));
+        Packet response = s.ParseAt(_Message(0x80, 3), _At(3));
+        Packet next = s.ParseAt(_Message(0x80, 3), _At(4));
+
+        await Assert.That(s.Count(rejected, "someip.tp.error.malformed")).IsEqualTo(1);
+        await Assert.That(s.U64s(response, "someip.timing.request_in")).IsEquivalentTo(One((ulong)request.Id.Value));
+        await Assert.That(s.Count(next, "someip.timing.request_missing")).IsEqualTo(1);
+    }
 
     [Test]
     public async Task AResponseShowsItsRequestPacketAndTheDelayAndALoneResponseSaysTheRequestIsMissing()
@@ -309,7 +325,7 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
         byte[][] responses = [.. Enumerable.Range(1, count).Select(static i => SomeIpBytes.Message(ServiceId, 1, [1], 2, (ushort)i, 0x80))];
         List<byte[]> frames = [.. SomeIpFrames.FragmentedUdp(SomeIpBytes.Concat(requests), 40000, 30490)];
         int requestFragments = frames.Count;
-        frames.AddRange(SomeIpFrames.FragmentedUdp(SomeIpBytes.Concat(responses), 40000, 30490));
+        frames.AddRange(SomeIpFrames.FragmentedUdp(SomeIpBytes.Concat(responses), 40000, 30490, reverse: true));
 
         Packet[] first = new Packet[frames.Count];
         for (int i = 0; i < frames.Count; i++)
@@ -355,4 +371,17 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
     }
 
     #endregion
+    [Test]
+    public async Task RepliesWithTheSameRequestIdMatchTheCorrectClientPort()
+    {
+        using SomeIpTestStack s = _Stack();
+        byte[] request = SomeIpBytes.Message(ServiceId, 1, [2], 7, 1, 0);
+        byte[] response = SomeIpBytes.Message(ServiceId, 1, [3], 7, 1, 0x80);
+        s.ParseAt(FrameBuilderTestExtensions.WrapRawUdp(request, 40001, 30490), _At(1));
+        s.ParseAt(FrameBuilderTestExtensions.WrapRawUdp(request, 40002, 30490), _At(2));
+        Packet a = s.ParseAt(FrameBuilderTestExtensions.WrapRawUdp(response, 40001, 30490, reverse: true), _At(3));
+        Packet b = s.ParseAt(FrameBuilderTestExtensions.WrapRawUdp(response, 40002, 30490, reverse: true), _At(4));
+        await ProtocolTestHelper.AssertU64Field(s.Stack, a, "someip.timing.request_in", 0);
+        await ProtocolTestHelper.AssertU64Field(s.Stack, b, "someip.timing.request_in", 1);
+    }
 }

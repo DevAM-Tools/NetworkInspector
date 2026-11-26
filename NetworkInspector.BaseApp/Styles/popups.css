@@ -1,0 +1,284 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* A popup layer: the window places it (shell.css: .ni-page-popups over the page column, .ni-window-popups over the window) and this
+   sheet draws its content. Every popup fills its layer, except a dialog (.ni-popup-card: the confirm, the close question, an option form), which
+   is a centered card from 744 layout px. Lower frames stay visible, dimmed, and inert under the top one; the layer's scrim lies below them
+   all. The card is centered by the layer's grid, never by a transform, so a popover inside it places in window coordinates. */
+
+.ni-popup-layer {
+  background: var(--scrim);
+}
+
+.ni-popup-layer[hidden] {
+  display: none;
+}
+
+.ni-popup {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.ni-popup[hidden] {
+  display: none;
+}
+
+.ni-popup[inert] {
+  filter: brightness(0.7);
+}
+
+/* The trail of the top popup: the page's stack, bottom first, on one line (the full list is its tooltip). */
+.ni-popup-trail {
+  flex: none;
+  min-width: 0;
+  padding: var(--space-4) var(--space-12);
+  overflow: hidden;
+  border-bottom: var(--border) solid var(--line);
+  color: var(--muted);
+  font-size: var(--font-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-popup-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-8) var(--space-12);
+  border-bottom: var(--border) solid var(--line);
+}
+
+.ni-popup-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--strong);
+  font-size: var(--font-popup-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-popup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-12);
+}
+
+.ni-destructive-fill {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-fill);
+}
+
+.ni-visually-hidden {
+  position: absolute;
+  width: var(--border);
+  height: var(--border);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The file browser. */
+.ni-file-browser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ni-file-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-file-path .ni-input {
+  flex: 1 1 var(--panel-expanded);
+}
+
+.ni-file-list {
+  min-height: var(--card-basis);
+  max-height: var(--card-basis);
+  margin: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  list-style: none;
+}
+
+.ni-file-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  min-height: max(var(--control), var(--target));
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-3);
+  content-visibility: auto;
+  cursor: pointer;
+}
+
+.ni-file-entry:hover {
+  background: var(--hover);
+}
+
+.ni-file-entry[aria-selected="true"] {
+  background: var(--sel-bg);
+  color: var(--sel-fg);
+}
+
+.ni-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The close question: one card per affected kind (its count in words, then what happens, muted), the lines that would be lost with
+   a review button each, and the list of what is kept. The popup body scrolls; the two answers stay at its foot, so they are in reach
+   at every height. Every text wraps: job, agent, and plugin texts are untrusted and may be long. Sync: CloseQuestionPopup.razor. */
+.ni-close-question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ni-close-section {
+  min-width: 0;
+  padding: var(--space-8);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-6);
+  overflow-wrap: anywhere;
+}
+
+.ni-close-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-8);
+  min-width: 0;
+}
+
+.ni-close-title {
+  color: var(--strong);
+  font-weight: var(--weight-strong);
+}
+
+.ni-close-consequence {
+  min-width: 0;
+  color: var(--muted);
+}
+
+.ni-close-items,
+.ni-close-saved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ni-close-item {
+  min-width: 0;
+  color: var(--muted);
+}
+
+/* The lost edits: the edges in the bad color, as the edited marks of Settings; each line keeps its review button beside the text
+   and wraps under it on a narrow window. */
+.ni-close-lost {
+  border-color: var(--bad-line);
+}
+
+.ni-close-lost .ni-close-title {
+  color: var(--bad-text);
+}
+
+.ni-close-lost-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  min-width: 0;
+}
+
+/* The basis of the line text is a narrow panel (as the file path input): under it the review button wraps below the line instead of
+   squeezing the text. */
+.ni-close-lost-text {
+  flex: 1 1 var(--panel-expanded);
+  min-width: 0;
+}
+
+/* The check mark is decoration: its alternative text is empty, so a screen reader reads the entry alone. */
+.ni-close-saved .ni-close-item::before {
+  content: "✓" / "";
+  margin-inline-end: var(--space-4);
+}
+
+.ni-close-buttons {
+  position: sticky;
+  bottom: calc(-1 * var(--space-12));
+  margin: 0 calc(-1 * var(--space-12)) calc(-1 * var(--space-12));
+  padding: var(--space-8) var(--space-12) var(--space-12);
+  border-top: var(--border) solid var(--line);
+  background: var(--panel);
+}
+
+/* Widget popups: inside a widget every popup is a card. Below a frame width of 30rem it fills the frame; from 30rem it is centered
+   and at most 30rem wide (one and a half card bases: the literal of a size query cannot be a token), never higher than the frame.
+   The selectors outrank the page layer's card rules below at every band. Sync: Styles/dashboard.css (.ni-widget-popups). */
+.ni-widget-popups .ni-popup-card {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  border: 0;
+  border-radius: inherit;
+  box-shadow: none;
+}
+
+@container ni-widget-popups (min-width: 30rem) {
+  .ni-widget-popups .ni-popup-card {
+    max-width: min(100%, calc(1.5 * var(--card-basis)));
+    height: auto;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-10);
+    box-shadow: var(--shadow);
+  }
+}
+
+/* From 744 layout px: the layer is one grid cell, and every card sits in it, centered (cards stack in the same cell, the later above);
+   a card is at most a form wide and never wider or higher than its layer less the gaps. */
+@container ni-window (min-width: 46.5rem) {
+  .ni-popup-layer {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+  }
+
+  .ni-popup-card {
+    position: relative;
+    inset: auto;
+    grid-area: 1 / 1;
+    width: min(var(--form-width), calc(100% - 2 * var(--space-20)));
+    max-height: calc(100% - 2 * var(--space-20));
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-10);
+    box-shadow: var(--shadow);
+  }
+}

@@ -19,11 +19,21 @@ public readonly record struct IPv6Address
     #region Constructor
 
     /// <summary>Creates an <see cref="IPv6Address"/> from two 64-bit halves.</summary>
+    /// <param name="high">Bits 127..64: the first 8 bytes on the wire, most significant first.</param>
+    /// <param name="low">Bits 63..0: the last 8 bytes on the wire, most significant first.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IPv6Address(ulong high, ulong low)
     {
         High = high;
         Low = low;
+    }
+
+    /// <summary>Creates an <see cref="IPv6Address"/> from its 128-bit value; the most significant byte is the first byte on the wire.</summary>
+    /// <param name="value">The 128-bit value.</param>
+    public IPv6Address(UInt128 value)
+        // The casts keep 64 bits each on purpose: the upper and the lower half of the value.
+        : this(unchecked((ulong)(value >> 64)), unchecked((ulong)value))
+    {
     }
 
     #endregion
@@ -34,6 +44,9 @@ public readonly record struct IPv6Address
     public ulong High { get; }
     /// <summary>The lower 64 bits (bits 63..0).</summary>
     public ulong Low { get; }
+
+    /// <summary>The 128-bit value; <see cref="High"/> holds its upper 64 bits.</summary>
+    public UInt128 RawValue => new(High, Low);
 
     #endregion
 
@@ -69,6 +82,12 @@ public readonly record struct IPv6Address
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => High == 0 && Low == 0;
     }
+    /// <summary>True if all 128 bits are zero; the same as <see cref="IsUnspecified"/>.</summary>
+    public bool IsZero
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IsUnspecified;
+    }
     /// <summary>True if this is an IPv4-mapped address (::ffff:x.x.x.x).</summary>
     public bool IsIPv4Mapped
     {
@@ -81,6 +100,8 @@ public readonly record struct IPv6Address
     #region Factory Methods
 
     /// <summary>Creates an IPv6 address from a 16-byte big-endian span.</summary>
+    /// <param name="bytes">At least 16 bytes in network order; further bytes are ignored.</param>
+    /// <param name="address">The address when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 16 bytes are available.</returns>
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out IPv6Address address)
     {
@@ -97,6 +118,8 @@ public readonly record struct IPv6Address
     }
 
     /// <summary>Creates an IPv6 address from a 16-byte big-endian span.</summary>
+    /// <param name="bytes">At least 16 bytes in network order; further bytes are ignored.</param>
+    /// <returns>The address.</returns>
     /// <exception cref="ArgumentException">Fewer than 16 bytes are available.</exception>
     public static IPv6Address FromBytes(ReadOnlySpan<byte> bytes)
     {
@@ -109,13 +132,17 @@ public readonly record struct IPv6Address
     }
 
     /// <summary>
-    /// Parses an IPv6 address from colon-hex notation with optional <c>::</c> compression (RFC 5952).
+    /// Parses an IPv6 address in the colon-hex notation of RFC 4291 § 2.2: eight groups of one to four hex digits, or fewer with
+    /// one <c>::</c> for one or more zero groups, in either letter case. The dotted IPv4 tail and a zone index (<c>%eth0</c>)
+    /// are refused. Space, tab, CR, and LF around the text are ignored.
     /// </summary>
     /// <param name="text">Input to parse.</param>
     /// <param name="result">The parsed address when this method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> for any malformed input.</returns>
     public static bool TryParse(ReadOnlySpan<char> text, out IPv6Address result)
     {
+        // Whitespace around a value is never significant; inside it the text stays refused.
+        text = text.Trim(HexDigits.Surrounding);
         result = default;
 
         // Locate a '::' expansion, if present.
@@ -184,7 +211,7 @@ public readonly record struct IPv6Address
     {
         if (!TryParse(s, out IPv6Address result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid IPv6 address."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid IPv6 address."));
         }
         return result;
     }
@@ -204,7 +231,7 @@ public readonly record struct IPv6Address
         ArgumentNullException.ThrowIfNull(s);
         if (!TryParse(s.AsSpan(), out IPv6Address result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid IPv6 address."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid IPv6 address."));
         }
         return result;
     }
@@ -213,7 +240,9 @@ public readonly record struct IPv6Address
 
     #region Binary Serialization
 
-    /// <summary>Writes 16-byte big-endian representation into the destination span.</summary>
+    /// <summary>Writes the 16-byte big-endian form into the destination span.</summary>
+    /// <param name="destination">Target buffer of at least 16 bytes.</param>
+    /// <returns>16; 0 when <paramref name="destination"/> is shorter, and nothing is written then.</returns>
     public int ToBytes(Span<byte> destination)
     {
         if (destination.Length < 16)
@@ -226,6 +255,7 @@ public readonly record struct IPv6Address
     }
 
     /// <summary>Returns a new 16-byte array with the big-endian representation.</summary>
+    /// <returns>The 16 bytes; allocates the array.</returns>
     public byte[] ToBytesArray()
     {
         byte[] result = new byte[16];
@@ -242,6 +272,9 @@ public readonly record struct IPv6Address
     /// A plain method (no interface) because every caller names the concrete type. The FrameBuilder headers call
     /// <see cref="ToBytes"/> on their exact-size slice instead, which needs no second length check.
     /// </summary>
+    /// <param name="destination">Target buffer of at least 16 bytes.</param>
+    /// <param name="bytesWritten">16 when the method returns <see langword="true"/>; 0 otherwise.</param>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 16 bytes; nothing is written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -299,16 +332,18 @@ public readonly record struct IPv6Address
         // The specifier is read before anything is written, so an invalid one fails even when the buffer is too small.
         ReadOnlySpan<char> hex = HexDigits.Table(HexDigits.ParseCase(format));
 
-        if (!TryGetStringSize(format, provider, out int needed) || destination.Length < needed)
+        // One split and one zero-run search serve both the length check and the text. Perf: TryGetStringSize would split
+        // and search a second time; the format is per field on the export path. The longest run of zero groups is the one
+        // written as "::" (RFC 5952 section 4.2.3).
+        Span<ushort> groups = stackalloc ushort[8];
+        GetGroups(groups);
+        _FindLongestZeroRun(groups, out int bestStart, out int bestLen);
+        int needed = _TextLength(groups, bestStart, bestLen);
+        if (destination.Length < needed)
         {
             charsWritten = 0;
             return false;
         }
-        Span<ushort> groups = stackalloc ushort[8];
-        GetGroups(groups);
-
-        // Find longest run of consecutive zero groups (RFC 5952 section 4.2.3)
-        _FindLongestZeroRun(groups, out int bestStart, out int bestLen);
 
         int pos = 0;
         for (int i = 0; i < 8;)
@@ -371,14 +406,29 @@ public readonly record struct IPv6Address
     /// Character count of the default (compressed) text, exact for this type; lets a caller size a buffer once. Kept
     /// without an interface because every caller names the concrete type.
     /// </summary>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="provider">Not read: the text does not depend on a culture.</param>
+    /// <param name="size">The exact character count of the text.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
     public bool TryGetStringSize(
         ReadOnlySpan<char> format, IFormatProvider? provider, out int size)
     {
         Span<ushort> groups = stackalloc ushort[8];
         GetGroups(groups);
         _FindLongestZeroRun(groups, out int bestStart, out int bestLen);
+        size = _TextLength(groups, bestStart, bestLen);
+        return true;
+    }
 
-        size = 0;
+    /// <summary>The exact length of the compressed text for the given groups and zero run.</summary>
+    /// <param name="groups">The eight groups.</param>
+    /// <param name="bestStart">Start of the run written as <c>::</c>, or -1.</param>
+    /// <param name="bestLen">Length of that run.</param>
+    /// <returns>The number of characters <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> writes.</returns>
+    /// <remarks>Sync: the walk mirrors the write loop of TryFormat (same separators, same skip of the zero run).</remarks>
+    private static int _TextLength(ReadOnlySpan<ushort> groups, int bestStart, int bestLen)
+    {
+        int size = 0;
         for (int i = 0; i < 8;)
         {
             if (i == bestStart)
@@ -395,7 +445,8 @@ public readonly record struct IPv6Address
             size += _HexGroupLength(groups[i]);
             i++;
         }
-        return true;
+
+        return size;
     }
 
     #endregion
@@ -403,8 +454,9 @@ public readonly record struct IPv6Address
     #region Convenience Formatting
 
     /// <summary>Writes the compressed IPv6 address into the destination span.</summary>
-    /// <param name="destination">Target buffer; it must be large enough for the whole text.</param>
+    /// <param name="destination">Target buffer; <see cref="MaxFormattedLength"/> characters always suffice.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -415,11 +467,12 @@ public readonly record struct IPv6Address
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// </remarks>
     /// <param name="hexCase">
     /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
-    /// </remarks>
+    /// <returns>The compressed text, such as <c>2001:DB8::1</c>; 2 to 39 characters.</returns>
     public string Format(HexCase hexCase = HexCase.Upper)
     {
         Span<char> buf = stackalloc char[MaxFormattedLength];
@@ -433,6 +486,9 @@ public readonly record struct IPv6Address
     /// <inheritdoc/>
     public override string ToString() => Format();
 
+    /// <summary>Maps a letter case to the format specifier that <see cref="HexDigits.ParseCase"/> reads back.</summary>
+    /// <param name="hexCase">The letter case.</param>
+    /// <returns><c>x</c> for lower case, <c>X</c> otherwise; literals, so nothing is allocated.</returns>
     private static string _Specifier(HexCase hexCase) =>
         hexCase == HexCase.Lower
             ? "x"
@@ -493,6 +549,9 @@ public readonly record struct IPv6Address
     #region Private Helpers
 
     /// <summary>Finds the longest run of consecutive zero groups for :: compression.</summary>
+    /// <param name="groups">The eight groups.</param>
+    /// <param name="bestStart">Index of the first group of the run; -1 when no run of two or more zero groups exists.</param>
+    /// <param name="bestLen">Length of that run; the first of equal runs wins (RFC 5952 § 4.2.3).</param>
     private static void _FindLongestZeroRun(
         ReadOnlySpan<ushort> groups, out int bestStart, out int bestLen)
     {
@@ -532,6 +591,11 @@ public readonly record struct IPv6Address
         }
     }
 
+    /// <summary>Writes one group without leading zeros.</summary>
+    /// <param name="value">The group.</param>
+    /// <param name="dest">Target with room for 4 characters; the caller checked the whole length first.</param>
+    /// <param name="hex">Digit table from <see cref="HexDigits.Table"/>.</param>
+    /// <returns>The characters written: 1 to 4.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _WriteHexGroup(ushort value, Span<char> dest, ReadOnlySpan<char> hex)
     {
@@ -560,6 +624,10 @@ public readonly record struct IPv6Address
         return 1;
     }
 
+    /// <summary>The length of a group written without leading zeros.</summary>
+    /// <param name="value">The group.</param>
+    /// <returns>1 to 4.</returns>
+    /// <remarks>Sync: the thresholds of <see cref="_WriteHexGroup"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _HexGroupLength(ushort value)
     {
@@ -581,8 +649,10 @@ public readonly record struct IPv6Address
         return 1;
     }
 
-    // Parses colon-separated hex groups from a span (no '::' handling).
-    // Returns the number of groups parsed, or -1 on malformed input.
+    /// <summary>Parses colon-separated hex groups from one side of a <c>::</c>, or from a text without one.</summary>
+    /// <param name="text">The groups, without <c>::</c>; empty groups and groups of more than four digits are refused.</param>
+    /// <param name="groups">Target of eight groups.</param>
+    /// <returns>The number of groups parsed; -1 on malformed input or more groups than <paramref name="groups"/> holds.</returns>
     private static int _ParseGroups(ReadOnlySpan<char> text, Span<ushort> groups)
     {
         int count = 0;
@@ -608,6 +678,9 @@ public readonly record struct IPv6Address
         return count;
     }
 
+    /// <summary>Reads one hex digit in either letter case.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns>0 to 15; -1 when <paramref name="c"/> is no hex digit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _HexDigitValue(char c)
     {

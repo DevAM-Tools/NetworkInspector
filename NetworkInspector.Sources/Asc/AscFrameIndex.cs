@@ -34,10 +34,20 @@ internal sealed class AscFrameIndex
     internal const int MinWindowShift = 6;
 
     /// <summary>
-    /// Largest read window: 128 KiB. Covers the longest indexed disk line (<see cref="AscSourceOptions.MaxLineLength"/>
-    /// plus its line end) and every Ethernet record (<see cref="Format.AscEthernetParser.MaxRecordBytes"/>).
+    /// Largest read window the index can express: 2^30 bytes (1 GiB), the largest power of two below
+    /// <see cref="Array.MaxLength"/> (one window is read into one array). The window of a frame is not a bound of its own: the
+    /// scan sizes it from the record it saw, so its size follows <see cref="AscSource.MaxLineLengthLimit"/> (a line plus its
+    /// line end) and <see cref="AscSource.MaxEthernetRecordSizeLimit"/> (a packet plus the line that ends it), at most 128 KiB
+    /// with the default limits and below 2^27 with the largest values. Only with a limit off can a record need more; the scan
+    /// then refuses it with a sentence instead of cutting it (<see cref="RequireReadBytes"/> returns false).
     /// </summary>
-    internal const int MaxWindowShift = 17;
+    /// <remarks>
+    /// Sync: <see cref="AscSource.MaxLineLengthLimit"/>, <see cref="AscSource.MaxEthernetRecordSizeLimit"/> (maximum values).
+    /// </remarks>
+    internal const int MaxWindowShift = 30;
+
+    /// <summary>Largest read window in bytes: 2^<see cref="MaxWindowShift"/>.</summary>
+    internal const int MaxWindow = 1 << MaxWindowShift;
 
     #endregion
 
@@ -124,20 +134,25 @@ internal sealed class AscFrameIndex
     /// <summary>
     /// Records that the record of <paramref name="frameIndex"/> spans <paramref name="bytes"/> bytes from its line offset
     /// (the line end included). Raises the read window of the frame's group to the next power of two, at least
-    /// 2^<see cref="MinWindowShift"/>; spans beyond 2^<see cref="MaxWindowShift"/> are clamped, because no reader looks
-    /// further. No-op when windows are not tracked. Builder thread.
+    /// 2^<see cref="MinWindowShift"/>. Always true when windows are not tracked. Builder thread.
     /// </summary>
     /// <param name="frameIndex">An index already passed to <see cref="Add"/>.</param>
     /// <param name="bytes">Record span in bytes; values below 1 count as 1.</param>
-    internal void RequireReadBytes(int frameIndex, long bytes)
+    /// <returns>
+    /// False when the span exceeds <see cref="MaxWindow"/>: the group gets the largest window, which cannot hold the record, and
+    /// the caller reports it (possible only with a limit off).
+    /// </returns>
+    internal bool RequireReadBytes(int frameIndex, long bytes)
     {
         if (_WindowShifts is null)
         {
-            return;
+            return true;
         }
 
-        // Ceiling log2 of the clamped span: 1 → 0, 2 → 1, 65 → 7, 2^17 → 17. The clamp keeps the uint cast exact.
-        uint span = (uint)Math.Clamp(bytes, 1L, 1L << MaxWindowShift);
+        // Ceiling log2 of the clamped span: 1 → 0, 2 → 1, 65 → 7, 2^30 → 30. The clamp keeps the uint cast exact; a larger
+        // span is refused below, never cut silently.
+        bool fits = bytes <= MaxWindow;
+        uint span = (uint)Math.Clamp(bytes, 1L, MaxWindow);
         int shift = Math.Max(MinWindowShift, 32 - BitOperations.LeadingZeroCount(span - 1));
 
         // The shifts array grows by doubling while the scan adds frames (amortised O(1) per group); Complete trims it. The
@@ -152,6 +167,8 @@ internal sealed class AscFrameIndex
         {
             _WindowShifts[group] = (byte)shift;
         }
+
+        return fits;
     }
 
     /// <summary>
@@ -167,7 +184,7 @@ internal sealed class AscFrameIndex
         byte[]? shifts = _WindowShifts;
         int group = frameIndex >> PackedLongSequence.GroupShift;
         return shifts is null || (uint)group >= (uint)shifts.Length
-            ? 1 << MaxWindowShift
+            ? MaxWindow
             : 1 << shifts[group];
     }
 

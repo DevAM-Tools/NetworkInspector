@@ -48,16 +48,15 @@ internal static class ProfileCommand
             return (int)ExitCode.Success;
         }
 
-        // Positional arguments and the option of this command (--copy-from); the settings options are accepted so scripts can
-        // share them, but only --settings-path has an effect here: --profile and --set do not apply to folder operations.
         string command = args[0].ToUpperInvariant();
         List<string> positional = [];
         string? copyFrom = null;
-        CliSettingsOptionsBuilder settings = new();
+        string? settingsPath = null;
         for (int i = 1; i < args.Length; i++)
         {
-            if (CliArgumentParsing.ParseSettingsOption(args, ref i, settings))
+            if (string.Equals(args[i], "--settings-path", StringComparison.OrdinalIgnoreCase))
             {
+                settingsPath = CliArgumentParsing.GetNextArg(args, ref i, "--settings-path");
                 continue;
             }
 
@@ -67,10 +66,15 @@ internal static class ProfileCommand
                 return (int)ExitCode.Success;
             }
 
-            if (string.Equals(args[i], "--copy-from", StringComparison.OrdinalIgnoreCase))
+            if (command == "CREATE" && string.Equals(args[i], "--copy-from", StringComparison.OrdinalIgnoreCase))
             {
                 copyFrom = CliArgumentParsing.GetNextArg(args, ref i, "--copy-from");
                 continue;
+            }
+
+            if (args[i].StartsWith("--", StringComparison.Ordinal))
+            {
+                return _UsageError(Invariant($"Unknown option for profile {args[0]}: {args[i]}"), io);
             }
 
             positional.Add(args[i]);
@@ -78,7 +82,7 @@ internal static class ProfileCommand
 
         // The base folder is made absolute so that every message and folder operation names one place. No profile name is passed
         // to ResolvePath: the profiles are the folders below the base.
-        string settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, settings.Build().SettingsPath, null));
+        string settingsBase = Path.GetFullPath(SettingsManagerFactory.ResolvePath(CoreSettingsLayout.Instance, settingsPath, null));
         return command switch
         {
             "LIST" => _List(settingsBase, positional, io),

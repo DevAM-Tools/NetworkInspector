@@ -44,7 +44,7 @@ internal static class PcapPadding
     /// <remarks>
     /// Not overflow-checked (hot path): a length above <c>int.MaxValue − 3</c> wraps negative. Every caller passes a value
     /// that is already bounded (an option length is a u16; a captured length is checked against the block length, which
-    /// is capped at <c>PcapConstants.MaxBlockSize</c>), and the one caller that handles arbitrary values
+    /// is capped at <c>PcapConstants.MaxBlockSizeCeiling</c>), and the one caller that handles arbitrary values
     /// (<c>PcapngBlockLayout.TryValidatePcapngBlockLength</c>) range-checks first.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

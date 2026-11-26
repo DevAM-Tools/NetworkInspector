@@ -11,7 +11,7 @@ internal sealed class SettingsTempFolder : IDisposable
     /// <summary>Creates the folder.</summary>
     internal SettingsTempFolder()
     {
-        Path = Directory.CreateTempSubdirectory("settings-test-").FullName;
+        Path = TestRunTemp.CreateFolder("settings-test-").FullName;
     }
 
     /// <summary>Full path of the folder.</summary>
@@ -41,7 +41,7 @@ internal sealed class SettingsTempFolder : IDisposable
         return root;
     }
 
-    /// <summary>Deletes the folder with everything in it; failures are ignored because the operating system cleans the temp area.</summary>
+    /// <summary>Deletes the folder with everything in it; a failure leaves the folder to the next run's sweep (<see cref="TestRunTemp"/>).</summary>
     public void Dispose()
     {
         try
@@ -50,7 +50,7 @@ internal sealed class SettingsTempFolder : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // A scanner or an antivirus may hold a file briefly; the leftover folder is harmless.
+            // A loaded assembly or a scanner may still hold a file: the next run's sweep (TestRunTemp) removes what stays.
         }
     }
 }

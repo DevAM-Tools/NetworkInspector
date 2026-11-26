@@ -1,0 +1,72 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: Styles/popups.css (.ni-close-*) and the UI tests (data-test=close-section with data-kind, close-lost with close-review,
+   close-saved, confirm-ok, confirm-cancel; CloseQuestionTests, AppCloseTests). Every parameter text is shown as text. *@
+@inherits PopupView<CloseQuestionParameters, CloseQuestionResult>
+@{
+    BaseTexts t = _Texts.Current;
+}
+<div class="ni-close-question" data-test="close-question">
+    @if (Parameters.Sections.Count == 0 && Parameters.Lost.Count == 0)
+    {
+        <p class="ni-reading" data-test="close-nothing">@t.CloseNothingElse</p>
+    }
+    @foreach (CloseQuestionSection section in Parameters.Sections)
+    {
+        <section class="ni-close-section" data-test="close-section" data-kind="@section.Kind" data-count="@section.Count">
+            <div class="ni-close-head">
+                <b class="ni-close-title">@section.Title</b>
+                <span class="ni-close-consequence">@section.Consequence</span>
+            </div>
+            @if (section.Items.Count > 0)
+            {
+                <ul class="ni-close-items">
+                    @foreach (string item in section.Items)
+                    {
+                        <li class="ni-close-item">@item</li>
+                    }
+                </ul>
+            }
+        </section>
+    }
+    @if (Parameters.Lost.Count > 0)
+    {
+        <section class="ni-close-section ni-close-lost" aria-labelledby="@_LostHeadId">
+            <div class="ni-close-head">
+                <b class="ni-close-title" id="@_LostHeadId">@t.WouldBeLost</b>
+            </div>
+            <ul class="ni-close-items">
+                @for (int index = 0; index < Parameters.Lost.Count; index++)
+                {
+                    CloseQuestionLost lost = Parameters.Lost[index];
+                    string lineId = _LostLineId(index);
+                    <li class="ni-close-lost-row" @key="lost.Tab" data-test="close-lost" data-tab="@lost.Tab">
+                        <span class="ni-close-lost-text" id="@lineId">@t.EditsOnTab(lost.Count, lost.TabName)</span>
+                        <button type="button" class="ni-button" data-test="close-review" aria-describedby="@lineId"
+                                @onclick="() => _ReviewAsync(lost.Tab)">@t.ReviewTab</button>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+    <section class="ni-close-section ni-close-kept" aria-labelledby="@_SavedHeadId">
+        <div class="ni-close-head">
+            <b class="ni-close-title" id="@_SavedHeadId">@t.SavedAtNextStart</b>
+        </div>
+        <ul class="ni-close-saved" data-test="close-saved">
+            @foreach (string entry in Parameters.Saved)
+            {
+                <li class="ni-close-item">@entry</li>
+            }
+        </ul>
+    </section>
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons ni-close-buttons">
+        <button type="button" class="ni-button" data-autofocus data-test="confirm-cancel" @onclick="_KeepAsync">@t.CloseKeepOpen</button>
+        <button type="button" class="ni-button ni-destructive-fill" data-test="confirm-ok" aria-describedby="@_HintId"
+                @onclick="_CloseAsync">@t.CloseConfirm</button>
+    </div>
+    <span class="ni-visually-hidden" id="@_HintId">@t.DestructiveAction</span>
+</div>

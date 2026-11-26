@@ -1,0 +1,26 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Renders into the shell's top row (SectionContent "ni-page-top"); the default form shows the page title, the page's tools, then
+   the page's own content; Custom draws its content first and the tools after it. Sync: Components/Shell/PageTopRowOutlet.razor (the
+   section name), Styles/shell.css (.ni-page-top, .ni-tool-row). *@
+<SectionContent SectionName="@SectionName">
+    <div class="ni-page-top @(Custom ? "ni-page-top-custom" : null)" data-test="page-top">
+        @if (!Custom)
+        {
+            <h1 class="ni-page-title" data-tip-overflow>@_Title</h1>
+            @_ToolRow
+            @ChildContent
+        }
+        else
+        {
+            @ChildContent
+            @_ToolRow
+        }
+    </div>
+</SectionContent>
+
+@code {
+    /// <summary>The page's tools as one <see cref="ToolRow"/> named and owned by the page title, or nothing without tools.</summary>
+    private RenderFragment? _ToolRow => Tools is { Count: > 0 } tools
+        ? @<ToolRow AccessibleName="@_Title" Tools="@tools" Owner="@_Title" />
+        : null;
+}

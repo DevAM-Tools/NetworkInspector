@@ -21,21 +21,27 @@ namespace NetworkInspector.Testing.Tshark;
 /// <para><b>Mandatory by default.</b> All extraction methods throw
 /// <see cref="InvalidOperationException"/> when tshark is missing on <c>PATH</c>, so a
 /// release/CI run cannot silently lose its cross-validation evidence.</para>
-/// <para><b>Local developer escape hatch.</b> Setting
-/// <c>NETWORKINSPECTOR_ALLOW_MISSING_TSHARK=1</c> downgrades the missing-tshark error to
-/// a silent skip — frame-extraction methods then return <see langword="null"/> / empty
-/// results so individual tests can opt-in to skipping with <see cref="TsharkAvailability.ShouldSkip"/>.</para>
+/// <para><b>Local developer escape hatch.</b> The test parameter
+/// <c>--test-parameter allow-missing-tshark=true</c> (<see cref="AllowMissingParameter"/>, applied through
+/// <see cref="AllowMissing"/> by the test project's session hook) downgrades the missing-tshark error to
+/// a skip — frame-extraction methods then return <see langword="null"/> / empty
+/// results so individual tests can opt-in to skipping with <see cref="TsharkAvailability.ShouldSkip"/>.
+/// A parameter and no environment variable: the owner ruled that environment variables play no role in test behavior, and a
+/// parameter is visible on the command line of the run.</para>
 /// <para><b>Thread safety.</b> The type is fully static; the cached availability flag is
-/// written at most once. Safe for concurrent use across parallel tests.</para>
+/// written at most once, and the escape-hatch flag is volatile. Safe for concurrent use across parallel tests.</para>
 /// </remarks>
 public static class TsharkVerifier
 {
     /// <summary>
-    /// Environment variable name. When set to <c>"1"</c> the missing-tshark hard failure
-    /// is downgraded to a silent skip. Intended only for developer machines without
-    /// tshark; CI/release runs must leave it unset.
+    /// The test parameter that allows a missing tshark: <c>--test-parameter allow-missing-tshark=true</c>. Intended only for
+    /// developer machines without tshark; CI and release runs never pass it.
     /// </summary>
-    public const string AllowMissingEnvVar = "NETWORKINSPECTOR_ALLOW_MISSING_TSHARK";
+    /// <remarks>Sync: README.md § Cross-validation tests; NetworkInspector.Protocols.Tests/Infrastructure/TsharkParameters.cs.</remarks>
+    public const string AllowMissingParameter = "allow-missing-tshark";
+
+    /// <summary>Whether a missing tshark downgrades to a skip (set once by <see cref="AllowMissing"/> before the first test).</summary>
+    private static volatile bool _MissingAllowed;
 
     /// <summary>
     /// Time the availability probe may take. The probe runs once per test process, usually while every test module of a
@@ -57,14 +63,14 @@ public static class TsharkVerifier
     private static bool? _IsAvailable;
 
     /// <summary>
-    /// Returns <see langword="true"/> when the developer opted into the missing-tshark
-    /// escape hatch via <see cref="AllowMissingEnvVar"/>.
+    /// Returns <see langword="true"/> when the run opted into the missing-tshark
+    /// escape hatch (<see cref="AllowMissingParameter"/>).
     /// </summary>
-    public static bool MissingTsharkAllowed
-        => string.Equals(
-            Environment.GetEnvironmentVariable(AllowMissingEnvVar),
-            "1",
-            StringComparison.Ordinal);
+    public static bool MissingTsharkAllowed => _MissingAllowed;
+
+    /// <summary>Sets the escape hatch from the run's test parameter; called by the session hook of the test project.</summary>
+    /// <param name="allowed">Whether a missing tshark downgrades to a skip.</param>
+    public static void AllowMissing(bool allowed) => _MissingAllowed = allowed;
 
     /// <summary>
     /// Probes <c>tshark --version</c> and caches the result. Returns <see langword="true"/>
@@ -124,7 +130,7 @@ public static class TsharkVerifier
 
         throw new InvalidOperationException(
             "tshark is required for protocol cross-validation but was not found on PATH. " +
-            Invariant($"Install tshark or set {AllowMissingEnvVar}=1 to skip cross-validation locally. ") +
+            Invariant($"Install tshark or run with --test-parameter {AllowMissingParameter}=true to skip cross-validation locally. ") +
             "Release and CI runs must execute with tshark available.");
     }
 

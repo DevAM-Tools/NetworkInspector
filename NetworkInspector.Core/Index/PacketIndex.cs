@@ -79,6 +79,9 @@ public sealed class PacketIndex : IPacketIndexReader
     /// </summary>
     private readonly RoaringBitmap _IndexedPackets = new();
 
+    /// <summary>Aborted IDs are replay-protected but their empty bitmaps cannot prove absence.</summary>
+    private readonly RoaringBitmap _RolledBackPackets = new();
+
     /// <summary>
     /// Highest packet id that <see cref="EndPacket"/> committed, or -1. An id above it cannot be in
     /// <see cref="_IndexedPackets"/>, so <see cref="TryBeginPacket"/> skips the seqlock read for every first parse of
@@ -171,6 +174,9 @@ public sealed class PacketIndex : IPacketIndexReader
         _CurrentPacketId = packetId;
         _SuppressCommit = true;
     }
+
+    /// <summary>Whether this ID has committed presence data. Holes, pending IDs and aborted parses cannot prove absence.</summary>
+    public bool HasCompleteEntry(uint packetId) => _IndexedPackets.Contains(packetId) && !_RolledBackPackets.Contains(packetId);
 
     /// <summary>
     /// Attempts to begin indexing <paramref name="packetId"/>.
@@ -273,11 +279,12 @@ public sealed class PacketIndex : IPacketIndexReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void RollbackCurrentPacket()
     {
-        if (_CurrentPacketId < 0)
+        if (_CurrentPacketId < 0 || _SuppressCommit)
         {
             return;
         }
 
+        _RolledBackPackets.Add((uint)_CurrentPacketId);
         _ClearDedup(_GroupDedup);
         _ClearDedup(_ProtocolDedup);
     }
@@ -503,8 +510,7 @@ public sealed class PacketIndex : IPacketIndexReader
     }
 
     /// <summary>
-    /// Gets the bitmap of packets containing a specific field by resolving
-    /// the field's index group via the stack metadata.
+    /// Gets the presence bitmap for the field's whole index group. A sibling field can also set its bit.
     /// Returns an empty bitmap if the field has no index group.
     /// The returned view is live, like <see cref="GetGroupBitmap"/>.
     /// </summary>

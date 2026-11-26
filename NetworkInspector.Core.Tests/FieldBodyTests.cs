@@ -150,8 +150,6 @@ internal sealed class FieldBodyTests
             LazyIndex = 7,
         };
 
-        int casFailures = 0;
-        int successes = 0;
         for (int attempt = 0; attempt < 512; attempt++)
         {
             buffer[offset] = new FieldBody(new FieldId(11))
@@ -190,14 +188,9 @@ internal sealed class FieldBodyTests
             });
 
             await Task.WhenAll(first, second);
-            successes += attemptSuccesses;
-            casFailures += attemptFailures;
+            await Assert.That(attemptSuccesses).IsEqualTo(1);
+            await Assert.That(attemptFailures).IsEqualTo(1);
         }
-
-        // Exactly one of the two racing claims wins every attempt, whatever the scheduling is: a double claim (two successes in one
-        // attempt) would raise the successes above the attempts, and a lost claim (no winner) would lower them.
-        await Assert.That(successes).IsEqualTo(512);
-        await Assert.That(casFailures).IsEqualTo(512);
     }
 
     [Test]

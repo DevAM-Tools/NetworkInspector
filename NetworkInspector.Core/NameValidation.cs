@@ -57,6 +57,11 @@ public static class NameValidation
         return !expectIdentStart;
     }
 
+    /// <summary>Tests admission of a capture interface display name, including the registry's nonblank requirement.</summary>
+    /// <param name="name">The proposed interface name.</param>
+    /// <returns>True for a nonblank UI name containing no control characters.</returns>
+    public static bool IsValidInterfaceName(ReadOnlySpan<char> name) => !name.IsWhiteSpace() && IsValidUiName(name);
+
     /// <summary>
     /// Checks whether the given UI name is valid: non-empty and free of control characters (<see cref="char.IsControl(char)"/>,
     /// which includes line breaks and tabs). Unlike <see cref="IsValidName"/>, any other Unicode text is allowed because

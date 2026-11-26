@@ -30,6 +30,13 @@ internal static class AscCanParser
     /// <summary>SocketCAN Remote Transmission Request flag (bit 30).</summary>
     private const uint _SocketCanRtr = 0x40000000;
 
+    /// <summary>
+    /// The largest channel of a CAN, CAN FD, CAN XL, error-frame or FlexRay line: 65 535. FACT: the channel of the Vector
+    /// formats is an unsigned 16-bit number (the BLF object header stores it in 16 bits, and ASC files are written from the
+    /// same channel), and channels count from 1.
+    /// </summary>
+    internal const int MaxChannel = ushort.MaxValue;
+
     #endregion
 
     #region Public API
@@ -145,25 +152,10 @@ internal static class AscCanParser
         {
             for (int i = 0; i < storedLength; i++)
             {
-                if (!body.TryNextToken(out ReadOnlySpan<byte> dataToken))
+                if (!body.TryNextToken(out ReadOnlySpan<byte> dataToken)
+                    || !TryParseByte(dataToken, numericBase, out dataBytes[i]))
                 {
-                    break;
-                }
-
-                // A word longer than a byte token that starts with a letter is the trailing attribute list
-                // (Length = ..., BitCount = ...) of a line with fewer data bytes than its DLC says: stop, keep zeros.
-                if (dataToken.Length > 2 && _IsAsciiLetter(dataToken[0]))
-                {
-                    break;
-                }
-
-                if (TryParseByte(dataToken, numericBase, out byte parsed))
-                {
-                    dataBytes[i] = parsed;
-                }
-                else
-                {
-                    break;
+                    return false;
                 }
             }
         }
@@ -188,9 +180,27 @@ internal static class AscCanParser
     /// Parses a decimal channel token. Shared by the CAN, CAN FD and error parsers. Trailing characters after the number are
     /// not rejected (the consumed count is ignored).
     /// </summary>
+    /// <param name="token">The channel column.</param>
+    /// <param name="channel">The channel; 0 when the method returns false.</param>
+    /// <returns>False for text after the number, a sign, 0, or a value above <see cref="MaxChannel"/>.</returns>
+    /// <remarks>
+    /// Security: every distinct channel becomes an interface of the session; a forged file with millions of channel numbers
+    /// once filled the interface set of the scan and then the registry. The range is a fact of the format, not a limit.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryParseChannel(ReadOnlySpan<byte> token, out int channel)
-        => System.Buffers.Text.Utf8Parser.TryParse(token, out channel, out _);
+    {
+        if (System.Buffers.Text.Utf8Parser.TryParse(token, out channel, out int consumed)
+            && consumed == token.Length
+            && channel >= 1
+            && channel <= MaxChannel)
+        {
+            return true;
+        }
+
+        channel = 0;
+        return false;
+    }
 
     /// <summary>
     /// Parses the numeric id column. A trailing <c>x</c> marks an extended (29-bit) id. The number is hexadecimal when the
@@ -245,7 +255,7 @@ internal static class AscCanParser
     {
         if (numericBase == 16)
         {
-            if (System.Buffers.Text.Utf8Parser.TryParse(token, out uint parsed, out _, 'X') && parsed <= 255)
+            if (System.Buffers.Text.Utf8Parser.TryParse(token, out uint parsed, out int consumed, 'X') && consumed == token.Length && parsed <= 255)
             {
                 value = (byte)parsed;
                 return true;
@@ -255,7 +265,7 @@ internal static class AscCanParser
             return false;
         }
 
-        return System.Buffers.Text.Utf8Parser.TryParse(token, out value, out _);
+        return System.Buffers.Text.Utf8Parser.TryParse(token, out value, out int digits) && digits == token.Length;
     }
 
     /// <summary>
@@ -397,10 +407,6 @@ internal static class AscCanParser
         (token.Length == 2 && AscLineClassifier.StartsWithAsciiIgnoreCase(token, "Rx"u8))
         || (token.Length == 2 && AscLineClassifier.StartsWithAsciiIgnoreCase(token, "Tx"u8))
         || (token.Length == 4 && AscLineClassifier.StartsWithAsciiIgnoreCase(token, "TxRq"u8));
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static bool _IsAsciiLetter(byte value) =>
-        (value >= (byte)'A' && value <= (byte)'Z') || (value >= (byte)'a' && value <= (byte)'z');
 
     #endregion
 }

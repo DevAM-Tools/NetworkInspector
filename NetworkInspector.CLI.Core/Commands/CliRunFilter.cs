@@ -74,20 +74,28 @@ internal sealed class CliRunFilter
     /// <param name="expression">The filter expression; not blank.</param>
     /// <param name="stack">The stack whose protocols and fields the expression refers to.</param>
     /// <param name="error">Receives the one error line.</param>
-    /// <param name="filter">The compiled filter; <see langword="null"/> on failure.</param>
-    /// <returns><see langword="true"/> when <paramref name="filter"/> is set.</returns>
-    internal static bool TryCompile(string expression, Stack stack, TextWriter error, [NotNullWhen(true)] out CliRunFilter? filter)
+    /// <param name="filter">The compiled filter, or null for an absent or blank option or on failure.</param>
+    /// <returns>True if the requested expression was accepted.</returns>
+    internal static bool TryCompile(string? expression, Stack stack, TextWriter error, out CliRunFilter? filter)
     {
+        filter = null;
+        if (string.IsNullOrEmpty(expression))
+        {
+            return true;
+        }
+
         FilterObserverOptions observerOptions = FilterObserverOptions.Default;
         if (PacketFilter.TryCompile(expression, stack, in observerOptions, out FilterObserver? observer, out FilterError? observerFailure))
         {
-            filter = new CliRunFilter(observer);
+            if (!observer.IsAlwaysMatch)
+            {
+                filter = new CliRunFilter(observer);
+            }
             return true;
         }
 
         if (!CliFilter.TryCompile(expression, stack, error, out IFilter? treeFilter))
         {
-            filter = null;
             return false;
         }
 

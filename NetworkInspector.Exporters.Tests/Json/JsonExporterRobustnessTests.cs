@@ -9,7 +9,7 @@ namespace NetworkInspector.Exporters.Tests.Json;
 internal sealed class JsonExporterRobustnessTests
 {
     [Test]
-    public async Task CompactWriterDoesNotReferenceAPacketThatFailedToWrite()
+    public async Task CompactWriterStopsWhenTheStreamRejectsAPacket()
     {
         // Write calls: 1 = opening bracket, 2 = packet one, 3 = packet two (fails), 4 = packet three.
         using TestStreams.FailOnceStream stream = new() { FailingWriteCall = 3 };
@@ -27,11 +27,9 @@ internal sealed class JsonExporterRobustnessTests
 
         string written = Encoding.UTF8.GetString(stream.WrittenBytes);
 
-        // Packet three equals packet two. If packet two had left its values in the same-as-previous state, packet three would
-        // leave them out ("same as before") and the file would never contain the name at all.
-        await Assert.That(exporter.PacketCount).IsEqualTo(2);
+        await Assert.That(exporter.PacketCount).IsEqualTo(1);
         await Assert.That(exporter.SkippedCount).IsEqualTo(1);
-        await Assert.That(written).Contains("second.example.com");
+        await Assert.That(written).DoesNotContain("second.example.com");
     }
 
     [Test]
@@ -51,7 +49,7 @@ internal sealed class JsonExporterRobustnessTests
 
         using JsonDocument document = JsonDocument.Parse(stream.WrittenBytes);
 
-        await Assert.That(document.RootElement.GetArrayLength()).IsEqualTo(2);
+        await Assert.That(document.RootElement.GetArrayLength()).IsEqualTo(1);
     }
 
     [Test]

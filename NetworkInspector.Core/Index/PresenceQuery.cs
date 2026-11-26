@@ -114,7 +114,7 @@ public ref struct PresenceQuery
     }
 
     /// <summary>
-    /// Starts a new result with the packets that contain a specific field (resolved via index group); a result built so far is
+    /// Starts a new result with candidate packets in a field's index group; a result built so far is
     /// discarded.
     /// </summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group selects nothing.</param>
@@ -153,7 +153,7 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>ANDs with packets containing a specific field. The first operation of a query acts as a select.</summary>
+    /// <summary>Intersects with the whole index group. A sibling field can also set its bit. The first operation selects the group.</summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group matches nothing.</param>
     /// <returns>This query, for chaining.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
@@ -190,7 +190,7 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>ORs with packets containing a specific field.</summary>
+    /// <summary>Adds packets from the field's entire index group.</summary>
     /// <param name="fieldId">Field ID of the index's own stack. A field without an index group adds nothing.</param>
     /// <returns>This query, for chaining.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
@@ -227,7 +227,7 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>Removes packets containing a specific field from the result. Without a prior result the result is empty.</summary>
+    /// <summary>Removes the entire index group. For exact field negation, inspect candidate packets before excluding them.</summary>
     /// <param name="fieldId">Field ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>
@@ -264,7 +264,7 @@ public ref struct PresenceQuery
         return this;
     }
 
-    /// <summary>XORs with packets containing a specific field. Without a prior result this acts as a select.</summary>
+    /// <summary>XAdds packets from the field's entire index group. Without a prior result this acts as a select.</summary>
     /// <param name="fieldId">Field ID of the index's own stack.</param>
     /// <returns>This query, for chaining.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="fieldId"/> is out of range for the index's stack.</exception>

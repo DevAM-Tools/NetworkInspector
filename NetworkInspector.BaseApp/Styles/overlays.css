@@ -1,0 +1,352 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* Layers above the shell: popover, context menu, toast, notices, license popup, loading screen, reconnect notice.
+   Every layer number is a --layer-* token, so the order of the layers has one home (StyleValues). */
+
+/* Popover next to its trigger: shell.js places it in fixed coordinates (anchorPopover), so no scroll box clips it and no
+   positioned ancestor decides where it lands; it stays hidden until placed. The DOM stays with its owner, so it keeps the owner's
+   stacking context. Sync: wwwroot/shell.js anchorPopover (data-placed, the placement classes). */
+.ni-popover {
+  position: fixed;
+  z-index: var(--layer-toolbar-popover);
+  min-width: var(--panel-expanded);
+  max-width: min(var(--context-menu), calc(var(--viewport-width) - var(--space-16)));
+  overflow-y: auto;
+  padding: var(--space-8);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-6);
+  background: var(--tip-bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  visibility: hidden;
+}
+
+.ni-popover[data-placed] {
+  visibility: visible;
+}
+
+/* The placement preference only (the script reads the class); above is the status bar's layer. */
+.ni-popover-above {
+  z-index: var(--layer-status-popover);
+}
+
+.ni-popover .ni-button {
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+/* Context menu at the pointer; the script places it inside the viewport. */
+.ni-context-menu {
+  position: fixed;
+  z-index: var(--layer-context-menu);
+  min-width: var(--panel-expanded);
+  max-width: min(var(--context-menu), calc(var(--viewport-width) - var(--space-16)));
+  padding: var(--space-4);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-6);
+  background: var(--tip-bg);
+  box-shadow: var(--shadow);
+}
+
+.ni-context-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-3);
+  background: transparent;
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.ni-context-entry:hover, .ni-context-entry:focus-visible {
+  background: var(--hover);
+}
+
+.ni-context-entry[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A disabled entry keeps its resting background under the pointer and on focus, so it never looks operable;
+   keyboard focus still shows the focus ring (:focus-visible of Styles/foundation.css), and its tooltip gives the reason. */
+.ni-context-entry[aria-disabled="true"]:hover,
+.ni-context-entry[aria-disabled="true"]:focus-visible {
+  background: transparent;
+}
+
+.ni-context-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The parts of an entry: the icon before the label, the detail at its end (muted, never cut). Sync: ContextMenu.razor (classes). */
+.ni-context-icon {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.ni-context-detail {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The header line names what the menu is about; the text block holds a long value. Neither is a menu item. */
+.ni-context-header {
+  padding: var(--space-4) var(--space-8);
+  border-bottom: var(--border) solid var(--line);
+  margin-bottom: var(--space-4);
+  color: var(--muted);
+  font-weight: var(--weight-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-context-text {
+  padding: var(--space-4) var(--space-8);
+  border-bottom: var(--border) solid var(--line);
+  margin-bottom: var(--space-4);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Below 744 layout px a submenu shows inline below its entry, indented. */
+.ni-context-submenu {
+  padding-left: var(--space-12);
+}
+
+.ni-context-submenu[hidden] {
+  display: none;
+}
+
+/* From 744 layout px a submenu flies out to the right of its entry; shell.js flips it to the left (ni-context-flip) and moves it up
+   (its top) when it would leave the window. Sync: wwwroot/shell.js placeSubmenu (layoutAtLeast(744)) and the 744 layout px band
+   of StyleValues (46.5rem here, so it follows the UI scale). */
+@container ni-window (min-width: 46.5rem) {
+  .ni-context-group {
+    position: relative;
+  }
+
+  .ni-context-submenu {
+    position: absolute;
+    top: calc(var(--space-4) * -1);
+    left: 100%;
+    z-index: 1;
+    min-width: var(--panel-expanded);
+    max-width: min(var(--context-menu), calc(var(--viewport-width) - var(--space-16)));
+    padding: var(--space-4);
+    border: var(--border) solid var(--tip-line);
+    border-radius: var(--radius-6);
+    background: var(--tip-bg);
+    box-shadow: var(--shadow);
+  }
+
+  .ni-context-submenu.ni-context-flip {
+    right: 100%;
+    left: auto;
+  }
+}
+
+/* Toast: one per window, bottom center. */
+.ni-toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-20);
+  z-index: var(--layer-toast);
+  max-width: min(var(--form-width), calc(var(--viewport-width) - var(--space-16)));
+  padding: var(--space-8) var(--space-12);
+  border: var(--border) solid var(--tip-line);
+  border-radius: var(--radius-6);
+  background: var(--tip-bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+.ni-toast[hidden] {
+  display: none;
+}
+
+.ni-toast-success {
+  border-color: var(--ok-line);
+}
+
+.ni-toast-warning {
+  border-color: var(--busy);
+}
+
+.ni-toast-error {
+  border-color: var(--bad-line);
+}
+
+/* Notices above the page. */
+.ni-notice-strip {
+  grid-area: notice;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.ni-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+  padding: var(--space-4) var(--space-8);
+  border-bottom: var(--border) solid var(--line);
+  background: var(--panel3);
+}
+
+.ni-notice-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* License popup: a gate layer above everything, the shell inert below it. */
+.ni-license-layer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-license);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12);
+  background: var(--scrim);
+}
+
+.ni-license-popup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: min(var(--popup-card), 100%);
+  max-height: 100%;
+  padding: var(--space-16);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+.ni-license-popup > p {
+  margin: 0;
+}
+
+.ni-dialog-title {
+  margin: 0;
+  font-size: var(--font-dialog-title);
+  color: var(--strong);
+}
+
+/* The summary line above the entries: every license with its count; a long line wraps inside the popup, never widening it. */
+.ni-license-summary {
+  min-width: 0;
+  color: var(--strong);
+  overflow-wrap: anywhere;
+}
+
+/* The entries (LicenseEntries without its filter: a table where its columns fit, else cards) scroll inside this region, so Accept
+   below stays in view at every height and the popup never scrolls sideways. Sync: LicensePopup.razor (data-test license-list). */
+.ni-license-list {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-8);
+  overflow-y: auto;
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  overflow-wrap: anywhere;
+}
+
+.ni-dialog-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+}
+
+.ni-button.ni-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.ni-button[aria-disabled="true"] {
+  border-color: var(--line);
+  background: var(--panel3);
+  color: var(--muted);
+  cursor: default;
+}
+
+.ni-problem {
+  color: var(--bad-text);
+  overflow-wrap: anywhere;
+}
+
+.ni-hash {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+/* Loading screen: over the page rail, the top row, and the page area while plugins start. */
+.ni-loading {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-loading);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-16);
+  background: var(--bg);
+}
+
+.ni-loading-title {
+  margin: 0;
+  color: var(--busy);
+  font-weight: var(--weight-strong);
+}
+
+.ni-loading-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Reconnect and ended notice: above everything but the tooltip. */
+.ni-reconnect {
+  position: fixed;
+  top: var(--space-8);
+  left: 50%;
+  z-index: var(--layer-notice);
+  max-width: min(var(--form-width), calc(var(--viewport-width) - var(--space-16)));
+  padding: var(--space-8) var(--space-12);
+  border: var(--border) solid var(--bad-line);
+  border-radius: var(--radius-6);
+  background: var(--bad-bg);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  transform: translateX(-50%);
+}
+
+.ni-reconnect[hidden] {
+  display: none;
+}

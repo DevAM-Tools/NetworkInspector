@@ -60,6 +60,7 @@ namespace NetworkInspector.Protocols;
 /// <see cref="_Gate"/> separates both paths without any caller-supplied mode flag.</para>
 /// </remarks>
 [Protocol("ip", "Internet Protocol Version 4", Description = "IPv4 (RFC 791)")]
+[RegisterAtTable(FrameProtocol.LinkTypeTableName, (ulong)LinkType.IPv4)]
 [RegisterAtTable(EthernetProtocol.EtherTypeTableName, EtherTypeKey)]
 public sealed partial class IPv4Protocol : IProtocol
 {
@@ -100,6 +101,10 @@ public sealed partial class IPv4Protocol : IProtocol
     // BytesField container carries header byte range for UI highlighting
     [BytesField("ip", "IPv4", IndexGroup = _IpIndexGroup)]
     private FieldId _ProtocolFieldId;
+
+    /// <summary>The effective policy and loss observed while admitting this packet's fragment, including on replay.</summary>
+    [StringField("ip.reassembly.limit", "Fragment reassembly limit", IndexGroup = _IpIndexGroup)]
+    private FieldId _FragmentLimitFieldId;
 
     [U64Field("ip.version", "Version", IndexGroup = _IpIndexGroup)]
     private FieldId _VersionFieldId;
@@ -295,6 +300,7 @@ public sealed partial class IPv4Protocol : IProtocol
     /// </summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
+        builder.DeclareProtocolLocalLazyContainer(_ProtocolFieldId);
         _AddrAliasGroupId = builder.RegisterFieldAliasGroup(
             protocolId,
             "ip.addr",
@@ -324,16 +330,6 @@ public sealed partial class IPv4Protocol : IProtocol
         {
             return ParseError.InvalidData(ProtocolName, "Failed to parse IPv4 header");
         }
-
-        IPv4Address src = IPv4Header.GetSrc(span);
-        IPv4Address dst = IPv4Header.GetDst(span);
-
-        // ip.src and ip.dst are eagerly appended by Parse() as non-lazy children so that
-        // IpAddressExtractor can find them without materialising the lazy group.
-        // The populator skips them to avoid duplicate entries.
-
-        // ip.addr is exposed as an alias group registered in _RegisterFieldsCustom; no
-        // duplicate ip.addr field node is appended to the parse tree.
 
         byte version = header.Version;
         int headerLen = header.HeaderLength; // bytes
@@ -444,19 +440,19 @@ public sealed partial class IPv4Protocol : IProtocol
 
         // finally, not a plain epilogue: the scope must end and the watermark must advance even when the body returns an
         // error, otherwise one failed packet would leave every later packet a "nested first parse" that never raises it.
+        (Packet Owner, IPv4Address Src, IPv4Address Dst)? previousAddresses = _ThreadCache;
+        bool previousFamily = ActiveIpLayer.IsIpv6;
+        ActiveIpLayer.IsIpv6 = false;
         try
         {
             return _ParseBody(in parentField, data, in context, layerKey, isReplay);
         }
         finally
         {
-            // The address cache is keyed by packet id only and is meant for the protocols dispatched from inside this
-            // parse. Left behind, its entry could be taken for the addresses of a different packet with the same id
-            // on this thread (for example one of another session, or a later expansion of an earlier packet), which
-            // would give a wrong pseudo header or stream key. Clearing it here makes such a stale read impossible; a
-            // reader that finds no entry falls back to the field tree.
-            _ThreadCache = null;
-
+            // Restore the enclosing layer on every exit. Once the outermost IP call ends the thread
+            // holds no reference to the packet or its stack, including after a parse error.
+            _ThreadCache = previousAddresses;
+            ActiveIpLayer.IsIpv6 = previousFamily;
             scope.Dispose();
         }
     }
@@ -484,10 +480,6 @@ public sealed partial class IPv4Protocol : IProtocol
             return ParseError.InsufficientDataWithInfo(ProtocolName, IPv4Header.MinHeaderSize, (ulong)data.Length);
         }
 
-        // Record presence in index (no-op when no index attached)
-        context.RecordProtocolPresence(_ProtocolId);
-        context.RecordGroupPresence(_IpGroupId);
-
         ReadOnlySpan<byte> span = data.Span;
 
         // Decode the fixed header by hand (one length check)
@@ -507,12 +499,16 @@ public sealed partial class IPv4Protocol : IProtocol
             return ParseError.InvalidData(ProtocolName, Invariant($"Invalid header length: {headerLen}"));
         }
 
+        // Record presence in index (no-op when no index attached)
+        context.RecordProtocolPresence(_ProtocolId);
+        context.RecordGroupPresence(_IpGroupId);
+
         // Only extract the fields needed at parse time: src/dst for the summary
         // string and the thread-local address cache, and protocol + totalLength
         // for dispatch. All other header fields are re-parsed lazily inside
         // PopulateIPv4Fields.
-        IPv4Address src = IPv4Header.GetSrc(span);
-        IPv4Address dst = IPv4Header.GetDst(span);
+        IPv4Address src = new(header.SrcAddr);
+        IPv4Address dst = new(header.DstAddr);
         byte protocol = header.Protocol;
         ushort totalLength = header.TotalLength;
 
@@ -530,31 +526,36 @@ public sealed partial class IPv4Protocol : IProtocol
             context.RecordGroupPresence(_IpOptionsGroupId);
         }
 
-        // Store the full header bytes (up to headerLen) in the field value so that
-        // _PopulateIPv4 can re-parse all fields without any captured state: the lazy container keeps only a view of the
-        // header bytes (no copy) and the summary parts (source and destination address, two value types).
-        // Use DisplayTables.GetHeaderLengthDisplayText() to avoid per-packet string allocation
-        // for header length representation (table covers all valid IPv4 IHL values 20–60).
-        ReadOnlyMemory<byte> headerBytes = data[..headerLen];
-        string hdrLenRepresentation = DisplayTables.GetHeaderLengthDisplayText(headerLen);
-        FieldValue headerValue = FieldValue.NewBytes(headerBytes)
-            .WithCustomRepresentation(hdrLenRepresentation);
-        MutField ipContainer = parentField.AppendLazyWithCustomText(
-            _ProtocolFieldId, headerValue, "Internet Protocol Version 4, Src: ", src, ", Dst: ", dst, _Populator);
+        // A tree-free, unobserved parse still needs addresses, dispatch and fragment effects.
+        MutField ipContainer = parentField;
+        if (parentField.HasFieldConsumers)
+        {
+            // Store the full header bytes (up to headerLen) in the field value so that
+            // _PopulateIPv4 can re-parse all fields without any captured state: the lazy container keeps only a view of the
+            // header bytes (no copy) and the summary parts (source and destination address, two value types).
+            // Use DisplayTables.GetHeaderLengthDisplayText() to avoid per-packet string allocation
+            // for header length representation (table covers all valid IPv4 IHL values 20–60).
+            ReadOnlyMemory<byte> headerBytes = data[..headerLen];
+            string hdrLenRepresentation = DisplayTables.GetHeaderLengthDisplayText(headerLen);
+            FieldValue headerValue = FieldValue.NewBytes(headerBytes)
+                .WithCustomRepresentation(hdrLenRepresentation);
+            ipContainer = parentField.AppendLazyWithCustomText(
+                _ProtocolFieldId, headerValue, "Internet Protocol Version 4, Src: ", src, ", Dst: ", dst, _Populator);
 
-        // Eagerly append ip.src, ip.dst, and ip.proto as non-lazy children so downstream
-        // protocols (e.g., TCP/UDP) can locate IPv4 addresses via IpAddressExtractor
-        // without materialising the lazy ip group.
-        ipContainer.Append(_SrcFieldId, FieldValue.NewIPv4(src));
-        ipContainer.Append(_DstFieldId, FieldValue.NewIPv4(dst));
-        ipContainer.AppendWithCustomText(_ProtoFieldId, FieldValue.NewU64(protocol), DisplayTables.GetIpProtocolDisplayText(protocol));
+            // Eagerly append ip.src, ip.dst, and ip.proto as non-lazy children so downstream
+            // protocols (e.g., TCP/UDP) can locate IPv4 addresses via IpAddressExtractor
+            // without materialising the lazy ip group.
+            ipContainer.Append(_SrcFieldId, FieldValue.NewIPv4(src));
+            ipContainer.Append(_DstFieldId, FieldValue.NewIPv4(dst));
+            ipContainer.AppendWithCustomText(_ProtoFieldId, FieldValue.NewU64(protocol), DisplayTables.GetIpProtocolDisplayText(protocol));
+        }
 
         // Cache raw IPv4 addresses in the thread-local field directly on this protocol
         // so downstream transport protocols (TCP, UDP) can read them without
         // sibling-walk field-tree navigation. Set on replays as well: a replay re-runs the dispatch below on its own
         // thread, and the cache is per thread. The cache holds one entry, so a nested (tunneled) IPv4 header overwrites
         // the outer one, which gives the transport layer the innermost addresses that its pseudo-header needs.
-        SetCachedAddresses(parentField.Packet.Id, src, dst);
+        _SetCachedAddresses(parentField.Packet, src, dst);
 
         // Dispatch to next protocol on parentField (sibling dispatch).
         // Fragment handling: if MF is set or fragment offset is non-zero, this is a fragment
@@ -577,12 +578,15 @@ public sealed partial class IPv4Protocol : IProtocol
                 // Even the first fragment (offset 0) is not dispatched on its own: the transport layer is parsed once,
                 // on the fragment that completes the datagram, from the reassembled payload.
                 byte[]? reassembled;
+                string? limitMessage;
                 if (isReplay)
                 {
                     // Replay: never touch the shared fragment buffers from what may be a reader
                     // thread. A missing effect means the first parse never reached the defragmenter,
                     // so there is nothing to dispatch and the fragment fields stand on their own.
-                    reassembled = _FindReassembledDatagram(parentField.Packet.Id, layerKey);
+                    DefragLayerEffect recorded = _FindDefragEffect(parentField.Packet.Id, layerKey);
+                    reassembled = recorded.ReassembledDatagram;
+                    limitMessage = recorded.LimitMessage;
                 }
                 else
                 {
@@ -600,7 +604,14 @@ public sealed partial class IPv4Protocol : IProtocol
                     reassembled = outcome.Kind == FragmentOutcomeKind.Complete
                         ? outcome.Payload
                         : null;
-                    _RecordDefragEffect(parentField.Packet.Id, layerKey, reassembled);
+                    limitMessage = outcome.DescribeLimitHit(_Defragmenter.Options);
+                    _RecordDefragEffect(parentField.Packet.Id, layerKey, reassembled, limitMessage);
+                }
+
+                // A completion and an eviction can coincide. Show both on this packet and reproduce both on replay.
+                if (limitMessage is not null)
+                {
+                    ipContainer.Append(_FragmentLimitFieldId, FieldValue.NewString(limitMessage));
                 }
 
                 if (reassembled is not null)
@@ -653,7 +664,7 @@ public sealed partial class IPv4Protocol : IProtocol
     {
         ProtocolId? cached = _IpProtoIdCache.Length > 0 ? _IpProtoIdCache[protocol] : null;
         return cached is ProtocolId protocolId
-            ? parentField.CallProtocol(protocolId, payload, in context)
+            ? parentField.CallCachedProtocolU64(protocolId, _IpProtoTableId, protocol, payload, in context)
             : parentField.TryCallNextProtocolU64(_IpProtoTableId, protocol, payload, in context);
     }
 
@@ -811,29 +822,28 @@ public sealed partial class IPv4Protocol : IProtocol
     /// on this thread (correct default for <see langword="[ThreadStatic]"/>).
     /// <para>
     /// Thread-safety: <c>[ThreadStatic]</c> means each parsing thread has its own slot, so no synchronization is
-    /// needed and parses on different threads cannot see each other's addresses. The entry carries the packet id so a
-    /// stale entry left by an earlier packet on the same thread is never used for a later packet. The slot is a
+    /// needed and parses on different threads cannot see each other's addresses. The entry carries packet object identity and each parse restores its
+    /// enclosing slot when dispatch returns, including after errors. The slot is a
     /// nullable value tuple, so writing it allocates nothing.
     /// </para>
     /// </summary>
     [ThreadStatic]
-    private static (int PacketId, IPv4Address Src, IPv4Address Dst)? _ThreadCache;
+    private static (Packet Owner, IPv4Address Src, IPv4Address Dst)? _ThreadCache;
 
     /// <summary>Caches the IPv4 src/dst addresses for the current packet on this thread (overwrites the previous entry).</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static void SetCachedAddresses(PacketId packetId, IPv4Address src, IPv4Address dst)
-        => _ThreadCache = (packetId.Value, src, dst);
+    private static void _SetCachedAddresses(Packet packet, IPv4Address src, IPv4Address dst)
+        => _ThreadCache = (packet, src, dst);
 
     /// <summary>
     /// Attempts to read the cached IPv4 addresses for the specified packet.
-    /// Returns <see langword="false"/> if no data is cached or the packet ID
-    /// does not match (stale entry from a previous packet).
+    /// Matches the packet object, including when two stacks concurrently parse the same numerical packet id.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static bool TryGetCachedAddresses(PacketId packetId, out IPv4Address src, out IPv4Address dst)
+    internal static bool TryGetCachedAddresses(Packet packet, out IPv4Address src, out IPv4Address dst)
     {
-        (int PacketId, IPv4Address Src, IPv4Address Dst)? c = _ThreadCache;
-        if (c.HasValue && c.Value.PacketId == packetId.Value)
+        (Packet Owner, IPv4Address Src, IPv4Address Dst)? c = _ThreadCache;
+        if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             src = c.Value.Src;
             dst = c.Value.Dst;
@@ -1009,12 +1019,5 @@ internal readonly struct IPv4Header
         return true;
     }
 
-    /// <summary>Extracts the source IPv4 address from raw header data.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static IPv4Address GetSrc(ReadOnlySpan<byte> data) => IPv4Address.FromBytes(data[12..16]);
-
-    /// <summary>Extracts the destination IPv4 address from raw header data.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static IPv4Address GetDst(ReadOnlySpan<byte> data) => IPv4Address.FromBytes(data[16..20]);
     #endregion
 }

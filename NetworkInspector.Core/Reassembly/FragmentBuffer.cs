@@ -110,6 +110,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="contributor">The opaque tag returned with the datagram for every stored fragment.</param>
     /// <param name="options">The options of the owner (fragment count limit and overlap policy are read here).</param>
     /// <param name="overlapConflict">True when overlapping bytes differ from the kept bytes (first-wins policy).</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when the fragment was accepted, otherwise the reason it was refused.</returns>
     internal FragmentDiscardReason Add(
@@ -119,7 +120,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         int contributor,
         in FragmentReassemblyOptions options,
         out bool overlapConflict,
-        out bool totalFixed)
+        out bool totalFixed,
+        Func<int, bool>? reserveBytes = null)
     {
         overlapConflict = false;
         totalFixed = false;
@@ -133,10 +135,10 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
         if (options.OverlapPolicy == FragmentOverlapPolicy.KeepFirst)
         {
-            return _AddKeepFirst(start, moreFragments, data, contributor, in options, out overlapConflict, out totalFixed);
+            return _AddKeepFirst(start, moreFragments, data, contributor, in options, out overlapConflict, out totalFixed, reserveBytes);
         }
 
-        return _AddLegacy(start, moreFragments, data, contributor, in options, out totalFixed);
+        return _AddLegacy(start, moreFragments, data, contributor, in options, out totalFixed, reserveBytes);
     }
 
     #endregion
@@ -392,6 +394,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="data">The fragment bytes; copied.</param>
     /// <param name="contributor">The opaque tag stored with the fragment.</param>
     /// <param name="options">The options of the owner (fragment count limit and overlap policy are read here).</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when accepted, otherwise the reason it was refused.</returns>
     private FragmentDiscardReason _AddLegacy(
@@ -400,7 +403,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         ReadOnlySpan<byte> data,
         int contributor,
         in FragmentReassemblyOptions options,
-        out bool totalFixed)
+        out bool totalFixed,
+        Func<int, bool>? reserveBytes = null)
     {
         totalFixed = false;
         int length = data.Length;
@@ -416,6 +420,19 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             FragmentSlot existing = _Items[index];
             if (length > existing.Length)
             {
+                // A replacement shares its start with the old entry, but its new tail can overlap another fragment.
+                if (options.OverlapPolicy == FragmentOverlapPolicy.DiscardDatagram
+                    && index + 1 < _Count && start + length > _Items[index + 1].Start)
+                {
+                    _PoisonReason = FragmentDiscardReason.Overlap;
+                    return FragmentDiscardReason.Overlap;
+                }
+
+                if (reserveBytes is not null && !reserveBytes(length - existing.Length))
+                {
+                    return FragmentDiscardReason.BufferLimit;
+                }
+
                 byte[] rented = _Pools.Bytes.Rent(length);
                 data.CopyTo(rented.AsSpan(0, length));
                 _ReturnData(existing.Data);
@@ -425,7 +442,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
             // The duplicate's MF flag is consulted only to learn a still unknown total length. Without this a retransmitted
             // last fragment whose first copy was stored as a non-last fragment could never tell where the datagram ends.
-            // A known total length is never replaced here, and a duplicate never discards the datagram; the end is taken from
+            // A known total length stays unchanged after an accepted replacement. The end is taken from
             // the fragment that is kept, so the kept bytes always lie inside the total.
             if (!moreFragments && _TotalLength < 0)
             {
@@ -477,6 +494,11 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
             }
         }
 
+        if (reserveBytes is not null && !reserveBytes(length))
+        {
+            return FragmentDiscardReason.BufferLimit;
+        }
+
         _Insert(index, start, data, contributor);
 
         // A conflicting second last fragment was rejected above, so this only sets the length or repeats the known value.
@@ -499,6 +521,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="contributor">The opaque tag stored with every piece.</param>
     /// <param name="options">The options of the owner (the fragment count limit is read here).</param>
     /// <param name="overlapConflict">True when covered bytes differ from the kept bytes.</param>
+    /// <param name="reserveBytes">Optional admission check for the net retained bytes, invoked after validation and before allocation.</param>
     /// <param name="totalFixed">True when this call fixed the total length.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when accepted, otherwise the reason it was refused.</returns>
     private FragmentDiscardReason _AddKeepFirst(
@@ -508,7 +531,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         int contributor,
         in FragmentReassemblyOptions options,
         out bool overlapConflict,
-        out bool totalFixed)
+        out bool totalFixed,
+        Func<int, bool>? reserveBytes = null)
     {
         overlapConflict = false;
         totalFixed = false;
@@ -549,13 +573,18 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
                     return FragmentDiscardReason.FragmentLimit;
                 }
 
+                if (reserveBytes is not null && !reserveBytes(0))
+                {
+                    return FragmentDiscardReason.BufferLimit;
+                }
+
                 int markerIndex = _FindPosition(start, out _);
                 _Insert(markerIndex, start, data, contributor);
             }
         }
         else
         {
-            FragmentDiscardReason stored = _StoreUncovered(start, end, data, contributor, in options, out overlapConflict);
+            FragmentDiscardReason stored = _StoreUncovered(start, end, data, contributor, in options, out overlapConflict, reserveBytes);
             if (stored != FragmentDiscardReason.None)
             {
                 return stored;
@@ -581,6 +610,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
     /// <param name="contributor">The opaque tag stored with every piece.</param>
     /// <param name="options">The options of the owner (the fragment count limit is read here).</param>
     /// <param name="overlapConflict">True when covered bytes differ from the kept bytes.</param>
+    /// <param name="reserveBytes">Optional admission check for uncovered bytes.</param>
     /// <returns><see cref="FragmentDiscardReason.None"/> when stored (or fully covered), otherwise the reason it was refused.</returns>
     private FragmentDiscardReason _StoreUncovered(
         int start,
@@ -588,7 +618,8 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         ReadOnlySpan<byte> data,
         int contributor,
         in FragmentReassemblyOptions options,
-        out bool overlapConflict)
+        out bool overlapConflict,
+        Func<int, bool>? reserveBytes)
     {
         overlapConflict = false;
 
@@ -609,6 +640,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         // First pass: count the uncovered pieces and compare the covered bytes. Nothing is changed yet, so a refusal below
         // leaves the buffer untouched.
         int pieces = 0;
+        int uncovered = 0;
         int cursor = start;
         for (int j = low; j < high; j++)
         {
@@ -624,6 +656,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
             if (kept.Start > cursor)
             {
+                uncovered += kept.Start - cursor;
                 pieces++;
             }
 
@@ -632,6 +665,7 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
 
         if (cursor < end)
         {
+            uncovered += end - cursor;
             pieces++;
         }
 
@@ -647,6 +681,11 @@ internal sealed class FragmentBuffer<TKey> where TKey : struct, IEquatable<TKey>
         }
 
         // Second pass: insert from the back so the indices below the insert position stay valid.
+        if (reserveBytes is not null && !reserveBytes(uncovered))
+        {
+            return FragmentDiscardReason.BufferLimit;
+        }
+
         int tailStart = high > low
             ? Math.Max(start, _Items[high - 1].End)
             : start;

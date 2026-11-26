@@ -1,0 +1,52 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits PopupView<FileBrowserParameters, FileBrowserResult>
+<div class="ni-file-browser" data-test="file-browser">
+    <div class="ni-file-path">
+        <IconButton Icon="@Icons.FolderUp" Label="@_T.Up" OnClick="_UpAsync" data-test="file-up" />
+        <input class="ni-input" type="text" aria-label="@_T.Folder" data-test="file-path" value="@_Typed" @onchange="_OnTypedAsync" />
+        @if (_Filters.Count > 0)
+        {
+            <select class="ni-input ni-file-filter" aria-label="@_T.AllFiles" data-test="file-filter" value="@_Filter" @onchange="_OnFilterAsync">
+                @foreach (string filter in _Filters)
+                {
+                    <option value="@filter" @key="filter">@filter</option>
+                }
+                <option value="">@_T.AllFiles</option>
+            </select>
+        }
+    </div>
+    @if (_Problem is not null)
+    {
+        <p class="ni-problem" role="alert" data-test="file-problem">@_Problem</p>
+    }
+    @if (_FilteredOut > 0 && _Filter.Length > 0)
+    {
+        @* Sync: the UI test hook data-test=filter-hidden (PathEditorTests). The filter list hides files; the line says how many. *@
+        <p class="ni-field-description" data-test="filter-hidden">@_T.FilesHiddenByFilter(_FilteredOut, _Filter)</p>
+    }
+    <ul class="ni-file-list" role="listbox" aria-label="@_Folder" aria-multiselectable="@(Parameters.MultiSelect ? "true" : "false")" data-test="file-list">
+        @foreach (FileEntry entry in _Entries)
+        {
+            <li class="ni-file-entry" role="option" tabindex="0" aria-selected="@(_Selected.Contains(entry.Name) ? "true" : "false")"
+                data-file="@entry.Name" data-folder="@(entry.Folder ? "true" : "false")" @key="entry.Name"
+                @onclick="e => _OnClick(e, entry)" @ondblclick="() => _OnOpenEntryAsync(entry)" @onkeydown="e => _OnKeyAsync(e, entry)">
+                <IconView Name="@(entry.Folder ? Icons.Folder : Icons.File)" />
+                <span class="ni-file-name" data-tip-overflow>@entry.Name</span>
+            </li>
+        }
+    </ul>
+    @if (Parameters.Mode == FileBrowserMode.Save)
+    {
+        <label class="ni-field-label" for="@_NameId">@_T.FileName</label>
+        <input class="ni-input" type="text" id="@_NameId" data-test="file-name" @bind="_Name" />
+    }
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert" data-test="file-refusal">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons">
+        <button type="button" class="ni-button" data-test="file-cancel" @onclick="CancelAsync">@_T.Cancel</button>
+        <button type="button" class="ni-button ni-primary" data-test="file-choose" aria-disabled="@(_CanChoose ? null : "true")"
+                data-tip="@(_CanChoose ? null : _Problem)" @onclick="_ChooseAsync">@_ChooseLabel</button>
+    </div>
+</div>

@@ -235,17 +235,17 @@ internal sealed class LazyStringTests
     }
 
     [Test]
-    public async Task TryGetString_LazyThrows_ReturnsFalseWithEmpty()
+    public async Task TryGetString_LazyThrows_ReturnsFalseWithMarker()
     {
         // Factory that throws — TryGetString should catch it and return false
         LazyString s = LazyString.Lazy(() => throw new InvalidOperationException("boom"));
         bool success = s.TryGetString(out string result);
         await Assert.That(success).IsFalse();
-        await Assert.That(result).IsEqualTo(string.Empty);
+        await Assert.That(result).IsEqualTo(LazyString.FormatFailedText);
     }
 
     [Test]
-    public async Task TryGetString_LazyThrows_CachesEmptyToPreventRetryForever()
+    public async Task TryGetString_LazyThrows_CachesMarkerToPreventRetryForever()
     {
         int callCount = 0;
         LazyString s = LazyString.Lazy(() =>
@@ -254,14 +254,14 @@ internal sealed class LazyStringTests
             throw new InvalidOperationException("boom");
         });
 
-        // First call — should catch exception, cache empty, return false
+        // First call — should catch exception, cache the marker, return false
         _ = s.TryGetString(out _);
         await Assert.That(callCount).IsEqualTo(1);
 
-        // Second call — should see cached empty string, NOT re-invoke factory
+        // Second call — should see the cached marker, NOT re-invoke factory, and still report that the text failed
         bool success = s.TryGetString(out string result);
-        await Assert.That(success).IsTrue();
-        await Assert.That(result).IsEqualTo(string.Empty);
+        await Assert.That(success).IsFalse();
+        await Assert.That(result).IsEqualTo(LazyString.FormatFailedText);
         await Assert.That(callCount).IsEqualTo(1);
     }
 

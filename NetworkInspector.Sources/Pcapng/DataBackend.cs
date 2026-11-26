@@ -71,10 +71,10 @@ internal sealed class DataBackend : IDisposable
     /// mapped, so it gets an empty in-memory backend: the format check then reports it exactly like a preloaded empty file
     /// (an unrecognized or truncated capture), not as an unrelated mapping error.
     /// </summary>
-    internal static DataBackend FromMmap(string path) =>
-        MmapPool.IsEmptyFile(path)
+    internal static DataBackend FromMmap(CaptureFileGuard guard) =>
+        guard.Length == 0
             ? FromMemory([])
-            : new(new MmapPool(path));
+            : new(new MmapPool(guard));
 
     #endregion
 

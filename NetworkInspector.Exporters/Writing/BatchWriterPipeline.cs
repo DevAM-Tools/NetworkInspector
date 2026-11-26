@@ -163,6 +163,7 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
         // throws before _Current is cleared, so the full batch stays with the caller.
         BatchHandOff<TBatch> handOff = _EnsureBackground();
         _Current = null;
+        _Progress?.Submit(job.EstimatedBytes);
         _Current = handOff.Exchange(in job);
     }
 
@@ -214,6 +215,55 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
 
     #endregion
 
+    private Progress? _Progress;
+    private long _FinalOutputBytes;
+
+    internal void TrackOutput(Func<long> committed) => _Progress = new Progress(committed);
+
+    internal long EstimateOutput() => _Progress?.Read(CurrentEstimatedSizeBytes)
+        ?? _FinalOutputBytes;
+
+    private sealed class Progress(Func<long> committed)
+    {
+        private readonly object _Gate = new();
+        private long _Pending;
+        private long _Settled;
+        private long _Peak;
+
+        internal void Submit(long bytes)
+        {
+            lock (_Gate)
+            {
+                if (_Pending == 0)
+                {
+                    _Settled = committed();
+                }
+                _Pending += bytes;
+            }
+        }
+
+        internal void Settle(long bytes)
+        {
+            lock (_Gate)
+            {
+                _Pending -= bytes;
+                _Settled = committed();
+            }
+        }
+
+        internal long Read(long current)
+        {
+            lock (_Gate)
+            {
+                long basis = _Pending == 0
+                    ? committed()
+                    : _Settled + _Pending;
+                _Peak = Math.Max(_Peak, basis + current);
+                return _Peak;
+            }
+        }
+    }
+
     #region Writer thread
 
     /// <summary>
@@ -229,6 +279,7 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
         while (handOff.TryTakeFull(out WriteJob<TBatch> job))
         {
             _WriteAndReset(in job);
+            _Progress?.Settle(job.EstimatedBytes);
             handOff.ReturnEmpty(job.Batch);
         }
     }
@@ -343,6 +394,7 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
             }
             else
             {
+                _Progress?.Submit(job.EstimatedBytes);
                 _HandOff.Publish(in job);
             }
         }
@@ -365,6 +417,11 @@ internal sealed class BatchWriterPipeline<TBatch> : IDisposable
         _Completed = true;
         _Current = null;
         _StopThread();
+        if (_Progress is { } progress)
+        {
+            _FinalOutputBytes = progress.Read(0);
+            _Progress = null; // Release the delegate's writer, including its block index and stream.
+        }
         foreach (TBatch batch in _AllBatches)
         {
             batch.Dispose();

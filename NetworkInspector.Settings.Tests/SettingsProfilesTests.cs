@@ -270,8 +270,13 @@ internal sealed class SettingsProfilesTests
     #region Concurrency
 
     [Test]
-    public async Task TwoThreadsCreatingOneNameEndWithExactlyOneSuccess()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task TwoThreadsCreatingOneNameEndWithExactlyOneSuccess(bool mapped)
     {
+        string firstName = mapped
+            ? new string('X', StorageNames.MaxDirectLength + 1)
+            : "X";
         using SettingsTempFolder folder = new();
         using Barrier barrier = new(2);
         string?[] errors = new string?[2];
@@ -280,14 +285,26 @@ internal sealed class SettingsProfilesTests
         Task[] tasks = [.. Enumerable.Range(0, 2).Select(index => Task.Run(() =>
         {
             barrier.SignalAndWait();
-            results[index] = SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, "X", null, out errors[index]);
+            string name = index == 0
+                ? firstName
+                : firstName.ToLowerInvariant();
+            results[index] = SettingsProfiles.TryCreate(folder.Path, TestLayout.Default, name, null, out errors[index]);
         }))];
         await Task.WhenAll(tasks);
 
         await Assert.That(results.Count(static r => r)).IsEqualTo(1);
         await Assert.That(errors.Count(static e => e is null)).IsEqualTo(1);
-        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo(["X"], CollectionOrdering.Matching);
-        await Assert.That(Directory.EnumerateFileSystemEntries(folder.Path).Count()).IsEqualTo(1);
+        string winner = results[0]
+            ? firstName
+            : firstName.ToLowerInvariant();
+        await Assert.That(SettingsProfiles.List(folder.Path, TestLayout.Default)).IsEquivalentTo([winner], CollectionOrdering.Matching);
+        await Assert.That(Directory.EnumerateDirectories(folder.Path).Count()).IsEqualTo(1);
+        string storageName = StorageNames.ToStorageName(winner);
+        if (StorageNames.IsMapped(storageName))
+        {
+            await Assert.That(File.ReadAllText(folder.Combine(storageName + ".name"))).IsEqualTo(winner);
+        }
+        await Assert.That(Directory.EnumerateFiles(folder.Path, "*.tmp")).IsEmpty();
     }
 
     [Test]

@@ -363,7 +363,8 @@ internal sealed class TextDisplayLineTests
 
             using (MemoryStream stream = new())
             {
-                using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream).WithContent(probe.FlatContent(ExportShape.SelectedFields)).Build())
+                using (TextExporter exporter = TextExporter.CreateBuilder().ToStream(stream)
+                    .WithContent(probe.FlatContent(ExportShape.SelectedFields)).Build())
                 {
                     probe.Feed(exporter, treeFree);
                     exporter.OnFinish();

@@ -17,10 +17,10 @@ namespace NetworkInspector.Protocols.Tests.Infrastructure;
 /// On mismatch the failure message contains both string forms (<c>tshark="…", ni="…"</c>)
 /// so the diff is immediately visible.</para>
 /// <para><b>tshark-missing handling.</b> When <c>tshark</c> is absent and the developer
-/// escape hatch <see cref="TsharkVerifier.AllowMissingEnvVar"/> is enabled,
+/// escape hatch <see cref="TsharkVerifier.AllowMissingParameter"/> is enabled,
 /// <see cref="TsharkVerifier.GetFieldValue(byte[], string, int, string)"/> returns
 /// <see langword="null"/> and the helper returns silently — the test passes without
-/// cross-validation evidence. CI must leave the env var unset so the underlying
+/// cross-validation evidence. CI never passes the parameter, so the underlying
 /// extraction throws on missing tshark and the test goes red.</para>
 /// <para><b>tshark-field-absent handling.</b> When tshark *is* available but does not
 /// emit the requested field (mismatching dissector configuration, malformed frame, …)

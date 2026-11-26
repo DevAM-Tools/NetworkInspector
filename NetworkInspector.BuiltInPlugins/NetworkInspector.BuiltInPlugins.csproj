@@ -3,7 +3,12 @@
   <PropertyGroup>
     <PackageTags>network;plugin;protocols;sources;exporters;networkinspector</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>Built-in core-tier plugins: standard protocols, file and random sources, and the nine exporters on the plugin contract.</Description>
+    <Description>Built-in plugins of the kind networkinspector: standard protocols, file and random sources, and the nine exporters on the plugin contract.</Description>
+  </PropertyGroup>
+  <PropertyGroup>
+    <!-- The license inventory is collected and embedded at build; its own entry is a plugin entry, so the plugin list finds it. -->
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NetworkInspector.Plugins.Tests" />

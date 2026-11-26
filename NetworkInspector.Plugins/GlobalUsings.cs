@@ -14,3 +14,7 @@ global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Core.Settings;
 global using NetworkInspector.Settings;
 #endregion
+
+#region NetworkInspector.Plugins.Abstractions
+global using NetworkInspector.Plugins.Abstractions;
+#endregion

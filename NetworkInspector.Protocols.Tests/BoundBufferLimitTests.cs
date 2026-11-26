@@ -348,6 +348,56 @@ internal sealed class BoundBufferLimitTests
     #endregion
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task FragmentCountLossNamesEffectiveSettingOnFirstParseAndReplay(bool ipv6)
+    {
+        using SettingsManager settings = new();
+        settings.PreloadValue("reassembly.maxFragmentsPerDatagram",
+            SettingValue.Limit(NetworkInspector.Limits.LimitValue.Of(1)));
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        ProtocolRegistration.RegisterStandardProtocols(builder);
+        using Stack stack = builder.Build();
+
+        byte[] first = _EthernetFrame(ipv6 ? _Ipv6Fragment(1) : _Ipv4Fragment(0x2000));
+        byte[] second = _EthernetFrame(ipv6 ? _Ipv6Fragment(8) : _Ipv4Fragment(1));
+        if (ipv6)
+        {
+            BinaryPrimitives.WriteUInt16BigEndian(first.AsSpan(12), 0x86DD);
+            BinaryPrimitives.WriteUInt16BigEndian(second.AsSpan(12), 0x86DD);
+        }
+        string fieldName = ipv6 ? "ipv6.reassembly.limit" : "ip.reassembly.limit";
+        _ = ProtocolTestHelper.ParseFrame(stack, first, 0, Timestamp.FromMillis(0));
+        Packet parsed = ProtocolTestHelper.ParseFrame(stack, second, 1, Timestamp.FromMillis(1));
+        await ProtocolTestHelper.AssertStringFieldContains(stack, parsed, fieldName, "reassembly.maxFragmentsPerDatagram");
+
+        // Same packet id replays the outcome after the original reassembler has disposed the incomplete datagram.
+        Packet replay = ProtocolTestHelper.ParseFrame(stack, second, 1, Timestamp.FromMillis(1));
+        await ProtocolTestHelper.AssertStringFieldContains(stack, replay, fieldName, "reassembly.maxFragmentsPerDatagram");
+    }
+
+    [Test]
+    public async Task FragmentEvictionIdentifiesTheEarlierDatagramOnFirstParseAndReplay()
+    {
+        using SettingsManager settings = new();
+        settings.PreloadValue("reassembly.maxPendingDatagrams", SettingValue.Limit(NetworkInspector.Limits.LimitValue.Of(1)));
+        StackBuilder builder = new(settings, new FrameInterfaceRegistry());
+        ProtocolRegistration.RegisterStandardProtocols(builder);
+        using Stack stack = builder.Build();
+        byte[] first = _Ipv4Fragment(0x2000);
+        byte[] second = _Ipv4Fragment(0x2000);
+        BinaryPrimitives.WriteUInt16BigEndian(second.AsSpan(4), 42);
+        _ = ProtocolTestHelper.ParseFrame(stack, _EthernetFrame(first), 0, Timestamp.FromMillis(0));
+
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Packet packet = ProtocolTestHelper.ParseFrame(stack, _EthernetFrame(second), 1, Timestamp.FromMillis(1));
+            await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "ip.reassembly.limit", "reassembly.maxPendingDatagrams");
+            await ProtocolTestHelper.AssertStringFieldContains(stack, packet, "ip.reassembly.limit", "Identification = 4660");
+        }
+    }
+
+    [Test]
     public async Task Ipv4DatagramReassembledWithRoomInTheBufferTableIsNotAnError()
     {
         // Control: the same fragments without the filler are reassembled normally.

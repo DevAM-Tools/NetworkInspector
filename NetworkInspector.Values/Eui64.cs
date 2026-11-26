@@ -19,6 +19,7 @@ public readonly record struct Eui64 :
     #region Constructor
 
     /// <summary>Creates an <see cref="Eui64"/> from a raw 64-bit value.</summary>
+    /// <param name="value">The identifier; the most significant byte is the first byte of the text. Every value is valid.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Eui64(ulong value) => RawValue = value;
 
@@ -31,9 +32,51 @@ public readonly record struct Eui64 :
 
     #endregion
 
+    #region Classification
+
+    /// <summary>True if all 64 bits are zero.</summary>
+    public bool IsZero
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => RawValue == 0;
+    }
+
+    /// <summary>True if the group bit (I/G, bit 0 of the first byte) is set: a group identifier.</summary>
+    /// <remarks>Same bit as <see cref="MacAddress.IsMulticast"/> (IEEE Std 802); see docs/domain/network-identifiers.md.</remarks>
+    public bool IsMulticast
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (RawValue & (1UL << 56)) != 0;
+    }
+
+    /// <summary>True if the identifier is individual (group bit clear).</summary>
+    public bool IsUnicast
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => !IsMulticast;
+    }
+
+    /// <summary>True if the locally administered bit (U/L, bit 1 of the first byte) is set.</summary>
+    public bool IsLocal
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (RawValue & (1UL << 57)) != 0;
+    }
+
+    /// <summary>True if the identifier is universally administered (locally administered bit clear).</summary>
+    public bool IsGlobal
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => !IsLocal;
+    }
+
+    #endregion
+
     #region Factory Methods
 
     /// <summary>Creates an EUI-64 from an 8-byte big-endian span.</summary>
+    /// <param name="bytes">At least 8 bytes; further bytes are ignored.</param>
+    /// <param name="value">The identifier when the method returns <see langword="true"/>; <see langword="default"/> otherwise.</param>
     /// <returns><see langword="false"/> when fewer than 8 bytes are available.</returns>
     public static bool TryFromBytes(ReadOnlySpan<byte> bytes, out Eui64 value)
     {
@@ -48,6 +91,8 @@ public readonly record struct Eui64 :
     }
 
     /// <summary>Creates an EUI-64 from an 8-byte big-endian span.</summary>
+    /// <param name="bytes">At least 8 bytes; further bytes are ignored.</param>
+    /// <returns>The identifier.</returns>
     /// <exception cref="ArgumentException">Fewer than 8 bytes are available.</exception>
     public static Eui64 FromBytes(ReadOnlySpan<byte> bytes)
     {
@@ -60,13 +105,16 @@ public readonly record struct Eui64 :
     }
 
     /// <summary>
-    /// Parses an EUI-64 from colon-separated hex notation "XX:XX:XX:XX:XX:XX:XX:XX" (case-insensitive).
+    /// Parses an EUI-64 from colon-separated hex notation "XX:XX:XX:XX:XX:XX:XX:XX" (case-insensitive); space, tab, CR, and LF
+    /// around the text are ignored.
     /// </summary>
     /// <param name="text">Input to parse.</param>
     /// <param name="result">The parsed EUI-64 when this method returns <see langword="true"/>.</param>
     /// <returns><see langword="true"/> if parsing succeeded; <see langword="false"/> for any malformed input.</returns>
     public static bool TryParse(ReadOnlySpan<char> text, out Eui64 result)
     {
+        // Whitespace around a value is never significant; inside it the text stays refused.
+        text = text.Trim(HexDigits.Surrounding);
         result = default;
         if (text.Length != FormattedLength) { return false; }
         ulong value = 0;
@@ -98,7 +146,7 @@ public readonly record struct Eui64 :
     {
         if (!TryParse(s, out Eui64 result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid EUI-64."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid EUI-64."));
         }
         return result;
     }
@@ -118,7 +166,7 @@ public readonly record struct Eui64 :
         ArgumentNullException.ThrowIfNull(s);
         if (!TryParse(s.AsSpan(), out Eui64 result))
         {
-            throw new FormatException(Invariant($"Input '{s}' is not a valid EUI-64."));
+            throw new FormatException(Invariant($"Input '{InputQuote.Of(s)}' is not a valid EUI-64."));
         }
         return result;
     }
@@ -127,7 +175,9 @@ public readonly record struct Eui64 :
 
     #region Binary Serialization
 
-    /// <summary>Writes 8-byte big-endian representation into the destination span.</summary>
+    /// <summary>Writes the 8-byte big-endian form into the destination span.</summary>
+    /// <param name="destination">Target buffer of at least 8 bytes.</param>
+    /// <returns>8; 0 when <paramref name="destination"/> is shorter, and nothing is written then.</returns>
     public int ToBytes(Span<byte> destination)
     {
         if (destination.Length < 8)
@@ -136,6 +186,15 @@ public readonly record struct Eui64 :
         }
         BinaryPrimitives.WriteUInt64BigEndian(destination, RawValue);
         return 8;
+    }
+
+    /// <summary>Returns a new 8-byte array with the big-endian representation.</summary>
+    /// <returns>The 8 bytes.</returns>
+    public byte[] ToBytesArray()
+    {
+        byte[] result = new byte[8];
+        ToBytes(result);
+        return result;
     }
 
     #endregion
@@ -147,6 +206,9 @@ public readonly record struct Eui64 :
     /// A plain method (no interface) because every caller names the concrete type. The FrameBuilder headers call
     /// <see cref="ToBytes"/> on their exact-size slice instead, which needs no second length check.
     /// </summary>
+    /// <param name="destination">Target buffer of at least 8 bytes.</param>
+    /// <param name="bytesWritten">8 when the method returns <see langword="true"/>; 0 otherwise.</param>
+    /// <returns><see langword="false"/> when <paramref name="destination"/> is shorter than 8 bytes; nothing is written then.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryWrite(Span<byte> destination, out int bytesWritten)
     {
@@ -235,6 +297,10 @@ public readonly record struct Eui64 :
     /// Character count of the default text (always 23, exact); lets a caller size a buffer once. Kept without an
     /// interface because every caller names the concrete type.
     /// </summary>
+    /// <param name="format">Not read: every specifier the type accepts gives the same length; TryFormat checks it.</param>
+    /// <param name="provider">Not read: the text does not depend on a culture.</param>
+    /// <param name="size">The exact character count of the text.</param>
+    /// <returns>Always <see langword="true"/>.</returns>
     public static bool TryGetStringSize(
         ReadOnlySpan<char> format, IFormatProvider? provider, out int size)
     {
@@ -247,8 +313,9 @@ public readonly record struct Eui64 :
     #region Convenience Formatting
 
     /// <summary>Writes the formatted EUI-64 into the destination span.</summary>
-    /// <param name="destination">Target buffer; it must be large enough for the whole text.</param>
+    /// <param name="destination">Target buffer of at least <see cref="FormattedLength"/> characters.</param>
     /// <param name="hexCase">Letter case of the hex digits; <see cref="HexCase.Upper"/> by default.</param>
+    /// <returns>The characters written; 0 when <paramref name="destination"/> is too short, and nothing is written then.</returns>
     public int FormatInto(Span<char> destination, HexCase hexCase = HexCase.Upper)
     {
         TryFormat(destination, out int written, _Specifier(hexCase), null);
@@ -259,11 +326,12 @@ public readonly record struct Eui64 :
     /// <remarks>
     /// Allocates exactly the result string (the text is built on the stack first). Use <see cref="FormatInto"/> or
     /// <see cref="TryFormat(Span{char}, out int, ReadOnlySpan{char}, IFormatProvider?)"/> when the caller owns a buffer.
+    /// </remarks>
     /// <param name="hexCase">
     /// Letter case of the hex digits; <see cref="HexCase.Upper"/> by default. The format specifier <c>x</c> of <c>ToString</c> and of
     /// interpolation selects <see cref="HexCase.Lower"/>.
     /// </param>
-    /// </remarks>
+    /// <returns>The 23-character text, such as <c>00:11:22:33:44:55:66:77</c>.</returns>
     public string Format(HexCase hexCase = HexCase.Upper)
     {
         Span<char> buf = stackalloc char[FormattedLength];
@@ -277,6 +345,9 @@ public readonly record struct Eui64 :
     /// <inheritdoc/>
     public override string ToString() => Format();
 
+    /// <summary>Maps a letter case to the format specifier that <see cref="HexDigits.ParseCase"/> reads back.</summary>
+    /// <param name="hexCase">The letter case.</param>
+    /// <returns><c>x</c> for lower case, <c>X</c> otherwise; literals, so nothing is allocated.</returns>
     private static string _Specifier(HexCase hexCase) =>
         hexCase == HexCase.Lower
             ? "x"
@@ -327,6 +398,9 @@ public readonly record struct Eui64 :
 
     #region Private Helpers
 
+    /// <summary>Reads one hex digit in either letter case.</summary>
+    /// <param name="c">The character.</param>
+    /// <returns>0 to 15; -1 when <paramref name="c"/> is no hex digit.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _HexDigitValue(char c)
     {

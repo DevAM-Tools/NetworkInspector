@@ -89,6 +89,23 @@ internal sealed class SomeIpTpTests
 
     #region Reassembly and the segment list
 
+    [Test]
+    public async Task AShortenedLastSegmentKeepsItsBytesAndOnlyTheIntactCopyCompletesTheTransfer()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create();
+        _ = s.Parse(SomeIpFrames.TpFrame(0, _Fill(16, 1), more: true));
+        byte[] last = SomeIpFrames.TpMessage(16, _Fill(8, 2), more: false);
+        byte[] shortFrame = SomeIpFrames.Udp(last[..^3]);
+        Packet shortened = s.Parse(shortFrame);
+        Packet complete = s.Parse(SomeIpFrames.Udp(last));
+
+        await Assert.That(s.Count(shortened, "someip.error.truncated")).IsEqualTo(1);
+        await Assert.That(s.ByteLengths(shortened, "someip.payload")).IsEquivalentTo(_Items(5));
+        await Assert.That(s.Count(shortened, "someip.tp.segments")).IsEqualTo(0);
+        await Assert.That(s.U64s(complete, "someip.tp.reassembled_length")).IsEquivalentTo(_Items(24UL));
+        await PacketFieldComparer.AssertFieldIdentical(s.Stack, shortened, s.Reparse(shortFrame, shortened.Id.Value));
+    }
+
     private static (byte[] First, byte[] Second, byte[] Third) _ThreeSegments(ushort session = 1) =>
         (_Frame(0, _Fill(16, 1), true, session), _Frame(16, _Fill(16, 2), true, session), _Frame(32, _Fill(8, 3), false, session));
 
@@ -296,7 +313,7 @@ internal sealed class SomeIpTpTests
         List<string> refused = s.Strings(beyond, "someip.tp.error.size_limit");
         await Assert.That(refused.Count).IsEqualTo(1);
         await Assert.That(refused[0]).Contains("someip.tp_max_message_size");
-        await Assert.That(refused[0]).Contains("1024");
+        await Assert.That(refused[0]).Contains("Limit: 1 KiB");
         await Assert.That(s.ByteLengths(exact, "someip.payload")).IsEquivalentTo(_Items(1024));
     }
 
@@ -449,4 +466,65 @@ internal sealed class SomeIpTpTests
     }
 
     #endregion
+
+    [Test]
+    public async Task IdenticalMessageIdsOnDifferentUdpFlowsReassembleIndependently()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create();
+        byte[] first = _Fill(16, 0x11);
+        byte[] second = _Fill(16, 0x22);
+        s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, first, true), 40001));
+        s.Parse(SomeIpFrames.Udp(SomeIpFrames.TpMessage(0, second, true), 40002));
+        byte[] endB = SomeIpFrames.Udp(SomeIpFrames.TpMessage(16, [0xbb], false), 40002);
+        byte[] endA = SomeIpFrames.Udp(SomeIpFrames.TpMessage(16, [0xaa], false), 40001);
+        Packet b = s.Parse(endB);
+        Packet a = s.Parse(endA);
+        await ProtocolTestHelper.AssertBytesField(s.Stack, a, "someip.payload", [.. first, 0xaa]);
+        await ProtocolTestHelper.AssertBytesField(s.Stack, b, "someip.payload", [.. second, 0xbb]);
+        await PacketFieldComparer.AssertFieldIdentical(s.Stack, b, s.Reparse(endB, 2));
+    }
+    [Test]
+    public async Task IdenticalIdsAndPortsStaySeparateAcrossCarriersFamiliesVlansAndInterfaces()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create();
+        FrameInterfaceId first = s.RegisterInterface("eth0");
+        FrameInterfaceId second = s.RegisterInterface("eth1");
+        EthernetLayer ethernet = new(default, default);
+        IPv4Layer v4 = new(new IPv4Address(0xc0a80101), new IPv4Address(0xc0a80102));
+        IPv6Layer v6 = new(new IPv6Address(0, 0xc0a80101), new IPv6Address(0, 0xc0a80102));
+        UdpLayer udp = new(40000, 30490);
+        byte[] Wire(int flow, bool last)
+        {
+            byte marker = (byte)(flow + 1);
+            byte[] body = SomeIpFrames.TpMessage(last ? 16U : 0U, last ? [marker] : _Fill(16, marker), !last);
+            if (flow == 1)
+            {
+                TcpLayer tcp = new(40000, 30490, seqNum: last ? 37U : 1U, ackNum: 0, flags: 0x18);
+                return FrameStack.Start(ethernet).Then(v4).Then(tcp).CreateWithFixedValues().EmitFrame(body);
+            }
+            if (flow == 2)
+            {
+                return FrameStack.Start(ethernet).Then(v6).Then(udp).CreateWithFixedValues().EmitFrame(body);
+            }
+            byte[] frame = FrameStack.Start(ethernet).Then(v4).Then(udp).CreateWithFixedValues().EmitFrame(body);
+            return flow == 3
+                ? [.. frame.AsSpan(0, 12), 0x81, 0, 0, 42, .. frame.AsSpan(12)]
+                : frame;
+        }
+
+        const int flows = 5;
+        for (int flow = 0; flow < flows; flow++)
+        {
+            s.ParseAt(Wire(flow, false), flow, flow == 4 ? second : first);
+        }
+        for (int flow = flows - 1; flow >= 0; flow--)
+        {
+            int id = flows * 2 - flow - 1;
+            byte[] wire = Wire(flow, true);
+            FrameInterfaceId captureInterface = flow == 4 ? second : first;
+            Packet packet = s.ParseAt(wire, id, captureInterface);
+            await ProtocolTestHelper.AssertBytesField(s.Stack, packet, "someip.payload", _Fill(17, (byte)(flow + 1)));
+            await PacketFieldComparer.AssertFieldIdentical(s.Stack, packet, s.ReparseAt(wire, id, id, captureInterface));
+        }
+    }
 }

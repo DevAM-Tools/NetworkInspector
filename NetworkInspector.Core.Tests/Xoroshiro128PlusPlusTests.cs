@@ -11,6 +11,36 @@ internal sealed class Xoroshiro128PlusPlusTests
     // ─── Determinism ────────────────────────────────────────────────────────────
 
     [Test]
+    public async Task ZeroInitializedGeneratorMatchesExplicitZeroSeed()
+    {
+        Xoroshiro128PlusPlus implicitSeed = default;
+        Xoroshiro128PlusPlus explicitSeed = new(0);
+        byte[] expected = new byte[81];
+        byte[] actual = new byte[81];
+        implicitSeed.FillBytes(actual);
+        explicitSeed.FillBytes(expected);
+        await Assert.That(actual.SequenceEqual(expected)).IsTrue();
+        await Assert.That(implicitSeed.NextU64()).IsEqualTo(explicitSeed.NextU64());
+
+        Xoroshiro128PlusPlus[] instances = new Xoroshiro128PlusPlus[1];
+        // First check the scalar generator before entering the rejection sampler, so an absorbing state fails immediately.
+        explicitSeed = new(0);
+        await Assert.That(instances[0].NextU64()).IsEqualTo(explicitSeed.NextU64());
+        for (int i = 0; i < 16; i++)
+        {
+            await Assert.That(instances[0].NextRange(0, 3)).IsEqualTo(explicitSeed.NextRange(0, 3));
+        }
+    }
+
+    [Test]
+    public async Task FullBlockGuardHandlesTheLargestSpanWithoutAllocatingIt()
+    {
+        await Assert.That(Xoroshiro128PlusPlus.HasFullBlock(int.MaxValue - 32, int.MaxValue)).IsTrue();
+        await Assert.That(Xoroshiro128PlusPlus.HasFullBlock(int.MaxValue - 31, int.MaxValue)).IsFalse();
+        await Assert.That(Xoroshiro128PlusPlus.HasFullBlock(0, 31)).IsFalse();
+    }
+
+    [Test]
     public async Task SameSeed_ProducesIdenticalNextU64Sequence()
     {
         // Two independent instances seeded identically must emit the same stream.

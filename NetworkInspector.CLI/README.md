@@ -8,9 +8,9 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](../LICENSE)
 
 `ni` converts and exports network and automotive captures from the command line: PCAP, PCAPNG, Vector BLF, and
-Vector ASC in; PCAPNG, BLF, ASC, CSV, JSON, Text, PBF, Parquet, and DuckDB out. Filter with Wireshark-style
-expressions, split large outputs, extend it with plugins, keep settings in profiles, and script it with a stable
-exit-code contract.
+Vector ASC in; PCAPNG, BLF, ASC, CSV, JSON, Text, PBF, Parquet, and DuckDB out. Filter with the display-filter
+expressions common in packet analysis, split large outputs, extend it with plugins, keep settings in profiles, and
+script it with a stable exit-code contract.
 
 ## Highlights
 
@@ -46,7 +46,7 @@ dotnet ni --help
 ## Quick Start
 
 ```bash
-# Convert a Vector BLF log to PCAPNG for Wireshark
+# Convert a Vector BLF log to PCAPNG for a packet analyzer
 ni convert capture.blf -o capture.pcapng
 
 # Export every packet as JSON
@@ -279,8 +279,9 @@ Both commands accept the expression language of [`NetworkInspector.Filter`](../N
 Split files are named `{base}_{index:D5}{extension}`: `-o split/part.json --split-count 10000` writes
 `split/part_00001.json`, `split/part_00002.json`, … The parent directory must exist (Parquet creates its own
 dataset directory). An existing output, including a split file left over from an earlier run, is an error
-unless `--overwrite` is given. With `--overwrite` the old output is moved aside while the new one is written and deleted only
-when the new one exists: a run that is refused or cancelled gives the old output back. A folder (Parquet dataset) is replaced
+unless `--overwrite` is given. Each split is written to a staging folder on the destination volume. After the exporter
+finishes and closes its handles, the CLI publishes that split. An unfinished replacement leaves the previous output available.
+A dataset folder is replaced
 only when it is empty or was written by an earlier export (it holds the file `.ni-export`); any other folder is refused, so a
 mistyped `-o` cannot delete your files. A run that ends early (error or Ctrl+C) deletes the output that was still open and keeps
 the splits that were finished.
@@ -293,7 +294,7 @@ ni plugins list [--json] [--profile <name>] [--settings-path <dir>]
 
 Lists the plugins of this run: the built-in plugins and those found in the folders of the application setting
 `plugins.paths`. The first line is the pre-scan summary (candidate files, inspected files, files served from the scan
-cache, plugin assemblies, time). Each plugin line has the name, version, tier, state (`Loaded`, `Skipped`, `Failed`), the
+cache, plugin assemblies, time). Each plugin line has the name, version, required host, kinds, state (`Loaded`, `Skipped`, `Failed`), the
 reason for a state other than `Loaded`, path, license, load time, and what the plugin contributes (sources, exporters,
 protocols, settings). A plugin that fails never stops the command. `--json` writes one JSON document instead.
 
@@ -303,8 +304,9 @@ ni plugins list
 ni export SampleGen:count=10 -o out.json
 ```
 
-Starting and stopping the plugins is bounded by the application settings `plugins.startTimeoutSeconds` and
-`plugins.stopTimeoutSeconds` (defaults 120 s and 60 s). Plugin log lines (`<level> <plugin>: <text>`) go to the error
+Creating and configuring each plugin is bounded by the limit `plugins.callTimeout`, starting and stopping by
+`plugins.startTimeout` and `plugins.stopTimeout` (defaults 120 s, 120 s, and 60 s; `ni settings set plugins.startTimeout 30s`).
+Plugin log lines (`<level> <plugin>: <text>`) go to the error
 output and to [`logs/ni.log`](#profiles-and-settings). How to write a plugin: [plugin guide](../docs/plugins/guide.md).
 
 ## ni settings
@@ -331,8 +333,13 @@ array with the same fields as one key, or Markdown with one section per limit).
   `settings.maxTextLength` (1,048,576 characters). A limit takes a number with a unit (`256MiB`, `90s`) or `off`; a decimal
   unit such as `MB` is refused with the binary spelling. A stored limit lives in `application/settings.json`, is read first,
   and bounds every other settings file of the run.
-- **`--set <key>=<value>`.** Every command accepts it, any number of times. The value is in effect for this run only and
-  nothing is written (`settings set` and `settings reset` refuse it, because they store or remove values); a repeated key
+- **Plugin limits.** Settings of the application scope as well: `plugins.metadataSize` (4 MiB of identity, version, and
+  license metadata read per plugin file before acceptance), `plugins.callTimeout` (2 min per plugin construction and
+  configure call), `plugins.startTimeout` (2 min), `plugins.stopTimeout` (1 min), and `plugins.abandonedCalls` (8 timed-out
+  calls of one plugin that may still run before the plugin is failed).
+- **`--set <key>=<value>`.** Commands that read settings accept repeatable overrides. Profile management accepts
+  `--settings-path` for the base folder. The value of an override applies for this run only
+  (`settings set` and `settings reset` refuse it, because they store or remove values). A repeated key
   takes the last value. The loader limits are in effect before the first settings file is read, so
   `ni settings list --set settings.maxFileSize=1GiB` loads a file that the stored limit would skip. An unknown key or a value
   that does not fit is refused before any work, with the same message as `settings set` (and the closest known names).

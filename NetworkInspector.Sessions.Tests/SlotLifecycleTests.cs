@@ -98,7 +98,7 @@ internal sealed class SlotLifecycleTests
         for (int trial = 0; trial < trials; trial++)
         {
             DrainListener listener = new();
-            ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+            ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
             slot.Start();
             slot.Notify(NotifyFlags.JobAdded);
             await Assert.That(listener.JobsChanged.Wait(_Timeout)).IsTrue();
@@ -143,7 +143,8 @@ internal sealed class SlotLifecycleTests
                     lease = default;
                     return false;
                 },
-                static (_, _) => { });
+                static (_, _) => { },
+                Job.CreateManager());
             slot.Start();
             slot.Notify(NotifyFlags.JobAdded);
             await Assert.That(listener.JobsChanged.Wait(_Timeout)).IsTrue();
@@ -170,7 +171,7 @@ internal sealed class SlotLifecycleTests
         using Session session = new(stack);
         using ManualResetEventSlim hold = new(false);
         DrainListener listener = new() { Hold = hold };
-        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
         slot.Start();
         slot.Notify(NotifyFlags.JobAdded);
         await Assert.That(listener.JobsChanged.Wait(_Timeout)).IsTrue();
@@ -198,7 +199,7 @@ internal sealed class SlotLifecycleTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
         DrainListener listener = new();
-        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
         slot.Dispose();
 
         Exception? thrown = null;
@@ -238,7 +239,8 @@ internal sealed class SlotLifecycleTests
                 lease = default;
                 return false;
             },
-            static (_, _) => { });
+            static (_, _) => { },
+            Job.CreateManager());
         slot.Dispose();
 
         Exception? thrown = null;
@@ -264,7 +266,7 @@ internal sealed class SlotLifecycleTests
         using Stack stack = TestHarness.CreateStack();
         using Session session = new(stack);
         DrainListener listener = new();
-        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { });
+        ListenerSlot slot = new(new JobId(0), listener, session, static (_, _) => { }, Job.CreateManager());
         slot.Dispose();
 
         Exception? thrown = null;

@@ -1,0 +1,10 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* A given Tip is the badge's tooltip (shell.js reads data-tip); without one, the cut text shows as tooltip (data-tip-overflow). *@
+@if (Tip is { } tip)
+{
+    <span class="ni-badge @_KindClass" data-tip="@tip">@Text</span>
+}
+else
+{
+    <span class="ni-badge @_KindClass" data-tip-overflow>@Text</span>
+}

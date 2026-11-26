@@ -1,0 +1,185 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Sync: the class names and data-* hooks are the contract of the UI tests (PageTopRowTests: data-menu keys file, view;
+   ToolFoldTests: data-tool ids of the top row; SampleTryoutTests.GalleryComponents: one data-component card per base component in this order,
+   titled with its type name), and of wwwroot/sample.css (.gallery-menu: the room of the top row's tools on a phone). *@
+<PageTopRow Custom="true" Tools="@_Tools"><div class="gallery-menu"><MenuBar Label="@_T.Current.GalleryMenu" Roots="@_Roots" /></div></PageTopRow>
+<div class="gallery-page" data-test="gallery-page">
+    <p class="ni-reading">@_T.Current.GalleryIntro</p>
+    <div class="gallery-cards">
+        <Card Title="IconButton" data-component="IconButton">
+            <IconButton Icon="@Icons.Add" Label="@_T.Current.AddOne" OnClick="_AddAsync" />
+        </Card>
+        <Card Title="Badge" data-component="Badge">
+            <p class="gallery-row">
+                <Badge Kind="BadgeKind.Plugin" Text="Sample plugin" />
+                <Badge Kind="BadgeKind.Count" Text="3" />
+                <Badge Kind="BadgeKind.Owner" Text="@SampleOwner.Name" />
+            </p>
+        </Card>
+        <Card Title="Card" data-component="Card">
+            <p class="ni-reading">@_T.Current.CardText</p>
+        </Card>
+        <Card Title="Toolbar" data-component="Toolbar">
+            <Toolbar AccessibleName="@_T.Current.GalleryTools">
+                <IconButton Icon="@Icons.Add" Label="@_T.Current.AddOne" OnClick="_AddAsync" />
+                <IconButton Icon="@Icons.Rotate" Label="@_T.Current.ResetCounter" OnClick="_ResetAsync" />
+            </Toolbar>
+        </Card>
+        <Card Title="ToolRow" data-component="ToolRow">
+            <ToolRow AccessibleName="@_T.Current.GalleryTools" Tools="@_CardTools" Owner="@SampleOwner.Name" />
+        </Card>
+        <Card Title="MenuBar" data-component="MenuBar">
+            <p class="ni-reading">@_T.Current.MenuBarInTopRow</p>
+        </Card>
+        <Card Title="Popover" data-component="Popover">
+            <button type="button" class="ni-button" data-popover-trigger="@_PopoverId" aria-expanded="@(_Popovers.IsOpen(_PopoverId) ? "true" : "false")"
+                    @onclick="_TogglePopover">@_T.Current.ShowPopover</button>
+            <Popover Id="@_PopoverId" Label="@_T.Current.ShowPopover"><p class="ni-reading">@_T.Current.PopoverText</p></Popover>
+        </Card>
+        @* Sync: TooltipTests (data-test=tip-counter, tip-lines, tip-long). *@
+        <Card Title="Tooltip" data-component="Tooltip">
+            <p class="gallery-row">
+                <span class="gallery-target" tabindex="0" data-tip="@_T.Current.GalleryTip">@_T.Current.HoverForTip</span>
+                <span class="gallery-target" tabindex="0" data-test="tip-counter" data-tip-source="@_CounterTip?.Key">@_T.Current.CurrentCounter</span>
+                <span class="gallery-target" tabindex="0" data-test="tip-lines" data-tip="@_T.Current.ThreeLinesTip">@_T.Current.ThreeLines</span>
+                <span class="gallery-target" tabindex="0" data-test="tip-long" data-tip="@_LongTip">@_T.Current.LongTooltip</span>
+            </p>
+        </Card>
+        <Card Title="BusyPulse" data-component="BusyPulse">
+            <BusyPulse Label="@_T.Current.Working" />
+        </Card>
+        <Card Title="PasteButton" data-component="PasteButton">
+            <PasteButton Pasted="_OnPasted" />
+            @if (_Pasted is long pasted)
+            {
+                <p class="ni-reading">@_T.Current.PastedBytes(pasted)</p>
+            }
+        </Card>
+        <Card Title="VirtualList" data-component="VirtualList" class="gallery-wide">
+            <div class="gallery-list">
+                <VirtualList TItem="GalleryRow" Source="_Rows" AccessibleName="VirtualList" CopyText="_CopyText" ContextMenu="_RowMenu">
+                    <Columns>
+                        <ListColumn TItem="GalleryRow" Id="no" Title="@_T.Current.ColumnNumber" Text="_NumberText" Align="ListAlign.End" WidthRem="6" MinWidthRem="4" />
+                        <ListColumn TItem="GalleryRow" Id="info" Title="@_T.Current.ColumnInfo" Text="static row => row.Text" WidthRem="16" MinWidthRem="8" />
+                    </Columns>
+                </VirtualList>
+            </div>
+        </Card>
+        @* The details panel: Enter or a double click on a row opens the row's details at the bottom of the card (its info field is
+           long, so it has a Copy tool); Escape or the close tool closes them; the divider changes their height. *@
+        <Card Title="DetailsPanel" data-component="DetailsPanel" class="gallery-wide">
+            <div class="gallery-list">
+                <DetailsPanel TItem="GalleryRow" @ref="_Details" PageId="@SamplePages.Gallery.Id" Selected="_Selected"
+                              DetailsTitle="_DetailsTitle">
+                    <List>
+                        <VirtualList TItem="GalleryRow" Source="_Rows" AccessibleName="DetailsPanel" CopyText="_CopyText" SelectionChanged="_OnSelectionAsync"
+                                     OnEnter="_OnEnterAsync">
+                            <Columns>
+                                <ListColumn TItem="GalleryRow" Id="no" Title="@_T.Current.ColumnNumber" Text="_NumberText" Align="ListAlign.End" WidthRem="6"
+                                            MinWidthRem="4" />
+                                <ListColumn TItem="GalleryRow" Id="info" Title="@_T.Current.ColumnInfo" Text="static row => row.Text" WidthRem="16"
+                                            MinWidthRem="8" />
+                            </Columns>
+                        </VirtualList>
+                    </List>
+                    <Details Context="row"><DetailsFields Fields="_DetailsOf(row)" /></Details>
+                </DetailsPanel>
+            </div>
+        </Card>
+        @* 100,000 entries in the states running, done, and failed, a choice of none, one, two, or all, a narrow bar over both lists
+           (state chips with counts, text in the main line; kept in the tab per window), and the same list in a 300 px column (the
+           width of a narrow dashboard column). Entry 1 shows a progress bar, entry 2 a toned mark, entry 4 the pulse of work without
+           a total. Restart and Remove are also the row menu (_EntryMenu), the way a card reaches them. Sync: EntryListTests
+           (data-test=entry-list-card, entry-list-size with the values none, one, two, all,
+           entry-list-wide, entry-list-narrow, entry-expanded) and wwwroot/sample.css (.gallery-column). *@
+        <Card Title="EntryList" data-component="EntryList" data-test="entry-list-card" class="gallery-wide">
+            <label class="gallery-row">
+                <span>@_T.Current.EntryListSize</span>
+                <select class="ni-input" data-test="entry-list-size" @onchange="_OnEntrySize">
+                    <option value="none" selected="@(_Entries.Total == 0)">@_T.Current.EntriesNone</option>
+                    <option value="one" selected="@(_Entries.Total == 1)">@_T.Current.EntriesOne</option>
+                    <option value="two" selected="@(_Entries.Total == 2)">@_T.Current.EntriesTwo</option>
+                    <option value="all" selected="@(_Entries.Total > 2)">@_T.Current.EntriesAll</option>
+                </select>
+            </label>
+            <NarrowBar PageId="@SamplePages.Gallery.Id" Facets="_NarrowFacets" Hidden="_Entries.Hidden" NarrowChanged="_OnNarrow" />
+            <div class="gallery-list" data-test="entry-list-wide">
+                <EntryList TItem="GalleryEntry" Source="_Entries" AccessibleName="EntryList" Entry="_EntryOf" EmptyText="@_EntriesEmptyText"
+                           CopyText="_EntryCopy" FactTips="_FactTips" ContextMenu="_EntryMenu">
+                    <Expanded Context="entry"><p class="ni-reading" data-test="entry-expanded">@_T.Current.EntryExpanded(entry.Number)</p></Expanded>
+                </EntryList>
+            </div>
+            <div class="gallery-list gallery-column" data-test="entry-list-narrow">
+                <EntryList TItem="GalleryEntry" Source="_Entries" AccessibleName="@_T.Current.EntryListColumn" Entry="_EntryOf"
+                           EmptyText="@_EntriesEmptyText" CopyText="_EntryCopy" FactTips="_FactTips" ContextMenu="_EntryMenu">
+                    <Expanded Context="entry"><p class="ni-reading" data-test="entry-expanded">@_T.Current.EntryExpanded(entry.Number)</p></Expanded>
+                </EntryList>
+            </div>
+        </Card>
+        @* Texts at and past the tooltip bound (no component of its own, so no data-component). Sync: TooltipTests
+           (data-test=tip-bound-card, tip-bound-list; the four rows in this order). *@
+        <Card Title="@_T.Current.TooltipBoundTitle" data-test="tip-bound-card" class="gallery-wide">
+            <div class="gallery-list" data-test="tip-bound-list">
+                <VirtualList TItem="string" Source="_BoundRows" AccessibleName="@_T.Current.TooltipBoundTitle" CopyText="static text => text">
+                    <Columns>
+                        <ListColumn TItem="string" Id="text" Title="@_T.Current.ColumnInfo" Text="static text => text" WidthRem="16" MinWidthRem="8" />
+                    </Columns>
+                </VirtualList>
+            </div>
+        </Card>
+        <Card Title="ContextMenu" data-component="ContextMenu">
+            <div class="gallery-target" tabindex="0" data-ctx="@_ContextKey" data-test="gallery-target">@_T.Current.RightClickHere</div>
+        </Card>
+        <Card Title="ConfirmPopup" data-component="ConfirmPopup">
+            <button type="button" class="ni-button" data-test="gallery-open-confirm" @onclick="_OpenConfirmAsync">@_T.Current.OpenComponent("ConfirmPopup")</button>
+        </Card>
+        <Card Title="OptionForm" data-component="OptionForm">
+            <button type="button" class="ni-button" data-test="gallery-open-form" @onclick="_OpenFormAsync">@_T.Current.OpenComponent("OptionForm")</button>
+        </Card>
+        <Card Title="FileBrowser" data-component="FileBrowser">
+            <button type="button" class="ni-button" data-test="gallery-open-browser" @onclick="_OpenBrowserAsync">@_T.Current.OpenComponent("FileBrowser")</button>
+        </Card>
+        @* The data palette of the base (no component, so no data-component): each color's swatch from the base's swatch class, its
+           number and name, its channel spread and its contrast to the dark panel, then the muted verdict of the base's check.
+           Sync: the UI tests (PaletteTests: data-test=palette-card, palette-color, palette-name, palette-spread, palette-contrast,
+           palette-verdict). *@
+        <Card Title="@_T.Current.DataPalette" data-test="palette-card">
+            <ul class="gallery-palette">
+                @foreach (NetworkInspector.BaseApp.Styling.PaletteColor color in NetworkInspector.BaseApp.Styling.PaletteColors.All)
+                {
+                    <li @key="color.Number" class="gallery-palette-color" data-test="palette-color" data-color="@color.Number">
+                        <span class="ni-widget-swatch @Invariant($"ni-swatch-c{color.Number}")" aria-hidden="true"></span>
+                        <span>@color.Number</span>
+                        <span data-test="palette-name">@color.Name</span>
+                        <span>@_T.Current.Spread <span data-test="palette-spread">@_SpreadText(color)</span></span>
+                        <span>@_T.Current.Contrast <span data-test="palette-contrast">@_ContrastText(color)</span>:1</span>
+                    </li>
+                }
+            </ul>
+            <p class="ni-reading" data-test="palette-verdict">@_PaletteVerdict</p>
+        </Card>
+        @* The icon catalog (no component, so no data-component): every icon of the bundled set with its name, a search by a part of the
+           name with the count of the matches, and Copy name per row. The list renders only its window of rows, so 2,359 icons cost no
+           more than a screen of them. Sync: IconCatalogPageTests (data-test=icon-catalog-card, icon-search, icon-count, icon-list,
+           icon-name, icon-copy; data-icon) and wwwroot/sample.css (.gallery-icon). *@
+        <Card Title="@_T.Current.IconsTitle" data-test="icon-catalog-card" class="gallery-wide">
+            <label class="gallery-row">
+                <span>@_T.Current.SearchIcons</span>
+                <input class="ni-input" type="search" maxlength="64" data-test="icon-search" @bind="_IconSearch" @bind:event="oninput"
+                       @bind:after="_OnIconSearch" />
+            </label>
+            <p class="ni-reading" data-test="icon-count" role="status">@_T.Current.IconCount(_IconRows.Count)</p>
+            <div class="gallery-list" data-test="icon-list">
+                <VirtualList TItem="string" Source="_IconRows" AccessibleName="@_T.Current.IconsTitle" CopyText="static name => name">
+                    <RowTemplate Context="name">
+                        <div class="gallery-icon-row">
+                            <span class="gallery-icon" data-icon="@name"><IconView Name="@name" /><span class="gallery-icon-name" data-test="icon-name">@name</span></span>
+                            <IconButton Icon="@Icons.Copy" Label="@_T.Current.CopyIconName(name)" OnClick="() => _CopyIconNameAsync(name)"
+                                        Extra="_CopyNameHook" />
+                        </div>
+                    </RowTemplate>
+                </VirtualList>
+            </div>
+        </Card>
+    </div>
+</div>

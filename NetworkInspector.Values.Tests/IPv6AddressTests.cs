@@ -26,6 +26,52 @@ internal sealed class IPv6AddressTests
         await Assert.That(addr.Low).IsEqualTo(0UL);
     }
 
+    [Test]
+    public async Task Uint128ConstructorAndRawValueKeepTheHalvesInOrder()
+    {
+        UInt128 value = new(0x20010DB800000000UL, 1UL);
+
+        IPv6Address addr = new(value);
+
+        await Assert.That(addr.High).IsEqualTo(0x20010DB800000000UL);
+        await Assert.That(addr.Low).IsEqualTo(1UL);
+        await Assert.That(addr.RawValue).IsEqualTo(value);
+        await Assert.That(addr.Format()).IsEqualTo("2001:DB8::1");
+    }
+
+    [Test]
+    [Arguments("2001:db8::1", "2001:DB8::1")]
+    [Arguments("::", "::")]
+    [Arguments("1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8")]
+    [Arguments("1:0:0:2:0:0:0:3", "1:0:0:2::3")]
+    [Arguments("1::", "1::")]
+    public async Task TryFormatNeedsExactlyTheTextLength(string input, string expected)
+    {
+        bool parsed = IPv6Address.TryParse(input, out IPv6Address addr);
+        char[] exact = new char[expected.Length];
+        char[] oneShort = new char[expected.Length - 1];
+
+        bool fits = addr.TryFormat(exact, out int written, default, null);
+        bool tooShort = addr.TryFormat(oneShort, out int shortWritten, default, null);
+        bool sized = addr.TryGetStringSize(default, null, out int size);
+
+        await Assert.That(parsed).IsTrue();
+        await Assert.That(sized).IsTrue();
+        await Assert.That(fits).IsTrue();
+        await Assert.That(new string(exact, 0, written)).IsEqualTo(expected);
+        await Assert.That(tooShort).IsFalse();
+        await Assert.That(shortWritten).IsEqualTo(0);
+        await Assert.That(size).IsEqualTo(expected.Length);
+    }
+
+    [Test]
+    public async Task IsZeroMatchesIsUnspecified()
+    {
+        await Assert.That(default(IPv6Address).IsZero).IsTrue();
+        await Assert.That(new IPv6Address(0UL, 1UL).IsZero).IsFalse();
+        await Assert.That(new IPv6Address(1UL, 0UL).IsZero).IsFalse();
+    }
+
     // === Parsing ===
 
     [Test]

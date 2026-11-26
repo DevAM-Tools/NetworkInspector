@@ -68,38 +68,30 @@ internal sealed class MmapPool : IDisposable
     #region Constructors
 
     /// <summary>Maps the whole file read-only with a single view.</summary>
-    /// <param name="path">Path to the capture file.</param>
-    /// <exception cref="IOException">The file cannot be opened or mapped, or it is empty (a zero-length file cannot be
-    /// mapped; callers route an empty file to the in-memory backend, see <see cref="IsEmptyFile"/>). Other exceptions of
-    /// <see cref="FileStream"/> and <see cref="MemoryMappedFile"/> propagate unchanged; the path is not validated here (the
-    /// caller opened the file before). Whatever was acquired before a failure (the stream, the mapping, the view) is
-    /// released before the exception leaves the constructor.</exception>
-    internal unsafe MmapPool(string path)
+    /// <param name="guard">Owner of the open file handle used for both the mapping and change detection.</param>
+    internal unsafe MmapPool(CaptureFileGuard guard)
     {
-        // FileShare.Read: writers are denied for the mapping's lifetime on Windows (CaptureFileGuard adds change
-        // detection elsewhere). The size is read once; a file that grows or shrinks later is outside this view.
-        FileStream fileStream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
         MemoryMappedFile? mmapFile = null;
         MemoryMappedViewAccessor? primary = null;
         try
         {
-            _FileSize = fileStream.Length;
+            _FileSize = guard.Length;
 
             // The mapping calls reject a zero-length file with an ArgumentException that says nothing about the file; this is
             // an I/O-level condition of the capture, reported as one before any resource beyond the stream exists.
             if (_FileSize == 0)
             {
-                throw new IOException(Invariant($"The file '{path}' is empty and cannot be memory-mapped."));
+                throw new IOException("An empty file cannot be memory-mapped.");
             }
 
-            // capacity 0 maps the file at its current length; the stream is closed together with the mapping (leaveOpen false).
+            // The guard owns the handle until the source closes.
             mmapFile = MemoryMappedFile.CreateFromFile(
-                fileStream,
+                guard.Handle,
                 mapName: null,
                 capacity: 0,
                 MemoryMappedFileAccess.Read,
                 HandleInheritability.None,
-                leaveOpen: false);
+                leaveOpen: true);
 
             primary = mmapFile.CreateViewAccessor(0, _FileSize, MemoryMappedFileAccess.Read);
             SafeMemoryMappedViewHandle viewHandle = primary.SafeMemoryMappedViewHandle;
@@ -122,17 +114,9 @@ internal sealed class MmapPool : IDisposable
             // stream is harmless.
             primary?.Dispose();
             mmapFile?.Dispose();
-            fileStream.Dispose();
             throw;
         }
     }
-
-    /// <summary>
-    /// True when the file at <paramref name="path"/> has no bytes. Such a file cannot be mapped, so the backends serve it
-    /// from an empty array instead; the format check of the reader then reports it like any other file without a header.
-    /// </summary>
-    /// <param name="path">Path to the capture file (already open under the owner's file guard).</param>
-    internal static bool IsEmptyFile(string path) => new FileInfo(path).Length == 0;
 
     #endregion
 

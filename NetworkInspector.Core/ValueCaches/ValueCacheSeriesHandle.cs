@@ -391,8 +391,7 @@ public readonly struct ValueCacheSeriesHandle
             }
 
             // Fetch the chunk that holds 'next'. The snapshot end is passed as the clip bound, so the span never reaches
-            // past the frozen prefix. A failed lookup (the chunk is not published, or the series was cleared underneath
-            // this enumerator) ends the walk instead of throwing: the scan simply stops early.
+            // past the frozen prefix. An unavailable chunk ends the walk.
             int chunkIndex = next >> _ChunkShift;
             if (!_Series.TryGetPacketIdChunk(chunkIndex, _EndExclusive, out ReadOnlySpan<int> packetIds)
                 || !_Series.TryGetTimestampChunk(chunkIndex, _EndExclusive, out ReadOnlySpan<long> timestamps))

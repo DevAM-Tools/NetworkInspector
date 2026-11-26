@@ -84,11 +84,11 @@ internal sealed class BlfDataBackend : IDisposable
     /// Creates a memory-mapped backend for the given file (one read-only view). A zero-length file cannot be mapped, so it
     /// gets an empty in-memory backend: the header check then reports it exactly like a preloaded empty file.
     /// </summary>
-    /// <param name="path">Path to the BLF file.</param>
-    internal static BlfDataBackend FromMmap(string path) =>
-        MmapPool.IsEmptyFile(path)
+    /// <param name="guard">Open capture file.</param>
+    internal static BlfDataBackend FromMmap(CaptureFileGuard guard) =>
+        guard.Length == 0
             ? FromMemory([])
-            : new(new MmapPool(path));
+            : new(new MmapPool(guard));
 
     #endregion
 

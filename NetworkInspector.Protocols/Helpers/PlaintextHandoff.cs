@@ -82,6 +82,7 @@ internal static class PlaintextHandoff
     /// <param name="port">The server port of the connection or datagram flow that carried the encrypted records.</param>
     internal static void Publish(PacketId packetId, PlaintextTransport transport, ushort port)
     {
+        _Flow = default;
         _PacketId = packetId.Value;
         _Transport = transport;
         _Port = port;
@@ -89,7 +90,27 @@ internal static class PlaintextHandoff
     }
 
     /// <summary>Withdraws the marker. The publisher calls it in a <c>finally</c> when the hand-off ends.</summary>
-    internal static void Clear() => _Published = false;
+    internal static void Clear()
+    {
+        _Published = false;
+        _Flow = default;
+    }
+
+    [ThreadStatic]
+    private static (Packet? Owner, SomeIp.SomeIpFlow Identity) _Flow;
+
+    /// <summary>Supplies directional endpoints when a decryptor dispatches outside the original IP/transport scope.</summary>
+    internal static void Publish(Packet packet, PlaintextTransport transport, ushort serverPort, SomeIp.SomeIpFlow identity)
+    {
+        Publish(packet.Id, transport, serverPort);
+        _Flow = (packet, identity with { Transport = transport == PlaintextTransport.Tls ? SomeIp.SomeIpCarrier.Tls : SomeIp.SomeIpCarrier.Dtls });
+    }
+
+    internal static bool TryGetFlow(Packet packet, out SomeIp.SomeIpFlow identity)
+    {
+        identity = _Flow.Identity;
+        return _Published && ReferenceEquals(_Flow.Owner, packet) && identity.HasEndpoints;
+    }
 
     /// <summary>Reads the marker published for <paramref name="packetId"/> on this thread.</summary>
     /// <param name="packetId">The packet being parsed.</param>

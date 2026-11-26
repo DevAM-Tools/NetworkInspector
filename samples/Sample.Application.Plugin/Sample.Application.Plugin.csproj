@@ -1,0 +1,19 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>Sample.Application.Plugin</RootNamespace>
+    <Description>The sample plugin: settings, a job, a command call, and a private dependency.</Description>
+    <!-- The plugin identity's version comes from the assembly's informational version. -->
+    <Version>1.0.0</Version>
+    <NiLicenseInRepo>true</NiLicenseInRepo>
+    <NiLicenseKind>Plugin</NiLicenseKind>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The contract (and through it the base) comes from the application at run time; copies in the plugin folder are ignored by
+         the loader (the application's copy wins). -->
+    <ProjectReference Include="..\Sample.Application.Contract\Sample.Application.Contract.csproj" Private="false" />
+    <!-- A private dependency: copied into the plugin folder, loaded into the plugin's own load context. -->
+    <ProjectReference Include="..\Sample.Application.Plugin.Greeting\Sample.Application.Plugin.Greeting.csproj" />
+  </ItemGroup>
+</Project>

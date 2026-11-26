@@ -55,7 +55,8 @@ internal sealed class DataBackendPrefetchTests
         new System.Random(7).NextBytes(data);
         using TempCaptureFile file = new(data, ".bin");
         using DataBackend memory = DataBackend.FromMemory(data);
-        using DataBackend mapped = DataBackend.FromMmap(file.Path);
+        using CaptureFileGuard guard = CaptureFileGuard.Open(file.Path);
+        using DataBackend mapped = DataBackend.FromMmap(guard);
         long[] offsets = [0, 1, 63, 64, 9_999, 10_000, 10_001, -1, long.MinValue, long.MaxValue];
         long[] bounds = [long.MinValue, -1, 0, 1, 64, 4_096, 9_999, 10_000, long.MaxValue];
         List<string> failures = [];

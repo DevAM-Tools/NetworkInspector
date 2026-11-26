@@ -41,6 +41,9 @@ global using NetworkInspector.Exporters.Writing;
 global using NetworkInspector.Exporters.Pbf.Columnar;
 #endregion
 
+global using NetworkInspector.Limits;
+global using NetworkInspector.Limits.Utility;
+
 #region NetworkInspector.Sources
 global using NetworkInspector.Sources.Asc;
 global using NetworkInspector.Sources.Blf.Format;

@@ -1,0 +1,27 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>The UI-free core of a base application: identity, typed commands with one pipeline, a license gate, generic plugins, settings and profiles, messages and a log file, jobs, texts in several languages, shared UI state, and row sources for huge growing lists. It references no web or desktop framework.</Description>
+    <PackageTags>application;commands;plugins;licenses;settings;messages;jobs;networkinspector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The tests reach the internal composition parts, the pipeline constructor, and the test seams through this grant only. -->
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.Core.Tests" />
+    <!-- The web package tests point the license inventory seam at the sample's embedded inventory (the test process has none). -->
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.Tests" />
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.UiTest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.Jobs\NetworkInspector.Jobs.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Licensing\NetworkInspector.Licensing.csproj" />
+    <!-- SemanticVersion: the identity version is checked as a semantic version (a plugin compares it with its required host version). -->
+    <ProjectReference Include="..\NetworkInspector.Plugins.Abstractions\NetworkInspector.Plugins.Abstractions.csproj" />
+    <!-- PluginLimits (the five plugin limits of BaseAppLimits.All); the loader project is used from Step 10 (PluginCalls and PluginGuard) and Step 12 (PluginLoader). -->
+    <ProjectReference Include="..\NetworkInspector.Plugins.Loader\NetworkInspector.Plugins.Loader.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Settings\NetworkInspector.Settings.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Limits\NetworkInspector.Limits.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,12 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The Exit control at the foot of the page rail and of the drawer: a button, never a page entry (no ni-menu-entry class, no data-page,
+   no aria-current), so the rail's tests and assistive technology never count it as a page. The label shows while the rail is
+   expanded and in the drawer; collapsed, it hides and becomes the tooltip.
+   Sync: Styles/shell.css (.ni-rail-exit, .ni-rail-exit-button, .ni-rail-exit-label) and the UI tests (data-test=rail-exit). *@
+<div class="ni-rail-exit">
+    <button type="button" class="ni-rail-exit-button" data-test="rail-exit" aria-label="@_Label" data-tip="@(Collapsed ? _Label : null)"
+            @onclick="_ExitAsync">
+        <IconView Name="@Icons.Exit" />
+        <span class="ni-rail-exit-label" data-tip-overflow>@_Label</span>
+    </button>
+</div>

@@ -1,0 +1,6 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+<button type="button" class="ni-icon-button @(Destructive ? "ni-destructive" : null)" aria-label="@Label"
+        aria-disabled="@(Disabled ? "true" : null)" aria-pressed="@_PressedText" data-tip="@_Tip"
+        @onclick="_OnClickAsync" @attributes="Extra">
+    <IconView Name="@Icon" />
+</button>

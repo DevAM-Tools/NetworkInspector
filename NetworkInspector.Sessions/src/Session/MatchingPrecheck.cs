@@ -66,15 +66,10 @@ internal sealed class MatchingPrecheck
 
     #region Construction
 
-    /// <summary>Creates the pre-check of <paramref name="owner"/> with its equivalent <paramref name="observer"/>.</summary>
-    /// <param name="owner">The field-tree filter whose verdicts the observer reproduces.</param>
-    /// <param name="observer">The tree-free observer compiled from <paramref name="owner"/>'s program.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="owner"/> or <paramref name="observer"/> is null.</exception>
-    internal MatchingPrecheck(PacketFilter owner, FilterObserver observer)
+    /// <summary>Creates the pre-check from the tree-free observer compiled for the filter.</summary>
+    internal MatchingPrecheck(FilterObserver observer)
     {
-        ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(observer);
-        Owner = owner;
         Observer = observer;
         // Not the observer's own watch: the extraction watch (FieldWatch.ForExtraction) makes the skip parse open every lazy container the
         // field-tree filter would materialize, so a rejection here is a rejection there.
@@ -86,10 +81,7 @@ internal sealed class MatchingPrecheck
 
     #region Properties
 
-    /// <summary>The filter whose verdicts this pre-check reproduces.</summary>
-    internal PacketFilter Owner { get; }
-
-    /// <summary>The tree-free observer with the verdicts of <see cref="Owner"/>.</summary>
+    /// <summary>The tree-free observer used for the pre-check.</summary>
     internal FilterObserver Observer { get; }
 
     /// <summary>Skip-mode parse options with <see cref="Observer"/>, by reference (not copied per id).</summary>

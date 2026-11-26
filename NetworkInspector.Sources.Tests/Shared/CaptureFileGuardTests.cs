@@ -22,6 +22,24 @@ internal sealed class CaptureFileGuardTests
 
     #endregion
 
+    [Test]
+    public async Task MappingCreatedAfterOpeningTheGuardReadsTheGuardedCapture()
+    {
+        byte[] original = [1, 2, 3];
+        using TempCaptureFile capture = new(original, ".pcapng");
+        using TempCaptureFile replacement = new([4, 5], ".pcapng");
+        using CaptureFileGuard guard = CaptureFileGuard.Open(capture.Path);
+        // Windows holds a sharing lock. Unix allows the path to be replaced while the original handle stays open.
+        if (!OperatingSystem.IsWindows())
+        {
+            File.Move(replacement.Path, capture.Path, overwrite: true);
+        }
+
+        using MmapPool mapping = new(guard);
+        await Assert.That(mapping.FileSize).IsEqualTo(original.LongLength);
+        await Assert.That(mapping.GetPrimarySpan(0, original.Length).SequenceEqual(original)).IsTrue();
+    }
+
     #region Windows: writers denied
 
     [Test]

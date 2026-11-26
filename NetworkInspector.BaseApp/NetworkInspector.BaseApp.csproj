@@ -1,0 +1,35 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <Description>Web host, Blazor shell, REST, MCP, and command line for local tools built on the NetworkInspector base.</Description>
+    <PackageTags>blazor;local-tool;mcp;rest;plugins;networkinspector</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Kestrel, Blazor Server, and the logging abstractions come from the shared framework: no package. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- MCP over standard streams and streamable HTTP (approved 2026-11-16, Apache-2.0). -->
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.Tests" />
+    <InternalsVisibleTo Include="NetworkInspector.BaseApp.UiTest" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Bundled UI font and icon set: listed in the license inventory as kind Asset (Licensing.Build reads these items). -->
+    <NiLicenseAsset Include="Licenses/JetBrainsMono-OFL.txt" Name="JetBrains Mono" Version="2.304" License="OFL-1.1"
+                    Holder="Copyright 2020 The JetBrains Mono Project Authors" Link="https://github.com/JetBrains/JetBrainsMono" />
+    <NiLicenseAsset Include="Licenses/Lucide-LICENSE.txt" Name="Lucide" Version="1.73.0" License="ISC"
+                    Holder="Copyright (c) 2026 Lucide Icons and Contributors" Link="https://lucide.dev" />
+    <!-- Base component sheet: served as one file in @layer ni-base (BaseStylesheet); never a scoped bundle. -->
+    <EmbeddedResource Include="Styles/*.css" LogicalName="NetworkInspector.BaseApp.Styles.%(Filename)%(Extension)" />
+    <!-- Every Lucide 1.73.0 drawing by name, read once by Icons at the first lookup (Sync: Icons._ResourceName). -->
+    <EmbeddedResource Include="Components/Shared/Icons/lucide-1.73.0.json" LogicalName="NetworkInspector.BaseApp.Icons.lucide-1.73.0.json" />
+    <None Include="Licenses/*.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Core\NetworkInspector.BaseApp.Core.csproj" />
+  </ItemGroup>
+</Project>

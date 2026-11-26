@@ -3,17 +3,15 @@
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
 /// <summary>A public class without a public parameterless constructor.</summary>
+[PluginEntry("Test.NoDefaultCtor", "No default constructor", "Needs a constructor argument.")]
 public sealed class NoDefaultCtorPlugin : IPlugin
 {
     /// <summary>Creates the plugin; the required argument is what makes the class unusable as an entry type.</summary>
     /// <param name="name">Plugin name.</param>
     public NoDefaultCtorPlugin(string name)
     {
-        Info = new PluginInfo(name, "1.0.0", "MIT", "Needs a constructor argument.", []);
+        ArgumentException.ThrowIfNullOrEmpty(name);
     }
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; }
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

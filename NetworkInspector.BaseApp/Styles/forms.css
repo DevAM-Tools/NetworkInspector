@@ -1,0 +1,143 @@
+/* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. */
+
+/* Fields of the option forms and the Settings page: a visible label, a visible description, the problem next to the field. */
+
+.ni-option-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  max-width: var(--form-width);
+}
+
+.ni-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-field-label {
+  color: var(--strong);
+  font-weight: var(--weight-strong);
+}
+
+.ni-field-description {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+/* The box around a field's control and problem takes no part in the layout of a full field: its children flow in the field's
+   column as if the box were not there. A compact field (the Settings page row) lays the box out itself (settings.css). */
+.ni-field-control {
+  display: contents;
+}
+
+/* A compact field cuts its description to one line; the full text and what the owner adds show in its tooltip (data-tip). */
+.ni-field-compact > .ni-field-description {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An input is exactly a control high (28 px with a mouse, the touch floor with touch): no vertical padding, since a select draws
+   its text taller than a text input and would pass the control height with it; both center their text. */
+.ni-input {
+  min-width: 0;
+  min-height: max(var(--control), var(--target));
+  padding: 0 var(--space-8);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-5);
+  background: var(--panel2);
+  color: var(--text);
+}
+
+/* A check box or radio button inside its label: the label is the hit area (a click on it operates the input), so the label
+   reaches the target floor of the pointer. Inside @layer ni-base: an application's own label rules win. */
+label:has(> input[type="checkbox"], > input[type="radio"]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+}
+
+.ni-input[aria-invalid="true"] {
+  border-color: var(--bad-line);
+}
+
+.ni-input-row, .ni-list-editor-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.ni-input-row .ni-input, .ni-list-editor-add .ni-input {
+  flex: 1 1 var(--panel-expanded);
+}
+
+.ni-field-unit {
+  color: var(--muted);
+}
+
+.ni-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: max(var(--control), var(--target));
+  padding: var(--space-2) var(--space-8);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-10);
+  background: var(--panel2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ni-switch-knob {
+  width: var(--icon);
+  height: var(--icon);
+  border: var(--border) solid var(--muted);
+  border-radius: 50%;
+  background: var(--panel);
+}
+
+.ni-switch[aria-checked="true"] {
+  border-color: var(--accent);
+}
+
+.ni-switch[aria-checked="true"] .ni-switch-knob {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ni-list-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ni-list-editor-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.ni-list-editor-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ni-link-button {
+  align-self: flex-start;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+}

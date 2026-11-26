@@ -27,29 +27,26 @@ internal enum SomeIpSdErrors : ushort
     /// <summary>An offer with a non-zero time to live that references no option, so it announces no endpoint.</summary>
     OfferWithoutEndpoint = 1 << 4,
 
-    /// <summary>A subscribe that directly follows the stop-subscribe of the same service, instance and eventgroup.</summary>
-    SubscribeAfterStop = 1 << 5,
-
     /// <summary>The options array or one option ends beyond the payload.</summary>
-    OptionsTruncated = 1 << 6,
+    OptionsTruncated = 1 << 5,
 
     /// <summary>Fewer than three bytes remain after the last whole option, too few for the next option's length and type.</summary>
-    OptionsBytesLeft = 1 << 7,
+    OptionsBytesLeft = 1 << 6,
 
     /// <summary>An option type that the specification does not define.</summary>
-    OptionUnknown = 1 << 8,
+    OptionUnknown = 1 << 7,
 
     /// <summary>A defined option whose size differs from the size its type requires.</summary>
-    OptionWrongLength = 1 << 9,
+    OptionWrongLength = 1 << 8,
 
     /// <summary>A multicast or service discovery endpoint option whose layer-4 protocol is TCP.</summary>
-    L4Unsupported = 1 << 10,
+    L4Unsupported = 1 << 9,
 
     /// <summary>A configuration item whose length byte reaches beyond the option.</summary>
-    ConfigMalformed = 1 << 11,
+    ConfigMalformed = 1 << 10,
 
     /// <summary>More options than an entry can reference (271); the surplus is shown as raw bytes.</summary>
-    TooManyOptions = 1 << 12,
+    TooManyOptions = 1 << 11,
 }
 
 /// <summary>How an option's bytes are interpreted.</summary>
@@ -81,14 +78,12 @@ internal enum SomeIpSdOptionKind : byte
 /// <param name="HasContainer">The fixed part exists, so the <c>someip_sd</c> container is emitted.</param>
 /// <param name="HasEntries">The entries array holds at least one byte, so the entries container is emitted.</param>
 /// <param name="HasOptions">The options array holds at least one byte, so the options container is emitted.</param>
-/// <param name="UnicastFlag">The unicast flag of the message is set.</param>
 /// <param name="EntryKinds">The union of <see cref="SomeIpTables.SdKind"/> bits of the entries.</param>
 /// <param name="Errors">Every anomaly that the lazy subtree will show.</param>
 internal readonly record struct SomeIpSdScan(
     bool HasContainer,
     bool HasEntries,
     bool HasOptions,
-    bool UnicastFlag,
     byte EntryKinds,
     SomeIpSdErrors Errors);
 
@@ -202,14 +197,16 @@ internal static class SomeIpSdDecoder
     /// see.
     /// </param>
     /// <returns>The facts for the index and the packet summary.</returns>
-    internal static SomeIpSdScan Scan(ReadOnlySpan<byte> sd, SomeIpLearnedPorts? learnedPorts = null)
+    /// <param name="captureInterface">Interface carrying the announcement.</param>
+    /// <param name="vlan">VLAN of the announcement, or -1 on an untagged link.</param>
+    internal static SomeIpSdScan Scan(ReadOnlySpan<byte> sd, SomeIpLearnedPorts? learnedPorts = null, int captureInterface = 0, int vlan = -1)
     {
-        // 272 bits: one per option an entry can reference (indices up to 255 plus runs of up to 15 stay below 271). Stack memory,
-        // so learning adds no allocation to the scan.
-        Span<ulong> referenced = stackalloc ulong[5];
-        ScanVisitor visitor = new(learnedPorts, referenced);
+        // Two role-specific bitmaps cover every reference in an entry (an 8-bit first index and a 4-bit count).
+        Span<ulong> referenced = stackalloc ulong[10];
+        referenced.Clear();
+        ScanVisitor visitor = new(learnedPorts, referenced, captureInterface, vlan);
         Walk(sd, ref visitor);
-        return new SomeIpSdScan(visitor.HasContainer, visitor.HasEntries, visitor.HasOptions, visitor.Unicast, visitor.Kinds, visitor.Errors);
+        return new SomeIpSdScan(visitor.HasContainer, visitor.HasEntries, visitor.HasOptions, visitor.Kinds, visitor.Errors);
     }
 
     /// <summary>
@@ -217,31 +214,32 @@ internal static class SomeIpSdDecoder
     /// allocates nothing.
     /// <para>
     /// Learning needs the options an entry references, but the entries come before the options in the payload. The entries
-    /// therefore mark the option indices they reference (a bitmap), and the options are looked up in it when they come by. Only
-    /// entries that offer or subscribe (time to live above zero) and name a real service (not the "other service" id) teach a
-    /// port: a withdrawn service announces nothing, and the other-service entry names no service of its own.
+    /// therefore mark service and event-multicast references separately. Only active offers, subscriptions and subscription
+    /// acknowledgements can announce data endpoints. The other-service and wildcard IDs identify no concrete SOME/IP service.
     /// </para>
     /// </summary>
     private ref struct ScanVisitor : ISomeIpSdVisitor
     {
         private readonly SomeIpLearnedPorts? _Learn;
+        private readonly int _Interface;
+        private readonly int _Vlan;
         private readonly Span<ulong> _Referenced;
 
         internal bool HasContainer;
         internal bool HasEntries;
         internal bool HasOptions;
-        internal bool Unicast;
         internal byte Kinds;
         internal SomeIpSdErrors Errors;
 
-        internal ScanVisitor(SomeIpLearnedPorts? learn, Span<ulong> referenced)
+        internal ScanVisitor(SomeIpLearnedPorts? learn, Span<ulong> referenced, int captureInterface, int vlan)
         {
             _Learn = learn;
+            _Interface = captureInterface;
+            _Vlan = vlan;
             _Referenced = referenced;
             HasContainer = false;
             HasEntries = false;
             HasOptions = false;
-            Unicast = false;
             Kinds = 0;
             Errors = SomeIpSdErrors.None;
         }
@@ -249,7 +247,6 @@ internal static class SomeIpSdDecoder
         public void Container(byte flags, uint reserved, uint entriesLength)
         {
             HasContainer = true;
-            Unicast = (flags & UnicastFlagMask) != 0;
         }
 
         public void ArrayError(SomeIpSdErrors error) => Errors |= error;
@@ -262,15 +259,24 @@ internal static class SomeIpSdDecoder
             uint ttl = TimeToLive(entry);
             Kinds |= KindOf(entry[0], ttl == 0);
 
-            if (_Learn is null || ttl == 0 || BinaryPrimitives.ReadUInt16BigEndian(entry[4..]) == SomeIpTables.SdOtherServiceId)
+            byte type = entry[0];
+            if (_Learn is null || ttl == 0 || type is not (TypeOffer or TypeSubscribe or TypeSubscribeAck)
+                || BinaryPrimitives.ReadUInt16BigEndian(entry[4..]) is SomeIpTables.SdOtherServiceId or SomeIpTables.SdAnyServiceId)
             {
                 return;
             }
 
             // The two runs of referenced options: first index and count in bytes 1 and 3 (high nibble), second in bytes 2 and 3
             // (low nibble).
-            _Mark(entry[1], entry[3] >> 4);
-            _Mark(entry[2], entry[3] & 0x0F);
+            if (type is TypeOffer or TypeSubscribe)
+            {
+                _MarkRuns(_Referenced[..5], entry);
+            }
+
+            if (type is TypeSubscribe or TypeSubscribeAck)
+            {
+                _MarkRuns(_Referenced[5..], entry);
+            }
         }
 
         public void EntriesRaw(int offset, ReadOnlySpan<byte> raw)
@@ -286,7 +292,19 @@ internal static class SomeIpSdDecoder
         public void Option(int index, int offset, ReadOnlySpan<byte> option, SomeIpSdOptionKind kind, SomeIpSdErrors errors)
         {
             Errors |= errors;
-            if (_Learn is null || !_IsReferenced(index))
+            if (_Learn is null || index >= 270 || errors != SomeIpSdErrors.None)
+            {
+                return;
+            }
+
+            // Control endpoints are used for discovery replies. Only a role-matched service or event endpoint teaches a data port.
+            ReadOnlySpan<ulong> references = option[2] switch
+            {
+                0x04 or 0x06 => _Referenced[..5],
+                0x14 or 0x16 => _Referenced[5..],
+                _ => default,
+            };
+            if (references.IsEmpty || (references[index >> 6] & (1UL << (index & 63))) == 0)
             {
                 return;
             }
@@ -295,11 +313,12 @@ internal static class SomeIpSdDecoder
             // reserved byte behind the address; the port is the last two bytes of the option.
             if (kind == SomeIpSdOptionKind.Ipv4Endpoint && option[9] == SomeIpTables.L4Udp)
             {
-                _Learn.Learn(BinaryPrimitives.ReadUInt16BigEndian(option[10..]));
+                IPv6Address address = new(0, BinaryPrimitives.ReadUInt32BigEndian(option[4..]));
+                _Learn.Learn(new(_Interface, 4, address, BinaryPrimitives.ReadUInt16BigEndian(option[10..]), _Vlan));
             }
             else if (kind == SomeIpSdOptionKind.Ipv6Endpoint && option[21] == SomeIpTables.L4Udp)
             {
-                _Learn.Learn(BinaryPrimitives.ReadUInt16BigEndian(option[22..]));
+                _Learn.Learn(new(_Interface, 6, IPv6Address.FromBytes(option[4..20]), BinaryPrimitives.ReadUInt16BigEndian(option[22..]), _Vlan));
             }
         }
 
@@ -307,15 +326,19 @@ internal static class SomeIpSdDecoder
         {
         }
 
-        private readonly void _Mark(int first, int count)
+        private static void _MarkRuns(Span<ulong> references, ReadOnlySpan<byte> entry)
+        {
+            _Mark(references, entry[1], entry[3] >> 4);
+            _Mark(references, entry[2], entry[3] & 0x0F);
+        }
+
+        private static void _Mark(Span<ulong> references, int first, int count)
         {
             for (int i = first; i < first + count; i++)
             {
-                _Referenced[i >> 6] |= 1UL << (i & 63);
+                references[i >> 6] |= 1UL << (i & 63);
             }
         }
-
-        private readonly bool _IsReferenced(int index) => (_Referenced[index >> 6] & (1UL << (index & 63))) != 0;
     }
 
     #endregion
@@ -365,10 +388,10 @@ internal static class SomeIpSdDecoder
     /// This is the one implementation of the item rule, used by the walk (to flag a malformed list) and by the population (to append
     /// the items), so both agree where the list ends.
     /// </summary>
-    /// <param name="items">The bytes of the option behind its reserved byte.</param>
+    /// <param name="items">The configuration items following the option flags.</param>
     /// <param name="position">The read position; advanced past the item, or to the end when the list ends.</param>
     /// <param name="item">The item bytes (without the length byte).</param>
-    /// <param name="malformed">Set when an item's length reaches beyond the option.</param>
+    /// <param name="malformed">Set when an item is incomplete or the list lacks exactly one final terminator.</param>
     /// <returns>True when an item was read.</returns>
     internal static bool NextConfigItem(ReadOnlySpan<byte> items, ref int position, out ReadOnlySpan<byte> item, out bool malformed)
     {
@@ -376,12 +399,14 @@ internal static class SomeIpSdDecoder
         item = default;
         if (position >= items.Length)
         {
+            malformed = true;
             return false;
         }
 
         int length = items[position];
         if (length == 0)
         {
+            malformed = position != items.Length - 1;
             position = items.Length;
             return false;
         }
@@ -398,8 +423,8 @@ internal static class SomeIpSdDecoder
         return true;
     }
 
-    /// <summary>Whether the item list of a configuration option contains an item whose length reaches beyond the option.</summary>
-    /// <param name="items">The bytes of the option behind its reserved byte.</param>
+    /// <summary>Whether any item is incomplete, the terminator is absent, or bytes follow the terminator.</summary>
+    /// <param name="items">The configuration items following the option flags.</param>
     internal static bool IsConfigMalformed(ReadOnlySpan<byte> items)
     {
         int position = 0;
@@ -457,6 +482,7 @@ internal static class SomeIpSdDecoder
         int optionsOffset = FixedPartSize + (int)entriesLength;
         if (sd.Length - optionsOffset < 4)
         {
+            visitor.ArrayError(SomeIpSdErrors.Truncated);
             return;
         }
 
@@ -493,13 +519,6 @@ internal static class SomeIpSdDecoder
         int rawBytes = available % EntrySize;
         visitor.EntriesBegin(whole, rawBytes);
 
-        // The previous entry matters for one anomaly only: a subscribe that directly follows the stop-subscribe of the same
-        // tuple. "Directly" is literal, so any other entry in between clears the memory.
-        bool previousWasStopSubscribe = false;
-        ushort previousService = 0;
-        ushort previousInstance = 0;
-        ushort previousEventgroup = 0;
-
         for (int i = 0; i < whole; i++)
         {
             ReadOnlySpan<byte> entry = sd.Slice(FixedPartSize + (i * EntrySize), EntrySize);
@@ -517,20 +536,6 @@ internal static class SomeIpSdDecoder
             {
                 errors |= SomeIpSdErrors.OfferWithoutEndpoint;
             }
-
-            ushort service = BinaryPrimitives.ReadUInt16BigEndian(entry[4..]);
-            ushort instance = BinaryPrimitives.ReadUInt16BigEndian(entry[6..]);
-            ushort eventgroup = BinaryPrimitives.ReadUInt16BigEndian(entry[14..]);
-            if (type == TypeSubscribe && !ttlZero && previousWasStopSubscribe
-                && previousService == service && previousInstance == instance && previousEventgroup == eventgroup)
-            {
-                errors |= SomeIpSdErrors.SubscribeAfterStop;
-            }
-
-            previousWasStopSubscribe = type == TypeSubscribe && ttlZero;
-            previousService = service;
-            previousInstance = instance;
-            previousEventgroup = eventgroup;
 
             visitor.Entry(i, FixedPartSize + (i * EntrySize), entry, errors);
         }
@@ -654,8 +659,8 @@ internal static class SomeIpSdDecoder
                 return SomeIpSdOptionKind.LoadBalancing;
 
             case OptionConfiguration:
-                // The items start behind the reserved byte; a size of three has neither a reserved byte nor items.
-                if (option.Length > 4 && IsConfigMalformed(option[4..]))
+                // The configuration option needs a flags byte followed by the terminated item list.
+                if (option.Length < 5 || IsConfigMalformed(option[4..]))
                 {
                     errors = SomeIpSdErrors.ConfigMalformed;
                 }

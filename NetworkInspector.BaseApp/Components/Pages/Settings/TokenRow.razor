@@ -1,0 +1,21 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* Security: the token is never put in an attribute; it is text only while revealed (see TokenRow.razor.cs). *@
+<div class="ni-settings-row ni-token-row" data-test="token-row">
+    <div class="ni-field">
+        <span class="ni-field-label">@_T.Token</span>
+        @if (_Revealed is { } token)
+        {
+            <code class="ni-token" data-test="token-value">@token</code>
+        }
+        else
+        {
+            <code class="ni-token" data-test="token-masked">••••••••</code>
+        }
+        <p class="ni-field-description">@_T.TokenMemoryOnly</p>
+    </div>
+    <div class="ni-token-actions">
+        <button type="button" class="ni-button" data-test="token-show" @onclick="_ShowAsync">@_T.ShowToken</button>
+        <button type="button" class="ni-button" data-test="token-copy" @onclick="_CopyAsync">@_T.CopyToken</button>
+        <button type="button" class="ni-button ni-destructive" data-test="token-rotate" @onclick="_RotateAsync">@_T.RotateToken</button>
+    </div>
+</div>

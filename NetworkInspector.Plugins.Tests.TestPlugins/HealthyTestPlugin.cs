@@ -7,6 +7,7 @@ namespace NetworkInspector.Plugins.Tests.TestPlugins;
 /// with one protocol, and the setting <c>test.healthy.level</c> in both the application and the profile scope. It logs
 /// <c>started</c> and <c>stopped</c> so tests can see the lifecycle. Thread safety: sequential lifecycle calls only.
 /// </summary>
+[PluginEntry("Test.Healthy", "Healthy test", "Healthy test plugin.")]
 public sealed class HealthyTestPlugin : IPlugin
 {
     #region Fields
@@ -16,9 +17,6 @@ public sealed class HealthyTestPlugin : IPlugin
     #endregion
 
     #region IPlugin
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.Healthy", "1.0.0", "MIT", "Healthy test plugin.", []);
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

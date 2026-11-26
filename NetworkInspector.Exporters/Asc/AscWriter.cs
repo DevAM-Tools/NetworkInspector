@@ -107,7 +107,7 @@ internal sealed class AscWriter
 
         // A negative anchor would make the epoch-based header date and the relative-time subtraction meaningless;
         // clamping keeps the "anchor >= 0" invariant that _AppendTimestamp relies on to rule out overflow.
-        _AnchorNs = Math.Max(0L, anchorNs);
+        _AnchorNs = Math.Max(0L, anchorNs) / 1_000_000L * 1_000_000L;
         _TimestampDecimals = timestampDecimals;
 
         // The pooled buffers are rented only now, after the arguments passed validation: a field initializer would rent
@@ -530,8 +530,8 @@ internal sealed class AscWriter
     private void _WriteHeader(long anchorNs)
     {
         // Convert to UTC DateTimeOffset for the date string. The header date has millisecond resolution (the ctime-style
-        // ASC date has no finer field), whereas the line timestamps are relative to the full-resolution anchor, so the
-        // sub-millisecond part of the anchor is not recoverable from the header. A non-negative nanosecond value divided by
+        // ASC date has no finer field), and the line timestamps carry the part below that anchor's precision. A
+        // non-negative nanosecond value divided by
         // 10^6 stays far inside the DateTimeOffset range, so FromUnixTimeMilliseconds cannot throw.
         DateTimeOffset dto = DateTimeOffset.FromUnixTimeMilliseconds(anchorNs / 1_000_000);
         string dateStr = _FormatAscDate(dto);

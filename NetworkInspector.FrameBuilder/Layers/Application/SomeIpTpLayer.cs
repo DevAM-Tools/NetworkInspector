@@ -74,6 +74,7 @@ public readonly struct SomeIpTpLayer : IStatelessLayer, IPayloadLayer, IPseudoHe
     /// <param name="returnCode">Return code; default 0.</param>
     /// <param name="interfaceVersion">Interface version; default 1.</param>
     /// <param name="protocolVersion">Protocol version; default 1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The segment offset exceeds the 28-bit wire field.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public SomeIpTpLayer(
         ushort serviceId,
@@ -87,6 +88,8 @@ public readonly struct SomeIpTpLayer : IStatelessLayer, IPayloadLayer, IPseudoHe
         byte interfaceVersion = 1,
         byte protocolVersion = 1)
     {
+        // The high 28 bits of the TP word hold the offset in alignment units.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(tpOffsetIn16Bytes, 0x0FFF_FFFFu);
         _ServiceId = serviceId;
         _MethodId = methodId;
         _ClientId = clientId;

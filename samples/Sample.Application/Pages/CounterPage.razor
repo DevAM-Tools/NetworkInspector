@@ -1,0 +1,51 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The page's own top row: its title and its one tool, Add one (the extension point "page with its own top row"). Sync: the UI
+   tests (SampleExtensionPointsTests, TooltipTests: data-tool=counter-add-tool). *@
+<PageTopRow Tools="@_Tools" />
+<div class="counter-page" data-test="counter-panel" data-render-count="@_Renders" data-ctx="sample.counter" tabindex="0">
+    <h2 class="counter-title">@_T.Current.CounterHeading(_Instance)</h2>
+    @* The counter's display name with a dot in its palette color, from the face in the target registry; every window follows a
+       rename or a color change (TargetRegistry.Changed). Left out for a view whose counter does not exist. Sync: the UI test
+       InstanceIdentityTests (data-test=counter-name, data-color). *@
+    @if (_Face is { } face)
+    {
+        <p class="counter-name" data-test="counter-name" data-color="@_ColorText(face.Color)">
+            <span class="counter-name-mark @_SwatchClass(face.Color)" aria-hidden="true"></span><span>@face.Name</span>
+        </p>
+    }
+    <p data-test="sample-title">@_ViewState.Title</p>
+    <label class="counter-note">
+        <span>@_T.Current.Note</span>
+        <input type="text" class="ni-input" data-test="counter-note" @bind="_Note" />
+    </label>
+    @* The value's mark in palette color 3 through the custom property --data-3 (sample.css), so it follows a theme switch. *@
+    <p class="sample-counter-value"><span class="sample-counter-mark" data-test="counter-mark" aria-hidden="true"></span><span data-counter-value>@_Value</span></p>
+    <button type="button" class="ni-button sample-counter-button" data-counter-add @onclick="_AddAsync">@_T.Current.AddOne</button>
+    <div class="counter-actions">
+        <button type="button" class="ni-button" data-test="open-rename" @onclick="_RenameAsync">@(_T.Current.Rename + "…")</button>
+        <button type="button" class="ni-button" data-test="open-new-counter" @onclick="_NewCounterAsync">@(_T.Current.NewCounter + "…")</button>
+        <button type="button" class="ni-button" data-test="open-import" @onclick="_ImportAsync">@(_T.Current.Import + "…")</button>
+        <button type="button" class="ni-button" data-test="start-counting" @onclick="_StartCountingAsync">@_T.Current.StartCounting</button>
+    </div>
+    @if (_ImportText is not null)
+    {
+        <p data-test="import-result">@_ImportText</p>
+    }
+    <ul data-test="named-counters">
+        @foreach (NamedCounter counter in _ViewState.Counters)
+        {
+            <li @key="counter.Name">@counter.Name: @counter.Value</li>
+        }
+    </ul>
+    @* The counter list: one row per counter instance, each declaring the subject counter:{n} through the window's context menus (the
+       key in data-ctx, never the subject), so a right click, a long press, or the menu key on the focused row opens the menu the base
+       builds from the counter's actions. Sync: ActionMenuTests (data-test=counter-row, data-counter). *@
+    <ul class="counter-list" data-test="counter-list" aria-label="@_T.Current.CounterKind">
+        @foreach ((TargetInstanceId id, InstanceFace counterFace) in _Counters)
+        {
+            <li @key="id" class="counter-row" tabindex="0" data-ctx="@_RowKey(id, counterFace)" data-test="counter-row" data-counter="@id.Instance">
+                @_T.Current.CounterRow(id.Instance, counterFace.Name)
+            </li>
+        }
+    </ul>
+</div>

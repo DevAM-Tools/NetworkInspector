@@ -9,6 +9,7 @@ internal sealed class PrescanPerformanceTests
     [Explicit]
     [Category("Perf")]
     [ClassDataSource<RuntimeDllFolder>(Shared = SharedType.PerTestSession)]
+    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time.
     public async Task TwoHundredAndOneColdCandidatesAreInspectedInAtMostOneSecond(RuntimeDllFolder runtime)
     {
         // One warm-up scan of a different copy pays the one-time JIT and file cache costs; the measured scan is cold for its files.
@@ -16,17 +17,17 @@ internal sealed class PrescanPerformanceTests
         string warmFolder = warmUp.Folder.FilePath("plugins");
         runtime.CopyTo(warmFolder);
         TestPluginFiles.CopyInto(TestPluginFiles.Sample, warmFolder);
-        warmUp.Load([warmFolder]);
+        _ = await warmUp.LoadAsync([warmFolder, Path.Combine(warmFolder, "a"), Path.Combine(warmFolder, "b")]);
 
         using LoaderHarness harness = new("perf");
         string folder = harness.Folder.FilePath("plugins");
         runtime.CopyTo(folder);
         TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder, Path.Combine(folder, "a"), Path.Combine(folder, "b")]);
 
         TestContext.Current?.OutputWriter.WriteLine(
-            Invariant($"Pre-scan of {report.Prescan.CandidateFiles} cold candidates: {report.Prescan.InspectionTime.TotalMilliseconds:0.0} ms"));
-        await Assert.That(report.Prescan.InspectionTime).IsLessThanOrEqualTo(TimeSpan.FromSeconds(1));
+            Invariant($"Pre-scan of {report.Summary.CandidateFiles} cold candidates: {report.Summary.InspectionTime.TotalMilliseconds:0.0} ms"));
+        await Assert.That(report.Summary.InspectionTime).IsLessThanOrEqualTo(TimeSpan.FromSeconds(1));
     }
 }

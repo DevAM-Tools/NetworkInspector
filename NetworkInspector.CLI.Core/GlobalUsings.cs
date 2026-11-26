@@ -10,6 +10,7 @@ global using System.Diagnostics.CodeAnalysis;
 global using System.Globalization;
 global using System.IO;
 global using System.Linq;
+global using System.Reflection;
 global using System.Runtime.CompilerServices;
 global using System.Text;
 global using System.Text.Json;
@@ -55,10 +56,14 @@ global using NetworkInspector.Protocols;
 
 #region NetworkInspector.Plugins
 // The commands reach sources and export formats through the plugin registry (SourceConfig, FrameFormatConfig, PacketFormatConfig);
-// the loader namespace supplies the plugin lifecycle and the export target rules.
+// the loader namespace supplies the plugin lifecycle; the registry namespace supplies the contributions and the export target
+// rules.
 global using NetworkInspector.BuiltInPlugins;
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 global using NetworkInspector.Plugins.Loader;
+global using NetworkInspector.Plugins.Registry;
+global using NetworkInspector.Licensing;
 #endregion
 
 #region NetworkInspector.CLI

@@ -137,8 +137,9 @@ public sealed class TableUnit : ILimitUnit
     {
         value = 0;
 
-        // The definition hands over trimmed text; trimming again is cheap and keeps a direct caller safe.
-        ReadOnlySpan<char> trimmed = text.Trim();
+        // The definition hands over trimmed text; trimming again is cheap and keeps a direct caller safe. Sync: the set is the
+        // one of LimitDefinition.TryParseShape (space, tab, CR, LF).
+        ReadOnlySpan<char> trimmed = text.Trim(" \t\r\n");
         if (trimmed.IsEmpty)
         {
             problem = string.Create(CultureInfo.InvariantCulture, $"empty value; write a whole number such as {Example}");
@@ -305,7 +306,8 @@ public sealed class TableUnit : ILimitUnit
     /// <see langword="true"/> when the text is empty (base unit; a unit with a required word refuses it, because a bare 30 does
     /// not say seconds or milliseconds) or one known unit word.
     /// </returns>
-    private bool _TryResolveWord(ReadOnlySpan<char> rest, long number, out long factor, [NotNullWhen(false)] out string? problem)
+    /// <param name="fractional">Whether the integer part alone would lose part of the quantity in a correction.</param>
+    private bool _TryResolveWord(ReadOnlySpan<char> rest, long number, out long factor, [NotNullWhen(false)] out string? problem, bool fractional = false)
     {
         factor = 1;
 
@@ -338,7 +340,7 @@ public sealed class TableUnit : ILimitUnit
         ReadOnlySpan<char> word = unitText[..length];
         if (!_TryFindWord(word, out factor))
         {
-            problem = _UnitProblem(word, number);
+            problem = _UnitProblem(word, number, fractional);
             return false;
         }
 
@@ -393,13 +395,20 @@ public sealed class TableUnit : ILimitUnit
     /// <param name="word">The offending word.</param>
     /// <param name="number">The number before the word; part of the suggestion for a refused word with a replacement.</param>
     /// <returns>The refusal text.</returns>
-    private string _UnitProblem(ReadOnlySpan<char> word, long number)
+    /// <param name="fractional">Whether to omit the incomplete numeric part of a unit correction.</param>
+    private string _UnitProblem(ReadOnlySpan<char> word, long number, bool fractional)
     {
         // A refused spelling is ambiguous on purpose (10^6 or 2^20 bytes); say why, and what to write.
         for (int index = 0; index < _Refused.Count; index++)
         {
             if (word.Equals(_Refused[index].Text, StringComparison.OrdinalIgnoreCase))
             {
+                if (fractional)
+                {
+                    return string.Create(CultureInfo.InvariantCulture,
+                        $"'{_Quote(word)}' {UnitWordSet.DecimalRefusedReason}; express the full quantity as a whole number in a binary unit");
+                }
+
                 return string.Create(CultureInfo.InvariantCulture,
                     $"'{_Quote(word)}' {UnitWordSet.DecimalRefusedReason}; use {number} {_Refused[index].Replacement}");
             }
@@ -477,7 +486,7 @@ public sealed class TableUnit : ILimitUnit
             return !_WordRequired;
         }
 
-        return _TryResolveWord(afterFraction, number, out factor, out problem);
+        return _TryResolveWord(afterFraction, number, out factor, out problem, fractional: true);
     }
 
     /// <summary>The refusal of a number that does not fit.</summary>
@@ -501,7 +510,7 @@ public sealed class TableUnit : ILimitUnit
     /// <remarks>
     /// Security: the text comes from users and remote clients and ends up in terminals and logs. Threat: forged lines and
     /// terminal control sequences. Mitigation: a length cap and U+FFFD for each control character. Rejected: quoting as given.
-    /// Residual risk: none beyond a shortened quote.
+    /// Residual risk: none beyond a shortened quote. Sync: NetworkInspector.Values/InputQuote.cs Of (same rule).
     /// </remarks>
     private static string _Quote(ReadOnlySpan<char> text)
     {

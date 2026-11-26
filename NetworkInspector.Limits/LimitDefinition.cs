@@ -53,13 +53,24 @@ public sealed class LimitDefinition
     /// <exception cref="ArgumentException">The key, range, default, or a text is invalid; the message names the key and the field.</exception>
     public LimitDefinition(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts,
         bool allowOff = true, bool readOnly = false)
+        : this(key, unit, defaultValue, minimum, maximum, texts, allowOff, readOnly, legacyKey: false)
+    {
+    }
+
+    /// <summary>Preserves a published settings key with a historical unit suffix when migrating it to a shared limit.</summary>
+    /// <remarks>All other key, range and text rules apply. New settings use the regular constructor.</remarks>
+    public static LimitDefinition FromLegacyKey(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts) =>
+        new(key, unit, defaultValue, minimum, maximum, texts, allowOff: true, readOnly: false, legacyKey: true);
+
+    private LimitDefinition(string key, ILimitUnit unit, long defaultValue, long minimum, long maximum, LimitTexts texts,
+        bool allowOff, bool readOnly, bool legacyKey)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(unit);
         ArgumentNullException.ThrowIfNull(texts);
 
         // The key first: every later message names it. The default is checked against the range after the range itself is sound.
-        _CheckKey(key, unit);
+        _CheckKey(key, unit, legacyKey);
         _CheckRange(key, unit, minimum, maximum);
         _CheckDefault(key, defaultValue, minimum, maximum);
         _CheckTexts(key, texts);
@@ -213,20 +224,25 @@ public sealed class LimitDefinition
     /// Parses the shape of a value text without the range check and without the key in front of the problem. A store with
     /// codecs of its own uses it, then applies the range with <see cref="TryValidateRange"/> and names the setting itself.
     /// </summary>
-    /// <param name="text">The text to parse; white space around it is ignored.</param>
+    /// <param name="text">The text to parse; space, tab, carriage return, and line feed around it are ignored.</param>
     /// <param name="value">The value when the method returns <see langword="true"/>.</param>
     /// <param name="problem">What is wrong and what to write instead, when the method returns <see langword="false"/>.</param>
     /// <returns>
     /// <see langword="true"/> when the text is exactly representable (it may still be outside the range); the text <c>off</c>
     /// is refused here when <see cref="AllowOff"/> is <see langword="false"/>.
     /// </returns>
-    /// <remarks>Sync: <see cref="ILimitUnit.TryParse"/> receives only the trimmed text that is neither empty nor <c>off</c>.</remarks>
+    /// <remarks>
+    /// Sync: <see cref="ILimitUnit.TryParse"/> receives only the trimmed text that is neither empty nor <c>off</c>.
+    /// Sync: the trimmed set is the one of NetworkInspector.Values/HexDigits.cs Surrounding and of
+    /// NetworkInspector.Limits/Utility/TableUnit.cs TryParse.
+    /// </remarks>
     public bool TryParseShape(ReadOnlySpan<char> text, out LimitValue value, [NotNullWhen(false)] out string? problem)
     {
         value = default;
 
-        // White space is never significant at either end; empty and "off" are decided here so that no unit repeats the rule.
-        ReadOnlySpan<char> trimmed = text.Trim();
+        // Space, tab, CR, and LF are never significant at either end; empty and "off" are decided here so that no unit repeats
+        // the rule. Other Unicode white space is refused like any other character, as in the value types.
+        ReadOnlySpan<char> trimmed = text.Trim(" \t\r\n");
         if (trimmed.IsEmpty)
         {
             string offTail = AllowOff
@@ -285,8 +301,9 @@ public sealed class LimitDefinition
     /// <summary>Checks the key: group and name present, group lower case, name without a word of its unit at the end.</summary>
     /// <param name="key">The key to check.</param>
     /// <param name="unit">The unit whose forbidden key suffixes the name must not end with.</param>
+    /// <param name="legacyKey">Allow a published key to retain its existing unit suffix.</param>
     /// <exception cref="ArgumentException">The key is malformed.</exception>
-    private static void _CheckKey(string key, ILimitUnit unit)
+    private static void _CheckKey(string key, ILimitUnit unit, bool legacyKey)
     {
         int lastDot = key.LastIndexOf('.');
         if (lastDot <= 0 || lastDot == key.Length - 1)
@@ -320,6 +337,11 @@ public sealed class LimitDefinition
 
         // A key never says the unit (it is part of the value and shown by the definition), so that changing the unit of a limit
         // never makes a key lie. The unit knows which endings say it: maxItems is fine, waitMs is not.
+        if (legacyKey)
+        {
+            return;
+        }
+
         IReadOnlyList<string> suffixes = unit.ForbiddenKeySuffixes;
         for (int index = 0; index < suffixes.Count; index++)
         {
@@ -437,6 +459,12 @@ public sealed class LimitDefinition
         _CheckSentence(key, nameof(texts.OffEffect), texts.OffEffect);
     }
 
+    /// <summary>
+    /// The name of the constructor parameter that carries the texts, for <see cref="ArgumentException.ParamName"/> of a text
+    /// refusal (the static checks have no parameter to take <c>nameof</c> of). Sync: the <c>texts</c> parameter of the constructor.
+    /// </summary>
+    private const string _TextsParameter = "texts";
+
     /// <summary>Checks a text that is a sentence: valid text that ends with a period.</summary>
     /// <param name="key">The key, for messages.</param>
     /// <param name="field">The name of the text field, for messages.</param>
@@ -447,7 +475,7 @@ public sealed class LimitDefinition
         _CheckText(key, field, text);
         if (!text.EndsWith('.'))
         {
-            throw _Invalid(key, nameof(LimitTexts), field, "the text is a sentence and ends with a period");
+            throw _Invalid(key, _TextsParameter, field, "the text is a sentence and ends with a period");
         }
     }
 
@@ -460,14 +488,14 @@ public sealed class LimitDefinition
     {
         if (string.IsNullOrWhiteSpace(text))
         {
-            throw _Invalid(key, nameof(LimitTexts), field, "the text is missing or empty");
+            throw _Invalid(key, _TextsParameter, field, "the text is missing or empty");
         }
 
         for (int index = 0; index < text.Length; index++)
         {
             if (char.IsControl(text[index]))
             {
-                throw _Invalid(key, nameof(LimitTexts), field, "the text contains a control character");
+                throw _Invalid(key, _TextsParameter, field, "the text contains a control character");
             }
         }
     }

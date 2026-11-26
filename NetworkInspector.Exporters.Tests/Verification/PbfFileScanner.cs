@@ -24,6 +24,17 @@ internal static class PbfFileScanner
     /// <summary>Length of the magic at both ends of the file (PBF README, file layout).</summary>
     private const int _MagicLength = 44;
 
+    /// <summary>
+    /// Skips magic and header: the header carries the creation time (milliseconds), which differs between two runs; everything
+    /// after it (blocks and trailer) must be identical.
+    /// </summary>
+    internal static ReadOnlySpan<byte> AfterHeader(byte[] file)
+    {
+        int headerLength = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(_MagicLength, 4));
+        return file.AsSpan(_MagicLength + 4 + headerLength);
+    }
+
+
     /// <summary>Field number of the payload message in a block envelope (PBF README, block envelope); a literal, not the exporter's constant.</summary>
     private const int _BlockPayload = 2;
 

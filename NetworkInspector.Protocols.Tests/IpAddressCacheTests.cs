@@ -31,9 +31,9 @@ internal sealed class IpAddressCacheTests
         byte[] frame = FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(new byte[4]);
 
         using Stack stack = ProtocolTestHelper.BuildStack();
-        _ = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
 
-        await Assert.That(IPv4Protocol.TryGetCachedAddresses(0, out _, out _)).IsFalse();
+        await Assert.That(IPv4Protocol.TryGetCachedAddresses(packet, out _, out _)).IsFalse();
     }
 
     [Test]
@@ -42,9 +42,9 @@ internal sealed class IpAddressCacheTests
         byte[] frame = _Icmpv6EchoFrame(1, 2);
 
         using Stack stack = ProtocolTestHelper.BuildStack();
-        _ = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, frame, 0, Timestamp.FromMillis(0));
 
-        await Assert.That(IPv6Protocol.TryGetCachedAddresses(0, out _, out _)).IsFalse();
+        await Assert.That(IPv6Protocol.TryGetCachedAddresses(packet, out _, out _)).IsFalse();
     }
 
     [Test]

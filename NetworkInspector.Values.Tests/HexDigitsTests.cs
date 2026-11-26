@@ -196,6 +196,61 @@ internal sealed class HexDigitsTests
     }
 
     [Test]
+    [Arguments("x")]
+    [Arguments("X")]
+    [Arguments("D")]
+    public async Task IPv4AndTimestampRefuseEveryFormatSpecifier(string format)
+    {
+        IPv4Address ip = new(0x0A000001u);
+        Timestamp ts = Timestamp.FromSecs(1);
+        char[] tooSmall = new char[1];
+        byte[] utf8 = new byte[64];
+
+        await Assert.That(() => ip.ToString(format, CultureInfo.InvariantCulture)).Throws<FormatException>();
+        await Assert.That(() => ts.ToString(format, CultureInfo.InvariantCulture)).Throws<FormatException>();
+        await Assert.That(() => ip.TryFormat(tooSmall, out _, format, null)).Throws<FormatException>();
+        await Assert.That(() => ts.TryFormat(tooSmall, out _, format, null)).Throws<FormatException>();
+        await Assert.That(() => ip.TryFormat(utf8, out _, format, null)).Throws<FormatException>();
+        await Assert.That(() => ts.TryFormat(utf8, out _, format, null)).Throws<FormatException>();
+    }
+
+    [Test, Property("Card", "TEST-VALUES-PARSE-SPACE")]
+    public async Task TryParseIgnoresSurroundingWhitespace()
+    {
+        await Assert.That(IPv4Address.TryParse(" 10.0.0.1\r\n", out IPv4Address ip)).IsTrue();
+        await Assert.That(ip.RawValue).IsEqualTo(0x0A000001u);
+        await Assert.That(MacAddress.TryParse("\t00:1A:2B:3C:4D:5E ", out MacAddress mac)).IsTrue();
+        await Assert.That(mac.RawValue).IsEqualTo(0x001A2B3C4D5EUL);
+        await Assert.That(Eui64.TryParse("\n00:11:22:33:44:55:66:77\t", out _)).IsTrue();
+        await Assert.That(IPv6Address.TryParse(" ::1 ", out IPv6Address ip6)).IsTrue();
+        await Assert.That(ip6.IsLoopback).IsTrue();
+        await Assert.That(Uuid.TryParse("\r01020304-0506-0708-090A-0B0C0D0E0F10\n", out _)).IsTrue();
+        await Assert.That(Timestamp.TryParse(" 2023-11-14T22:13:20.000000000Z ", out _)).IsTrue();
+    }
+
+    [Test, Property("Card", "TEST-VALUES-PARSE-SPACE")]
+    [Arguments("10.0. 0.1")]
+    [Arguments("   ")]
+    [Arguments("\u00A010.0.0.1")]
+    [Arguments("\v10.0.0.1")]
+    public async Task TryParseRefusesInnerWhitespaceOnlyWhitespaceAndOtherWhitespaceCharacters(string input)
+    {
+        await Assert.That(IPv4Address.TryParse(input, out _)).IsFalse();
+        await Assert.That(IPv6Address.TryParse(input, out _)).IsFalse();
+    }
+
+    [Test]
+    public async Task IPv4AndTimestampFormatWithTheEmptySpecifier()
+    {
+        IPv4Address ip = new(0x0A000001u);
+        Timestamp ts = Timestamp.FromSecs(1);
+
+        await Assert.That(ip.ToString(null, CultureInfo.InvariantCulture)).IsEqualTo("10.0.0.1");
+        await Assert.That(Invariant($"{ip}")).IsEqualTo("10.0.0.1");
+        await Assert.That(ts.ToString(string.Empty, CultureInfo.InvariantCulture)).IsEqualTo("1970-01-01T00:00:01.000000000Z");
+    }
+
+    [Test]
     public async Task TryFormatIntoABufferThatIsTooSmallReturnsFalse()
     {
         char[] tooSmall = new char[3];

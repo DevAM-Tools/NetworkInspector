@@ -6,7 +6,7 @@
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/download/dotnet/10.0)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](../LICENSE)
 
-The functionality of NetworkInspector as four core-tier plugins on the same contract that external plugins use
+The functionality of NetworkInspector as four plugins of the kind `networkinspector` on the same contract that external plugins use
 ([`NetworkInspector.Plugins`](../NetworkInspector.Plugins/README.md)). The `ni` command-line tool gets its protocols,
 sources, and export formats from them. An application that loads plugins with
 [`NetworkInspector.Plugins.Loader`](../NetworkInspector.Plugins.Loader/README.md) passes them to the loader and gets the
@@ -24,22 +24,27 @@ dotnet add package NetworkInspector.BuiltInPlugins
 using NetworkInspector.BuiltInPlugins;
 using NetworkInspector.Plugins.Loader;
 
-PluginLoader loader = new(new PluginLoaderOptions(scanCacheFile, NetworkInspectorBuiltIns.CreateAll()));
+IReadOnlyList<Type> builtIns = NetworkInspectorBuiltIns.Types;   // PluginLoaderOptions.BuiltInPlugins
 ```
 
-`NetworkInspectorBuiltIns.CreateAll()` returns new instances of the four plugins in their fixed load order on every call,
-so two loaders never share plugin state. The built-ins are passed as instances and never found by a folder scan: a copy
-of this assembly in a plugin folder is reported as a duplicate name instead of being loaded twice. The full sequence of
+`NetworkInspectorBuiltIns.Types` lists the entry types of the four plugins in their fixed load order; the loader creates
+one instance of each per load, so two loaders never share plugin state. A built-in always wins its name: a copy
+of this assembly in a plugin folder is listed as skipped ("a built-in plugin has this name"). The full sequence of
 load, start, use, and stop is in the [loader README](../NetworkInspector.Plugins.Loader/README.md#load-run-and-stop-plugins).
+
+Each plugin's identity is the `[PluginEntry]` attribute of its entry type and its version is this assembly's version; the
+licenses are the inventory `NetworkInspector.Licenses.json` that `NetworkInspector.Licensing.Build` embeds in this assembly
+at build (license `MIT`, with one entry per shipped dependency). Package facts the build cannot find are stated in
+[`licenses.overrides.json`](licenses.overrides.json) with their texts in [`licenses/`](licenses/).
 
 ## The four plugins
 
-| Plugin | Contributes |
+| Plugin (UI name) | Contributes |
 | --- | --- |
-| `NetworkInspector.StandardProtocols` | Every protocol of [`NetworkInspector.Protocols`](../NetworkInspector.Protocols/README.md) with its heuristic parsers, stream reassembly, and protocol settings; registered first, so the tables of the standard protocols exist before any other plugin's stack contribution runs |
-| `NetworkInspector.FileSources` | The source kinds `PCAPNG`, `PCAP` (legacy), `BLF`, and `ASC` from [`NetworkInspector.Sources`](../NetworkInspector.Sources/README.md) |
-| `NetworkInspector.RandomSource` | The source kind `Random`: seeded synthetic traffic |
-| `NetworkInspector.Exporters` | The frame formats `PCAPNG`, `BLF`, and `ASC` and the packet formats `CSV`, `JSON`, `Text`, `PBF`, `Parquet`, and `DuckDB` from [`NetworkInspector.Exporters`](../NetworkInspector.Exporters/README.md) and [`NetworkInspector.Exporters.DuckDb`](../NetworkInspector.Exporters.DuckDb/README.md) |
+| `NetworkInspector.StandardProtocols` (Standard protocols) | Every protocol of [`NetworkInspector.Protocols`](../NetworkInspector.Protocols/README.md) with its heuristic parsers, stream reassembly, and protocol settings; registered first, so the tables of the standard protocols exist before any other plugin's stack contribution runs |
+| `NetworkInspector.FileSources` (File sources) | The source kinds `PCAPNG`, `PCAP` (legacy), `BLF`, and `ASC` from [`NetworkInspector.Sources`](../NetworkInspector.Sources/README.md) |
+| `NetworkInspector.RandomSource` (Random source) | The source kind `Random`: seeded synthetic traffic |
+| `NetworkInspector.Exporters` (Exporters) | The frame formats `PCAPNG`, `BLF`, and `ASC` and the packet formats `CSV`, `JSON`, `Text`, `PBF`, `Parquet`, and `DuckDB` from [`NetworkInspector.Exporters`](../NetworkInspector.Exporters/README.md) and [`NetworkInspector.Exporters.DuckDb`](../NetworkInspector.Exporters.DuckDb/README.md) |
 
 Every registration returns the Core source or exporter itself and declares its options as Core settings with the
 defaults of the command line (for example `scanMode`, `errorTolerance`, `preloadBudgetBytes`, `frameSlabBytes`,

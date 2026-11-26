@@ -10,7 +10,7 @@ internal sealed class SettingRegistrationResultTests
     [Test]
     public async Task WasLoadedTrueWhenPersistedValueApplied()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         try
         {
             Directory.CreateDirectory(dir);

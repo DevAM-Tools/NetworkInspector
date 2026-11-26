@@ -409,6 +409,18 @@ internal sealed class TcpSessionTests
     #region Stream key
 
     [Test]
+    public async Task APreviousStacksVlanDoesNotSplitUntaggedTraffic()
+    {
+        using Stack taggedStack = ProtocolTestHelper.BuildStackWithSettings(("tcp.stream_key_last_vlan", SettingValue.Bool(true)));
+        using Stack plainStack = ProtocolTestHelper.BuildStackWithSettings(("tcp.stream_key_last_vlan", SettingValue.Bool(true)));
+        _ = ProtocolTestHelper.ParseFrame(taggedStack, _VlanFrame(12), 0, Timestamp.FromMillis(0));
+        Packet first = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1000, 0, TcpFlags.Syn), 0, Timestamp.FromMillis(0));
+        Packet second = ProtocolTestHelper.ParseFrame(plainStack, _ClientFrame(1001, 1, TcpFlags.Ack), 1, Timestamp.FromMillis(1));
+        await ProtocolTestHelper.AssertU64Field(plainStack, first, "tcp.stream", 0).ConfigureAwait(false);
+        await ProtocolTestHelper.AssertU64Field(plainStack, second, "tcp.stream", 0).ConfigureAwait(false);
+    }
+
+    [Test]
     public async Task StreamKey_VlanOff_SameFiveTuple_OneStream()
     {
         using Stack stack = ProtocolTestHelper.BuildStack();

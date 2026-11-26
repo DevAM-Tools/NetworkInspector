@@ -2,12 +2,10 @@
 
 namespace NetworkInspector.Plugins.Tests.TestPlugins;
 
-/// <summary>An internal class: the pre-scan finds it and reports that it must be public.</summary>
+/// <summary>An internal class: the scan finds it and reports that it must be public.</summary>
+[PluginEntry("Test.Internal", "Internal", "Not public.")]
 internal sealed class InternalPlugin : IPlugin
 {
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.Internal", "1.0.0", "MIT", "Not public.", []);
-
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)
     {

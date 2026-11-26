@@ -1,0 +1,22 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The declared status items as information: a span per item with icon, state dot, and text, focusable only for its tooltip; no
+   button, no handler, no popover. The module hides the lowest priorities until the row fits one line. Sync: Styles/shell.css
+   (.ni-status-row, .ni-status-item, .ni-status-dot, .ni-status-text, [data-squeeze]), StatusBar.razor.js (data-priority,
+   data-squeeze, hidden), the UI tests (StatusBarTests: data-status, .ni-status-text). *@
+<div class="ni-status-row" @ref="_Row">
+    @foreach (ShownStatus shown in _Shown)
+    {
+        <span class="ni-status-item" @key="shown.Item.Id" data-status="@shown.Item.Id" data-priority="@_PriorityText(shown.Item)"
+              data-state="@StateName(shown.Value.State)" data-tip="@shown.Value.Tooltip" tabindex="0">
+            @if (shown.Value.Icon is { } icon)
+            {
+                <IconView Name="@icon" />
+            }
+            @if (StateName(shown.Value.State) is not null)
+            {
+                <span class="ni-status-dot" aria-hidden="true"></span>
+            }
+            <span class="ni-status-text">@shown.Value.Text</span>
+        </span>
+    }
+</div>

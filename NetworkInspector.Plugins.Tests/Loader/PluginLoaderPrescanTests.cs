@@ -3,7 +3,7 @@
 namespace NetworkInspector.Plugins.Tests;
 
 /// <summary>
-/// The metadata pre-scan seen through the loader: only plugin assemblies are loaded, junk files are skipped quietly, and entry
+/// The metadata scan seen through the loader: only plugin assemblies are loaded, junk files are skipped quietly, and entry
 /// types are found by the plugin interfaces in their own interface list.
 /// </summary>
 internal sealed class PluginLoaderPrescanTests
@@ -11,8 +11,6 @@ internal sealed class PluginLoaderPrescanTests
     #region Constants
 
     private static readonly string[] _TwoNames = ["Two.A", "Two.B"];
-
-    private static readonly int[] _CoreAndHostTiers = [1, 2];
 
     #endregion
 
@@ -28,15 +26,16 @@ internal sealed class PluginLoaderPrescanTests
         runtime.CopyTo(folder);
         string sample = TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
-        PluginLoadReport report = harness.Load([folder]);
+        // Plugin folders are searched directly only: the copy keeps the runtime files in a/ and b/, so both are listed too.
+        PluginLoadReport report = await harness.LoadAsync([folder, Path.Combine(folder, "a"), Path.Combine(folder, "b")]);
 
-        await Assert.That(report.Prescan.CandidateFiles).IsEqualTo(RuntimeDllFolder.FileCount + 1);
-        await Assert.That(report.Prescan.InspectedFiles).IsEqualTo(RuntimeDllFolder.FileCount + 1);
-        await Assert.That(report.Prescan.CachedFiles).IsEqualTo(0);
-        await Assert.That(report.Prescan.PluginAssemblies).IsEqualTo(1);
+        await Assert.That(report.Summary.CandidateFiles).IsEqualTo(RuntimeDllFolder.FileCount + 1);
+        await Assert.That(report.Summary.InspectedFiles).IsEqualTo(RuntimeDllFolder.FileCount + 1);
+        await Assert.That(report.Summary.CachedFiles).IsEqualTo(0);
+        await Assert.That(report.Summary.PluginAssemblies).IsEqualTo(1);
         await Assert.That(report.Plugins.Count).IsEqualTo(1);
-        await Assert.That(report.Plugins[0].Name).IsEqualTo("Sample.Protocol");
-        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginLoadState.Loaded);
+        await Assert.That(report.Plugins[0].Identity.Name).IsEqualTo("Sample.Protocol");
+        await Assert.That(report.Plugins[0].State).IsEqualTo(PluginState.Loaded);
 
         // Nothing but the plugin was loaded from the folder: candidates were inspected through metadata only.
         string[] loaded =
@@ -61,18 +60,18 @@ internal sealed class PluginLoaderPrescanTests
         TestAssemblyCompiler.Compile(Path.Combine(folder, "module.dll"), "module", "public class Unused { }", null, OutputKind.NetModule);
         TestPluginFiles.CopyInto(TestPluginFiles.Sample, folder);
 
-        PluginLoadReport first = harness.Load([folder]);
-        PluginLoadReport second = harness.Load([folder]);
+        PluginLoadReport first = await harness.LoadAsync([folder]);
+        PluginLoadReport second = await harness.LoadAsync([folder]);
 
-        await Assert.That(first.Prescan.CandidateFiles).IsEqualTo(5);
-        await Assert.That(first.Prescan.InspectedFiles).IsEqualTo(5);
-        await Assert.That(first.Prescan.PluginAssemblies).IsEqualTo(1);
+        await Assert.That(first.Summary.CandidateFiles).IsEqualTo(5);
+        await Assert.That(first.Summary.InspectedFiles).IsEqualTo(5);
+        await Assert.That(first.Summary.PluginAssemblies).IsEqualTo(1);
         await Assert.That(first.Plugins.Count).IsEqualTo(1);
-        await Assert.That(first.Plugins[0].Name).IsEqualTo("Sample.Protocol");
+        await Assert.That(first.Plugins[0].Identity.Name).IsEqualTo("Sample.Protocol");
 
         // The junk files are cached like any other file: the second scan reads none.
-        await Assert.That(second.Prescan.CachedFiles).IsEqualTo(5);
-        await Assert.That(second.Prescan.InspectedFiles).IsEqualTo(0);
+        await Assert.That(second.Summary.CachedFiles).IsEqualTo(5);
+        await Assert.That(second.Summary.InspectedFiles).IsEqualTo(0);
     }
 
     #endregion
@@ -87,14 +86,17 @@ internal sealed class PluginLoaderPrescanTests
         string folder = harness.Folder.FilePath("plugins");
         TestAssemblyCompiler.Compile(Path.Combine(folder, "TwoEntries.dll"), "TwoEntries", """
             using NetworkInspector.Plugins;
-            public sealed class A : IPlugin { public PluginInfo Info => new("Two.A", "1", "MIT", "a", []); public void Configure(IPluginBuilder b) { } }
-            public sealed class B : IPlugin { public PluginInfo Info => new("Two.B", "1", "MIT", "b", []); public void Configure(IPluginBuilder b) { } }
-            """);
+            using NetworkInspector.Plugins.Abstractions;
+            [PluginEntry("Two.A", "A", "")]
+            public sealed class A : IPlugin { public void Configure(IPluginBuilder b) { } }
+            [PluginEntry("Two.B", "B", "")]
+            public sealed class B : IPlugin { public void Configure(IPluginBuilder b) { } }
+            """, informationalVersion: "1.0.0");
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
-        await Assert.That(report.Plugins.Select(static record => record.Name).ToArray()).IsEquivalentTo(_TwoNames);
-        await Assert.That(report.Plugins.All(static record => record.State == PluginLoadState.Loaded)).IsTrue();
+        await Assert.That(report.Plugins.Select(static record => record.Identity.Name).ToArray()).IsEquivalentTo(_TwoNames);
+        await Assert.That(report.Plugins.All(static record => record.State == PluginState.Loaded)).IsTrue();
         AssemblyLoadContext? first = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[0].Instance).GetType().Assembly);
         AssemblyLoadContext? second = AssemblyLoadContext.GetLoadContext(Expect.NotNull(report.Plugins[1].Instance).GetType().Assembly);
         await Assert.That(first).IsSameReferenceAs(second);
@@ -110,37 +112,32 @@ internal sealed class PluginLoaderPrescanTests
             public interface IMyPlugin : IPlugin { }
             public abstract class PluginBase : IPlugin
             {
-                public abstract PluginInfo Info { get; }
                 public virtual void Configure(IPluginBuilder b) { }
             }
             """);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
         await Assert.That(report.Plugins).IsEmpty();
-        await Assert.That(report.Prescan.PluginAssemblies).IsEqualTo(0);
+        await Assert.That(report.Summary.PluginAssemblies).IsEqualTo(0);
     }
 
     [Test]
     public async Task AClassThatOnlyInheritsTheInterfaceIsNotAnEntryType()
     {
-        // The documented pitfall: the pre-scan reads the class's own interface list, so an inherited interface is invisible.
+        // The documented pitfall: the scan reads the class's own interface list, so an inherited interface is invisible.
         using LoaderHarness harness = new("derived-only");
         string folder = harness.Folder.FilePath("plugins");
         TestAssemblyCompiler.Compile(Path.Combine(folder, "DerivedOnly.dll"), "DerivedOnly", """
             using NetworkInspector.Plugins;
             public abstract class PluginBase : IPlugin
             {
-                public abstract PluginInfo Info { get; }
                 public virtual void Configure(IPluginBuilder b) { }
             }
-            public sealed class Derived : PluginBase
-            {
-                public override PluginInfo Info => new("Derived.Plugin", "1", "MIT", "d", []);
-            }
+            public sealed class Derived : PluginBase { }
             """);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
         await Assert.That(report.Plugins).IsEmpty();
     }
@@ -160,11 +157,11 @@ internal sealed class PluginLoaderPrescanTests
             public static class Touch
             {
                 // Forces a reference to the real contract assembly, so the cheap reject does not decide this case.
-                public static object Dependency() => new NetworkInspector.Plugins.PluginDependency("a", "b", "c", "d", "e", "f");
+                public static object Error() => new NetworkInspector.Plugins.PluginError(NetworkInspector.Plugins.PluginErrorCode.Failed, "a", null);
             }
             """);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
         await Assert.That(report.Plugins).IsEmpty();
     }
@@ -177,51 +174,52 @@ internal sealed class PluginLoaderPrescanTests
         TestAssemblyCompiler.Compile(Path.Combine(folder, "UsesContractOnly.dll"), "UsesContractOnly", """
             public static class Uses
             {
-                public static object Info() => new NetworkInspector.Plugins.PluginInfo("a", "b", "c", "d", []);
+                public static object Error() => new NetworkInspector.Plugins.PluginError(NetworkInspector.Plugins.PluginErrorCode.Failed, "a", null);
             }
             """);
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
         await Assert.That(report.Plugins).IsEmpty();
-        await Assert.That(report.Prescan.PluginAssemblies).IsEqualTo(0);
+        await Assert.That(report.Summary.PluginAssemblies).IsEqualTo(0);
     }
 
     [Test]
-    [ClassDataSource<DummyContracts>(Shared = SharedType.PerTestSession)]
-    public async Task MixedTiersOfOneAssemblyAreRecordedInOneCacheEntry(DummyContracts dummy)
+    [ClassDataSource<KindContracts>(Shared = SharedType.PerTestSession)]
+    public async Task MixedKindsOfOneAssemblyAreRecordedInOneCacheEntry(KindContracts contracts)
     {
         using LoaderHarness harness = new("mixed");
         string folder = harness.Folder.FilePath("plugins");
         string mixed = TestAssemblyCompiler.Compile(Path.Combine(folder, "Mixed.dll"), "Mixed", """
             using NetworkInspector.Plugins;
-            public sealed class MixedCore : IPlugin
+            using NetworkInspector.Plugins.Abstractions;
+            [PluginEntry("Mixed.Ni", "Mixed ni", "")]
+            public sealed class MixedNi : IPlugin
             {
-                public PluginInfo Info => new("Mixed.Core", "1", "MIT", "c", []);
                 public void Configure(IPluginBuilder b) { }
             }
-            public sealed class MixedHost : NetworkInspector.Host.IHostPlugin
+            [PluginEntry("Mixed.Other", "Mixed other", "")]
+            public sealed class MixedOther : Other.Contract.IOtherPlugin
             {
-                public PluginInfo Info => new("Mixed.Host", "1", "MIT", "h", []);
-                public void Configure(IPluginBuilder b) { }
-                public void ConfigureHost(IPluginBuilder b) { }
+                public void Configure(Other.Contract.OtherPluginBuilder b) { }
             }
-            """, [dummy.HostContractPath]);
+            """, KindContracts.ReferencePaths, informationalVersion: "1.0.0");
 
-        PluginLoadReport report = harness.Load([folder]);
+        PluginLoadReport report = await harness.LoadAsync([folder]);
 
-        // Under the core tier the core class loads and the host class is skipped without loading anything for it.
-        await Assert.That(report.Plugins.Single(static record => record.Tier == PluginTier.Core).State).IsEqualTo(PluginLoadState.Loaded);
-        PluginRecord skipped = report.Plugins.Single(static record => record.Tier == PluginTier.Host);
-        await Assert.That(skipped.State).IsEqualTo(PluginLoadState.Skipped);
-        await Assert.That(skipped.Reason).IsEqualTo("needs the host");
+        // Under the kind networkinspector the first class loads and the other is skipped without loading anything for it.
+        await Assert.That(contracts).IsNotNull();
+        await Assert.That(report.Plugins.Single(static record => record.Identity.Name == "Mixed.Ni").State).IsEqualTo(PluginState.Loaded);
+        PluginRecord skipped = report.Plugins.Single(static record => record.Identity.Name == "Mixed.Other");
+        await Assert.That(skipped.State).IsEqualTo(PluginState.Skipped);
+        await Assert.That(skipped.Reason).IsEqualTo("needs plugin kind other, which Test Application does not define");
 
-        // Both entry types are in one cache entry with their tiers.
+        // Both entry types are in one cache entry.
         using JsonDocument cache = JsonDocument.Parse(await File.ReadAllTextAsync(harness.CacheFile));
-        JsonElement entry = cache.RootElement.GetProperty("entries").EnumerateArray()
+        JsonElement entry = cache.RootElement.GetProperty("files").EnumerateArray()
             .Single(file => string.Equals(file.GetProperty("path").GetString(), mixed, StringComparison.OrdinalIgnoreCase));
-        int[] tiers = [.. entry.GetProperty("entries").EnumerateArray().Select(static type => type.GetProperty("tier").GetInt32())];
-        await Assert.That(tiers).IsEquivalentTo(_CoreAndHostTiers);
+        string[] types = [.. entry.GetProperty("types").EnumerateArray().Select(static type => type.GetProperty("name").GetString() ?? string.Empty)];
+        await Assert.That(types).IsEquivalentTo(["Mixed.Ni", "Mixed.Other"]);
     }
 
     #endregion

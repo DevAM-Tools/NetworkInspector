@@ -12,8 +12,9 @@ namespace NetworkInspector.Protocols.SomeIp;
 /// <param name="SessionId">Session id.</param>
 /// <param name="InterfaceVersion">Interface version.</param>
 /// <param name="Interface">The capture interface the message arrived on, or 0 when pairing ignores the interface.</param>
+/// <param name="Flow">Directional endpoints ordered from the requester to the responder.</param>
 internal readonly record struct SomeIpTimingKey(
-    ushort ServiceId, ushort MethodId, ushort ClientId, ushort SessionId, byte InterfaceVersion, int Interface);
+    ushort ServiceId, ushort MethodId, ushort ClientId, ushort SessionId, byte InterfaceVersion, int Interface, SomeIpFlow Flow = default);
 
 /// <summary>
 /// The pending requests of the method-timing analysis: requests that were seen and have not been answered yet.

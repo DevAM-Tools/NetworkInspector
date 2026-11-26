@@ -4,49 +4,51 @@ namespace NetworkInspector.Sources.Asc;
 
 /// <summary>
 /// Configuration options for <see cref="AscStreamSource"/> and <see cref="AscSource"/>.
-/// <see cref="AscStreamSource"/> reads only <see cref="ErrorTolerance"/>, <see cref="TimestampTimeZone"/> and
-/// <see cref="FrameSlabSize"/>; the other options (preload budget, UI name) apply to <see cref="AscSource"/> alone.
+/// <see cref="AscStreamSource"/> reads only <see cref="ErrorTolerance"/>, <see cref="TimestampTimeZone"/>,
+/// <see cref="FrameSlabSize"/>, <see cref="LineLengthLimitValue"/> and <see cref="MaxEthernetRecordSize"/>; the other options
+/// (preload size, UI name) apply to <see cref="AscSource"/> alone.
 /// Immutable after construction (init-only properties), so one instance can be shared by several sources.
 /// </summary>
+/// <remarks>
+/// Every trust-boundary bound is a <see cref="LimitValue"/> of a limit that <see cref="AscSource"/> declares (its
+/// <c>…Limit</c> properties); the default is the default of the declaration, an <c>init</c> accessor refuses a value outside its
+/// range, and <c>0</c> never means off. Live holders are sampled by the reader at its decisions.
+/// </remarks>
+/// <seealso cref="AscSource"/>
 public sealed class AscSourceOptions : IFileSourceOptions
 {
+    private readonly Limit? _LiveMaxPreloadSize;
+    private readonly Limit? _LiveLineLengthLimitValue;
+    private readonly Limit? _LiveMaxEthernetRecordSize;
+
+    /// <summary>Binds the reader to live limits. A missing holder uses the value configured on these options.</summary>
+    public Func<LimitDefinition, Limit?> LiveLimits
+    {
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            _LiveMaxPreloadSize = value(AscSource.MaxPreloadSizeLimit);
+            _LiveLineLengthLimitValue = value(AscSource.MaxLineLengthLimit);
+            _LiveMaxEthernetRecordSize = value(AscSource.MaxEthernetRecordSizeLimit);
+        }
+    }
+
+    /// <summary>Default preload budget in bytes, shared by file sources.</summary>
+    public static long DefaultPreloadBudget => PreloadDecision.DefaultMaxPreloadSize;
+
     #region Constants
 
     /// <summary>
-    /// Default threshold for in-memory preloading: 256 MiB on 64-bit processes,
-    /// 64 MiB on 32-bit processes (large preload risks address-space exhaustion on 32-bit).
-    /// Not a security limit but a memory trade-off the caller owns (see <see cref="PreloadBudget"/>): a preloaded file
-    /// costs its size once in one array, a larger file costs only its index and re-reads lines from disk.
-    /// </summary>
-    public static long DefaultPreloadBudget
-    {
-        get;
-    } =
-        Environment.Is64BitProcess ? 256L * 1024 * 1024 : 64L * 1024 * 1024;
-
-    /// <summary>
     /// Buffer size used by the disk-based backend when reading ASC lines
-    /// for files that exceed <see cref="PreloadBudget"/>: 4 MiB. Also the read buffer of <see cref="AscStreamSource"/>.
+    /// for files that exceed <see cref="MaxPreloadSize"/>: 4 MiB. Also the read buffer of <see cref="AscStreamSource"/>.
     /// One buffer per source, allocated once (large object heap); it only sets how many bytes each read call fetches, not
-    /// how much of the file is held.
+    /// how much of the file is held, and no line bound depends on it (<see cref="LineLengthLimitValue"/> is the bound).
     /// </summary>
-    public const int DiskReadBufferSize = 4 * 1024 * 1024;
+    /// <remarks>Tuning value, not a limit: results are identical for every buffer size.</remarks>
+    public const int MaxLineLength = 64 * 1024;
 
-    /// <summary>
-    /// Maximum length of a single ASC line in bytes (including data payload).
-    /// Value: 65 536 bytes — larger than the biggest possible CAN-FD or Ethernet line.
-    /// <para>
-    /// It sizes the carry-over buffer that joins a line split across two read chunks (disk scan of <see cref="AscSource"/>,
-    /// and <see cref="AscStreamSource"/>). A line that straddles a chunk boundary and exceeds it is skipped, without an
-    /// error, so a line without a line feed cannot make that buffer grow. A line that lies wholly inside one 4 MiB chunk
-    /// is not carried and is not subject to this limit, and the in-memory backend does not apply it.
-    /// </para>
-    /// <para>
-    /// Threat: memory exhaustion by an endless line. Constant, not configurable; fixed and therefore secure by default.
-    /// Residual risk: the limit is not enforced for a line inside one chunk, so the bound that holds is the chunk size.
-    /// </para>
-    /// </summary>
-    public const int MaxLineLength = 65_536;
+    /// <summary>Read-ahead buffer size for disk and stream sources.</summary>
+    public const int DiskReadBufferSize = 4 * 1024 * 1024;
 
     #endregion
 
@@ -59,30 +61,43 @@ public sealed class AscSourceOptions : IFileSourceOptions
     /// </summary>
     public ScanMode ScanMode { get; } = ScanMode.Full;
 
-    private long? _PreloadBudget = DefaultPreloadBudget;
+    /// <summary>Backing field of <see cref="MaxPreloadSize"/>; validated by the <c>init</c> accessor.</summary>
+    private readonly long? _LegacyPreloadBudget = PreloadDecision.DefaultMaxPreloadSize;
 
-    /// <summary>
-    /// Maximum file size in bytes that is fully loaded into memory as a single byte array
-    /// for zero-seek random access. Files larger than this value
-    /// use a disk-based backend: only line byte offsets are stored in the index,
-    /// and each line is re-read from disk when a frame is requested.
-    /// Must be non-negative. Default matches <see cref="DefaultPreloadBudget"/>. <see langword="null"/> means "never
-    /// preload". A file larger than one .NET array can hold (<see cref="Array.MaxLength"/>) always uses the disk backend,
-    /// whatever the budget. Configurable by the code that opens the source; open by default (the default is the
-    /// host-bitness value above, a memory trade-off, not a security boundary).
-    /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException">Value is negative.</exception>
+    /// <summary>Legacy preload budget. Null disables preloading.</summary>
     public long? PreloadBudget
     {
-        get => _PreloadBudget;
+        get => _LegacyPreloadBudget;
         init
         {
             if (value.HasValue)
             {
                 ArgumentOutOfRangeException.ThrowIfNegative(value.Value);
             }
+            _LegacyPreloadBudget = value;
+            _MaxPreloadSize = LimitValue.Of(Math.Min(value ?? 0, Array.MaxLength));
+        }
+    }
 
-            _PreloadBudget = value;
+    private readonly LimitValue _MaxPreloadSize = AscSource.MaxPreloadSizeLimit.DefaultValue;
+
+    /// <summary>
+    /// The largest file in bytes that is read into memory as one array for zero-seek random access (limit
+    /// <see cref="AscSource.MaxPreloadSizeLimit"/>, <c>asc.maxPreloadSize</c>, default 256 MiB). A larger file uses the
+    /// disk backend: only line byte offsets are stored in the index, and each line is re-read from disk when a frame is
+    /// requested. A file larger than one .NET array can hold (<see cref="Array.MaxLength"/>) always uses the disk backend,
+    /// whatever the value. <c>0</c> preloads only empty files; <see cref="LimitValue.Off"/> preloads every file that fits one
+    /// array.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
+    public LimitValue MaxPreloadSize
+    {
+        get => _LiveMaxPreloadSize?.Value
+            ?? _MaxPreloadSize;
+        init
+        {
+            _MaxPreloadSize = LimitOptionValue.Check(AscSource.MaxPreloadSizeLimit, value, nameof(MaxPreloadSize));
+            _LegacyPreloadBudget = value.Ceiling;
         }
     }
 
@@ -129,7 +144,49 @@ public sealed class AscSourceOptions : IFileSourceOptions
         get => _FrameSlabSize;
         init => _FrameSlabSize = FrameSlabAllocator.ValidateOption(value);
     }
+
+    /// <summary>Backing field of <see cref="FrameSlabSize"/>; validated by the <c>init</c> accessor.</summary>
     private readonly int _FrameSlabSize;
+
+    #endregion
+
+    #region Limits
+
+    /// <summary>Backing field of <see cref="LineLengthLimitValue"/>; validated by the <c>init</c> accessor.</summary>
+    private readonly LimitValue _LineLengthLimitValue = AscSource.MaxLineLengthLimit.DefaultValue;
+
+    /// <summary>
+    /// The longest line in bytes, without its line end (limit <see cref="AscSource.MaxLineLengthLimit"/>,
+    /// <c>asc.maxLineLength</c>, default 64 KiB, range 8 KiB to 64 MiB). It applies to every line, header lines included,
+    /// wherever the line lies in the read chunks: a longer line is skipped and reported with the hit sentence (Strict stops the
+    /// read), and the buffer that joins a line split across two chunks grows only up to it. Used by both readers.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
+    public LimitValue LineLengthLimitValue
+    {
+        get => _LiveLineLengthLimitValue?.Value
+            ?? _LineLengthLimitValue;
+        init => _LineLengthLimitValue = LimitOptionValue.Check(AscSource.MaxLineLengthLimit, value, nameof(LineLengthLimitValue));
+    }
+
+    /// <summary>Backing field of <see cref="MaxEthernetRecordSize"/>; validated by the <c>init</c> accessor.</summary>
+    private readonly LimitValue _MaxEthernetRecordSize = AscSource.MaxEthernetRecordSizeLimit.DefaultValue;
+
+    /// <summary>
+    /// The most bytes of text of one Ethernet packet: its line and its hex continuation lines, joined by one line feed each,
+    /// without carriage returns (limit <see cref="AscSource.MaxEthernetRecordSizeLimit"/>, <c>asc.maxEthernetRecordSize</c>,
+    /// default 32 KiB, range 8 KiB to 16 MiB). A larger packet is skipped and reported with the same hit sentence in every
+    /// reader; its continuation lines are still consumed. Used by both readers; the buffer of <see cref="AscStreamSource"/>
+    /// grows only up to it.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value lies outside the range of the limit.</exception>
+    public LimitValue MaxEthernetRecordSize
+    {
+        get => _LiveMaxEthernetRecordSize?.Value
+            ?? _MaxEthernetRecordSize;
+        init => _MaxEthernetRecordSize =
+            LimitOptionValue.Check(AscSource.MaxEthernetRecordSizeLimit, value, nameof(MaxEthernetRecordSize));
+    }
 
     #endregion
 }

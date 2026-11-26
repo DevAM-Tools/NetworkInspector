@@ -10,10 +10,9 @@ internal sealed class MatchingPrecheckTests
 
     private static MatchingPrecheck _Create(Stack stack)
     {
-        PacketFilter filter = SessionFixture.CompileOrThrow(stack, "udp.dstport == 7");
         FilterObserverOptions options = FilterObserverOptions.Default;
         FilterObserver observer = PacketFilter.Compile("udp.dstport == 7", stack, in options).Value;
-        return new MatchingPrecheck(filter, observer);
+        return new MatchingPrecheck(observer);
     }
 
     /// <summary>Feeds one full window; <paramref name="maybeMatches"/> of its results could match.</summary>

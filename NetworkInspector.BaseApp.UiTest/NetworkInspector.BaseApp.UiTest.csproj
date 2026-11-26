@@ -1,0 +1,93 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Browser journeys against the sample hosted in this process (UiSample); a few process tests start the built applications. -->
+  <ItemGroup>
+    <PackageReference Include="TUnit.Playwright" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.BaseApp\NetworkInspector.BaseApp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The process helper is shared with the integration tests; it names no type of a NetworkInspector assembly. -->
+    <Compile Include="..\NetworkInspector.BaseApp.Tests\Helpers\RunningSample.cs" Link="Infrastructure\RunningSample.cs" />
+    <Compile Include="..\NetworkInspector.BaseApp.Tests\Helpers\ISampleRun.cs" Link="Infrastructure\ISampleRun.cs" />
+    <Compile Include="..\NetworkInspector.BaseApp.Tests\Helpers\ContrastMath.cs" Link="Infrastructure\ContrastMath.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\samples\Sample.Application\Sample.Application.csproj" />
+    <ProjectReference Include="..\samples\Sample.Application.Plugin\Sample.Application.Plugin.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins\Sample.Application.TestPlugins.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.Marker\Sample.Application.TestPlugins.Marker.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.SlowStart\Sample.Application.TestPlugins.SlowStart.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.DuplicateGreeting\Sample.Application.TestPlugins.DuplicateGreeting.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.GuardedBystander\Sample.Application.TestPlugins.GuardedBystander.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.Tests\Fixtures\LicenseVariant\NoInventory\LicenseVariantNoInventory.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.UiTest.Apps\ReplacedStyle.Application\ReplacedStyle.Application.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.UiTest.Apps\BrokenInventory.Application\BrokenInventory.Application.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.UiTest.Apps\Minimal.Application\Minimal.Application.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.Burst\Sample.Application.TestPlugins.Burst.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.GuardedCalls\Sample.Application.TestPlugins.GuardedCalls.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\samples\Sample.Application.TestPlugins.PluginsPage\Sample.Application.TestPlugins.PluginsPage.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- Plugin folders the journeys point plugins.paths at (through a fresh copy per test): one folder per plugin project, flat. -->
+  <Target Name="_CopyTestPluginFolders" AfterTargets="Build">
+    <ItemGroup>
+      <_PluginAgentTestPlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginSamplePlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.Plugin\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginMarker Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.Marker\bin\$(Configuration)\net10.0\**\*.*" />
+      <_PluginSlowStart Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.SlowStart\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginNoInventory Include="$(MSBuildProjectDirectory)\..\NetworkInspector.BaseApp.Tests\Fixtures\LicenseVariant\NoInventory\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginDuplicateGreeting Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.DuplicateGreeting\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginGuardedBystander Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.GuardedBystander\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginBurst Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.Burst\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginGuardedCalls Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.GuardedCalls\bin\$(Configuration)\net10.0\*.*" />
+      <_PluginPluginsPage Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.TestPlugins.PluginsPage\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PluginAgentTestPlugin)" DestinationFolder="$(OutDir)TestPlugins\AgentTestPlugin\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginSamplePlugin)" DestinationFolder="$(OutDir)TestPlugins\SamplePlugin\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginMarker)" DestinationFiles="@(_PluginMarker->'$(OutDir)TestPlugins\Marker\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginSlowStart)" DestinationFolder="$(OutDir)TestPlugins\SlowStart\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginNoInventory)" DestinationFolder="$(OutDir)TestPlugins\NoInventory\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginDuplicateGreeting)" DestinationFolder="$(OutDir)TestPlugins\DuplicateGreeting\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginGuardedBystander)" DestinationFolder="$(OutDir)TestPlugins\GuardedBystanderPlugin\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginBurst)" DestinationFolder="$(OutDir)TestPlugins\Burst\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginGuardedCalls)" DestinationFolder="$(OutDir)TestPlugins\GuardedCallsPlugin\" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_PluginPluginsPage)" DestinationFolder="$(OutDir)TestPlugins\PluginsPage\" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- The sample's application plugin folder: the in-process sample (UiSample) resolves plugins/sample against this assembly's folder,
+       so the same files the sample's build copies next to its executable are copied here. Sync: the target _CopySamplePluginFolder of
+       samples/Sample.Application/Sample.Application.csproj. -->
+  <Target Name="_CopySampleApplicationPluginFolder" AfterTargets="Build">
+    <ItemGroup>
+      <_SampleApplicationPlugin Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application.Plugin\bin\$(Configuration)\net10.0\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SampleApplicationPlugin)" DestinationFolder="$(OutDir)plugins\sample\" SkipUnchangedFiles="true" />
+  </Target>
+  <!-- The in-process sample serves exactly the sample's static web assets: its manifests, named after its assembly (sample), are
+       read from this output folder (UiSample passes the application name). Sync: UiSample.ApplicationName. -->
+  <Target Name="_CopySampleAssetManifests" AfterTargets="Build">
+    <ItemGroup>
+      <_SampleAssetManifest Include="$(MSBuildProjectDirectory)\..\samples\Sample.Application\bin\$(Configuration)\net10.0\sample.staticwebassets.*.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_SampleAssetManifest)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <!-- The journeys start the applications' apphosts; their paths are build output, recorded once as assembly metadata. -->
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>SampleApplicationPath</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)\..\samples\Sample.Application\bin\$(Configuration)\net10.0\sample.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>MinimalApplicationPath</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)\..\NetworkInspector.BaseApp.UiTest.Apps\Minimal.Application\bin\$(Configuration)\net10.0\Minimal.Application.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ReplacedStyleApplicationPath</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)\..\NetworkInspector.BaseApp.UiTest.Apps\ReplacedStyle.Application\bin\$(Configuration)\net10.0\ReplacedStyle.Application.dll</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BrokenInventoryApplicationPath</_Parameter1>
+      <_Parameter2>$(MSBuildProjectDirectory)\..\NetworkInspector.BaseApp.UiTest.Apps\BrokenInventory.Application\bin\$(Configuration)\net10.0\BrokenInventory.Application.dll</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

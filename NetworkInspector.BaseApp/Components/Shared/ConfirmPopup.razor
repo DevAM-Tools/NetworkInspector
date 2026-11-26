@@ -1,0 +1,18 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@inherits PopupView<ConfirmParameters, ConfirmResult>
+<div class="ni-confirm" data-test="confirm-popup">
+    <p class="ni-reading">@Parameters.Statement</p>
+    @if (_Refusal is not null)
+    {
+        <p class="ni-problem" role="alert">@_Refusal</p>
+    }
+    <div class="ni-dialog-buttons">
+        <button type="button" class="ni-button" data-autofocus data-test="confirm-cancel" @onclick="CancelAsync">@Parameters.CancelLabel</button>
+        <button type="button" class="ni-button @(Parameters.Destructive ? "ni-destructive-fill" : "ni-primary")" data-test="confirm-ok"
+                aria-describedby="@(Parameters.Destructive ? _HintId : null)" @onclick="_ConfirmAsync">@Parameters.ConfirmLabel</button>
+    </div>
+    @if (Parameters.Destructive)
+    {
+        <span class="ni-visually-hidden" id="@_HintId">@_Texts.Current.DestructiveAction</span>
+    }
+</div>

@@ -39,7 +39,8 @@ internal sealed class AndEvalNode(EvalNode left, EvalNode right) : EvalNode
     #region Public API
 
     /// <inheritdoc/>
-    public override bool Evaluate(FilterEvalContext context) => _Left.Evaluate(context) && _Right.Evaluate(context);
+    public override bool Evaluate(FilterEvalContext context) =>
+        _Left.Evaluate(context) && context.Error is null && _Right.Evaluate(context);
 
     #endregion
 }
@@ -57,7 +58,7 @@ internal sealed class OrEvalNode(EvalNode left, EvalNode right) : EvalNode
     #region Public API
 
     /// <inheritdoc/>
-    public override bool Evaluate(FilterEvalContext context) => _Left.Evaluate(context) || _Right.Evaluate(context);
+    public override bool Evaluate(FilterEvalContext context) => _Left.Evaluate(context) || (context.Error is null && _Right.Evaluate(context));
 
     #endregion
 }

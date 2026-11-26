@@ -91,6 +91,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// <summary>Latched fatal state; every later <see cref="OnPacket"/> returns <c>false</c>.</summary>
     private bool _HasError;
 
+    private int _InputIndex = -1;
+
     /// <summary>Set once <see cref="_Start"/> ran, successful or not, so a failed start is never retried.</summary>
     private bool _Started;
 
@@ -210,7 +212,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     public int WrittenCount => PacketCount;
 
     /// <inheritdoc/>
-    public long EstimatedOutputBytes => _CommittedBytes + _Buffer.Length;
+    public long EstimatedOutputBytes => _CommittedBytes;
 
     /// <inheritdoc/>
     public int SkippedCount
@@ -371,7 +373,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = kind,
             Message = message,
         });
@@ -422,6 +424,8 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             return false;
         }
 
+        _InputIndex++;
+
         // A field selection was resolved against one stack: its field ids name other fields in any other stack, so a packet of
         // another stack would be written with the wrong fields and no error. It is refused as a fatal StackMismatch (the same rule
         // as PBF, DuckDB, and Parquet); the rows of the earlier packets are still finished by OnFinish.
@@ -448,7 +452,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         {
             return _HandleSkip(new ExportErrorEventArgs
             {
-                ItemIndex = PacketCount,
+                ItemIndex = _InputIndex,
                 Kind = ExportErrorKind.SerializationError,
                 Message = "Skip packets cannot be exported (HasFieldTree is false).",
             });
@@ -461,7 +465,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         {
             return _HandleSkip(new ExportErrorEventArgs
             {
-                ItemIndex = PacketCount,
+                ItemIndex = _InputIndex,
                 Kind = stageKind,
                 Message = stageMessage!, // Invariant: a false result carries a message.
             });
@@ -477,19 +481,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             _Buffer.Write(_PacketSeparator);
         }
 
-        // Serialize the whole packet into the buffer first, then write it with one stream call. A packet is therefore
-        // either handed to the stream completely or not at all. Serialization is inside the try block with the write: a
-        // field whose text cannot be produced (a deferred protocol string that throws on corrupt data, for example) is a
-        // property of this packet and must become a skipped packet, not an exception out of OnPacket.
-        // The output is guaranteed to have a stream after _Start() succeeded.
+        // A serialization failure can discard the buffer before any packet bytes reach the target.
         try
         {
             _SerializePacket(packet);
-            _WriteDirect(_Buffer.WrittenSpan);
-            if (_FlushPerPacket)
-            {
-                _FlushStream();
-            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -498,18 +493,36 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             // the file does not contain. Not needed for the other formats (they keep no state).
             _State?.Reset();
 
-            // Any error during serialization or write — skip packet with error reporting.
-            // I/O errors map to IoError; other failures (encoding, etc.) map
-            // to SerializationError so callers can distinguish the cause.
             ExportErrorKind kind = ex is IOException
                 ? ExportErrorKind.IoError
                 : ExportErrorKind.SerializationError;
             return _HandleSkip(new ExportErrorEventArgs
             {
-                ItemIndex = PacketCount,
+                ItemIndex = _InputIndex,
                 Kind = kind,
-                Message = Invariant($"Packet {packet.Id.Value} could not be serialized or written: {ex.Message}"),
+                Message = Invariant($"Packet {packet.Id.Value} could not be serialized: {ex.Message}"),
             });
+        }
+
+        bool written = false;
+        try
+        {
+            _WriteDirect(_Buffer.WrittenSpan);
+            written = true;
+            PacketCount++;
+            if (_FlushPerPacket)
+            {
+                _FlushStream();
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (!written && SkippedCount < int.MaxValue)
+            {
+                SkippedCount++;
+            }
+            _ReportFinishError(ExportErrorKind.IoError, Invariant($"Packet {packet.Id.Value} output failed: {ex.Message}"));
+            return false;
         }
 
         // The packet is in the file: from now on a compact field tree document belongs to this packet's stack.
@@ -518,7 +531,6 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
             _CompactStack ??= packet.Stack;
         }
 
-        PacketCount++;
         return true;
     }
 
@@ -536,7 +548,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
 
         ItemSkipped?.Invoke(this, new ExportErrorEventArgs
         {
-            ItemIndex = PacketCount,
+            ItemIndex = _InputIndex,
             Kind = ExportErrorKind.StackMismatch,
             Message = "The packet was parsed on another protocol stack than this export's field selection or earlier packets; " +
                 "start a new export after a session restart.",

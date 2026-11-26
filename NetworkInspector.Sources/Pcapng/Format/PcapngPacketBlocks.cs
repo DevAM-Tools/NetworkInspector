@@ -198,11 +198,6 @@ internal static class PcapngPacketBlocks
             return ScanPacketResult.SkipMalformedInterface;
         }
 
-        if (!iface.HasSupportedTimestampResolution)
-        {
-            return ScanPacketResult.SkipUnsupportedTimestampResolution;
-        }
-
         EndianReader reader = new(swap);
         uint originalLength;
         if (bodyOmits8ByteHeader)
@@ -322,8 +317,8 @@ internal static class PcapngPacketBlocks
     {
         fields = default;
         int headerSkip = bodyOmits8ByteHeader ? 8 : 0;
-        int minSpan = _IdbBytesBeforeOptions - headerSkip;
-        if (blockOrBody.Length < minSpan)
+        int minSpan = PcapConstants.IdbFixedSize - headerSkip;
+        if (blockLength < PcapConstants.IdbFixedSize || blockOrBody.Length < minSpan)
         {
             return false;
         }

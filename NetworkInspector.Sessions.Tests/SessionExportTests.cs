@@ -37,7 +37,7 @@ internal sealed class SessionExportTests
     private sealed class Rig : IDisposable
     {
         private readonly TestFrameSource _Source;
-        private readonly string _Directory = Path.Combine(Path.GetTempPath(), "ni-session-export-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        private readonly string _Directory = Path.Combine(TestRunTemp.Root, "ni-session-export-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
 
         internal Rig(Func<TestFrameSource, IFrameSource>? wrapSource = null, byte[][]? frames = null)
         {
@@ -456,7 +456,9 @@ internal sealed class SessionExportTests
     }
 
     [Test]
-    public async Task ASyntaxErrorInTheFilterIsReturnedAsAFilterErrorAndNoExporterIsCreated()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task InvalidFilterRefusesTheExportBeforeCreatingTheExporter(bool oversizedWhitespace)
     {
         using Rig rig = new();
         int created = 0;
@@ -471,7 +473,7 @@ internal sealed class SessionExportTests
             },
             0,
             _FrameCount,
-            "udp.length >=",
+            oversizedWhitespace ? new string(' ', 65_537) : "udp.length >=",
             out SessionExportJob? export,
             out SessionFailure? failure,
             out FilterError? filterError);
@@ -480,6 +482,10 @@ internal sealed class SessionExportTests
         await Assert.That(export).IsNull();
         await Assert.That(failure).IsNull();
         await Assert.That(filterError).IsNotNull();
+        if (oversizedWhitespace)
+        {
+            await Assert.That(filterError!.Message).Contains("filter.maxExpressionLength");
+        }
         await Assert.That(created).IsEqualTo(0);
     }
 
@@ -498,6 +504,64 @@ internal sealed class SessionExportTests
         await Assert.That(export.Job.Status).IsEqualTo(JobStatus.Completed);
         await Assert.That(listener.Packets).IsEqualTo(_FrameCount);
         await Assert.That(listener.Finished).IsEqualTo(1);
+    }
+
+    [Test, Property("Card", "TEST-JOBS-SESSIONS")]
+    public async Task AnExportReportsAGrowingCountThroughItsJobProgressAndEndsCompleted()
+    {
+        using Rig rig = new();
+        using ManualResetEventSlim gate = new(initialState: false);
+        StrongBox<SessionExportJob?> box = new(null);
+        ProgressSamplingListener listener = new(gate, box);
+
+        // The listener waits at its first packet until the handle is stored, then samples the job's progress per packet.
+        if (!SessionExport.TryStart(
+            rig.Session, "export", _ => listener, 0, _FrameCount, null, out SessionExportJob? export, out _, out _))
+        {
+            throw new InvalidOperationException("TryStart failed.");
+        }
+
+        Volatile.Write(ref box.Value, export);
+        gate.Set();
+        export.Job.Join();
+        long[] samples = listener.Samples;
+
+        await Assert.That(samples.Length).IsEqualTo(_FrameCount);
+        await Assert.That(samples.Zip(samples.Skip(1)).All(static pair => pair.Second > pair.First)).IsTrue();
+        await Assert.That(samples[^1]).IsEqualTo((long)_FrameCount);
+        await Assert.That(export.Job.Progress.Count).IsEqualTo((long)_FrameCount);
+        await Assert.That(export.Job.Progress.Total).IsEqualTo((long)_FrameCount);
+        await Assert.That(export.Job.Status).IsEqualTo(JobStatus.Completed);
+    }
+
+    /// <summary>A listener that records the export job's progress count at every packet; waits on a gate at its first packet.</summary>
+    private sealed class ProgressSamplingListener(ManualResetEventSlim gate, StrongBox<SessionExportJob?> box) : IPacketListener, IParseDemandSource
+    {
+        private readonly List<long> _Samples = [];
+
+        public string UiName => "progress sampling";
+
+        public string? Description => null;
+
+        public ParseDemand ParseDemand => new() { Depth = ParseDepth.Packet };
+
+        /// <summary>The recorded counts; read after the job ended (the job's Join orders the writes before).</summary>
+        internal long[] Samples => [.. _Samples];
+
+        public bool OnPacket(Packet packet)
+        {
+            if (_Samples.Count == 0)
+            {
+                _ = gate.Wait(TimeSpan.FromSeconds(30));
+            }
+
+            _Samples.Add(Volatile.Read(ref box.Value)!.Job.Progress.Count); // Non-null: the test stores the handle before the gate.
+            return true;
+        }
+
+        public void OnFinish()
+        {
+        }
     }
 
     [Test]

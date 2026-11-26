@@ -43,6 +43,10 @@ public interface IFieldObserver
 
     /// <summary>One produced field. Not called for the synthetic packet root.</summary>
     /// <param name="visit">Identity, value, custom text, and, when a tree was kept, a cursor. Valid only for this call.</param>
+    /// <remarks>
+    /// In Build mode a deferred container already has its populator when this visit begins. A materializing
+    /// read from this call may invoke the populator and reenter observers for newly produced fields.
+    /// </remarks>
     void OnField(in FieldVisit visit);
 
     /// <summary>

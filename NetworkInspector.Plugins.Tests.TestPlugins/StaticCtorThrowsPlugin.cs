@@ -7,6 +7,7 @@ namespace NetworkInspector.Plugins.Tests.TestPlugins;
 /// computed by a throwing method; the instance constructor reads the field, so creating the plugin triggers the
 /// initializer exactly when the loader creates the object.
 /// </summary>
+[PluginEntry("Test.StaticCtorThrows", "Static ctor throws", "Type initializer throws.")]
 public sealed class StaticCtorThrowsPlugin : IPlugin
 {
     private static readonly object _Boom = _Throw();
@@ -16,9 +17,6 @@ public sealed class StaticCtorThrowsPlugin : IPlugin
     {
         _ = _Boom;
     }
-
-    /// <inheritdoc/>
-    public PluginInfo Info { get; } = new("Test.StaticCtorThrows", "1.0.0", "MIT", "Type initializer throws.", []);
 
     /// <inheritdoc/>
     public void Configure(IPluginBuilder builder)

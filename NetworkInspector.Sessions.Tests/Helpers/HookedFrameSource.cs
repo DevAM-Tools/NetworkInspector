@@ -21,6 +21,12 @@ internal sealed class HookedFrameSource : IRandomAccessFrameSource
     /// <summary>Called on the source thread inside <see cref="Start"/>, after the inner source started. Set before use.</summary>
     internal Action? OnStart { get; set; }
 
+    internal Action? OnRead { get; init; }
+
+    internal Action? OnEnd { get; init; }
+
+    internal Action? OnDispose { get; init; }
+
     /// <summary>Display name reported to the session; fixed so two instances can be told apart.</summary>
     internal string Name { get; init; } = "HookedSource";
 
@@ -46,10 +52,25 @@ internal sealed class HookedFrameSource : IRandomAccessFrameSource
         OnStart?.Invoke();
     }
 
-    public Frame? NextFrame(CancellationToken cancellationToken = default) => _Inner.NextFrame(cancellationToken);
+    public Frame? NextFrame(CancellationToken cancellationToken = default)
+    {
+        Frame? next = _Inner.NextFrame(cancellationToken);
+        if (next is null)
+        {
+            OnEnd?.Invoke();
+        }
+        return next;
+    }
 
-    public Frame? FrameById(FrameId id, CancellationToken cancellationToken = default) =>
-        _Inner.FrameById(id, cancellationToken);
+    public Frame? FrameById(FrameId id, CancellationToken cancellationToken = default)
+    {
+        OnRead?.Invoke();
+        return _Inner.FrameById(id, cancellationToken);
+    }
 
-    public void Dispose() => _Inner.Dispose();
+    public void Dispose()
+    {
+        OnDispose?.Invoke();
+        _Inner.Dispose();
+    }
 }

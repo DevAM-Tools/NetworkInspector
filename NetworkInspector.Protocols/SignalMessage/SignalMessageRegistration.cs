@@ -258,7 +258,7 @@ public static class SignalMessageRegistration
             "Show Raw Child Fields",
             _GroupName,
             defaultValue: false,
-            description: "When true, each signal gets a .raw U64 child field on materialization.");
+            description: "Append a .raw child with the signed integer value (I64) or the unsigned or floating-point bit pattern (U64).");
         _AddSettingLoadWarningIfNeeded(showRaw, ShowRawSetting, warnings);
 
         SettingRegistrationResult showEnum = registrar.RegisterBoolSetting(

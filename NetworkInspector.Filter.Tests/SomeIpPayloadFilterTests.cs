@@ -71,7 +71,7 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task TheNamesOfTheDescriptionSelectTheRequestAndOtherValuesDoNot()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -100,7 +100,7 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AServiceAndAMethodNameSelectTheirMessagesAndCombineWithTheMessageType()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -133,7 +133,7 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AFilterOnServiceOrMethodLeavesThePayloadUnmaterializedAndAValueFilterOpensIt()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -165,7 +165,7 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task TheFilterInputCompletesServiceMethodAndElementNames()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {
@@ -190,7 +190,7 @@ internal sealed class SomeIpPayloadFilterTests
     [Test]
     public async Task AFilterOnATlvMemberSelectsOnlyTheMessageThatCarriesItAndOpensNoOtherPayload()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string directory = Path.Combine(TestRunTemp.Root, "ni-someip-filter-" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         using Stack stack = _Build(directory);
         try
         {

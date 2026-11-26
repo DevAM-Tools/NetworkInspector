@@ -78,7 +78,7 @@ internal static class LiteralParser
                 return FilterError.Syntax(
                     Invariant($"Expected a literal value but found '{token.Text}'"),
                     token.Position,
-                    Math.Max(token.Length, 1));
+                    token.Length);
         }
     }
 
@@ -115,7 +115,7 @@ internal static class LiteralParser
             return FilterError.Syntax(
                 Invariant($"'within:' expects a duration such as 5s, 100ms or 10packets, but found '{token.Text}'"),
                 token.Position,
-                Math.Max(token.Length, 1));
+                token.Length);
         }
 
         // Split "<number><unit>" at the last digit. The lexer guarantees the number part ends in a digit and the unit

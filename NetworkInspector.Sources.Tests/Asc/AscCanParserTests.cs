@@ -220,4 +220,15 @@ internal sealed class AscCanParserTests
         await Assert.That(namedId & 0x1FFFFFFFu).IsEqualTo(291u);
         await Assert.That(numericId & 0x1FFFFFFFu).IsEqualTo(0x123u);
     }
+
+    [Test]
+    [Arguments("d 2 AA")]
+    [Arguments("d 2 AA 1G")]
+    [Arguments("d 2 AA Length = 40")]
+    public async Task IncompleteClassicPayloadIsRefused(string body)
+    {
+        byte[] line = Encoding.ASCII.GetBytes("0.1 1 123 Rx " + body);
+        await Assert.That(AscCanParser.TryParse(line, 16, out _, out _, out _)).IsFalse();
+    }
+
 }

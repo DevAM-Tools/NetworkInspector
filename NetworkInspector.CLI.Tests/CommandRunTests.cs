@@ -22,7 +22,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Convert_WithProfile_Succeeds()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-prof-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-prof-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         // An explicitly named profile must exist; the command line does not invent one.
         SettingsProfiles.TryCreate(dir, CoreSettingsLayout.Instance, "TestProfile", null, out _);
@@ -52,7 +52,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Convert_SettingsMaxConfigFileBytesOff_Succeeds()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-cap-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-cap-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "out.pcapng");
         try
@@ -87,7 +87,7 @@ internal sealed class CommandRunTests
     [Arguments("settings.maxJsonDepth", "2000")]
     public async Task Convert_AnInvalidSettingsLimit_ReturnsArgumentErrorAndCreatesNoFile(string key, string text)
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-cap-bad-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-cap-bad-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "out.pcapng");
         try
@@ -118,7 +118,7 @@ internal sealed class CommandRunTests
     [Arguments("1 KiB")]
     public async Task Convert_SettingsMaxConfigFileBytesWithAUnit_Succeeds(string text)
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-cap-unit-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-cap-unit-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "out.pcapng");
         try
@@ -158,7 +158,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Convert_SettingsMaxJsonDepthOff_Succeeds()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-depth-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-depth-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "out.pcapng");
         try
@@ -198,7 +198,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Export_SettingsMaxConfigFileBytesOff_Succeeds()
     {
-        string path = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-zero-{Guid.NewGuid():N}.json"));
+        string path = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-zero-{Guid.NewGuid():N}.json"));
         try
         {
             int code = await CliRun.ExportAsync([
@@ -224,7 +224,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Export_SettingsMaxConfigFileBytes4096_Succeeds()
     {
-        string path = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-cap-{Guid.NewGuid():N}.json"));
+        string path = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-cap-{Guid.NewGuid():N}.json"));
         try
         {
             int code = await CliRun.ExportAsync([
@@ -286,7 +286,7 @@ internal sealed class CommandRunTests
         int code = await CliRun.ExportAsync([
             "random:count=1,mode=udp4",
             "-f", "json",
-            "-o", Path.Combine(Path.GetTempPath(), Invariant($"ni-blf-cache-{Guid.NewGuid():N}.json")),
+            "-o", Path.Combine(TestRunTemp.Root, Invariant($"ni-blf-cache-{Guid.NewGuid():N}.json")),
             "--blf-cache-size", "999999999999",
         ]);
 
@@ -330,7 +330,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Export_RandomToJsonFile_Succeeds()
     {
-        string path = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-{Guid.NewGuid():N}.json"));
+        string path = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-{Guid.NewGuid():N}.json"));
         try
         {
             int code = await CliRun.ExportAsync([
@@ -355,7 +355,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Export_SplitCount_WritesNumberedFiles()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-split-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-split-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string basePath = Path.Combine(dir, "part.json");
         try
@@ -385,7 +385,7 @@ internal sealed class CommandRunTests
     [Category("Slow")]
     public async Task Export_Parquet_SplitCount_WritesNumberedDirectories()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-parquet-split-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-parquet-split-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string basePath = Path.Combine(dir, "dataset");
         try
@@ -418,7 +418,7 @@ internal sealed class CommandRunTests
     [Category("Slow")]
     public async Task Export_DuckDb_SplitCount_WritesNumberedFiles()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-duckdb-split-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-duckdb-split-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string basePath = Path.Combine(dir, "part.duckdb");
         try
@@ -448,7 +448,7 @@ internal sealed class CommandRunTests
     [Category("Slow")]
     public async Task Export_Parquet_WithoutSplit_WritesSingleDataset()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-export-parquet-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-export-parquet-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string basePath = Path.Combine(dir, "out_parquet");
         try
@@ -476,7 +476,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Convert_RandomToTempPcapng_Succeeds()
     {
-        string path = Path.Combine(Path.GetTempPath(), Invariant($"ni-convert-{Guid.NewGuid():N}.pcapng"));
+        string path = Path.Combine(TestRunTemp.Root, Invariant($"ni-convert-{Guid.NewGuid():N}.pcapng"));
         try
         {
             int code = await CliRun.ConvertAsync([
@@ -500,7 +500,7 @@ internal sealed class CommandRunTests
     [Test]
     public async Task Convert_SplitCount_WritesNumberedFiles()
     {
-        string dir = Path.Combine(Path.GetTempPath(), Invariant($"ni-split-{Guid.NewGuid():N}"));
+        string dir = Path.Combine(TestRunTemp.Root, Invariant($"ni-split-{Guid.NewGuid():N}"));
         Directory.CreateDirectory(dir);
         string basePath = Path.Combine(dir, "part.pcapng");
         try
@@ -543,7 +543,7 @@ internal sealed class CommandRunTests
         int code = await CliRun.ExportAsync([
             "definitely-missing-xyz.pcapng",
             "-f", "json",
-            "-o", Path.Combine(Path.GetTempPath(), Invariant($"ni-missing-{Guid.NewGuid():N}.json")),
+            "-o", Path.Combine(TestRunTemp.Root, Invariant($"ni-missing-{Guid.NewGuid():N}.json")),
         ]);
 
         await Assert.That(code).IsEqualTo((int)ExitCode.SourceOpenError);

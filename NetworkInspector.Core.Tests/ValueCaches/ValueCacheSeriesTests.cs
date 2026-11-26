@@ -239,6 +239,16 @@ internal sealed class ValueCacheSeriesTests
         ValueCacheSeries<byte[]> series = cache.GetSeries<byte[]>(proto.BytesId);
         await Assert.That(series.Count).IsEqualTo(1);
         byte[] stored = series[0].Value;
+        ReadOnlyValueCache view = cache.AsReadOnlyView();
+        await Assert.That(view.TryGetBytes(proto.BytesId, 0, out ReadOnlyMemory<byte> bytes)).IsTrue();
+        int first = bytes.Span[0];
+        proto.BytesBuffer[0] ^= 0xff;
+        cache.Abandon();
+        await Assert.That((int)bytes.Span[0]).IsEqualTo(first);
+        byte[] privateCopy = bytes.ToArray();
+        privateCopy[0] ^= 0xff;
+        await Assert.That((int)bytes.Span[0]).IsEqualTo(first);
+        await Assert.That(view.TryGetBytes(proto.BytesId, 1, out _)).IsFalse();
         stored[0] = 9;
         await Assert.That(series[0].Value[0]).IsEqualTo((byte)9);
     }
@@ -262,43 +272,41 @@ internal sealed class ValueCacheSeriesTests
     {
         ValueCacheSeries<ulong> series = new(new FieldId(0), FieldType.U64, ValueCaptureMode.AllOccurrences, chunkShift: 8);
         const int rows = 10_000;
-        Exception? readerError = null;
-        Thread reader = new(() =>
+        bool writerFinished = false;
+        Task reader = DedicatedTestWorker.Start("value-cache-series-reader", () =>
         {
-            try
+            while (true)
             {
-                while (Volatile.Read(ref series) is not null)
+                bool finalPass = Volatile.Read(ref writerFinished);
+                int count = series.Count;
+                for (int i = 0; i < count; i++)
                 {
-                    int count = series.Count;
-                    for (int i = 0; i < count; i++)
+                    ValueCacheRow<ulong> row = series[i];
+                    if (row.PacketId != (int)row.Value || row.TimestampNanos != (long)row.Value)
                     {
-                        ValueCacheRow<ulong> row = series[i];
-                        if (row.PacketId != (int)row.Value || row.TimestampNanos != (long)row.Value)
-                        {
-                            readerError = new InvalidOperationException("torn row");
-                            return;
-                        }
-                    }
-
-                    if (count >= rows)
-                    {
-                        return;
+                        throw new InvalidOperationException("Torn value cache row.");
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                readerError = ex;
+
+                if (finalPass || count >= rows)
+                {
+                    return;
+                }
             }
         });
-        reader.Start();
-        for (int i = 0; i < rows; i++)
+        try
         {
-            series.Record(i, i, (ulong)i);
+            for (int i = 0; i < rows; i++)
+            {
+                series.Record(i, i, (ulong)i);
+            }
+        }
+        finally
+        {
+            Volatile.Write(ref writerFinished, true);
+            await reader;
         }
 
-        reader.Join();
-        await Assert.That(readerError).IsNull();
         await Assert.That(series.Count).IsEqualTo(rows);
     }
 

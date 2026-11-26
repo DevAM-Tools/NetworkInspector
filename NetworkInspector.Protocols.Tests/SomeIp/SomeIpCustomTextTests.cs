@@ -53,8 +53,8 @@ internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
         string methods = Method(1, "ch", Sites(Site("values", "choices_t")), "[]");
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        // Element 0 is the empty union (length 4 = selector only), element 1 selects alternative 1 with the value 9.
-        byte[] payload = new SomeIpBytes().U32(8 + 9).U32(4).U32(0).U32(5).U32(1).U8(9).ToArray();
+        // Element 0 is the empty union (zero member bytes), element 1 selects alternative 1 with the value 9.
+        byte[] payload = new SomeIpBytes().U32(8 + 9).U32(0).U32(0).U32(1).U32(1).U8(9).ToArray();
         Packet packet = s.Parse(UdpFrame(payload));
 
         await Assert.That(Texts(s, packet, InName("ch", "values.item")))
@@ -69,8 +69,8 @@ internal sealed class SomeIpCustomTextTests : SomeIpPayloadKit
         string methods = Method(1, "ch", Sites(Site("value", "choice_t")), "[]");
         using SomeIpTestStack s = SomeIpTestStack.Create(Json(methods, types));
 
-        // Length 2 is smaller than the 4-byte selector: no alternative can be named, so the node is not the "empty" union.
-        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U32(2).U8(0).U8(0).ToArray()));
+        // Only two bytes of the four-byte selector were captured: no alternative can be named, so the node is not the "empty" union.
+        Packet packet = s.Parse(UdpFrame(new SomeIpBytes().U32(0).U8(0).U8(0).ToArray()));
 
         await Assert.That(Texts(s, packet, InName("ch", "value"))).IsEquivalentTo(One("union choice_t"));
         await Assert.That(Errors(s, packet).Count).IsEqualTo(1);

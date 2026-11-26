@@ -1,0 +1,6 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The shell's part of the top row: the default title, then the page's own row (PageTopRow) when the page renders one; the CSS hides
+   the default title while a page row shows (.ni-top:has(.ni-page-top)). Sync: Components/Shared/PageTopRow.razor (the section
+   name), Styles/shell.css. *@
+<h1 class="ni-page-title ni-page-title-default" data-tip-overflow>@Title</h1>
+<SectionOutlet SectionName="@PageTopRow.SectionName" />

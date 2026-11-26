@@ -68,4 +68,19 @@ internal sealed class Dhcpv6BasicTests
             await ProtocolTestHelper.AssertIPv6Field(stack, packet, "dhcpv6.option.dns_server", "2001:4860:4860::8888").ConfigureAwait(false);
         }
     }
+    [Test]
+    [Arguments((byte)12, (byte)1)]
+    [Arguments((byte)13, (byte)7)]
+    public async Task RelayMessageRetainsTheInnerTransaction(byte relay, byte type)
+    {
+        byte[] outer = [relay, 1, .. new byte[32], 0, 9, 0, 8, type, 1, 2, 3, 0, 14, 0, 0];
+        byte[] frame = Dhcpv6PayloadBuilder.WrapUdp(outer, 547, 547);
+        (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
+        using (stack)
+        {
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "dhcpv6.hopcount", 1);
+            await ProtocolTestHelper.AssertU64Field(stack, packet, "dhcpv6.xid", 0x010203);
+            await ProtocolTestHelper.AssertBoolField(stack, packet, "dhcpv6.option.rapid_commit", true);
+        }
+    }
 }

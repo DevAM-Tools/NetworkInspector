@@ -87,19 +87,20 @@ internal sealed class EagerDispatchIndexTests
         await Assert.That(index.GetGroupBitmap(jsonGroupId!.Value).Contains(0)).IsTrue()
             .Because("eager HTTP body dispatch must record the JSON index group in the index");
 
-        // The lazy JSON descriptive field tree must NOT have been materialized yet: querying without
-        // materialization must report the field as absent.
-        bool jsonKeyBeforeMaterialize = packet.TryGetFieldValue(jsonKeyFieldId!.Value, out _,
-            materialize: false); // materialize: false — prove field absent without triggering lazy
-        await Assert.That(jsonKeyBeforeMaterialize).IsFalse()
-            .Because("index presence must be recorded without materializing the lazy JSON field tree");
-
-        // After explicit materialization, the lazy field tree becomes available.
+        // HTTP dispatches JSON during parse so its presence is indexed. The ordinary HTTP container leaves
+        // the JSON details as the first lazy boundary, including for an indexed parse.
+        FieldLookupCookie cookie = FieldLookupCookie.Start;
+        bool premature = packet.TryGetNextField(jsonKeyFieldId!.Value, ref cookie, out _, materialize: false);
+        await Assert.That(premature).IsFalse();
         packet.MaterializeAll();
-        bool jsonKeyAfterMaterialize = packet.TryGetFieldValue(jsonKeyFieldId!.Value, out _,
-            materialize: false); // materialize: false — already MaterializeAll(); lookup only
-        await Assert.That(jsonKeyAfterMaterialize).IsTrue()
-            .Because("materialization must build the previously deferred JSON fields");
+        cookie = FieldLookupCookie.Start;
+        bool present = packet.TryGetNextField(jsonKeyFieldId.Value, ref cookie, out Field key, materialize: false);
+        string? text = null;
+        bool readable = present && key.Value.Data.TryGetAsString(out text);
+        bool duplicate = packet.TryGetNextField(jsonKeyFieldId.Value, ref cookie, out _, materialize: false);
+        await Assert.That(readable).IsTrue();
+        await Assert.That(text).IsEqualTo("name");
+        await Assert.That(duplicate).IsFalse();
     }
 
     #endregion
@@ -120,7 +121,7 @@ internal sealed class EagerDispatchIndexTests
             pduWireId: AutomotivePduBench.PduTransportWireId,
             signalMessage: inner);
 
-        string work = Path.Combine(Path.GetTempPath(), "ni_pdu_idx_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string work = Path.Combine(TestRunTemp.Root, "ni_pdu_idx_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(work);
         string pduJson = Path.Combine(work, "pdutr.json");
         string sigJson = Path.Combine(work, "signal_message.json");

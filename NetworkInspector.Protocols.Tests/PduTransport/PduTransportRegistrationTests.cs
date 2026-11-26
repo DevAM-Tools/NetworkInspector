@@ -204,7 +204,7 @@ internal sealed class PduTransportRegistrationTests
     [Test]
     public async Task StreamLoadFailure_StillAppliesFileSetting()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "ni_pdu_fileplusbad_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_pdu_fileplusbad_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "pdutr.json");
         try
@@ -241,7 +241,7 @@ internal sealed class PduTransportRegistrationTests
     [Test]
     public async Task Register_FromStream_MergesOnTopOfFileSetting()
     {
-        string dir = Path.Combine(Path.GetTempPath(), "ni_pdu_merge_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
+        string dir = Path.Combine(TestRunTemp.Root, "ni_pdu_merge_" + Guid.NewGuid().ToString("N", CultureInfo.InvariantCulture));
         _ = Directory.CreateDirectory(dir);
         string path = Path.Combine(dir, "pdutr.json");
         try

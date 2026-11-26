@@ -79,6 +79,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         /// <summary>No body: the message ends at the header terminator.</summary>
         HeaderOnly,
 
+        WebSocketUpgrade,
+
         /// <summary>The body is <c>Content-Length</c> bytes long.</summary>
         ContentLength,
 
@@ -156,6 +158,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
 
         /// <summary>A CONNECT was accepted: the stream carries a tunneled protocol and no HTTP framing applies any more.</summary>
         internal bool Tunnel;
+
+        internal bool WebSocket;
     }
 
     #endregion
@@ -192,6 +196,10 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         // Block 2: a stream that carries a tunnel after CONNECT has left HTTP. Invalid hands the stream over to the
         // owner's error path (no resync heuristic is registered), which stops buffering so later segments reach the
         // content-based protocol detection instead of being framed as HTTP.
+        if (stream.WebSocket)
+        {
+            return WebSocketProtocol.FrameBoundary(data);
+        }
         if (stream.Tunnel)
         {
             return PduBoundaryResult.Invalid;
@@ -243,7 +251,7 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
             // Not HTTP: hand over the junk up to the next plausible start line as one PDU instead of waiting for a
             // terminator that may never come (which would stall the stream until the buffer limit is hit). The protocol
             // layer then flags the bytes, and the framing resumes at the start line.
-            if (!_CouldBeHttpPrefix(data))
+            if (!CouldBeHttpPrefix(data))
             {
                 return PduBoundaryResult.Complete(_JunkLength(data));
             }
@@ -281,6 +289,14 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 return streamClosed
                     ? PduBoundaryResult.Complete(data.Length)
                     : PduBoundaryResult.Incomplete;
+
+            case Framing.WebSocketUpgrade:
+                int end = cursor.HeaderEnd;
+                while (end < data.Length && WebSocketProtocol.FrameBoundary(data[end..]) is { IsComplete: true } frame)
+                {
+                    end += frame.Length;
+                }
+                return PduBoundaryResult.Complete(end);
 
             case Framing.Upgraded:
                 // 101 Switching Protocols: the bytes after the header block belong to the upgraded protocol and are already
@@ -385,7 +401,15 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         }
         else if (info.SwitchingProtocols)
         {
-            cursor.Kind = Framing.Upgraded;
+            if (stream is not null && info.WebSocket && info.ConnectionUpgrade)
+            {
+                stream.WebSocket = true;
+                cursor.Kind = Framing.WebSocketUpgrade;
+            }
+            else
+            {
+                cursor.Kind = Framing.Upgraded;
+            }
         }
         else if (info.Chunked)
         {
@@ -447,6 +471,8 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         internal RequestKind Kind;
         internal bool NoBody;
         internal bool SwitchingProtocols;
+        internal bool ConnectionUpgrade;
+        internal bool WebSocket;
         internal bool Chunked;
         internal long ContentLength;
 
@@ -494,11 +520,17 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
             }
 
             ReadOnlySpan<byte> line = headers.Slice(offset, next);
-            int colon = line.IndexOf((byte)':');
-            if (colon > 0)
+            if (SplitHeader(line, out ReadOnlySpan<byte> name, out ReadOnlySpan<byte> value))
             {
-                ReadOnlySpan<byte> name = line[..colon];
-                ReadOnlySpan<byte> value = line[(colon + 1)..].Trim(" \t"u8);
+
+                if (System.Text.Ascii.EqualsIgnoreCase(name, "Connection"u8))
+                {
+                    info.ConnectionUpgrade |= HasToken(value, "upgrade"u8);
+                }
+                else if (System.Text.Ascii.EqualsIgnoreCase(name, "Upgrade"u8))
+                {
+                    info.WebSocket |= System.Text.Ascii.EqualsIgnoreCase(value, "websocket"u8);
+                }
 
                 // Content-Length must be the whole value and non-negative; a value that does not parse completely is
                 // ignored (treated as absent), never partially accepted.
@@ -510,7 +542,7 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                     info.ContentLength = parsed;
                 }
                 else if (System.Text.Ascii.EqualsIgnoreCase(name, "Transfer-Encoding"u8)
-                    && _ContainsIgnoreCase(value, "chunked"u8))
+                    && HasToken(value, "chunked"u8))
                 {
                     info.Chunked = true;
                 }
@@ -833,36 +865,54 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
         return true;
     }
 
-    /// <summary>ASCII case-insensitive substring search over bytes (no string conversion, so no allocation).</summary>
-    private static bool _ContainsIgnoreCase(ReadOnlySpan<byte> haystack, ReadOnlySpan<byte> needle)
-    {
-        if (needle.Length > haystack.Length)
-        {
-            return false;
-        }
-
-        for (int i = 0; i <= haystack.Length - needle.Length; i++)
-        {
-            if (System.Text.Ascii.EqualsIgnoreCase(haystack.Slice(i, needle.Length), needle))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
     #endregion
 
     #region Message start
 
-    /// <summary>
-    /// Tells whether a buffer without a header terminator can still grow into an HTTP/1 message: it is empty, or it
-    /// starts (so far) like "HTTP/" or like one of the common request methods followed by a space. Matching is
-    /// prefix-based in both directions, so a method cut off by a segment boundary ("PO") still counts. Only the
-    /// listed methods are known; an extension method (for example a WebDAV one) is not recognized here.
-    /// </summary>
-    private static bool _CouldBeHttpPrefix(ReadOnlySpan<byte> data)
+    /// <summary>Reads a token field name and trims optional whitespace from its value.</summary>
+    internal static bool SplitHeader(ReadOnlySpan<byte> line, out ReadOnlySpan<byte> name, out ReadOnlySpan<byte> value)
+    {
+        int colon = line.IndexOf((byte)':');
+        if (colon <= 0 || !IsMethodToken(line[..colon]))
+        {
+            name = default;
+            value = default;
+            return false;
+        }
+        name = line[..colon];
+        value = line[(colon + 1)..].Trim(" \t"u8);
+        return true;
+    }
+
+    internal static bool HasToken(ReadOnlySpan<byte> value, ReadOnlySpan<byte> token)
+    {
+        foreach (Range range in value.Split((byte)','))
+        {
+            if (System.Text.Ascii.EqualsIgnoreCase(value[range].Trim(" \t"u8), token))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    internal static bool IsMethodToken(ReadOnlySpan<byte> token)
+    {
+        if (token.IsEmpty)
+        {
+            return false;
+        }
+        foreach (byte b in token)
+        {
+            if (!char.IsAsciiLetterOrDigit((char)b) && !"!#$%&'*+-.^_`|~"u8.Contains(b))
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    internal static bool CouldBeHttpPrefix(ReadOnlySpan<byte> data)
     {
         if (data.IsEmpty)
         {
@@ -876,6 +926,17 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
             return true;
         }
 
+        int firstEnd = data.IndexOfAny((byte)'\r', (byte)'\n');
+        ReadOnlySpan<byte> line = firstEnd >= 0 ? data[..firstEnd] : data;
+        int space = line.IndexOfAny((byte)' ', (byte)'\t');
+        if (space < 0 && firstEnd < 0 && IsMethodToken(line))
+        {
+            return true;
+        }
+        if (space > 0 && IsMethodToken(line[..space]) && (firstEnd < 0 || line[space..].IndexOf("HTTP/1."u8) > 0))
+        {
+            return true;
+        }
         foreach (byte[] method in _MethodPrefixes)
         {
             if (_IsPrefix(data, method))
@@ -922,7 +983,7 @@ internal sealed class Http1MessageDetector : IStreamPduBoundaryDetector
                 break;
             }
 
-            if (_CouldBeHttpPrefix(data[lineStart..]))
+            if (CouldBeHttpPrefix(data[lineStart..]))
             {
                 return lineStart;
             }

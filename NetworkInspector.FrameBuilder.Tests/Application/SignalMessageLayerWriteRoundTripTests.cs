@@ -7,6 +7,18 @@ namespace NetworkInspector.FrameBuilder.Tests.Application;
 /// </summary>
 internal sealed class SignalMessageLayerWriteRoundTripTests
 {
+    [Test]
+    [Arguments(16, SignalValueEncoding.Float)]
+    [Arguments(0, SignalValueEncoding.Signed)]
+    [Arguments(65, SignalValueEncoding.Signed)]
+    [Arguments(64, (SignalValueEncoding)255)]
+    public async Task LayoutRejectsInvalidEncodingsBeforeWriting(int width, SignalValueEncoding encoding)
+    {
+        SignalSpec signal = new("v", "V", 0, width, SignalEndian.Little, 1, 0, "") { ValueEncoding = encoding };
+        await Assert.That(() => new SignalMessageLayout { Signals = [signal] }).Throws<ArgumentException>();
+        await Assert.That(() => new SignalMessageLayout { MuxGroups = [new(0) { Signals = [signal] }] }).Throws<ArgumentException>();
+    }
+
     private static SignalMessageLayout _DualUint16LittleEndianFixture =>
         new()
         {
@@ -64,6 +76,47 @@ internal sealed class SignalMessageLayerWriteRoundTripTests
         await Assert.That(buffer[1]).IsEqualTo((byte)0x00);
         await Assert.That(buffer[2]).IsEqualTo((byte)0x01);
         await Assert.That(buffer[3]).IsEqualTo((byte)0x02);
+    }
+
+    /// <summary>
+    /// A signed value is written in two's complement cut to its width, a float32 as its IEEE 754 single pattern without
+    /// rounding, and a big-endian float64 as its double pattern most significant byte first.
+    /// </summary>
+    [Test, Property("Card", "TEST-SIGNAL-ENCODE")]
+    public async Task WriteHeader_EncodesSignedAndFloatValues()
+    {
+        SignalMessageLayout layout = new()
+        {
+            PduId = 0x902,
+            Name = "typed",
+            UiName = "Typed",
+            ByteLength = 13,
+            Signals = ImmutableArray.Create(
+                new SignalSpec("S", "S", 0, 8, SignalEndian.Little, 0.5, 0.0, string.Empty)
+                {
+                    ValueEncoding = SignalValueEncoding.Signed,
+                },
+                new SignalSpec("F", "F", 8, 32, SignalEndian.Little, 2.0, 1.0, string.Empty)
+                {
+                    ValueEncoding = SignalValueEncoding.Float,
+                },
+                new SignalSpec("D", "D", 47, 64, SignalEndian.Big, 1.0, 0.0, string.Empty)
+                {
+                    ValueEncoding = SignalValueEncoding.Float,
+                }),
+            DispatchBindings = [],
+            Mux = null,
+            MuxGroups = [],
+        };
+        SignalMessageValueSet vals = SignalMessageValueSet.For(layout).Set("S", -0.5).Set("F", 1.2).Set("D", -12.345);
+
+        byte[] buffer = new byte[layout.ByteLength];
+        new SignalMessageLayer(layout, vals).WriteHeader(buffer.AsSpan());
+
+        await Assert.That(buffer[0]).IsEqualTo((byte)0xFF); // -0.5 / 0.5 = -1
+        await Assert.That(BinaryPrimitives.ReadUInt32LittleEndian(buffer.AsSpan(1, 4))).IsEqualTo(0x3DCCCCCDu); // 0.1f
+        await Assert.That(BinaryPrimitives.ReadInt64BigEndian(buffer.AsSpan(5, 8)))
+            .IsEqualTo(BitConverter.DoubleToInt64Bits(-12.345));
     }
 
     /// <summary>

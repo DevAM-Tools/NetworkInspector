@@ -1,0 +1,12 @@
+@* Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. *@
+@* The instance badge: the id in a pill of the instance color, the display name beside it (left out below the tablet band (744 layout px) and cut with an
+   ellipsis), and the tooltip "{kind name} {id} · {name}". Sync: Styles/shell.css § Instance badge, the UI tests
+   (InstanceBadgeTests, PaletteTests: data-test=instance-badge, data-instance, data-color). *@
+<span class="ni-badge-instance" data-test="instance-badge" data-instance="@Instance.ToString()" data-color="@_ColorText" data-tip="@_Tip">
+    <span class="ni-badge-instance-id @_ColorClass">@Instance.Instance</span>
+    @if (_Face is { } face)
+    {
+        @* The space is the visible gap and keeps the text "1 Front door" for readers and copies (inline layout, Styles/shell.css). *@
+        @(" ")<span class="ni-badge-instance-name">@face.Name</span>
+    }
+</span>

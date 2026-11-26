@@ -142,11 +142,9 @@ internal sealed class PcapngWriter
     internal void ReturnBuffers() => _BlockBuffer.Return();
 
     /// <summary>
-    /// Approximate output size: the committed bytes plus the length of the block buffer. Blocks are written to the
-    /// stream as soon as they are assembled and the buffer is only reset when the next block starts, so the buffer
-    /// still holds the most recently written block and the value can exceed the true size by that block.
+    /// Bytes handed to the stream, including the most recently completed block.
     /// </summary>
-    internal long EstimatedOutputBytes => _BytesWritten + _BlockBuffer.Length;
+    internal long EstimatedOutputBytes => _BytesWritten;
 
     /// <summary>Flushes the underlying stream.</summary>
     /// <exception cref="IOException">The stream could not be flushed.</exception>

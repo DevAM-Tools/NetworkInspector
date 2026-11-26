@@ -125,14 +125,18 @@ internal sealed class PacketProtocol : IProtocol
         // Record index group presence for cross-packet indexing (no-op when the parse has no index).
         context.RecordGroupPresence(_PacketGroupId);
 
-        // Append the packet container field eagerly (NOT lazy — packet.info must
-        // be immediately available after parsing completes)
-        MutField packetContainer = parentField.Append(_PacketFieldId, FieldValue.None);
-
-        // Append packet metadata fields eagerly
-        packetContainer.Append(_IdFieldId, FieldValue.NewU64((ulong)packet.Id.Value));
-        packetContainer.Append(_TimestampFieldId, FieldValue.NewTimestamp(packet.Timestamp));
-        packetContainer.Append(_FrameSourceIdFieldId, FieldValue.NewU64((ulong)packet.FrameSourceId.Value));
+        // A tree or a recording hook consumes the metadata fields. An index-only/side-effect-only Skip still runs
+        // every dispatched protocol, records groups and maintains InfoLazy; constructing five transient values there
+        // would do work that nobody observes.
+        bool emitFields = packet.HasFieldConsumers;
+        MutField packetContainer = default;
+        if (emitFields)
+        {
+            packetContainer = parentField.Append(_PacketFieldId, FieldValue.None);
+            packetContainer.Append(_IdFieldId, FieldValue.NewU64((ulong)packet.Id.Value));
+            packetContainer.Append(_TimestampFieldId, FieldValue.NewTimestamp(packet.Timestamp));
+            packetContainer.Append(_FrameSourceIdFieldId, FieldValue.NewU64((ulong)packet.FrameSourceId.Value));
+        }
 
         // Dispatch to the first protocol after PacketProtocol:
         // - Per-packet override (set via ParseOptions.FirstProtocol) takes priority
@@ -204,7 +208,10 @@ internal sealed class PacketProtocol : IProtocol
             if (frameSucceeded && frameConsumed < data.Length)
             {
                 context.RecordGroupPresence(_UnparsedGroupId);
-                packetContainer.Append(_UnparsedDataFieldId, FieldValue.NewBytes(data[frameConsumed..]));
+                if (emitFields)
+                {
+                    packetContainer.Append(_UnparsedDataFieldId, FieldValue.NewBytes(data[frameConsumed..]));
+                }
             }
 
             // After dispatch and post-parsers: append packet.info as a lazy string value.
@@ -216,8 +223,11 @@ internal sealed class PacketProtocol : IProtocol
             // FieldValueData share one factory invocation.
             // The storage index is recorded so Packet.Info can read the field directly; in Skip mode this is a no-op and
             // Info falls back to Packet.InfoLazy.
-            MutField infoField = packetContainer.Append(_InfoFieldId, FieldValue.NewLazyString(packet.InfoLazy));
-            packet.SetInfoFieldIndex(infoField.StorageIndex);
+            if (emitFields && packet.WantsProducedField(_InfoFieldId))
+            {
+                MutField infoField = packetContainer.Append(_InfoFieldId, FieldValue.NewLazyString(packet.InfoLazy));
+                packet.SetInfoFieldIndex(infoField.StorageIndex);
+            }
         }
         catch (FieldAppendException ex)
         {

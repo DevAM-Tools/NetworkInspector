@@ -51,19 +51,6 @@ internal static class ExportContentOptions
     /// <summary>Option name: estimated bytes per batch.</summary>
     internal const string BatchBytesOption = "batchBytes";
 
-    /// <summary>
-    /// Default of the <c>batchPackets</c> option: 50 000 packets per batch. Spelled out here because the limits type is internal to
-    /// the exporters assembly; a test compares it with the builder default. Limit record: <see cref="RegisterBatching"/>.
-    /// </summary>
-    private const long _DefaultPacketsPerBatch = 50_000;
-
-    /// <summary>
-    /// Default of the <c>batchBytes</c> option: 16 MiB of estimated batch size, in bytes. Spelled out here because the limits type
-    /// is internal to the exporters assembly; a test compares it with the builder default. Limit record:
-    /// <see cref="RegisterBatching"/>.
-    /// </summary>
-    private const long _DefaultBytesPerBatch = 16L * 1024 * 1024;
-
     /// <summary>Separator of the entries of the field list.</summary>
     private const char _FieldSeparator = ';';
 
@@ -198,11 +185,13 @@ internal static class ExportContentOptions
     internal static void RegisterBatching(SettingsRegistrar options)
     {
         RegisterWriteMode(options);
-        options.RegisterI64Setting(BatchPacketsOption, "Packets per batch", "", _DefaultPacketsPerBatch, min: 1, max: int.MaxValue,
+        options.RegisterLimitOption(ExporterLimits.BatchPackets);
+        options.RegisterLimitOption(ExporterLimits.BatchBytes);
+        options.RegisterI64Setting(BatchPacketsOption, "Packets per batch", "", ExporterLimits.BatchPackets.Default, min: 1, max: int.MaxValue,
             description: "How many packets are collected before they are written (1 to 2147483647, default 50000). A batch stays in "
                 + "memory until it is written, and with background writing two batches exist, so this limits memory. Raise it on hosts "
                 + "with memory to spare for fewer, larger writes; lower it when memory is tight.");
-        options.RegisterI64Setting(BatchBytesOption, "Bytes per batch", "", _DefaultBytesPerBatch, min: 1,
+        options.RegisterI64Setting(BatchBytesOption, "Bytes per batch", "", ExporterLimits.BatchBytes.Default, min: 1,
             description: "Estimated size in bytes at which a batch is written (1 to 9223372036854775807, default 16777216 = 16 MiB). "
                 + "The estimate is below the real memory use, and with background writing two batches exist, so this limits memory. Raise "
                 + "it on hosts with memory to spare for fewer, larger writes; lower it when memory is tight.");
@@ -222,6 +211,23 @@ internal static class ExportContentOptions
     #endregion
 
     #region Reading
+
+    internal static ExporterLimits ReadLimits(ReadOnlySettingsManagerView values, bool nesting = false)
+    {
+        return new ExporterLimits(Live(BatchPacketsOption, ExporterLimits.BatchPackets),
+            Live(BatchBytesOption, ExporterLimits.BatchBytes),
+            nesting ? values.GetLiveLimit(ExporterLimits.NestingDepth.LocalName) : null);
+
+        Limit? Live(string alias, LimitDefinition definition)
+        {
+            if (values.GetSetting(alias) is { HasExplicitValue: true })
+            {
+                return null;
+            }
+            return values.GetLiveLimit(definition.LocalName);
+        }
+    }
+
 
     /// <summary>
     /// Reads the content options. Returns <see langword="false"/> with a <see cref="PluginError"/> of code

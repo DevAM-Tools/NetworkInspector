@@ -28,12 +28,17 @@ namespace NetworkInspector.Sessions;
 /// <param name="Generation">The generation number: 0 for the constructor stack, +1 per successful swap.</param>
 public readonly record struct StackView(Stack Stack, int Generation)
 {
+    private readonly object? _SessionIdentity;
+
+    internal StackView(Stack stack, int generation, object identity) : this(stack, generation)
+        => _SessionIdentity = identity;
+
     #region API
 
     /// <summary>
     /// Whether this view still is the current generation of <paramref name="session"/>: the session's current stack and
     /// generation (one volatile load of its holder, no allocation) equal this view's. A default view, and a view that was taken
-    /// from another session, are never current: comparing the stack as well as the number is what makes that so (two sessions
+    /// from another session, are never current: each Session includes its own identity in its views (two sessions
     /// both start at generation 0).
     /// </summary>
     /// <param name="session">The session to compare with.</param>
@@ -43,7 +48,7 @@ public readonly record struct StackView(Stack Stack, int Generation)
     {
         ArgumentNullException.ThrowIfNull(session);
         StackView current = session.CurrentStack;
-        return current.Generation == Generation && ReferenceEquals(current.Stack, Stack);
+        return Stack is not null && current == this;
     }
 
     #endregion

@@ -18,10 +18,13 @@ global using NetworkInspector.Core.Errors;
 global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Settings;
+global using NetworkInspector.Limits;
+global using NetworkInspector.Sources;
 #endregion
 
 #region NetworkInspector.Plugins and Protocols
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 global using NetworkInspector.Protocols;
 #endregion
 

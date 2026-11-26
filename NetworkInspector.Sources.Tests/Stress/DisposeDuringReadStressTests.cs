@@ -8,6 +8,7 @@ namespace NetworkInspector.Sources.Tests.Stress;
 /// violation (a process crash, not an exception). These tests dispose mapped sources from another thread while
 /// <c>NextFrame</c> runs; the reader may only see frames, <c>null</c>, or <see cref="ObjectDisposedException"/>.
 /// </summary>
+[Category("Slow")]
 internal sealed class DisposeDuringReadStressTests
 {
     #region Constants

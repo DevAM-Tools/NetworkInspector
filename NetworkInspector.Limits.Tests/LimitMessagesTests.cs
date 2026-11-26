@@ -32,6 +32,20 @@ internal sealed class LimitMessagesTests
         await Assert.That(message).StartsWith("Container is 300 MiB. Limit: 128 MiB");
     }
 
+    /// <summary>Periods and white space at the end go in any order, so no ". ." stays before the sentence period.</summary>
+    [Test]
+    [Arguments("x. .")]
+    [Arguments("x .\t")]
+    [Arguments("x .")]
+    public async Task AnyMixOfFinalPeriodsAndWhiteSpaceIsDropped(string eventText)
+    {
+        LimitDefinition definition = LimitTestDefinitions.Bytes();
+
+        string message = definition.HitMessage(eventText, LimitValue.Of(128 * _MiB), _Hint);
+
+        await Assert.That(message).StartsWith("x. Limit: 128 MiB");
+    }
+
     [Test]
     public async Task OffAsTheEffectiveValueIsFormattedAsOff()
     {

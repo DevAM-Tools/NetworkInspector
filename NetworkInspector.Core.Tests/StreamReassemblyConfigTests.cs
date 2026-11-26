@@ -45,4 +45,12 @@ internal sealed class StreamReassemblyConfigTests
     {
         await Assert.That(() => new StreamReassemblyConfig { MaxBufferSize = value }).Throws<ArgumentOutOfRangeException>();
     }
+    [Test]
+    public async Task WireMaximumRejectsZeroAndSuppliesTheRegistrationDefault()
+    {
+        await Assert.That(() => new StreamReassemblyConfig { WirePduMaximum = 0 }).Throws<ArgumentOutOfRangeException>();
+        StreamReassemblyConfig config = new() { WirePduMaximum = 65537 };
+        await Assert.That(config.MaxPduSize).IsEqualTo(65537);
+    }
+
 }

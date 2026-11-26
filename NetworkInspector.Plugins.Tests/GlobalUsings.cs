@@ -43,13 +43,16 @@ global using NetworkInspector.Core.Errors;
 global using NetworkInspector.Core.Fields;
 global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Interfaces;
+global using NetworkInspector.Licensing;
 global using NetworkInspector.Limits;
 global using NetworkInspector.Limits.Utility;
 global using NetworkInspector.Core.Protocols;
 global using NetworkInspector.Core.Settings;
 global using NetworkInspector.Settings;
 global using NetworkInspector.Plugins;
+global using NetworkInspector.Plugins.Abstractions;
 global using NetworkInspector.Plugins.Loader;
+global using NetworkInspector.Plugins.Registry;
 global using NetworkInspector.Protocols;
 global using NetworkInspector.Values;
 #endregion
@@ -74,4 +77,8 @@ global using NetworkInspector.Sources.Random;
 
 #region Sample plugin
 global using Sample.Protocol;
+#endregion
+
+#region Test run (temporary folders, test parameters)
+global using NetworkInspector.Testing.TestRun;
 #endregion

@@ -30,7 +30,7 @@ internal static class FilterBinder
     // accepted before this check existed and stays accepted so no caller changes behavior.
 
     /// <summary>Default bound on <c>matches</c> evaluation for patterns that need the backtracking engine.</summary>
-    public static readonly TimeSpan DefaultRegexTimeout = TimeSpan.FromSeconds(1);
+    public static TimeSpan DefaultRegexTimeout => FilterLimits.MatchTimeout(null);
 
     /// <summary>Largest finite match timeout the <see cref="Regex"/> type accepts: <c>int.MaxValue - 1</c> milliseconds.</summary>
     public static readonly TimeSpan MaxRegexTimeout = TimeSpan.FromMilliseconds(int.MaxValue - 1);

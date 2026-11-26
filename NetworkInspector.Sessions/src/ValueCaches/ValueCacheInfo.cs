@@ -13,6 +13,7 @@ namespace NetworkInspector.Sessions.ValueCaches;
 ///         via <see cref="Unsubscribe"/> or <see cref="ISession.TryUnsubscribe"/>.</item>
 ///   <item><see cref="SubscriptionStatus.SessionEnded"/> — session shut down while the listener
 ///         was still active.</item>
+///   <item><see cref="SubscriptionStatus.Failed"/> — the worker failed and its job records the exception.</item>
 /// </list>
 /// </para>
 ///
@@ -112,10 +113,10 @@ public sealed class ValueCacheInfo
 
     /// <summary>
     /// Transitions the subscription status. Called by the session during
-    /// unsubscribe or shutdown. Plain volatile write.
+    /// unsubscribe, worker failure or shutdown. The first terminal transition wins.
     /// </summary>
     internal void SetStatus(SubscriptionStatus status)
-        => _Status = (int)status;
+        => Interlocked.CompareExchange(ref _Status, (int)status, (int)SubscriptionStatus.Active);
 
     /// <summary>Installs or replaces the writer this info exposes. Session-only.</summary>
     internal void SetWriter(ValueCache writer)

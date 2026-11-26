@@ -10,9 +10,8 @@ namespace NetworkInspector.Core.Reassembly;
 /// and one <see cref="FragmentOutcome"/> per call. Protocol code never sees a fragment list.
 /// </para>
 /// <para>
-/// <b>Check order of <see cref="Add"/>:</b> extent, alignment, lookup or create (with count eviction), restart, byte budget
-/// (with eviction), insert with the overlap policy, completion, gap report. Every check that can refuse a fragment runs
-/// before a byte is copied, so a hostile fragment costs no allocation.
+/// <b>Check order of <see cref="Add"/>:</b> extent, alignment, lookup or create, restart, and validated net-growth admission
+/// (including eviction), insertion, completion and gap reporting. Semantic rejection and byte admission precede payload copying.
 /// </para>
 /// <para>
 /// <b>Eviction order.</b> Open datagrams sit in one doubly linked list in eviction order, the head being evicted first. A
@@ -126,6 +125,9 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
 
     #region Counters
 
+    /// <summary>The effective options of this owner, including its configured resource limits.</summary>
+    public FragmentReassemblyOptions Options => _Options;
+
     /// <summary>Number of open datagrams. Valid on the owner thread.</summary>
     public int PendingCount => _Buffers.Count;
 
@@ -180,6 +182,16 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
     /// <returns>The outcome; see <see cref="FragmentOutcome"/>. Never throws for fragment content.</returns>
     public FragmentOutcome Add(in TKey key, long offset, bool moreFragments, ReadOnlySpan<byte> data, int contributor)
     {
+        FragmentOutcome result = _Add(in key, offset, moreFragments, data, contributor, out string? firstEvictedKey);
+        return firstEvictedKey is null
+            ? result
+            : result with { FirstEvictedKey = firstEvictedKey };
+    }
+
+    /// <summary>Applies a fragment and returns the key of the first eviction for diagnostics.</summary>
+    private FragmentOutcome _Add(in TKey key, long offset, bool moreFragments, ReadOnlySpan<byte> data, int contributor, out string? firstEvictedKey)
+    {
+        firstEvictedKey = null;
         FragmentOutcomeFlags flags = FragmentOutcomeFlags.None;
         int evicted = 0;
 
@@ -207,12 +219,6 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
         bool created = false;
         if (!_Buffers.TryGetValue(key, out FragmentBuffer<TKey>? buffer))
         {
-            if (_Buffers.Count >= _Options.MaxPending && _EvictOne(exclude: null))
-            {
-                flags |= FragmentOutcomeFlags.EvictedForCount;
-                evicted++;
-            }
-
             buffer = new FragmentBuffer<TKey>(in key, _Pools);
             _Buffers[key] = buffer;
             _Link(buffer);
@@ -235,27 +241,21 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
             flags |= FragmentOutcomeFlags.Restarted;
         }
 
-        // 5. Budget. Threat: datagrams that each respect the per-datagram limit exhaust memory together. Evict other datagrams
-        // in policy order until the fragment fits. The datagram being filled is never the victim, because evicting it would
-        // discard the very fragment that is being added. The comparison is written as a subtraction so it cannot overflow.
-        // If this one datagram alone cannot fit, it is released and the fragment refused.
-        while (data.Length > _Options.MaxBufferedBytes - _BufferedBytes && _EvictOne(exclude: buffer))
-        {
-            flags |= FragmentOutcomeFlags.EvictedForBudget;
-            evicted++;
-        }
-
-        if (data.Length > _Options.MaxBufferedBytes - _BufferedBytes)
-        {
-            _Remove(buffer);
-            return FragmentOutcome.Discarded(FragmentDiscardReason.BufferLimit, flags, evicted);
-        }
-
-        // 6. Insert with the overlap policy. The buffer reports a refusal as a reason; the owner decides what happens to the
-        // datagram. Bytes are accounted as the difference of the buffer's stored bytes, which covers replaced duplicates.
+        // Only the pressure path needs a callback. On the common path even the gross arrival fits, so no extra scan or
+        // delegate allocation is required. Policies reserve their net retained growth after semantic validation.
         long storedBefore = buffer.StoredBytes;
-        FragmentDiscardReason reason = buffer.Add(
-            start, moreFragments, data, contributor, in _Options, out bool overlapConflict, out _);
+        FragmentDiscardReason reason;
+        bool overlapConflict;
+        if (data.Length > _Options.MaxBufferedBytes - _BufferedBytes || _Buffers.Count > _Options.MaxPending)
+        {
+            reason = _AddUnderPressure(buffer, start, moreFragments, data, contributor, out overlapConflict,
+                ref flags, out evicted, out firstEvictedKey);
+        }
+        else
+        {
+            reason = buffer.Add(start, moreFragments, data, contributor, in _Options, out overlapConflict, out _);
+        }
+
         _BufferedBytes += buffer.StoredBytes - storedBefore;
         if (overlapConflict)
         {
@@ -308,6 +308,45 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
 
         // 9. Otherwise pending. A pending outcome carries no arrays, so an in-order fragment costs no allocation here.
         return FragmentOutcome.Pending(flags, evicted);
+    }
+
+    /// <summary>Reserves only the bytes the policy will retain. Existing datagrams are evicted after validation,
+    /// immediately before insertion. A single datagram that cannot fit leaves unrelated datagrams untouched.</summary>
+    private FragmentDiscardReason _AddUnderPressure(
+        FragmentBuffer<TKey> buffer, int start, bool moreFragments, ReadOnlySpan<byte> data, int contributor,
+        out bool overlapConflict, ref FragmentOutcomeFlags flags, out int evicted, out string? firstEvictedKey)
+    {
+        FragmentOutcomeFlags pressure = FragmentOutcomeFlags.None;
+        int count = 0;
+        string? first = null;
+
+        bool Reserve(int growth)
+        {
+            if (growth > _Options.MaxBufferedBytes - buffer.StoredBytes)
+            {
+                return false;
+            }
+
+            if (_Buffers.Count > _Options.MaxPending && _EvictOne(buffer, ref first))
+            {
+                pressure |= FragmentOutcomeFlags.EvictedForCount;
+                count++;
+            }
+
+            while (growth > _Options.MaxBufferedBytes - _BufferedBytes && _EvictOne(buffer, ref first))
+            {
+                pressure |= FragmentOutcomeFlags.EvictedForBudget;
+                count++;
+            }
+
+            return growth <= _Options.MaxBufferedBytes - _BufferedBytes;
+        }
+
+        FragmentDiscardReason result = buffer.Add(start, moreFragments, data, contributor, in _Options, out overlapConflict, out _, Reserve);
+        flags |= pressure;
+        evicted = count;
+        firstEvictedKey = first;
+        return result;
     }
 
     /// <summary>
@@ -385,8 +424,9 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
     /// Evicts the first datagram in eviction order that is not <paramref name="exclude"/> and counts the eviction.
     /// </summary>
     /// <param name="exclude">The datagram that is being filled and must not be the victim; <see langword="null"/> excludes none.</param>
+    /// <param name="firstEvictedKey">Receives the first victim key for this arrival.</param>
     /// <returns>False when no other datagram is open.</returns>
-    private bool _EvictOne(FragmentBuffer<TKey>? exclude)
+    private bool _EvictOne(FragmentBuffer<TKey>? exclude, ref string? firstEvictedKey)
     {
         FragmentBuffer<TKey>? victim = _Head;
         if (victim is not null && ReferenceEquals(victim, exclude))
@@ -399,6 +439,7 @@ public sealed class FragmentReassembler<TKey> where TKey : struct, IEquatable<TK
             return false;
         }
 
+        firstEvictedKey ??= victim.Key.ToString();
         _Remove(victim);
         Interlocked.Increment(ref _EvictedCount);
         return true;

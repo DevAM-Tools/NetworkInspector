@@ -382,7 +382,32 @@ internal sealed class ChunkedGrowOnlyStoreTests
 
         store.ItemRef(0) = new KeyedItem(7, 200);
 
-        await Assert.That(store.ItemRef(0).Payload).IsEqualTo(200);
+        ref readonly KeyedItem retained = ref store.ReadItemRef(0);
+        store.Clear();
+        store.Append(new KeyedItem(8, 300));
+        int oldPayload = retained.Payload;
+        await Assert.That(oldPayload).IsEqualTo(200);
+        await Assert.That(store.ReadItemRef(0).Payload).IsEqualTo(300);
+    }
+
+    [Test]
+    public async Task PackedStore_TailRetainsSampledGenerationAcrossClearAndLongerRefill()
+    {
+        Collections.ChunkedAppendOnlyStore<int> store = new(chunkShift: 4);
+        store.Append(10);
+        store.Append(20);
+        ref readonly int prior = ref store.PublishedTailOrNull();
+
+        store.Clear();
+        bool empty = Unsafe.IsNullRef(in store.PublishedTailOrNull());
+        store.Append(100);
+        store.Append(200);
+        store.Append(300);
+
+        int oldTail = prior;
+        await Assert.That(empty).IsTrue();
+        await Assert.That(oldTail).IsEqualTo(20);
+        await Assert.That(store.PublishedTailOrNull()).IsEqualTo(300);
     }
 
     [Test]
@@ -960,18 +985,13 @@ internal sealed class ChunkedGrowOnlyStoreTests
     {
         Collections.ChunkedGrowOnlyStore<int> store = new(chunkShift: 4, unsetValue: -1);
         ClearStop stop = new();
-        Thread clearer = new(() =>
+        Task clearer = DedicatedTestWorker.Start("grow-only-clear", () =>
         {
             while (stop.Value == 0)
             {
                 store.Clear();
             }
-        })
-        {
-            Name = "grow-only-clear",
-            IsBackground = true,
-        };
-        clearer.Start();
+        });
 
         int stablePublishes = 0;
         try
@@ -1004,7 +1024,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
         finally
         {
             stop.Value = 1;
-            clearer.Join();
+            await clearer;
         }
 
         store.Append(7);
@@ -1032,18 +1052,13 @@ internal sealed class ChunkedGrowOnlyStoreTests
         Collections.ChunkedAppendOnlyStore<int> store = new(chunkShift: 4);
         int[] pair = [7, 8];
         ClearStop stop = new();
-        Thread clearer = new(() =>
+        Task clearer = DedicatedTestWorker.Start("grow-only-clear", () =>
         {
             while (stop.Value == 0)
             {
                 store.Clear();
             }
-        })
-        {
-            Name = "grow-only-clear",
-            IsBackground = true,
-        };
-        clearer.Start();
+        });
 
         int stablePublishes = 0;
         try
@@ -1083,7 +1098,7 @@ internal sealed class ChunkedGrowOnlyStoreTests
         finally
         {
             stop.Value = 1;
-            clearer.Join();
+            await clearer;
         }
 
         // Quiescent prefix from the overlapped phase, then one more publish with no Clear.

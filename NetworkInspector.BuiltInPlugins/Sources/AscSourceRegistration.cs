@@ -37,6 +37,10 @@ internal static class AscSourceRegistration
     private static void _RegisterOptions(SettingsRegistrar options)
     {
         FileSourceOptions.RegisterUiName(options);
+        foreach (LimitDefinition definition in SourcesLimits.Asc)
+        {
+            options.RegisterLimitOption(definition);
+        }
         FileSourceOptions.RegisterErrorTolerance(options);
         FileSourceOptions.RegisterPreloadBudget(options, AscSourceOptions.DefaultPreloadBudget);
         FileSourceOptions.RegisterTimeZone(options);
@@ -62,6 +66,7 @@ internal static class AscSourceRegistration
         AscSourceOptions options = new()
         {
             UiName = FileSourceOptions.GetUiName(values),
+            LiveLimits = definition => FileSourceOptions.GetLiveLimit(request, definition),
             ErrorTolerance = FileSourceOptions.GetErrorTolerance(values),
             PreloadBudget = OptionValues.GetI64(values, FileSourceOptions.PreloadBudgetOption),
             TimestampTimeZone = zone,

@@ -129,9 +129,15 @@ internal sealed class PbfColumnarShapeTests
         using MemoryStream treeStream = new();
         ExportContent content = ExportContents.Selected(new FieldRequest("ip.src"), new FieldRequest("udp.dstport"));
 
+        List<Frame> frames = ShapeFrames.TunnelUdpCan();
+        List<PacketId> ids = [];
         using (PbfExporter exporter = _Build(treeFreeStream, content))
         {
-            _ = TreeFreeFeed.Run(exporter, ShapeFrames.TunnelUdpCan());
+            _ = TreeFreeFeed.Run(exporter, frames, packet =>
+            {
+                ids.Add(packet.Id);
+                return true;
+            });
             exporter.OnFinish();
         }
 
@@ -139,9 +145,15 @@ internal sealed class PbfColumnarShapeTests
         // straight from the tree and must write what the tree-free feed wrote.
         using (PbfExporter exporter = _Build(treeStream, content))
         {
-            foreach (Frame frame in ShapeFrames.TunnelUdpCan())
+            ParseOptions options = new();
+            for (int i = 0; i < frames.Count; i++)
             {
-                Packet packet = TestHarness.ParseFrame(frame);
+                // IDs are part of the encoded bytes. A process-wide ID allocator may cross a varint boundary between runs.
+                if (!Packet.TryParse(ids[i], TestHarness.GetStack(), frames[i], in options, out Packet? packet, out ParseFailure failure)
+                    || packet is null)
+                {
+                    throw new InvalidOperationException(failure.ToString());
+                }
                 await Assert.That(packet.HasFieldTree).IsTrue();
                 _ = exporter.OnPacket(packet);
             }
@@ -152,9 +164,12 @@ internal sealed class PbfColumnarShapeTests
         (_, List<List<PbfField>> freeBlocks) = PbfFileScanner.FromBytes(treeFreeStream.ToArray());
         (_, List<List<PbfField>> treeBlocks) = PbfFileScanner.FromBytes(treeStream.ToArray());
 
-        await Assert.That(string.Join(",", _Positions(treeBlocks, _FieldId("ip.src")))).IsEqualTo(string.Join(",", _Positions(freeBlocks, _FieldId("ip.src"))));
-        await Assert.That(string.Join(",", _Positions(treeBlocks, _FieldId("udp.dstport")))).IsEqualTo(string.Join(",", _Positions(freeBlocks, _FieldId("udp.dstport"))));
-        await Assert.That(treeStream.ToArray().Length).IsEqualTo(treeFreeStream.ToArray().Length);
+        await Assert.That(string.Join(",", _Positions(treeBlocks, _FieldId("ip.src"))))
+            .IsEqualTo(string.Join(",", _Positions(freeBlocks, _FieldId("ip.src"))));
+        await Assert.That(string.Join(",", _Positions(treeBlocks, _FieldId("udp.dstport"))))
+            .IsEqualTo(string.Join(",", _Positions(freeBlocks, _FieldId("udp.dstport"))));
+        bool sameData = PbfFileScanner.AfterHeader(treeStream.ToArray()).SequenceEqual(PbfFileScanner.AfterHeader(treeFreeStream.ToArray()));
+        await Assert.That(sameData).IsTrue();
     }
 
     [Test]

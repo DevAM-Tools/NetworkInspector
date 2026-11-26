@@ -69,12 +69,17 @@ internal static class FrameBuilderTestExtensions
     /// <param name="payload">Raw UDP datagram payload bytes.</param>
     /// <param name="srcPort">UDP source port (default 12345).</param>
     /// <param name="dstPort">UDP destination port (default 443).</param>
-    internal static byte[] WrapRawUdp(ReadOnlySpan<byte> payload, ushort srcPort = 12345, ushort dstPort = 443)
+    internal static byte[] WrapRawUdp(ReadOnlySpan<byte> payload, ushort srcPort = 12345, ushort dstPort = 443, bool reverse = false)
     {
         EthernetLayer eth = new(
             MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]),
             MacAddress.FromBytes([0x11, 0x22, 0x33, 0x44, 0x55, 0x66]));
         IPv4Layer ip = new(new IPv4Address(0xC0A80101), new IPv4Address(0xC0A80102));
+        if (reverse)
+        {
+            ip = new(new IPv4Address(0xC0A80102), new IPv4Address(0xC0A80101));
+            (srcPort, dstPort) = (dstPort, srcPort);
+        }
         UdpLayer udp = new(srcPort, dstPort);
         return FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(payload);
     }

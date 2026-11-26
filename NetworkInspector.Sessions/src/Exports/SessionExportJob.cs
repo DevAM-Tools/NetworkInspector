@@ -5,8 +5,8 @@ namespace NetworkInspector.Sessions;
 /// <summary>
 /// A running or finished session export started by <see cref="SessionExport.TryStart"/>: the job, the exporter, and progress.
 /// <para>
-/// <b>Why counters here:</b> <see cref="JobInfo"/> has no progress members (jobs are generic work items); an export has a known
-/// total, so it publishes its own counts. A UI computes the rate from two samples of <see cref="VisitedCount"/> and their times.
+/// <b>Why counters here:</b> the job's <see cref="JobInfo.Progress"/> counts visited packets against the range; this handle
+/// adds the exported count and the failure, which a generic job does not know.
 /// </para>
 /// <para>
 /// <b>Thread-safety:</b> the job thread writes the counters with <see cref="Interlocked"/> / <see cref="Volatile"/>; any thread

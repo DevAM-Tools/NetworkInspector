@@ -133,4 +133,49 @@ internal sealed class SettingsApplyKeysTests
     }
 
     #endregion
+
+    private sealed class DeferredNames(IEnumerable<string> items) : IReadOnlyCollection<string>
+    {
+        public int Count => 2;
+        public IEnumerator<string> GetEnumerator() => items.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Test]
+    public async Task ASlowNameIteratorLeavesTheRegistryAvailable()
+    {
+        using SettingsTempFolder folder = new();
+        using SettingsManager manager = new(folder.Path, TestLayout.Default);
+        Setting flag = Setting.Bool("app.enabled", "Enabled", "features", false);
+        manager.RegisterSetting(flag);
+        flag.SetPendingValue(SettingValue.Bool(true));
+        foreach (Action<IReadOnlyCollection<string>> operation in new Action<IReadOnlyCollection<string>>[]
+        {
+            names => manager.ApplyChanges(names), manager.ResetChanges, manager.SaveChanged,
+        })
+        {
+            TaskCompletionSource paused = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using ManualResetEventSlim resume = new();
+            IEnumerable<string> Names()
+            {
+                yield return "app.enabled";
+                paused.SetResult();
+                resume.Wait();
+                yield return "missing";
+            }
+            Task applying = Task.Run(() => operation(new DeferredNames(Names())));
+            try
+            {
+                await paused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                Setting? read = await Task.Run(() => manager.GetSetting("app.enabled")).WaitAsync(TimeSpan.FromSeconds(10));
+                await Assert.That(read).IsSameReferenceAs(flag);
+            }
+            finally
+            {
+                resume.Set();
+            }
+            await Assert.That(async () => await applying).Throws<ArgumentException>();
+            await Assert.That(flag.IsDirty).IsTrue();
+        }
+    }
 }

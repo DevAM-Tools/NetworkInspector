@@ -18,6 +18,16 @@ internal static class SomeIpFrames
     internal static byte[] Udp(byte[] payload, ushort srcPort = 40000, ushort dstPort = 30490) =>
         FrameBuilderTestExtensions.WrapRawUdp(payload, srcPort, dstPort);
 
+    /// <summary>Builds a UDP frame to an explicit IPv4 destination for discovery and learned endpoint tests.</summary>
+    internal static byte[] UdpTo(byte[] message, IPv4Address destination, ushort port) =>
+        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv4Layer(new IPv4Address(0xC0A80101), destination))
+            .Then(new UdpLayer(40000, port)).CreateWithFixedValues().EmitFrame(message);
+
+    /// <summary>Builds a UDP frame to an explicit IPv6 destination for discovery and learned endpoint tests.</summary>
+    internal static byte[] UdpTo(byte[] message, IPv6Address destination, ushort port) =>
+        FrameStack.Start(new EthernetLayer(default, default)).Then(new IPv6Layer(new IPv6Address(0xFE80_0000_0000_0000, 1), destination))
+            .Then(new UdpLayer(40000, port)).CreateWithFixedValues().EmitFrame(message);
+
     /// <summary>
     /// A SOME/IP-TP message: the header with the TP flag, the 4-byte TP word (the byte offset, which is a multiple of 16, with the
     /// more-segments flag in bit 0), and the segment's bytes.
@@ -70,13 +80,18 @@ internal static class SomeIpFrames
     /// <param name="payload">The UDP payload.</param>
     /// <param name="srcPort">The source port.</param>
     /// <param name="dstPort">The destination port.</param>
-    internal static List<byte[]> FragmentedUdp(byte[] payload, ushort srcPort, ushort dstPort)
+    internal static List<byte[]> FragmentedUdp(byte[] payload, ushort srcPort, ushort dstPort, bool reverse = false)
     {
         EthernetLayer eth = new(
             MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]),
             MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]),
             maxFrameSize: _MtuFrameBytes);
         IPv4Layer ip = new(IPv4Address.FromBytes([10, 0, 0, 1]), IPv4Address.FromBytes([10, 0, 0, 2]), dontFragment: false);
+        if (reverse)
+        {
+            ip = new(IPv4Address.FromBytes([10, 0, 0, 2]), IPv4Address.FromBytes([10, 0, 0, 1]), dontFragment: false);
+            (srcPort, dstPort) = (dstPort, srcPort);
+        }
         UdpLayer udp = new(srcPort, dstPort, Auto.Explicit((ushort)0));
 
         CreatedStack<
