@@ -26,14 +26,8 @@ Recycling releases pending callback references from both tables.
 
 ### Lifecycle
 
-```mermaid
-stateDiagram-v2
-    direction TB
-    [*] --> Parsing: TryParse (new or recycled)
-    Parsing --> Sealed: Seal (release store of _Finalized)
-    Sealed --> Sealed: append under writer claim
-    Sealed --> Parsing: PrepareForReuse (gate held until the next Seal)
-```
+![Packet writer lifecycle from TryParse through Seal, post-seal claimed append, and PrepareForReuse](images/packet-lifecycle.svg)
+Mirrors: [`Packet.TryParse`](../NetworkInspector.Core/Packet.cs) · [`Packet.Seal`](../NetworkInspector.Core/Packet.cs) · [`Packet.MaterializeLazyField`](../NetworkInspector.Core/Packet.Lazy.cs) · [`Packet.PrepareForReuse`](../NetworkInspector.Core/Packet.cs).
 
 The parse writer releases its claim at seal. Recycle acquires the same writer word and returns
 `MaterializerActive` when a reader is expanding the packet. Successful recycle starts a new parse generation.

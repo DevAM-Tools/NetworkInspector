@@ -7,17 +7,40 @@ internal sealed class PacketRollingRetentionScenario : IProfilingScenario
 {
     #region Capture and retention window
 
+    /// <summary>Number of most recent fresh packets kept alive in the rolling FIFO window.</summary>
     private const int _Window = 10_000;
+
+    /// <summary>Per-packet parse latency histogram collected over the timed phase.</summary>
     private readonly PacketLatency _Latency = new();
+
+    /// <summary>Ring buffer retaining the live packet window.</summary>
     private Packet?[] _Kept = [];
+
+    /// <summary>Pre-built sample frames cycled across parses.</summary>
     private Frame[] _Frames = [];
+
+    /// <summary>Protocol stack created in <see cref="Setup"/> and disposed in <see cref="Cleanup"/>.</summary>
     private Stack? _Stack;
+
+    /// <summary>Next dense packet identifier to parse.</summary>
     private int _Next;
+
+    /// <summary>Current write slot in <see cref="_Kept"/>.</summary>
     private int _Slot;
+
+    /// <summary>Last observed Gen0 collection count used to detect new GC snapshots.</summary>
     private int _LastCollection;
+
+    /// <summary>Whether pause recording is active (true during the timed phase).</summary>
     private bool _Timed;
+
+    /// <summary>Highest GC memory-info index already recorded.</summary>
     private long _LastGcIndex;
+
+    /// <summary>Count of GC indices skipped between consecutive snapshots.</summary>
     private long _Unobserved;
+
+    /// <summary>Recorded GC pause pairs during the timed phase.</summary>
     private readonly List<(long Index, TimeSpan First, TimeSpan Second)> _Pauses = new(4096);
 
     /// <inheritdoc/>
@@ -64,7 +87,8 @@ internal sealed class PacketRollingRetentionScenario : IProfilingScenario
         for (int i = 0; i < WorkUnitsPerIteration; i++)
         {
             long start = Stopwatch.GetTimestamp();
-            if (!Packet.TryParse(_Next, _Stack!, _Frames[_Next % _Frames.Length], in options, out Packet? packet, out ParseFailure failure))
+            Stack stack = _Stack!; // Invariant: Setup initializes _Stack before Run.
+            if (!Packet.TryParse(_Next, stack, _Frames[_Next % _Frames.Length], in options, out Packet? packet, out ParseFailure failure))
             {
                 throw new InvalidOperationException(failure.ToString());
             }

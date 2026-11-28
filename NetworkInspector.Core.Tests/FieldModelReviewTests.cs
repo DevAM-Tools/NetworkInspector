@@ -984,7 +984,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region A populator that asks for all fields (E2)
+    #region Pre-seal reentrant full-field queries
 
     [Test]
     public async Task APopulatorThatAsksForAllFieldsBeforeSealReturnsTheFieldsLinkedSoFar()
@@ -1131,7 +1131,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Display paths contain a formatter fault (E4)
+    #region Display paths contain formatter faults
 
     [Test]
     public async Task DisplayLineOfAThrowingDeferredTextIsTheMarkerAndStaysStable()
@@ -1179,7 +1179,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Try members report the fault that the display paths contain (E4)
+    #region Try members report contained display faults
 
     [Test]
     public async Task TryGetStringStillReportsAFaultThatAnEarlierContainedReadHid()
@@ -1248,7 +1248,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Handles across a recycle (E6)
+    #region Handles across a recycle
 
     [Test]
     public async Task AFieldOfAnEarlierParseIsRefusedAfterTheRecycle()
@@ -1359,7 +1359,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Deferred cache representation (E7)
+    #region Deferred cache representation
 
     [Test]
     public async Task ADeferredRepresentationCompletedLaterInTheParseIsRecordedComplete()
@@ -1427,7 +1427,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Ownership of a parent after the seal (E10)
+    #region Ownership of a parent after the seal
 
     [Test]
     public async Task PostSealAppendUnderASealedParentThrowsAndAppendsUnderOwnFieldsWork()
@@ -1597,7 +1597,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Row limit of the value cache (E12)
+    #region Row limit of the value cache
 
     [Test]
     public async Task AValueThatIsNotRecordedDoesNotCountTowardTheRowLimit()
@@ -1629,7 +1629,7 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Store and series (E8, E11, S1)
+    #region Store and series
 
     [Test]
     public async Task APreparedSlotChangesNothingAndTheNextAppendUsesIt()
@@ -1675,6 +1675,82 @@ internal sealed class FieldModelReviewTests
         await Assert.That(stillThere).IsTrue();
         await Assert.That(effect).IsEqualTo(100);
         await Assert.That(gone).IsFalse();
+    }
+
+    #endregion
+
+    #region Concurrent nested expansion and recycled reentry
+
+    [Test]
+    public async Task TryGetFieldValueMaterializesNestedContainerCreatedByConcurrentShallowRead()
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            for (int round = 0; round < 32; round++)
+            {
+                using ManualResetEventSlim gateEntered = new();
+                protocol.Script = (in MutField root) =>
+                {
+                    _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext _) =>
+                    {
+                        gateEntered.Set();
+                        return 0;
+                    });
+                    _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
+                    {
+                        _ = outerContext.Container.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext nestedContext) =>
+                        {
+                            _ = nestedContext.Container.Append(protocol.Item, FieldValue.NewU64(77));
+                            return 0;
+                        });
+                        return 0;
+                    });
+                };
+
+                Packet packet = _Parse(stack, id);
+                Field secondOuter = packet.RootField().Descendants(materialize: false)
+                    .Where(f => f.FieldId == protocol.Container && f.NeedsLazyMaterialization)
+                    .ElementAt(1);
+
+                Task shallowExpand = Task.Run(() =>
+                {
+                    _ = gateEntered.Wait(TimeSpan.FromSeconds(5));
+                    _ = secondOuter.Children(materialize: true).Count();
+                });
+
+                FieldLookupCookie cookie = FieldLookupCookie.Start;
+                bool found = packet.TryGetNextField(protocol.Item, ref cookie, out Field itemField, materialize: true);
+                await shallowExpand.WaitAsync(TimeSpan.FromSeconds(5));
+
+                await Assert.That(found).IsTrue();
+                await Assert.That(itemField.Value.Data.TryGetAsU64(out ulong value)).IsTrue();
+                await Assert.That(value).IsEqualTo(77UL);
+            }
+        }
+    }
+
+    [Test]
+    public async Task ReentrantRecycleDuringARecycledParseReturnsNotFinalized()
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            ParseFailure observed = ParseFailure.None;
+            Packet packet = _Parse(stack, id);
+            protocol.Script = (in MutField root) =>
+            {
+                ParseOptions inner = new(firstProtocol: id);
+                _ = Packet.TryParse(root.Packet, 0, stack, _Frame(stack, 0), in inner, out observed);
+            };
+
+            ParseOptions outer = new(firstProtocol: id);
+            bool ok = Packet.TryParse(packet, 1, stack, _Frame(stack, 1), in outer, out ParseFailure outerFailure);
+
+            await Assert.That(ok).IsTrue();
+            await Assert.That(outerFailure).IsEqualTo(ParseFailure.None);
+            await Assert.That(observed).IsEqualTo(ParseFailure.NotFinalized);
+        }
     }
 
     #endregion

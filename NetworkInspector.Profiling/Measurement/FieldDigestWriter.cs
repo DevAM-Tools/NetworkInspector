@@ -62,14 +62,24 @@ internal static class FieldDigestWriter
         {
             new() { Observer = observer, Watch = FieldWatch.All, DisplayText = FieldWatch.All },
         });
-        ValueCacheFieldConfig[] configs = [.. cached.Fields.ToArray().Select(static field =>
-            new ValueCacheFieldConfig(field.Id, ValueCaptureMode.AllOccurrences, RecordCustomText: true, RecordCustomRepresentation: true))];
+        ReadOnlySpan<NetworkInspector.Core.Infos.FieldInfo> registeredFields = cached.Fields.Span;
+        ValueCacheFieldConfig[] configs = new ValueCacheFieldConfig[registeredFields.Length];
+        for (int i = 0; i < registeredFields.Length; i++)
+        {
+            configs[i] = new ValueCacheFieldConfig(
+                registeredFields[i].Id,
+                ValueCaptureMode.AllOccurrences,
+                RecordCustomText: true,
+                RecordCustomRepresentation: true);
+        }
+
         ValueCache cache = new(cached, configs, options: new ValueCacheBuildOptions
         {
             RecordAllFields = true, RecordContainerPresence = true, DefaultCaptureMode = ValueCaptureMode.AllOccurrences, ChunkShift = 4,
         });
         ParseOptions record = new(fieldTree: FieldTreeMode.Skip, cache: cache);
         int[] nextRows = new int[cache.Series.Count];
+        string[] roles = _BuildSeriesRoles(cache);
         writer.WriteLine(Invariant($"# capture {Path.GetFileName(path)}"));
 
         int id = 0;
@@ -85,7 +95,13 @@ internal static class FieldDigestWriter
             _ = _Parse(observed, id, observerFrame, watch);
             observer.Write(writer, observed, id);
             _ = _Parse(cached, id, cacheFrame, record);
-            _WriteCache(writer, cached, cache, nextRows, id);
+            if (cache.Series.Count != nextRows.Length)
+            {
+                Array.Resize(ref nextRows, cache.Series.Count);
+                roles = _BuildSeriesRoles(cache);
+            }
+
+            _WriteCache(writer, cached, cache, nextRows, roles, id);
             id++;
         }
 
@@ -135,7 +151,7 @@ internal static class FieldDigestWriter
         Dictionary<Field, (string Path, int Depth, int Children)> positions = [];
         foreach (Field field in packet.IterFieldsDfs(materialize: true))
         {
-            string name = field.FieldInfo!.Name;
+            string name = field.FieldInfo!.Name; // Invariant: every field in a parsed packet belongs to a registered FieldId on its stack.
             string path = name;
             int depth = 0;
             if (field.TryGetParent(out Field parent))
@@ -179,34 +195,58 @@ internal static class FieldDigestWriter
 
     #region Value-cache series
 
+    /// <summary>Precomputes the <c>value</c> / <c>text</c> / <c>repr</c> role label for every series in <paramref name="cache"/>.</summary>
+    /// <param name="cache">Value cache whose series list is indexed.</param>
+    /// <returns>Array aligned with <see cref="ValueCache.Series"/>.</returns>
+    private static string[] _BuildSeriesRoles(ValueCache cache)
+    {
+        string[] roles = new string[cache.Series.Count];
+        for (int i = 0; i < roles.Length; i++)
+        {
+            ValueCacheSeries series = cache.Series[i];
+            if (cache.TryGetCustomTextSeries(series.FieldId, out ValueCacheSeries<string>? text) && ReferenceEquals(series, text))
+            {
+                roles[i] = "text";
+            }
+            else if (cache.TryGetCustomRepresentationSeries(series.FieldId, out ValueCacheSeries<string>? repr) && ReferenceEquals(series, repr))
+            {
+                roles[i] = "repr";
+            }
+            else
+            {
+                roles[i] = "value";
+            }
+        }
+
+        return roles;
+    }
+
     /// <summary>Writes newly appended rows of each payload, text and representation series in published order.</summary>
-    private static void _WriteCache(TextWriter writer, Stack stack, ValueCache cache, int[] nextRows, int id)
+    private static void _WriteCache(TextWriter writer, Stack stack, ValueCache cache, int[] nextRows, string[] roles, int id)
     {
         writer.WriteLine(Invariant($"f {id} cache"));
         for (int i = 0; i < cache.Series.Count; i++)
         {
             ValueCacheSeries series = cache.Series[i];
-            for (int row = nextRows[i]; row < series.Count; row++)
+            int count = series.Count;
+            if (nextRows[i] == count)
+            {
+                continue;
+            }
+
+            string fieldName = stack.GetField(series.FieldId)!.Name; // Invariant: every cache series belongs to a registered FieldId on stack.
+            string role = roles[i];
+            for (int row = nextRows[i]; row < count; row++)
             {
                 if (series.GetPacketId(row) != id)
                 {
                     throw new InvalidDataException(Invariant($"Unexpected cache packet id in frame {id}, series {i}, row {row}."));
                 }
 
-                string role = "value";
-                if (cache.TryGetCustomTextSeries(series.FieldId, out ValueCacheSeries<string>? text) && ReferenceEquals(series, text))
-                {
-                    role = "text";
-                }
-                else if (cache.TryGetCustomRepresentationSeries(series.FieldId, out ValueCacheSeries<string>? repr) && ReferenceEquals(series, repr))
-                {
-                    role = "repr";
-                }
-
-                writer.WriteLine(Invariant($"c {stack.GetField(series.FieldId)!.Name} {row} {role} {series.FieldType} {_Row(series, row)}"));
+                writer.WriteLine(Invariant($"c {fieldName} {row} {role} {series.FieldType} {_Row(series, row)}"));
             }
 
-            nextRows[i] = series.Count;
+            nextRows[i] = count;
         }
     }
 
@@ -232,7 +272,10 @@ internal static class FieldDigestWriter
     /// <summary>Copies visits in creation order and evaluates deferred strings only after the parse finishes.</summary>
     private sealed class DigestObserver : IFieldObserver
     {
+        /// <summary>Captured field visits for the current packet.</summary>
         private readonly List<(FieldId Field, FieldValue Value, LazyString Text)> _Visits = [];
+
+        /// <summary>Completion flag reported to <see cref="EndPacket"/>.</summary>
         private bool _Complete;
 
         /// <inheritdoc/>
@@ -254,7 +297,8 @@ internal static class FieldDigestWriter
             writer.WriteLine(Invariant($"f {id} observer complete={_Complete}"));
             foreach ((FieldId field, FieldValue value, LazyString text) in _Visits)
             {
-                writer.WriteLine(Invariant($"o {stack.GetField(field)!.Name} {value.Type} {_Encode(value.Data)} | text={_Text(text)}")
+                string fieldName = stack.GetField(field)!.Name; // Invariant: every emitted visit references a registered FieldId on stack.
+                writer.WriteLine(Invariant($"o {fieldName} {value.Type} {_Encode(value.Data)} | text={_Text(text)}")
                     + Invariant($" | repr={_Text(value.CustomRepresentation)}"));
             }
         }

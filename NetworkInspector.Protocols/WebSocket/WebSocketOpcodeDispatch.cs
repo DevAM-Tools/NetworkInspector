@@ -6,12 +6,21 @@ public sealed partial class WebSocketProtocol
 {
     #region Eager opcode-based payload dispatch (_DispatchWebSocketPayloads + helpers)
 
+    /// <summary>Resolved WebSocket message payload and decompression status carried from Parse to dispatch or lazy expansion.</summary>
+    /// <param name="Opcode">Data opcode of the message (1 = text, 2 = binary, or 0 for none/error).</param>
+    /// <param name="Payload">Unmasked, reassembled, and optionally decompressed payload bytes.</param>
+    /// <param name="Inflate">Decompression status when permessage-deflate ran, or <see langword="null"/>.</param>
+    /// <param name="Derived"><see langword="true"/> when <paramref name="Payload"/> was freshly allocated (unmasked, joined, or inflated).</param>
     private readonly record struct FrameMessage(byte Opcode, ReadOnlyMemory<byte> Payload, DecompressionStatus? Inflate, bool Derived);
 
     /// <summary>Exceptional frame state that cannot be reconstructed from the wire slice or a recorded fragment.</summary>
+    /// <param name="Message">Resolved message payload and status.</param>
+    /// <param name="Replay">Optional fragment/history replay input kept when binding was refused.</param>
+    /// <param name="Deferred"><see langword="true"/> when decompression/reassembly was deferred to lazy expansion after a limit refusal.</param>
     private sealed record FrameState(FrameMessage Message, MessageReplay? Replay, bool Deferred);
 
-    private LazyPopulator _FramePopulator = null!;
+    /// <summary>Cached lazy populator delegate bound once during protocol startup.</summary>
+    private LazyPopulator _FramePopulator = null!; // Invariant: assigned in startup before any Parse call.
 
     private sealed class Direction
     {
@@ -64,20 +73,22 @@ public sealed partial class WebSocketProtocol
         {
             int size = _ClampPayloadLength(header.PayloadLength, wsData.Length - offset);
             ReadOnlyMemory<byte> wire = wsData.Slice(offset, size);
-            ReadOnlyMemory<byte> raw = wire;
             if (header.Masked)
             {
                 context.RecordGroupPresence(_WebsocketMasking_keyGroupId);
-                raw = _UnmaskPayload(raw.Span, header.MaskingKey);
             }
             if (header.IsCompressed)
             {
                 context.RecordGroupPresence(_WebsocketPmcGroupId);
             }
-            if (!raw.IsEmpty)
+            if (!wire.IsEmpty)
             {
                 _RecordFrameGroups(header.Opcode, size, in context);
             }
+            // Perf: control frames (Close/Ping/Pong, opcode > 2) never reassemble, inflate, or sub-dispatch; skip eager unmasking.
+            ReadOnlyMemory<byte> raw = header.Masked && header.Opcode <= 2 && !wire.IsEmpty
+                ? _UnmaskPayload(wire.Span, header.MaskingKey)
+                : wire;
             if (!replay && !header.Fin && header.Opcode is 1 or 2 && direction is null)
             {
                 direction = new();
@@ -95,9 +106,12 @@ public sealed partial class WebSocketProtocol
             if (replay && keyed && _Messages.TryGet(packetId.Value, key, out MessageReplay saved))
             {
                 record = saved;
+                ReadOnlyMemory<byte> replayInput = saved.Fragmented
+                    ? saved.Joined
+                    : raw;
                 message = saved.Opcode == 0
                     ? new FrameMessage(0, default, DecompressionStatus.LimitExceeded, false)
-                    : _FinishMessage(saved.Opcode, saved.Fragmented ? saved.Joined : raw, saved.Compressed,
+                    : _FinishMessage(saved.Opcode, replayInput, saved.Compressed,
                         saved.Fragmented || header.Masked, saved.History, null);
             }
             else
@@ -121,8 +135,10 @@ public sealed partial class WebSocketProtocol
             if (dispatchable && message.Derived && !dispatchBytes.IsEmpty
                 && !DerivedBytesLimit.TryBind(in container, message.Payload, _MaxDerivedBytesPerPacket, out dispatchBytes, out DerivedBytesFailure refusal))
             {
-                firstError = ParseError.Custom(ProtocolName,
-                    refusal == DerivedBytesFailure.TotalExceeded ? _DerivedBytesLimitText() : _BoundBufferLimitMessage);
+                string refusalMessage = refusal == DerivedBytesFailure.TotalExceeded
+                    ? _DerivedBytesLimitText()
+                    : _BoundBufferLimitMessage;
+                firstError = ParseError.Custom(ProtocolName, refusalMessage);
                 failed = true;
                 dispatchable = false;
             }
@@ -135,12 +151,17 @@ public sealed partial class WebSocketProtocol
                 {
                     state = new(new FrameMessage(message.Opcode, default, message.Inflate, true), record, true);
                 }
-                else if (message.Inflate.HasValue || (!keyed && record.HasValue))
+                else if (message.Inflate.HasValue
+                    || (!keyed && record.HasValue)
+                    || (!container.HasFieldTree && header.Masked && header.Fin && header.Opcode is 1 or 2 && container.WantsFieldContents(_FrameFieldId)))
                 {
                     state = new(message, null, false);
                 }
+                string finText = header.Fin
+                    ? " [FIN]"
+                    : "";
                 container.AppendLazyWithCustomText(_FrameFieldId, FieldValue.None, WebSocketDisplayTables.GetOpcodeDisplayText(header.Opcode),
-                    header.Fin ? " [FIN]" : "", ", Length: ", header.PayloadLength,
+                    finText, ", Length: ", header.PayloadLength,
                     _FramePopulator, FieldValue.NewBytes(frameWire), state);
             }
             if (dispatchable && !dispatchBytes.IsEmpty)
@@ -212,10 +233,14 @@ public sealed partial class WebSocketProtocol
         {
             return default;
         }
-        ReadOnlyMemory<byte> history = direction?.History ?? Array.Empty<byte>();
+        ReadOnlyMemory<byte> history = direction?.History
+            ?? Array.Empty<byte>();
         if (header.Opcode == 0 || compressed && direction?.Takeover == true)
         {
-            replay = new(opcode, compressed, header.Opcode == 0, header.Opcode == 0 ? raw : default, history);
+            ReadOnlyMemory<byte> joined = header.Opcode == 0
+                ? raw
+                : default;
+            replay = new(opcode, compressed, header.Opcode == 0, joined, history);
         }
         return _FinishMessage(opcode, raw, compressed, derived, history, direction);
     }
@@ -274,16 +299,32 @@ public sealed partial class WebSocketProtocol
         }
         MutField frame = context.Container;
         ReadOnlyMemory<byte> wire = input[offset..];
-        ReadOnlyMemory<byte> raw = header.Masked ? _UnmaskPayload(wire.Span, header.MaskingKey) : wire;
+        if (context.Shared is FrameState { Deferred: false } ready)
+        {
+            ReadOnlyMemory<byte> unmasked = header.Fin && header.Opcode is 1 or 2 && !ready.Message.Payload.IsEmpty && !ready.Message.Inflate.HasValue
+                ? ready.Message.Payload
+                : header.Masked
+                    ? _UnmaskPayload(wire.Span, header.MaskingKey)
+                    : wire;
+            return _PopulateFrame(in frame, header, unmasked, ready.Message);
+        }
+
+        ReadOnlyMemory<byte> raw = header.Masked
+            ? _UnmaskPayload(wire.Span, header.MaskingKey)
+            : wire;
         FrameMessage message;
         if (context.Shared is FrameState state)
         {
             message = state.Message;
             if (state.Deferred)
             {
-                ReadOnlyMemory<byte> body = state.Replay is { Fragmented: true } joined ? joined.Joined : raw;
+                ReadOnlyMemory<byte> body = state.Replay is { Fragmented: true } joined
+                    ? joined.Joined
+                    : raw;
+                ReadOnlyMemory<byte> replayHistory = state.Replay?.History
+                    ?? default;
                 message = message.Inflate == DecompressionStatus.Succeeded
-                    ? _FinishMessage(message.Opcode, body, true, true, state.Replay?.History ?? default, null)
+                    ? _FinishMessage(message.Opcode, body, true, true, replayHistory, null)
                     : new FrameMessage(message.Opcode, body, message.Inflate, true);
             }
         }

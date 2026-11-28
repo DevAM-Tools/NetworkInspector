@@ -309,9 +309,10 @@ leaves the body empty, as the examples above show.
   Extracting `packet.error` may require opening every container.
 - **Why a separate `DisplayText` watch:** formatting text costs work that filters and most observers do not need. With
   `FieldWatch.None` (the default) a parse without tree builds no custom text for the observer.
-- **Custom text is final at append.** Observers see the text present at the append; changing it later
-  (`SetCustomText`, `AppendCustomText`, `ClearCustomText`) is discouraged and throws `InvalidOperationException` after the
-  packet is sealed. See the [protocol guide](../NetworkInspector.Protocols/PROTOCOL_GUIDE.md) §14.5.
+- **Custom text is final at append.** A field receives its value and optional custom display text once, when it is appended
+  (`AppendWithCustomText`, `AppendLazyWithCustomText`, `PrependWithCustomText`, `InsertAfterWithCustomText`); `MutField`
+  exposes no post-append value or text setters, so tree and tree-free consumers always observe the same text. See the
+  [protocol guide](../NetworkInspector.Protocols/PROTOCOL_GUIDE.md) §14.5.
 - Observers run on every parse of a frame, including replays; the value cache and the index record only on the first parse
   unless `recordOnReplay` is set.
 

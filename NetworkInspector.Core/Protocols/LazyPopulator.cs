@@ -2,6 +2,8 @@
 
 namespace NetworkInspector.Core.Protocols;
 
+#region Lazy populator context and delegate
+
 /// <summary>A lazy field's cursor, input value and optional shared state. The input is available in Build and Skip.</summary>
 /// <remarks>
 /// A callback can run after Parse returns and on a different thread. Use the input value, packet-owned immutable data,
@@ -12,9 +14,13 @@ namespace NetworkInspector.Core.Protocols;
 /// </remarks>
 public readonly ref struct LazyContext
 {
+    /// <summary>Reference to the callback input value stored on the caller's stack or container slot.</summary>
     private readonly ref readonly FieldValue _Input;
 
     /// <summary>Creates the callback context for this invocation.</summary>
+    /// <param name="container">Mutable write cursor of the container being populated.</param>
+    /// <param name="input">Input value supplied at lazy registration or reused from the container.</param>
+    /// <param name="shared">Optional shared state object supplied at lazy registration.</param>
     internal LazyContext(in MutField container, ref readonly FieldValue input, object? shared)
     {
         Container = container;
@@ -36,3 +42,5 @@ public readonly ref struct LazyContext
 /// <param name="context">The cursor, input value and shared object.</param>
 /// <returns>Zero on success or an error to attach under the container.</returns>
 public delegate ParseResult LazyPopulator(in LazyContext context);
+
+#endregion

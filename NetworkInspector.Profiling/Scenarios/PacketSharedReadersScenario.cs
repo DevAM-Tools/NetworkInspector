@@ -10,17 +10,40 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     /// <summary>The source frame, top-level child ordinals with deferred children, and the serial checksum for this replay.</summary>
     private sealed record Sample(int Id, Frame Frame, int[] Deferred, int Checksum);
 
+    /// <summary>Pre-screened replay frames that each contain at least two deferred top-level containers.</summary>
     private readonly List<Sample> _Samples = [];
+
+    /// <summary>End-to-end per-packet barrier rendezvous latency histogram on the producer thread.</summary>
     private readonly PacketLatency _Latency = new();
+
+    /// <summary>Per-worker latency histograms for the first materializing open step.</summary>
     private readonly PacketLatency[] _OpenLatency = [.. Enumerable.Range(0, readerCount).Select(static _ => new PacketLatency())];
+
+    /// <summary>Per-worker latency histograms for the steady post-materialization DFS walk.</summary>
     private readonly PacketLatency[] _WalkLatency = [.. Enumerable.Range(0, readerCount).Select(static _ => new PacketLatency())];
+
+    /// <summary>Dedicated reader worker threads synchronized via <see cref="_Barrier"/>.</summary>
     private Thread[] _Workers = [];
+
+    /// <summary>Protocol stack shared across the producer and reader workers.</summary>
     private Stack? _Stack;
+
+    /// <summary>Two-phase rendezvous barrier coordinating packet publication and verification.</summary>
     private Barrier? _Barrier;
+
+    /// <summary>Sample currently published to the worker threads for this iteration.</summary>
     private Sample? _Sample;
+
+    /// <summary>Sealed packet currently shared across all reader threads for this iteration.</summary>
     private Packet? _Packet;
+
+    /// <summary>First verification failure observed by any worker thread, if any.</summary>
     private Exception? _Failure;
+
+    /// <summary>Next index into <see cref="_Samples"/>.</summary>
     private int _Index;
+
+    /// <summary>Shutdown flag observed by workers after waking from the start barrier.</summary>
     private bool _Stop;
 
     /// <inheritdoc/>
@@ -75,7 +98,13 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
         for (int i = 0; i < readerCount; i++)
         {
             int index = i;
-            _Workers[i] = new Thread(() => _Read(index)) { IsBackground = true };
+            _Workers[i] = new Thread(() => _Read(index))
+            {
+                IsBackground = true,
+                Name = Invariant($"packet-shared-reader-{index}"),
+                CurrentCulture = CultureInfo.InvariantCulture,
+                CurrentUICulture = CultureInfo.InvariantCulture,
+            };
             _Workers[i].Start();
         }
     }
@@ -84,9 +113,10 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     public void BeginTimedPhase()
     {
         _Latency.Reset();
-        foreach (PacketLatency latency in _WalkLatency.Concat(_OpenLatency))
+        for (int i = 0; i < readerCount; i++)
         {
-            latency.Reset();
+            _WalkLatency[i].Reset();
+            _OpenLatency[i].Reset();
         }
     }
 
@@ -97,7 +127,7 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
         _Sample = _Samples[_Index];
         _Index = (_Index + 1) % _Samples.Count;
         _Packet = _Parse(_Sample.Id, _Sample.Frame);
-        _Barrier!.SignalAndWait(); // Releases the readers after publishing the fresh packet and expected checksum.
+        _Barrier!.SignalAndWait(); // Invariant: Setup initializes _Barrier before Run; releases readers after publishing packet and checksum.
         _Barrier.SignalAndWait();
         _Latency.Record(Stopwatch.GetTimestamp() - start);
         if (_Failure is not null)
@@ -109,7 +139,7 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     /// <summary>Reads the writer's published packet at the start barrier and reports any failure at the completion barrier.</summary>
     private void _Read(int index)
     {
-        Barrier barrier = _Barrier!;
+        Barrier barrier = _Barrier!; // Invariant: Setup assigns _Barrier before starting worker threads.
         while (true)
         {
             barrier.SignalAndWait();
@@ -120,8 +150,8 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
 
             try
             {
-                Sample sample = _Sample!;
-                Packet packet = _Packet!;
+                Sample sample = _Sample!; // Invariant: Run assigns _Sample before signalling the start barrier.
+                Packet packet = _Packet!; // Invariant: Run assigns _Packet before signalling the start barrier.
                 int ordinal = 0;
                 int target = index;
                 long start = Stopwatch.GetTimestamp();
@@ -177,7 +207,7 @@ internal sealed class PacketSharedReadersScenario(int readerCount) : IProfilingS
     /// <summary>Creates a fresh sealed Build packet with its original dense packet id.</summary>
     private Packet _Parse(int id, Frame frame)
     {
-        if (!Packet.TryParse(id, _Stack!, frame, new(), out Packet? packet, out ParseFailure failure))
+        if (!Packet.TryParse(id, _Stack!, frame, new(), out Packet? packet, out ParseFailure failure)) // Invariant: Setup initializes _Stack before _Parse.
         {
             throw new InvalidOperationException(failure.ToString());
         }

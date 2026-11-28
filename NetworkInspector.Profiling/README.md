@@ -1,3 +1,5 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+
 # NetworkInspector.Profiling
 
 Build the profiling executable with `dotnet build NetworkInspector.Profiling -c Release`. Run it with `--list` for the available workloads.

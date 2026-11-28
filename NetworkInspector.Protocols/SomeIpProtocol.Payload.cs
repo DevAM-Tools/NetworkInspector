@@ -120,7 +120,8 @@ public sealed partial class SomeIpProtocol
     private SomeIpPayloadFieldIds? _PayloadIds;
 
     /// <summary>One cached callback shared by every decoded member and message direction.</summary>
-    private LazyPopulator _PayloadPopulator = null!;
+    /// <summary>Cached lazy populator delegate bound once during protocol startup.</summary>
+    private LazyPopulator _PayloadPopulator = null!; // Invariant: assigned in startup before any Parse call.
 
     #endregion
 
@@ -275,8 +276,8 @@ public sealed partial class SomeIpProtocol
         bool decodable = _TryGetPayloadDirection(in header, names.Member, out bool outDirection);
         if (decodable && Settings.DecodePayload)
         {
-            _RecordPayloadGroups(names.Member!, outDirection, in context);
-            populator = _PayloadPopulator; // decodable: the member is set
+            _RecordPayloadGroups(names.Member!, outDirection, in context); // Invariant: decodable is true only when names.Member is non-null.
+            populator = _PayloadPopulator;
         }
 
         _AppendIdentity(in container, in names, payload, populator, message);
@@ -376,7 +377,9 @@ public sealed partial class SomeIpProtocol
         }
         bool verify = Settings.VerifyE2eCrc && !partial && member.E2e is SomeIpE2eProfile.Profile04 or SomeIpE2eProfile.Profile44
             && payload.Length >= SomeIpE2e.Header12;
-        ulong headerRegion = verify ? SomeIpE2e.PackHeaderRegion(in header) : 0;
+        ulong headerRegion = verify
+            ? SomeIpE2e.PackHeaderRegion(in header)
+            : 0;
 
         // The protection header first. A payload that cannot carry it (too short, an unknown profile) is shown as it is, and no
         // parameter is decoded from bytes whose meaning is unknown.
@@ -389,7 +392,13 @@ public sealed partial class SomeIpProtocol
         // Offsets of the decode are relative to the first parameter byte, so alignment counts from the serialization and not from the
         // protection header.
         SomeIpDecodeState state = new(
-            Model, _PayloadIds!, inner, member.Transform, Settings.ShowTypeMetadata, Settings.MaxTypeDepth, Settings.MaxPayloadNodes);
+            Model,
+            _PayloadIds!, // Invariant: _PayloadIds is initialized in OnStartCustom whenever a SOME/IP model is configured.
+            inner,
+            member.Transform,
+            Settings.ShowTypeMetadata,
+            Settings.MaxTypeDepth,
+            Settings.MaxPayloadNodes);
         SomeIpParameterList parameters = member.In;
         if (outDirection)
         {

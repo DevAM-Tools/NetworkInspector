@@ -18,7 +18,7 @@ namespace NetworkInspector.Core.Fields;
 /// </para>
 /// <para>
 /// <b>Design:</b> a field is addressed by a packet reference plus a 16-bit storage index instead of a heap object per
-/// field, so walking or storing fields allocates nothing; the data stays in the packet's slab (see
+/// field, so walking or storing fields allocates nothing; the data stays in the packet's field storage (see
 /// <see cref="FieldBody"/>). The struct is 16 bytes: the packet reference (8), the storage index (2), the parse generation
 /// (2), and the cached field id (4).
 /// </para>
@@ -187,6 +187,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         }
     }
 
+    /// <summary>Whether this handle can read a stored value (valid handle on a Build tree, or the synthetic Skip root).</summary>
     private bool _ValueReadable => IsValid && ((_Stamp & Packet.StampTreeBit) != 0 || StorageIndex == 0);
 
     /// <summary>
@@ -523,8 +524,8 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     /// with <see cref="FieldTreeMode.Skip"/>.
     /// </returns>
     /// <remarks>
-    /// A default field has no relatives: the method returns <see langword="false"/>. A concurrent materializer may have linked the
-    /// sibling a moment earlier: the read then waits briefly until the sibling's slot is published. No allocation.
+    /// A default field has no relatives: the method returns <see langword="false"/>. Tree links are published after the
+    /// sibling slot is initialized, so a reader that observes the link reads the sibling immediately without waiting. No allocation.
     /// </remarks>
     public bool TryGetNext(out Field next)
     {

@@ -115,6 +115,50 @@ internal sealed class LazyAppendDiagnosticsTests
         await Assert.That(HasDiagnostic(result, "NIGEN015")).IsFalse();
     }
 
+    [Test]
+    [Arguments("AppendLazyWithCustomText")]
+    [Arguments("PrependLazyWithCustomText")]
+    [Arguments("InsertAfterLazyWithCustomText")]
+    public async Task FormatLazyOnLazyCustomTextOverloadEmitsNigen015(string method)
+    {
+        string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class C
+            {
+                void M(MutField m, FieldId id, FieldValue v, LazyPopulator p)
+                {
+                    m.METHOD(id, v, LazyString.FormatLazy(1, static x => ""), p);
+                }
+            }
+            """.Replace("METHOD", method, StringComparison.Ordinal);
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN015")).IsTrue();
+    }
+
+    [Test]
+    [Arguments("AppendLazyWithCustomText")]
+    [Arguments("PrependLazyWithCustomText")]
+    [Arguments("InsertAfterLazyWithCustomText")]
+    public async Task FormatLazyOnSixArgumentLazyCustomTextOverloadEmitsNigen015(string method)
+    {
+        string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class C
+            {
+                void M(MutField m, FieldId id, FieldValue v, LazyPopulator p)
+                {
+                    m.METHOD(id, v, LazyString.Lazy(() => ""), p, v, null);
+                }
+            }
+            """.Replace("METHOD", method, StringComparison.Ordinal);
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN015")).IsTrue();
+    }
+
     #endregion
 
     #region NIGEN016
@@ -145,6 +189,66 @@ internal sealed class LazyAppendDiagnosticsTests
 
         GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
         await Assert.That(HasDiagnostic(result, "NIGEN016")).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task CapturingLocalFunctionPassedToAppendLazyEmitsNigen016()
+    {
+        const string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class Protocol
+            {
+                void Parse(MutField parent, FieldId id, int number)
+                {
+                    int Fill(in LazyContext ctx) => number;
+                    parent.AppendLazy(id, FieldValue.None, Fill);
+                }
+            }
+            """;
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN016")).IsTrue();
+    }
+
+    [Test]
+    public async Task CapturingLocalVariableLambdaPassedToAppendLazyEmitsNigen016()
+    {
+        const string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class Protocol
+            {
+                void Parse(MutField parent, FieldId id, int number)
+                {
+                    LazyPopulator fill = (in LazyContext ctx) => number;
+                    parent.AppendLazy(id, FieldValue.None, fill);
+                }
+            }
+            """;
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN016")).IsTrue();
+    }
+
+    [Test]
+    public async Task StaticLocalFunctionPassedToAppendLazyEmitsNoNigen016()
+    {
+        const string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class Protocol
+            {
+                void Parse(MutField parent, FieldId id)
+                {
+                    static int Fill(in LazyContext ctx) => 0;
+                    parent.AppendLazy(id, FieldValue.None, Fill);
+                }
+            }
+            """;
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN016")).IsFalse();
     }
 
     #endregion

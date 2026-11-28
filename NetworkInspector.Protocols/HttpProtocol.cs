@@ -302,6 +302,8 @@ public sealed partial class HttpProtocol : IProtocol
     private LazyPopulator _Populator = null!;
 
     /// <summary>Decoded body or limit status shared with the deferred details callback.</summary>
+    /// <summary>Per-packet decoded body state passed through <see cref="LazyContext.Shared"/> when decoding or a body limit ran during Parse.</summary>
+    /// <param name="Decoding">Admitted decoded body bytes and limit flags.</param>
     private sealed record HttpBodyState(BodyDecoding Decoding);
 
     /// <summary>Cached protocol ID for JSON sub-protocol (resolved at startup).</summary>
@@ -445,8 +447,11 @@ public sealed partial class HttpProtocol : IProtocol
         MutField container = parentField.AppendWithCustomText(_ProtocolFieldId, FieldValue.NewBytes(data), summary);
         if (bodyError is null && !bodyDecoding.Bytes.IsEmpty && (baseType is not null || upgrade))
         {
+            string? upgradeTarget = upgrade
+                ? scan.Upgrade
+                : null;
             ParseResult dispatched = _DispatchHttpBody(
-                in container, bodyDecoding.Bytes, baseType, _GetBodyFallback(baseType), upgrade ? scan.Upgrade : null, in context);
+                in container, bodyDecoding.Bytes, baseType, _GetBodyFallback(baseType), upgradeTarget, in context);
             if (dispatched.TryGetError(out ParseError decoderError))
             {
                 // Field observers can call other parsers and replace the thread-local error.
@@ -456,7 +461,9 @@ public sealed partial class HttpProtocol : IProtocol
 
         if (container.HasFieldConsumers)
         {
-            HttpBodyState? body = bodyDecoding.Decoded || bodyDecoding.LimitExceeded ? new HttpBodyState(bodyDecoding) : null;
+            HttpBodyState? body = bodyDecoding.Decoded || bodyDecoding.LimitExceeded
+                ? new HttpBodyState(bodyDecoding)
+                : null;
             container.AppendLazy(_DetailsFieldId, FieldValue.None, _Populator, FieldValue.NewBytes(data), body);
         }
 
@@ -810,7 +817,9 @@ public sealed partial class HttpProtocol : IProtocol
         {
             return ParseError.InvalidData(ProtocolName, "HTTP details require message bytes");
         }
-        BodyDecoding decoding = context.Shared is HttpBodyState state ? state.Decoding : default;
+        BodyDecoding decoding = context.Shared is HttpBodyState state
+            ? state.Decoding
+            : default;
         return _PopulateHttpFields(context.Container, data, decoding);
     }
 
@@ -824,7 +833,10 @@ public sealed partial class HttpProtocol : IProtocol
         }
         ReadOnlySpan<byte> firstLine = httpData.Span[..firstLineEnd];
         bool isResponse = firstLine.StartsWith("HTTP/"u8);
-        _AppendHttpFields(in container, httpData, decoding, firstLineEnd, isResponse, isResponse ? null : _ReadMethod(firstLine));
+        string? method = isResponse
+            ? null
+            : _ReadMethod(firstLine);
+        _AppendHttpFields(in container, httpData, decoding, firstLineEnd, isResponse, method);
         return 0;
     }
 

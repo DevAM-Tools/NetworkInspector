@@ -93,7 +93,12 @@ public sealed partial class Packet
         return true;
     }
 
-    // Raw iterator constructors are public. Validate the caller's index before any slot access.
+    /// <summary>
+    /// Returns whether <paramref name="index"/> addresses a published slot in a <see cref="FieldTreeMode.Build"/> tree.
+    /// Raw iterator constructors are public, so they validate caller-supplied indices before any slot access.
+    /// </summary>
+    /// <param name="index">Candidate storage index.</param>
+    /// <returns><see langword="true"/> when the packet has a field tree and <paramref name="index"/> is published.</returns>
     internal bool IsPublishedTreeSlot(ushort index) => _HasFieldTree && index < _FieldCount;
 
     /// <summary>Gets a mutable field reference to the root field for protocol parsing.</summary>
@@ -170,8 +175,8 @@ public sealed partial class Packet
     /// <para><b>Lazy materialization (when <c>materialize</c> is true):</b> If the field is not found among eagerly-populated
     /// fields, search every pending container that can produce the requested id, including extension containers with unknown output,
     /// so the common case (found eagerly) costs nothing extra. Materialization appends new fields at the end of the flat array, so
-    /// after the first scan only the newly appended fields are scanned after each step.
-    /// One pass covers the registered containers because each builds its entire subtree inline.</para>
+    /// after the first scan only the newly appended fields are scanned after each step. Reading <see cref="_FieldCount"/>
+    /// in the loop bound also visits nested lazy containers appended by a concurrent non-descendant expansion.</para>
     /// </remarks>
     /// <seealso cref="TryGetFieldValue"/>
     /// <seealso cref="FieldLookupCookie"/>
@@ -198,13 +203,14 @@ public sealed partial class Packet
         {
             if (HasUnpopulatedLazyFields && Stack.GetField(fieldId) is not null)
             {
-                for (int i = 0; i < count && HasUnpopulatedLazyFields; i++)
+                // Re-read _FieldCount on every iteration: another thread expanding an outer container with descendants: false
+                // may append a nested lazy container at index >= count and finish the outer container before we reach it.
+                for (int i = 0; i < _FieldCount && HasUnpopulatedLazyFields; i++)
                 {
                     ref FieldBody body = ref GetFieldRef(i);
                     if (body.IsLazyPending && FieldWatch.CanLazyProduce(Stack, body.FieldId, fieldId))
                     {
                         MaterializeLazyField((ushort)i, descendants: true);
-                        count = _FieldCount;
                         if (_TryFindField(fieldId, ref cookie, _FieldCount, out field))
                         {
                             return true;
@@ -219,6 +225,14 @@ public sealed partial class Packet
         return false;
     }
 
+    /// <summary>
+    /// Scans slots from <paramref name="cookie"/> up to <paramref name="end"/> for the next field matching <paramref name="fieldId"/>.
+    /// </summary>
+    /// <param name="fieldId">The field identifier to match.</param>
+    /// <param name="cookie">Continuation position, advanced past the match or parked at <paramref name="end"/> on miss.</param>
+    /// <param name="end">Exclusive upper storage index bound for this scan.</param>
+    /// <param name="field">Receives the matching field cursor on success; <see langword="default"/> on miss.</param>
+    /// <returns><see langword="true"/> when a matching field was found before <paramref name="end"/>.</returns>
     private bool _TryFindField(FieldId fieldId, ref FieldLookupCookie cookie, int end, out Field field)
     {
         for (int i = cookie.Position; i < end; i++)
@@ -264,16 +278,56 @@ public sealed partial class Packet
     /// <summary>Where <see cref="_InsertField"/> links the new field relative to its anchor.</summary>
     internal enum InsertKind : byte
     {
-        Append, AppendLazy,
-        Prepend, PrependLazy,
-        After, AfterLazy
+        /// <summary>Appends an eager field as the last child of the anchor parent.</summary>
+        Append,
+
+        /// <summary>Appends a lazy container as the last child of the anchor parent.</summary>
+        AppendLazy,
+
+        /// <summary>Prepends an eager field as the first child of the anchor parent.</summary>
+        Prepend,
+
+        /// <summary>Prepends a lazy container as the first child of the anchor parent.</summary>
+        PrependLazy,
+
+        /// <summary>Inserts an eager field immediately after the anchor sibling.</summary>
+        After,
+
+        /// <summary>Inserts a lazy container immediately after the anchor sibling.</summary>
+        AfterLazy,
     }
 
-    // Lazy inserts publish their registry state before a Build observer receives the new cursor.
-    // The paired enum values keep the insertion position and the notification timing in one argument.
+    /// <summary>
+    /// Inserts a lazy container relative to <paramref name="anchor"/>, registering its callback and pending count before
+    /// publishing the slot or tree links so concurrent readers never observe a linked lazy container with a zero lazy index.
+    /// In <see cref="FieldTreeMode.Skip"/>, invokes <paramref name="callback"/> inline only when an observer, cache, or enclosing
+    /// expansion requests this container's contents.
+    /// </summary>
+    /// <param name="kind">Lazy insertion placement relative to <paramref name="anchor"/>.</param>
+    /// <param name="anchor">Parent index for append/prepend or sibling index for insert-after.</param>
+    /// <param name="id">Field identifier of the container.</param>
+    /// <param name="value">Published value of the container.</param>
+    /// <param name="text">Optional custom display text.</param>
+    /// <param name="callback">Populator delegate invoked when the container is materialized.</param>
+    /// <param name="input">Input value supplied via <see cref="LazyContext.Input"/>.</param>
+    /// <param name="shared">Optional shared state supplied via <see cref="LazyContext.Shared"/>.</param>
+    /// <param name="useContainerValue"><see langword="true"/> to reuse the published container value as callback input.</param>
+    /// <returns>Mutable cursor on the newly inserted lazy container.</returns>
+    /// <exception cref="FieldAppendException">
+    /// <paramref name="callback"/> is null, the anchor is invalid for insert-after, field or lazy capacity is exhausted,
+    /// the active cache is abandoned, or a post-seal insert falls outside the writer's claim.
+    /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal MutField InsertLazy(InsertKind kind, ushort anchor, FieldId id, scoped in FieldValue value, LazyString text,
-        LazyPopulator callback, scoped in FieldValue input, object? shared, bool useContainerValue = false)
+    internal MutField InsertLazy(
+        InsertKind kind,
+        ushort anchor,
+        FieldId id,
+        scoped in FieldValue value,
+        LazyString text,
+        LazyPopulator callback,
+        scoped in FieldValue input,
+        object? shared,
+        bool useContainerValue = false)
     {
         if (callback is null)
         {
@@ -283,43 +337,55 @@ public sealed partial class Packet
         {
             _ThrowIfInsertAfterRoot(anchor);
         }
-        if (_HasFieldTree)
-        {
-            if (_Finalized != 0)
-            {
-                _CheckClaimedAppend(kind, anchor);
-            }
-            _Lazy.EnsureCapacityForOne(useContainerValue);
-        }
 
-        ushort index = _InsertField(kind, anchor, id, in value, text, _RegularFieldLimit);
-        MutField container = new(this, index, id);
-        if (_HasFieldTree)
+        if (!_HasFieldTree)
         {
-            ref FieldBody body = ref _Fields.Slot(index);
-            body.LazyIndex = _Lazy.Add(callback, in input, shared, useContainerValue);
-            Volatile.Write(ref _PendingLazyCount, _PendingLazyCount + 1);
             if (_HasParseHooks)
             {
-                _Emit(id, in body.Value, in body.CustomText, index);
+                _EmitWithoutStorage(id, in value, in text, _RegularFieldLimit);
             }
-            if (_ExpandNested || (_HasParseHooks && _WatchExpands(id)))
+            MutField skipContainer = new(this, FieldBody.SkipStorageIndex, id);
+            if (_ExpandNested || WantsSkipContents(id))
             {
-                MaterializeLazyField(index, descendants: true);
+                bool previous = _ExpandNested;
+                _ExpandNested = true;
+                try
+                {
+                    _RunPopulator(in skipContainer, in input, shared, callback);
+                }
+                finally
+                {
+                    _ExpandNested = previous;
+                }
             }
+            return skipContainer;
         }
-        else if (_ExpandNested || WantsSkipContents(id))
+
+        if (_Finalized != 0)
         {
-            bool previous = _ExpandNested;
-            _ExpandNested = true;
-            try
-            {
-                _RunPopulator(in container, in input, shared, callback);
-            }
-            finally
-            {
-                _ExpandNested = previous;
-            }
+            _CheckClaimedAppend(kind, anchor);
+        }
+
+        ushort parentForAfter = kind == InsertKind.AfterLazy
+            ? _ParentForInsertAfter(anchor)
+            : anchor;
+        int slotIndex = _CheckSlot(_RegularFieldLimit);
+        _Lazy.EnsureCapacityForOne(useContainerValue);
+        ushort lazySlot = _Lazy.Add(callback, in input, shared, useContainerValue);
+        // Publish pending count and slot LazyIndex before _FieldCount or tree links expose the container to concurrent readers.
+        Volatile.Write(ref _PendingLazyCount, _PendingLazyCount + 1);
+        ushort index = kind == InsertKind.AppendLazy
+            ? _PublishAppendedSlot(slotIndex, anchor, id, in value, text, lazySlot)
+            : _PublishInsertedTreeSlot(kind, slotIndex, anchor, parentForAfter, id, in value, text, lazySlot, notify: false);
+        MutField container = new(this, index, id);
+        if (_HasParseHooks)
+        {
+            ref FieldBody body = ref _Fields.Slot(index);
+            _Emit(id, in body.Value, in body.CustomText, index);
+        }
+        if (_ExpandNested || (_HasParseHooks && _WatchExpands(id)))
+        {
+            MaterializeLazyField(index, descendants: true);
         }
         return container;
     }
@@ -448,28 +514,104 @@ public sealed partial class Packet
         return index;
     }
 
-    /// <summary>Appends a child on the parse thread. Consumers can reenter only after the child is complete and linked.</summary>
+    /// <summary>Appends a child on the active writer. Consumers can reenter only after the child is complete and linked.</summary>
+    /// <param name="parentIndex">Storage index of the parent.</param>
+    /// <param name="fieldId">Field identifier to store.</param>
+    /// <param name="value">Field value to store.</param>
+    /// <param name="customText">Optional custom display text.</param>
+    /// <param name="limit">Slot limit enforced before mutation.</param>
+    /// <param name="notify"><see langword="true"/> to emit parse hooks after publishing the slot.</param>
+    /// <returns>Storage index of the newly published child.</returns>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private ushort _AppendField(ushort parentIndex, FieldId fieldId, in FieldValue value, LazyString customText,
-        int limit, bool notify)
+    private ushort _AppendField(
+        ushort parentIndex,
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        int limit,
+        bool notify)
     {
         int index = _CheckSlot(limit);
+        return _PublishAppendedSlotCore(index, parentIndex, fieldId, in value, customText, lazyIndex: 0, notify);
+    }
+
+    /// <summary>
+    /// Publishes an already-validated lazy container append at <paramref name="index"/> with <paramref name="lazyIndex"/>
+    /// already written before <see cref="_FieldCount"/> or tree links expose the slot.
+    /// </summary>
+    /// <param name="index">Validated target slot index.</param>
+    /// <param name="parentIndex">Storage index of the parent.</param>
+    /// <param name="fieldId">Field identifier to store.</param>
+    /// <param name="value">Field value to store.</param>
+    /// <param name="customText">Optional custom display text.</param>
+    /// <param name="lazyIndex">Encoded non-zero lazy registry handle.</param>
+    /// <returns>Storage index of the published lazy container.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private ushort _PublishAppendedSlot(
+        int index,
+        ushort parentIndex,
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        ushort lazyIndex)
+        => _PublishAppendedSlotCore(index, parentIndex, fieldId, in value, customText, lazyIndex, notify: false);
+
+    /// <summary>
+    /// Initializes and links an appended slot. Uses plain link writes before <see cref="Seal"/> (where <see cref="Seal"/>
+    /// supplies the release barrier) and <see cref="Volatile"/> link writes after <see cref="Seal"/> for concurrent readers.
+    /// </summary>
+    /// <param name="index">Validated target slot index.</param>
+    /// <param name="parentIndex">Storage index of the parent.</param>
+    /// <param name="fieldId">Field identifier to store.</param>
+    /// <param name="value">Field value to store.</param>
+    /// <param name="customText">Optional custom display text.</param>
+    /// <param name="lazyIndex">Encoded lazy registry handle, or <c>0</c> for eager fields.</param>
+    /// <param name="notify"><see langword="true"/> to emit parse hooks after publishing the slot.</param>
+    /// <returns>Storage index of the published slot.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private ushort _PublishAppendedSlotCore(
+        int index,
+        ushort parentIndex,
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        ushort lazyIndex,
+        bool notify)
+    {
         ref FieldBody created = ref _Fields.EnsureSlot(index);
-        created.InitializeChild(fieldId, in value, customText, parentIndex);
+        created.InitializeChild(fieldId, in value, customText, parentIndex, lazyIndex);
         ref FieldBody parent = ref _Fields.Slot(parentIndex);
-        ushort last = parent.LastChildIndex;
-        created.PrevIndex = last;
-        _FieldCount = index + 1;
-        if (last == FieldBody.NullIndex)
+        if (_Finalized == 0)
         {
-            parent.FirstChildIndex = (ushort)index;
+            // Perf: before Seal, only the parse thread accesses this Packet; Seal's release fence publishes all slots at once.
+            ushort last = parent.LastChildUnordered();
+            created.SetPrevUnordered(last);
+            _FieldCount = index + 1;
+            if (last != FieldBody.NullIndex)
+            {
+                _Fields.Slot(last).SetNextUnordered((ushort)index);
+            }
+
+            parent.LinkAppendedChildUnordered((ushort)index, isFirst: last == FieldBody.NullIndex);
         }
         else
         {
-            _Fields.Slot(last).NextIndex = (ushort)index;
+            ushort last = parent.LastChildIndex;
+            created.PrevIndex = last;
+            _FieldCount = index + 1;
+            if (last == FieldBody.NullIndex)
+            {
+                parent.FirstChildIndex = (ushort)index;
+            }
+            else
+            {
+                _Fields.Slot(last).NextIndex = (ushort)index;
+            }
+
+            parent.LastChildIndex = (ushort)index;
+            parent.IncrementChildCount();
         }
-        parent.LastChildIndex = (ushort)index;
-        parent.IncrementChildCount();
+
         if (notify && _HasParseHooks)
         {
             _Emit(fieldId, in created.Value, in created.CustomText, (ushort)index);
@@ -492,6 +634,12 @@ public sealed partial class Packet
         }
     }
 
+    /// <summary>
+    /// Returns whether <paramref name="parent"/> was created during the active post-seal writer claim.
+    /// Uses an O(1) index comparison when no nested expansion interleaved slots, falling back to a parent walk otherwise.
+    /// </summary>
+    /// <param name="parent">Candidate parent storage index.</param>
+    /// <returns><see langword="true"/> when <paramref name="parent"/> belongs to the active claimed subtree.</returns>
     private bool _IsClaimedDescendant(ushort parent)
     {
         int start = _ClaimStart;
@@ -508,18 +656,76 @@ public sealed partial class Packet
         return parent == _ClaimContainer;
     }
 
-    private ushort _InsertTreeField(InsertKind kind, ushort anchorIndex, FieldId fieldId, in FieldValue value, LazyString customText, int limit)
+    /// <summary>Validates and inserts an eager pre-seal prepend or insert-after field.</summary>
+    /// <param name="kind">Prepend or insert-after placement.</param>
+    /// <param name="anchorIndex">Parent for prepend or sibling for insert-after.</param>
+    /// <param name="fieldId">Field identifier to store.</param>
+    /// <param name="value">Field value to store.</param>
+    /// <param name="customText">Optional custom display text.</param>
+    /// <param name="limit">Slot limit enforced before mutation.</param>
+    /// <returns>Storage index of the inserted field.</returns>
+    private ushort _InsertTreeField(
+        InsertKind kind,
+        ushort anchorIndex,
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        int limit)
+    {
+        ushort parentIndex = kind is InsertKind.After or InsertKind.AfterLazy
+            ? _ParentForInsertAfter(anchorIndex)
+            : anchorIndex;
+        int index = _CheckSlot(limit);
+        return _PublishInsertedTreeSlot(
+            kind,
+            index,
+            anchorIndex,
+            parentIndex,
+            fieldId,
+            in value,
+            customText,
+            lazyIndex: 0,
+            notify: kind is InsertKind.Prepend or InsertKind.After);
+    }
+
+    /// <summary>
+    /// Publishes an already-validated prepend or insert-after field at <paramref name="index"/> with optional
+    /// <paramref name="lazyIndex"/> initialized before <see cref="_FieldCount"/> or tree links expose the slot.
+    /// </summary>
+    /// <param name="kind">Prepend or insert-after placement.</param>
+    /// <param name="index">Validated target slot index.</param>
+    /// <param name="anchorIndex">Parent for prepend or sibling for insert-after.</param>
+    /// <param name="parentIndex">Resolved parent storage index.</param>
+    /// <param name="fieldId">Field identifier to store.</param>
+    /// <param name="value">Field value to store.</param>
+    /// <param name="customText">Optional custom display text.</param>
+    /// <param name="lazyIndex">Encoded lazy registry handle, or <c>0</c> for eager fields.</param>
+    /// <param name="notify"><see langword="true"/> to emit parse hooks after publishing the slot.</param>
+    /// <returns>Storage index of the inserted field.</returns>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private ushort _PublishInsertedTreeSlot(
+        InsertKind kind,
+        int index,
+        ushort anchorIndex,
+        ushort parentIndex,
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        ushort lazyIndex,
+        bool notify)
     {
         bool after = kind is InsertKind.After or InsertKind.AfterLazy;
-        ushort parentIndex = after ? _ParentForInsertAfter(anchorIndex) : anchorIndex;
-        int index = _CheckSlot(limit);
         ref FieldBody created = ref _Fields.EnsureSlot(index);
         ref FieldBody parent = ref _Fields.Slot(parentIndex);
-        ushort next = after ? _Fields.Slot(anchorIndex).NextIndex : parent.FirstChildIndex;
+        ushort next = after
+            ? _Fields.Slot(anchorIndex).NextIndex
+            : parent.FirstChildIndex;
 
-        created.InitializeChild(fieldId, in value, customText, parentIndex);
+        created.InitializeChild(fieldId, in value, customText, parentIndex, lazyIndex);
         created.NextIndex = next;
-        created.PrevIndex = after ? anchorIndex : FieldBody.NullIndex;
+        created.PrevIndex = after
+            ? anchorIndex
+            : FieldBody.NullIndex;
         _FieldCount = index + 1;
         if (after)
         {
@@ -538,7 +744,7 @@ public sealed partial class Packet
             _Fields.Slot(next).PrevIndex = (ushort)index;
         }
         parent.IncrementChildCount();
-        if (_HasParseHooks && kind is InsertKind.Prepend or InsertKind.After)
+        if (notify && _HasParseHooks)
         {
             _Emit(fieldId, in created.Value, in created.CustomText, (ushort)index);
         }

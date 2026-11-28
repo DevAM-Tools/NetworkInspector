@@ -1,0 +1,83 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" role="img">
+  <title>Packet writer lifecycle</title>
+  <desc>TryParse starts a new or recycled packet in the Parsing state with _Writer held by the parse thread and _Finalized set to 0. Seal publishes _Finalized = 1 and releases _Writer to 0, moving to Sealed. In Sealed, MaterializeLazyField acquires _Writer to append under its claimed container and releases _Writer back to 0 while remaining Sealed. PrepareForReuse acquires _Writer exclusively, clears _Finalized to 0, increments ParseStamp, and returns to Parsing.</desc>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --box-parse: #e8eefc;
+      --box-seal: #e6f4ea;
+      --stroke-parse: #2b4a9a;
+      --stroke-seal: #1e6f43;
+      --line: #344054;
+      --accent: #7a2e0e;
+      --text: #101828;
+      --muted: #475467;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #11161f;
+        --box-parse: #1d2740;
+        --box-seal: #163024;
+        --stroke-parse: #8fb0ff;
+        --stroke-seal: #6ce9a6;
+        --line: #cbd5e1;
+        --accent: #fdb022;
+        --text: #f1f5f9;
+        --muted: #cbd5e1;
+      }
+    }
+    .canvas { fill: var(--bg); }
+    .parse { fill: var(--box-parse); stroke: var(--stroke-parse); stroke-width: 2; }
+    .seal { fill: var(--box-seal); stroke: var(--stroke-seal); stroke-width: 2; }
+    .start { fill: var(--line); }
+    .edge { fill: none; stroke: var(--line); stroke-width: 2; marker-end: url(#arrow); }
+    .loop { fill: none; stroke: var(--accent); stroke-width: 2; marker-end: url(#arrow-accent); }
+    .title { fill: var(--text); font: 600 16px sans-serif; text-anchor: middle; }
+    .sub { fill: var(--muted); font: 14px sans-serif; text-anchor: middle; }
+    .label { fill: var(--text); font: 14px sans-serif; text-anchor: middle; }
+    .label-accent { fill: var(--accent); font: 14px sans-serif; text-anchor: start; }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--line)"/>
+    </marker>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="var(--accent)"/>
+    </marker>
+  </defs>
+
+  <rect class="canvas" x="0" y="0" width="780" height="300" rx="8"/>
+
+  <!-- Start dot -->
+  <circle class="start" cx="38" cy="145" r="8"/>
+  <path class="edge" d="M46 145 L118 145"/>
+  <text class="label" x="82" y="132">TryParse</text>
+
+  <!-- Parsing state -->
+  <rect class="parse" x="120" y="95" width="210" height="100" rx="10"/>
+  <text class="title" x="225" y="132">Parsing</text>
+  <text class="sub" x="225" y="156">_Writer = parseThread</text>
+  <text class="sub" x="225" y="178">_Finalized = 0</text>
+
+  <!-- Sealed state -->
+  <rect class="seal" x="480" y="95" width="210" height="100" rx="10"/>
+  <text class="title" x="585" y="132">Sealed</text>
+  <text class="sub" x="585" y="156">_Writer = 0 (free)</text>
+  <text class="sub" x="585" y="178">_Finalized = 1</text>
+
+  <!-- Parsing -> Sealed -->
+  <path class="edge" d="M330 120 L478 120"/>
+  <text class="label" x="405" y="92">Seal()</text>
+  <text class="sub" x="405" y="110">release _Finalized, _Writer = 0</text>
+
+  <!-- Sealed -> Parsing (recycle) -->
+  <path class="edge" d="M480 175 L332 175"/>
+  <text class="label" x="405" y="200">PrepareForReuse()</text>
+  <text class="sub" x="405" y="220">CAS _Writer, _Finalized = 0</text>
+
+  <!-- Sealed self-loop (post-seal lazy expansion) -->
+  <path class="loop" d="M625 95 C625 32, 738 32, 738 145 C738 232, 625 232, 625 197"/>
+  <text class="label-accent" x="505" y="42">MaterializeLazyField()</text>
+  <text class="label-accent" x="505" y="62">CAS _Writer, claimed append only</text>
+</svg>

@@ -1497,7 +1497,7 @@ internal sealed class PacketExitPointTests
     }
 
     [Test]
-    public async Task RegisterLazyPopulator_NineContainers_GrowsTableAndMaterializes()
+    public async Task InsertLazyNineContainersGrowsTableAndMaterializes()
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());

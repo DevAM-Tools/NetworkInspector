@@ -7,15 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## Unreleased
+## [Unreleased]
 
-- **feat!** Fields are final when appended. Replace `MutField.SetValue`, `SetCustomText`, `AppendCustomText` and
-  `ClearCustomText` calls with an append that supplies the final value and optional display text.
-- **feat!** Migrate lazy callbacks to `ParseResult Populate(in LazyContext context)`. Append through
-  `context.Container` and read the original input from `context.Input` in Build and Skip. A cached delegate can
-  receive shared state through the overload with separate input and `shared`. After sealing, callbacks append under
-  their own container or descendants created by that invocation. Use prepend and insert-after during the initial parse.
-  [Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md#93-how-data-flows-to-the-populator)
+### Changed
+
+- **Fields are final when appended (breaking).** `MutField.SetValue`, `SetCustomText`, `AppendCustomText`, and
+  `ClearCustomText` are removed; supply the final value and optional display text at append (`Append`,
+  `AppendWithCustomText`, `Prepend*`, `InsertAfter*`).
+- **Lazy callbacks take `in LazyContext` (breaking).** Migrate `LazyPopulator` implementations to
+  `ParseResult Populate(in LazyContext context)`, append via `context.Container`, and read input via `context.Input`
+  (plus optional `context.Shared`) in both `FieldTreeMode.Build` and `FieldTreeMode.Skip`. After `Seal`, callbacks
+  append only under their claimed container or descendants created during that claim; `Prepend*` and `InsertAfter*`
+  are parse-time only. See [Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md#93-how-data-flows-to-the-populator).
 
 ## [0.23.0] — Base application packages for local tools, generic plugins with licenses, and limits as settings everywhere
 

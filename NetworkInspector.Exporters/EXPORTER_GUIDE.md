@@ -1,4 +1,4 @@
-﻿<!-- Copyright © 2026 DevAM. Licensed under the MIT License. See LICENSE in the repository root. -->
+<!-- Copyright © 2026 DevAM. Licensed under the MIT License. See LICENSE in the repository root. -->
 
 # Exporter Implementation Guide
 
@@ -850,12 +850,11 @@ rents nothing it does not need.
 Use `LazyString.FormatLazy()` for deferred formatting in field display text.
 Prefer static lookup tables for known value domains.
 
-**Custom text is final at append.** A dissector sets a field's custom text when it appends the field (`AppendWithCustomText`,
-`AppendLazyWithCustomText`, or a deferred `LazyString`). Observers and tree-free exports see exactly that text, so a tree export
-and a selected-fields export of the same packet show the same text; changing it later (`SetCustomText`, `AppendCustomText`,
-`ClearCustomText`) is discouraged and throws `InvalidOperationException` once the packet is sealed. An exporter that stages fields
-while the parse runs keeps the `LazyString` and evaluates it in `EndPacket`, never in `OnField` (a deferred text may be completed
-until the parse of the packet ends). See the protocol guide ("Custom text is final at append").
+**Custom text is final at append.** A dissector sets a field's value and optional custom display text once, when it appends
+the field (`AppendWithCustomText`, `AppendLazyWithCustomText`, `PrependWithCustomText`, `InsertAfterWithCustomText`, or a
+deferred `LazyString`). `MutField` exposes no post-append value or text setters, so tree exports and tree-free selected-fields
+exports of the same packet always observe the same text. An exporter that stages fields while the parse runs keeps the
+`LazyString` and evaluates it in `EndPacket`, never in `OnField`. See the protocol guide ("Custom text is final at append").
 
 **A text whose formatter fails.** Core contains the fault where a text is read: `LazyString.AsString`, `Field.ToString()`, and
 `Packet.Info` return `LazyString.FormatFailedText` instead of throwing, so a UI list never crashes. An exporter must not write that

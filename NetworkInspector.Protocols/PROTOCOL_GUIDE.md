@@ -1,4 +1,4 @@
-﻿<!-- Copyright © 2026 DevAM. Licensed under the MIT License. See LICENSE in the repository root. -->
+<!-- Copyright © 2026 DevAM. Licensed under the MIT License. See LICENSE in the repository root. -->
 
 # C# Protocol Implementation Guide
 
@@ -2603,13 +2603,11 @@ Frame ──[frame.link_type]──► Ethernet ──[eth.type]──► IPv4/I
 
 ### Lazy Populator
 
-- [ ] Pre-allocate delegate in `OnStartCustom()` (captures only `this`)
-- [ ] Read the supplied bytes from `context.Input.Data.AsBytes()`
-- [ ] Read pre-computed helper fields via `TryGetPrev` on `MutField` with `materialize: false` (bounded walk)
-- [ ] Append all child fields via `container.Append()` / `container.AppendWithCustomText()`
-- [ ] May call `TryCallNextProtocol*()` dispatch methods
-- [ ] Do NOT call `context.RecordGroupPresence()` inside the populator
-- [ ] Return `ParseResult` (0 on success)
+- [ ] Pre-allocate `LazyPopulator` delegate in `OnStartCustom()` (captures only `this`; `NIGEN016` rejects captured locals/parameters)
+- [ ] Read the supplied input from `context.Input` and optional shared state from `context.Shared`, and append below `context.Container`
+- [ ] Append child fields only under `context.Container` or descendants created during this invocation (`Append*` / `AppendLazy*`; never `Prepend*` or `InsertAfter*`)
+- [ ] Must NOT call `TryCallNextProtocol*()`, `CallProtocol()`, `TryBindBuffer()`, `SetPacketInfo()`, or `context.RecordGroupPresence()` inside the populator
+- [ ] Return `ParseResult` (`0` on success)
 
 ### Display Text
 

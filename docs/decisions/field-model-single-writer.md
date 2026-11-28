@@ -1,21 +1,15 @@
 <!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
 
-# One writer per packet
+# Decision — One writer per packet
 
-A packet has one writer during the initial parse. After sealing, concurrent readers can walk published links.
-A reader that expands a pending container acquires the packet writer. Writers on different packets are independent.
+**Status:** accepted
 
-An insertion checks its capacity and ownership before publishing its initialized slot. Publication orders the count and links
-so a reader can follow a newly published child. Each committed field occupies one slot. Callbacks can append only within
-their claim. Prepend and insert-after remain available to the initial parser. Recycling uses the same writer claim and
-reports an active materializer to the caller.
+**Context:** Per-container post-seal parallel writers required atomic slot reservations (`_AllocatedFieldCount`), in-order publication spinning (`WaitUntilFieldPublished`), per-slot outer-owner tags, and unlinked tombstones for failed reservations across [`Packet`](../../NetworkInspector.Core/Packet.cs), [`FieldBody`](../../NetworkInspector.Core/Fields/FieldBody.cs), and [`ValueCache`](../../NetworkInspector.Core/ValueCaches/ValueCache.cs). See [Packet field model](../concepts.md#packet-field-model) and [Profiling scenarios](../../NetworkInspector.Profiling/README.md).
 
-A callback may reenter the writer on its own thread. Consuming the pending delegate before invocation prevents a second
-invocation through that path. A callback already writing another packet can return a partial result when joining a busy
-writer would introduce a wait cycle. Cache traversal reports incomplete materialization to its caller.
+**Decision:** Give each [`Packet`](../../NetworkInspector.Core/Packet.cs) a single writer word (`_Writer`): the parse thread owns it until `Seal()`, any post-seal reader expanding a pending lazy container acquires it with `Interlocked.CompareExchange` while read-only walks follow published `Volatile` links without locking, and `PrepareForReuse` acquires the same word exclusively (returning `RecycleError.MaterializerActive` if held by another thread, or `RecycleError.NotFinalized` on same-thread reentry or a never-sealed packet). Consuming the pending `LazyPopulatorRegistry` slot before invoking user code keeps same-thread reentrant reads cycle-free, publishing `LazyIndex` and `_PendingLazyCount` before `_FieldCount` and tree links prevents concurrent readers from seeing an unindexed lazy container, and `_PopulatorDepth` refuses cross-packet writer waits that could deadlock (`ValueCache.EnsureMaterialized` records `IsMaterializationIncomplete` when a reentrant pull sees an unfinished callback).
 
-Per-container parallel writers required slot reservations, in-order publication, ownership tags and recovery slots after
-failed reservations. Packet ownership removes these mechanisms. Its cost is serialization when several readers expand
-different containers of one packet. The shared-reader benchmarks exercise that cost with four and eight readers.
+**Rejected:** Per-container concurrent post-seal writers — required reservation spinning, tombstones, and inline-only nested lazy subtrees across ~1,000 extra lines · A reader/writer lock around read-only tree navigation — serializes `materialize: false` and already-expanded readers on shared packets · Packet-owned `FieldBody[][]` pages without slabs — regressed rolling 10,000-packet retention memory and throughput in A/B measurement.
 
-[Packet field model](../concepts.md#packet-field-model) · [Profiling scenarios](../../NetworkInspector.Profiling/README.md)
+**Consequences:** Eliminates tombstones, slot-publication waits, and `MutField` ancestry while letting nested lazy containers stay deferred at any depth and keeping different packets independent. Multiple threads expanding distinct lazy containers on the *same* packet now serialize their callback execution; `packet-shared-readers-4` and `packet-shared-readers-8` measure that contention path. Pre-seal single-thread appends use plain link stores published by `Seal()`, while post-seal appends keep `Volatile` release link stores for concurrent `materialize: false` readers.
+
+**Enforced in:** `Packet._Writer`, `Packet.Seal`, and `Packet.PrepareForReuse` in [`NetworkInspector.Core/Packet.cs`](../../NetworkInspector.Core/Packet.cs) · `Packet._TryEnterWriter`, `Packet._RunPending`, and `Packet._MaterializeSelected` in [`NetworkInspector.Core/Packet.Lazy.cs`](../../NetworkInspector.Core/Packet.Lazy.cs) · `Packet.TryGetNextField`, `Packet.InsertLazy`, and `Packet._CheckClaimedAppend` in [`NetworkInspector.Core/Packet.Fields.cs`](../../NetworkInspector.Core/Packet.Fields.cs)

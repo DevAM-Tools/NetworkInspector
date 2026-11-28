@@ -7,10 +7,14 @@ internal sealed class PacketLatency
 {
     #region Timed observations
 
+    /// <summary>Log2-bucketed histogram counters (64 powers of two × 16 linear sub-buckets).</summary>
     private readonly long[] _Bins = new long[64 * 16];
+
+    /// <summary>Total number of recorded samples since construction or the last <see cref="Reset"/>.</summary>
     private long _Count;
 
     /// <summary>Counts one elapsed interval without allocating on the sampling thread.</summary>
+    /// <param name="ticks">Elapsed stopwatch ticks for one operation.</param>
     internal void Record(long ticks)
     {
         int exponent = System.Numerics.BitOperations.Log2((ulong)Math.Max(1, ticks));

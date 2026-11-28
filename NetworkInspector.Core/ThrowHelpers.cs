@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Core;
 
@@ -60,15 +60,15 @@ internal static class ThrowHelpers
             "This field belongs to an earlier parse of its packet: the packet was recycled since. Do not keep fields across a recycle.");
 
     /// <summary>
-    /// Throws when a skip-tree cursor is read outside the synthetic root or an in-flight lazy populator.
+    /// Throws when a non-root cursor's value or custom text is read on a <see cref="FieldTreeMode.Skip"/> packet.
     /// </summary>
     /// <exception cref="InvalidOperationException">Always.</exception>
     [DoesNotReturn]
     [MethodImpl(MethodImplOptions.NoInlining)]
     internal static void ThrowSkipFieldTreeValue()
         => throw new InvalidOperationException(
-            "Field values are not available on a packet parsed with FieldTreeMode.Skip except at the root and during an "
-            + "in-flight skip-tree lazy populator.");
+            "Field values and custom texts are not stored on a packet parsed with FieldTreeMode.Skip except at the synthetic root. "
+            + "Inside a LazyPopulator, read LazyContext.Input instead of Container.Value.");
 
     /// <summary>Throws when a parse factory receives a <see cref="FieldTreeMode"/> other than Build or Skip.</summary>
     /// <param name="fieldTree">The rejected mode; reported as the actual value of the exception.</param>

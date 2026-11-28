@@ -194,6 +194,42 @@ internal static class AbReport
             double ratio = best
                 ? fastestB.Measurement.Throughput / fastestA.Measurement.Throughput
                 : medianB / medianA;
+            double allocA = best
+                ? fastestA.Measurement.AllocBytesPerUnit
+                : _MedianOf(a, static m => m.AllocBytesPerUnit);
+            double allocB = best
+                ? fastestB.Measurement.AllocBytesPerUnit
+                : _MedianOf(b, static m => m.AllocBytesPerUnit);
+            double gen0A = best
+                ? 1_000_000d * fastestA.Measurement.Gen0 / fastestA.Measurement.WorkUnits
+                : _MedianOf(a, static m => m.Gen0);
+            double gen0B = best
+                ? 1_000_000d * fastestB.Measurement.Gen0 / fastestB.Measurement.WorkUnits
+                : _MedianOf(b, static m => m.Gen0);
+            double gen1A = best
+                ? 1_000_000d * fastestA.Measurement.Gen1 / fastestA.Measurement.WorkUnits
+                : _MedianOf(a, static m => m.Gen1);
+            double gen1B = best
+                ? 1_000_000d * fastestB.Measurement.Gen1 / fastestB.Measurement.WorkUnits
+                : _MedianOf(b, static m => m.Gen1);
+            double gen2A = best
+                ? 1_000_000d * fastestA.Measurement.Gen2 / fastestA.Measurement.WorkUnits
+                : _MedianOf(a, static m => m.Gen2);
+            double gen2B = best
+                ? 1_000_000d * fastestB.Measurement.Gen2 / fastestB.Measurement.WorkUnits
+                : _MedianOf(b, static m => m.Gen2);
+            double pauseA = best
+                ? fastestA.Measurement.PausePercent
+                : _MedianOf(a, static m => m.PausePercent);
+            double pauseB = best
+                ? fastestB.Measurement.PausePercent
+                : _MedianOf(b, static m => m.PausePercent);
+            double retainedA = best
+                ? fastestA.Measurement.RetainedBytesPerUnit
+                : _FiniteMedianOf(a, static m => m.RetainedBytesPerUnit);
+            double retainedB = best
+                ? fastestB.Measurement.RetainedBytesPerUnit
+                : _FiniteMedianOf(b, static m => m.RetainedBytesPerUnit);
             result.Add(new ScenarioComparison(
                 group.Key,
                 a[0].Measurement.WorkUnitName,
@@ -206,18 +242,18 @@ internal static class AbReport
                 Math.Max(_Spread(a), _Spread(b)),
                 scenarioNoise,
                 limit,
-                best ? fastestA.Measurement.AllocBytesPerUnit : _MedianOf(a, static m => m.AllocBytesPerUnit),
-                best ? fastestB.Measurement.AllocBytesPerUnit : _MedianOf(b, static m => m.AllocBytesPerUnit),
-                best ? 1_000_000d * fastestA.Measurement.Gen0 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen0),
-                best ? 1_000_000d * fastestB.Measurement.Gen0 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen0),
-                best ? 1_000_000d * fastestA.Measurement.Gen1 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen1),
-                best ? 1_000_000d * fastestB.Measurement.Gen1 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen1),
-                best ? 1_000_000d * fastestA.Measurement.Gen2 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen2),
-                best ? 1_000_000d * fastestB.Measurement.Gen2 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen2),
-                best ? fastestA.Measurement.PausePercent : _MedianOf(a, static m => m.PausePercent),
-                best ? fastestB.Measurement.PausePercent : _MedianOf(b, static m => m.PausePercent),
-                best ? fastestA.Measurement.RetainedBytesPerUnit : _FiniteMedianOf(a, static m => m.RetainedBytesPerUnit),
-                best ? fastestB.Measurement.RetainedBytesPerUnit : _FiniteMedianOf(b, static m => m.RetainedBytesPerUnit)));
+                allocA,
+                allocB,
+                gen0A,
+                gen0B,
+                gen1A,
+                gen1B,
+                gen2A,
+                gen2B,
+                pauseA,
+                pauseB,
+                retainedA,
+                retainedB));
         }
 
         error = incomplete.Count == 0
@@ -407,26 +443,34 @@ internal static class AbReport
             writer.WriteLine();
         }
 
-        string extraHeader = best ? " Median A → B | Stable |" : string.Empty;
-        string extraRule = best ? "--------------|--------|" : string.Empty;
+        string extraHeader = best
+            ? " Median A → B | Stable |"
+            : string.Empty;
+        string extraRule = best
+            ? "--------------|--------|"
+            : string.Empty;
         writer.WriteLine("| Scenario | Δ % | A → B (unit/s) | Alloc/unit A → B | Spread / noise / limit % | GC0/1/2 A → B | GC pause % A → B |" + extraHeader);
         writer.WriteLine("|----------|-----|----------------|------------------|--------------------------|---------------|------------------|" + extraRule);
         foreach (ScenarioComparison c in comparisons)
         {
-            string marker = gateNames.Contains(c.Scenario) ? " *" : string.Empty;
-            writer.Write(string.Create(
-                CultureInfo.InvariantCulture,
-                $"| {c.Scenario}{marker} | {c.Delta:+0.00%;-0.00%} | {(best ? c.BestA : c.MedianA):N0} → {(best ? c.BestB : c.MedianB):N0} {c.WorkUnit} | "));
-            writer.Write(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{c.AllocA:F1} → {c.AllocB:F1} | {c.Spread:0.0%} / {c.Noise:0.0%} / {c.Limit:0.0%} | "));
-            writer.Write(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{c.Gen0A:0.#}/{c.Gen1A:0.#}/{c.Gen2A:0.#} → {c.Gen0B:0.#}/{c.Gen1B:0.#}/{c.Gen2B:0.#} | "));
+            string marker = gateNames.Contains(c.Scenario)
+                ? " *"
+                : string.Empty;
+            double valueA = best
+                ? c.BestA
+                : c.MedianA;
+            double valueB = best
+                ? c.BestB
+                : c.MedianB;
+            writer.Write(Invariant($"| {c.Scenario}{marker} | {c.Delta:+0.00%;-0.00%} | {valueA:N0} → {valueB:N0} {c.WorkUnit} | "));
+            writer.Write(Invariant($"{c.AllocA:F1} → {c.AllocB:F1} | {c.Spread:0.0%} / {c.Noise:0.0%} / {c.Limit:0.0%} | "));
+            writer.Write(Invariant($"{c.Gen0A:0.#}/{c.Gen1A:0.#}/{c.Gen2A:0.#} → {c.Gen0B:0.#}/{c.Gen1B:0.#}/{c.Gen2B:0.#} | "));
             writer.Write(Invariant($"{c.PauseA:0.00} → {c.PauseB:0.00} |"));
             if (best)
             {
-                string stability = c.Stable ? "stable" : "UNSTABLE";
+                string stability = c.Stable
+                    ? "stable"
+                    : "UNSTABLE";
                 writer.Write(Invariant($" {c.MedianA:N0} → {c.MedianB:N0} | {stability} |"));
             }
 
@@ -441,12 +485,8 @@ internal static class AbReport
             gateSet = gateSet.FindAll(static c => c.Stable);
         }
 
-        writer.Write(string.Create(
-            CultureInfo.InvariantCulture,
-            $"Geomean over all {comparisons.Count} scenarios: {GeometricMeanDelta(comparisons):+0.00%;-0.00%}. "));
-        writer.WriteLine(string.Create(
-            CultureInfo.InvariantCulture,
-            $"Gate set: {gateSet.Count} scenarios, geomean {geomean:+0.00%;-0.00%}."));
+        writer.Write(Invariant($"Geomean over all {comparisons.Count} scenarios: {GeometricMeanDelta(comparisons):+0.00%;-0.00%}. "));
+        writer.WriteLine(Invariant($"Gate set: {gateSet.Count} scenarios, geomean {geomean:+0.00%;-0.00%}."));
         writer.WriteLine();
         writer.WriteLine(gateLine);
     }

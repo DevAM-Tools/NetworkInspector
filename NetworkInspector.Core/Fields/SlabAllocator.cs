@@ -27,8 +27,8 @@ namespace NetworkInspector.Core.Fields;
 /// lifetime and are freed together via <c>Reset()</c>), this allocator has no collective
 /// deallocation. Each consumer independently references its slice of the backing array.
 /// The slab stays alive as long as <em>any</em> consumer still holds a reference to the
-/// backing array — the GC manages individual lifetimes, not the allocator. This is the model for field tables and
-/// lazy-populator tables (one per parse thread) and, through <c>FrameSlabAllocator</c> in Sources, for frame buffers that a
+/// backing array — the GC manages individual lifetimes, not the allocator. This is the model for field-body chunks
+/// (one slab per parse thread) and, through <c>FrameSlabAllocator</c> in Sources, for frame buffers that a
 /// session may keep indefinitely. The opposite model (one owner, reset and rollback, pooled chunks) is
 /// <c>BatchByteArena</c> in <c>NetworkInspector.Exporters</c>; the two are deliberately separate implementations because their
 /// release rules exclude each other, and this type's allocation path is measured hot code that must not carry arena branches.

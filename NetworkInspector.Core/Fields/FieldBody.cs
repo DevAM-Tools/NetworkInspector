@@ -64,12 +64,10 @@ internal struct FieldBody
     private ushort _ChildCount;
 
     /// <summary>
-    /// A positive value names a registry slot. The writer marks completed containers with a negative value
-    /// until the parser finishes using their ancestry. Eager fields start at zero.
+    /// Zero for eager and completed fields; a positive 16-bit encoded <see cref="LazyPopulatorRegistry"/> slot while pending
+    /// or while its populator is still running on the packet writer.
     /// </summary>
     private volatile int _LazyIndex;
-
-    internal readonly bool IsLazyContainer => _LazyIndex != 0;
 
     /// <summary>
     /// Creates a field body node with a value and no links. Plain stores, as in the other constructors: the node reaches
@@ -93,16 +91,22 @@ internal struct FieldBody
     }
 
     /// <summary>
-    /// Initializes the reserved slot directly, including recycled slots, before any link exposes it. Stores value, optional custom text, and
-    /// parent; all sibling and child links <see cref="NullIndex"/>, child count 0, not lazy. Plain stores: the node is
-    /// published to other threads only through the packet's field-count release store.
+    /// Initializes the reserved slot directly, including recycled slots, before any link exposes it. Stores value, optional custom text,
+    /// parent, and optional encoded lazy slot; all sibling and child links are <see cref="NullIndex"/> and child count is 0. Plain stores:
+    /// the node is published to other threads only through the packet's field-count release store or <see cref="Packet.Seal"/>.
     /// </summary>
     /// <param name="fieldId">Identifier of the field definition.</param>
     /// <param name="value">The field value.</param>
     /// <param name="customText">Custom display text, or <c>default</c> for none.</param>
     /// <param name="parentIndex">Storage index of the parent, or <see cref="NullIndex"/>.</param>
+    /// <param name="lazyIndex">Encoded <see cref="LazyPopulatorRegistry"/> slot for lazy containers, or <c>0</c> for eager fields.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal void InitializeChild(FieldId fieldId, in FieldValue value, LazyString customText, ushort parentIndex)
+    internal void InitializeChild(
+        FieldId fieldId,
+        in FieldValue value,
+        LazyString customText,
+        ushort parentIndex,
+        ushort lazyIndex = 0)
     {
         _Value = value;
         _CustomText = customText;
@@ -113,7 +117,7 @@ internal struct FieldBody
         _NextIndex = NullIndex;
         _PrevIndex = NullIndex;
         _ChildCount = 0;
-        _LazyIndex = 0;
+        _LazyIndex = lazyIndex;
     }
 
     /// <summary>Creates a field body node with no value (container).</summary>
@@ -260,22 +264,70 @@ internal struct FieldBody
         Volatile.Write(ref _ChildCount, (ushort)(current + 1));
     }
 
+    /// <summary>
+    /// Reads <see cref="_LastChildIndex"/> without a memory barrier. Used only before <see cref="Packet.Seal"/> on the single
+    /// parse thread; <see cref="Packet.Seal"/> publishes all pre-seal writes with a release store.
+    /// </summary>
+    /// <returns>Storage index of the last child, or <see cref="NullIndex"/> when none exists.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal readonly ushort LastChildUnordered() => _LastChildIndex;
+
+    /// <summary>
+    /// Writes <see cref="_PrevIndex"/> without a memory barrier during single-thread pre-seal parsing.
+    /// </summary>
+    /// <param name="prev">Storage index of the preceding sibling, or <see cref="NullIndex"/>.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetPrevUnordered(ushort prev) => _PrevIndex = prev;
+
+    /// <summary>
+    /// Writes <see cref="_NextIndex"/> without a memory barrier during single-thread pre-seal parsing.
+    /// </summary>
+    /// <param name="next">Storage index of the following sibling, or <see cref="NullIndex"/>.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void SetNextUnordered(ushort next) => _NextIndex = next;
+
+    /// <summary>
+    /// Links an appended child into this parent without volatile barriers during single-thread pre-seal parsing.
+    /// </summary>
+    /// <param name="childIndex">Storage index of the newly appended child.</param>
+    /// <param name="isFirst"><see langword="true"/> when this parent had no children yet.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void LinkAppendedChildUnordered(ushort childIndex, bool isFirst)
+    {
+        if (isFirst)
+        {
+            _FirstChildIndex = childIndex;
+        }
+
+        _LastChildIndex = childIndex;
+        if (_ChildCount != ushort.MaxValue)
+        {
+            _ChildCount++;
+        }
+    }
+
     #endregion
 
     #region Lazy field support
 
     /// <summary>
-    /// The positive registry slot stays visible until the callback finishes. Only the packet's writer visits the registry.
+    /// Encoded 1-based <see cref="LazyPopulatorRegistry"/> slot while pending or running, or <c>0</c> otherwise.
+    /// Only the packet's writer visits the registry.
     /// </summary>
     internal ushort LazyIndex
     {
-        readonly get => (ushort)Math.Max(0, _LazyIndex);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        readonly get => (ushort)_LazyIndex;
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         set => _LazyIndex = value;
     }
 
+    /// <summary>Whether this container still has an uncompleted lazy populator.</summary>
     internal readonly bool IsLazyPending => _LazyIndex > 0;
 
-    internal void FinishLazyMaterialization() => _LazyIndex = -1;
+    /// <summary>Clears the pending slot after the populator finishes so readers no longer enter the writer for this field.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void FinishLazyMaterialization() => _LazyIndex = 0;
 
     #endregion
 }

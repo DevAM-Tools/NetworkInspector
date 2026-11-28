@@ -5,6 +5,8 @@ namespace NetworkInspector.Core.Tests.FieldModel;
 /// <summary>Compares three independent public read paths against the list model for every seed.</summary>
 internal sealed class RandomScriptTests
 {
+    #region Seeded reference comparison
+
     /// <summary>Reproducible case identifiers visible in the test runner.</summary>
     public static IEnumerable<int> Seeds() => Enumerable.Range(1, 300);
 
@@ -56,6 +58,10 @@ internal sealed class RandomScriptTests
         }
     }
 
+    #endregion
+
+    #region Snapshot collection
+
     /// <summary>Excludes packet metadata and compares parent tokens as well as visit order.</summary>
     private static void _Collect(Field field, ScriptProtocol protocol, List<ReferenceTree.Entry> output)
     {
@@ -73,6 +79,11 @@ internal sealed class RandomScriptTests
         int parentToken = Array.IndexOf(protocol.Ids, parent.FieldId) >= 0 && parent.Value.Data.TryGetAsU64(out ulong value)
             ? (int)value
             : 0;
-        output.Add(new(slot, (int)token, parentToken, field.CustomText.IsNull ? null : field.CustomText.AsString));
+        string? customText = field.CustomText.IsNull
+            ? null
+            : field.CustomText.AsString;
+        output.Add(new(slot, (int)token, parentToken, customText));
     }
+
+    #endregion
 }

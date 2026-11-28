@@ -898,6 +898,67 @@ internal sealed class FieldIteratorTests
     }
 
     [Test]
+    public async Task DefaultDfsAndFlatEnumerablesAreEmptyAndUnpositionedCurrentIsDefault()
+    {
+        int dfsCount = 0;
+        foreach (Field _ in default(FieldDfsEnumerable))
+        {
+            dfsCount++;
+        }
+
+        int flatCount = 0;
+        foreach (Field _ in default(FieldFlatEnumerable))
+        {
+            flatCount++;
+        }
+
+        int boxedDfsCount = ((IEnumerable<Field>)default(FieldDfsEnumerable)).Count();
+        int boxedFlatCount = ((IEnumerable<Field>)default(FieldFlatEnumerable)).Count();
+
+        (Stack stack, _, ProtocolId protoId) = _BuildStack();
+        using (stack)
+        {
+            Packet packet = _ParseFrame(stack, new byte[14], protoId);
+            FieldFlatEnumerator flat = packet.IterFieldsFlat(materialize: false).GetEnumerator();
+            bool flatValidBefore = flat.Current.IsValid;
+            while (flat.MoveNext())
+            {
+            }
+
+            bool flatValidAfter = flat.Current.IsValid;
+            bool flatMoveAgain = flat.MoveNext();
+
+            using IEnumerator<Field> boxedFlat = ((IEnumerable<Field>)packet.IterFieldsFlat(materialize: false)).GetEnumerator();
+            bool boxedValidBefore = boxedFlat.Current.IsValid;
+            while (boxedFlat.MoveNext())
+            {
+            }
+
+            bool boxedValidAfter = boxedFlat.Current.IsValid;
+
+            FieldDfsEnumerator dfs = packet.IterFieldsDfs(materialize: false).GetEnumerator();
+            bool dfsValidBefore = dfs.Current.IsValid;
+            while (dfs.MoveNext())
+            {
+            }
+
+            bool dfsValidAfter = dfs.Current.IsValid;
+
+            await Assert.That(dfsCount).IsEqualTo(0);
+            await Assert.That(flatCount).IsEqualTo(0);
+            await Assert.That(boxedDfsCount).IsEqualTo(0);
+            await Assert.That(boxedFlatCount).IsEqualTo(0);
+            await Assert.That(flatValidBefore).IsFalse();
+            await Assert.That(flatValidAfter).IsFalse();
+            await Assert.That(flatMoveAgain).IsFalse();
+            await Assert.That(boxedValidBefore).IsFalse();
+            await Assert.That(boxedValidAfter).IsFalse();
+            await Assert.That(dfsValidBefore).IsFalse();
+            await Assert.That(dfsValidAfter).IsFalse();
+        }
+    }
+
+    [Test]
     public async Task Descendants_NonGenericIEnumerable_GetEnumerator()
     {
         (Stack? stack, _, ProtocolId protoId) = _BuildStack();

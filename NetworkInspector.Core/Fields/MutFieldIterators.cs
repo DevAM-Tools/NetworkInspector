@@ -288,3 +288,94 @@ public ref struct MutFieldDescendantEnumerator
 }
 
 #endregion
+
+#region Inline stack for the mutable depth-first enumerator
+
+/// <summary>
+/// Lightweight inline stack for <see cref="ushort"/> values.
+/// Stores up to 16 entries (32 bytes) directly on the call stack.
+/// Falls back to a heap-allocated array for deeper trees.
+/// <see cref="MutFieldDescendantEnumerator"/> uses it for pending siblings and children so shallow mutable walks need no
+/// heap allocation, which a <c>Stack&lt;ushort&gt;</c> would always cost.
+/// </summary>
+internal ref struct InlineStack16
+{
+    /// <summary>Entries that fit into the inline buffer before the stack spills to the heap.</summary>
+    private const int _InlineCapacity = 16;
+
+    /// <summary>Fixed-size inline storage (an <c>[InlineArray]</c> struct, so it lives inside this struct, on the stack).</summary>
+    private InlineBuffer16 _InlineBuffer;
+
+    /// <summary>Heap storage; null until the first push beyond <see cref="_InlineCapacity"/>.</summary>
+    private ushort[]? _HeapBuffer;
+
+    /// <summary>Number of elements currently on the stack.</summary>
+    internal int Count { get; private set; }
+
+    /// <summary>Pushes a value onto the stack.</summary>
+    /// <param name="value">The storage index to push.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void Push(ushort value)
+    {
+        // Once the stack has spilled, the heap buffer holds every entry and Pop reads from it. Writing to the inline buffer
+        // after the stack shrank below the inline capacity would leave the heap entry stale and Pop would return old data.
+        if (Count < _InlineCapacity && _HeapBuffer is null)
+        {
+            _InlineBuffer[Count] = value;
+        }
+        else
+        {
+            _PushSlow(value);
+        }
+        Count++;
+    }
+
+    /// <summary>Pops the top value from the stack.</summary>
+    /// <returns>The most recently pushed value that has not been popped.</returns>
+    /// <exception cref="InvalidOperationException">Thrown when the stack is empty.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ushort Pop()
+    {
+        if (Count <= 0)
+        {
+            throw new InvalidOperationException("Cannot pop from an empty stack.");
+        }
+        Count--;
+        if (_HeapBuffer is null)
+        {
+            return _InlineBuffer[Count];
+        }
+        return _HeapBuffer[Count];
+    }
+
+    /// <summary>
+    /// Slow path: spills to heap when inline capacity is exceeded, and keeps writing to the heap afterwards (the heap buffer stays
+    /// authoritative even when the stack shrinks below the inline capacity again).
+    /// </summary>
+    /// <param name="value">The storage index to push; <c>Count</c> is incremented by the caller.</param>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void _PushSlow(ushort value)
+    {
+        if (_HeapBuffer is null)
+        {
+            // First overflow: copy inline entries to heap
+            _HeapBuffer = new ushort[_InlineCapacity * 2];
+            ((Span<ushort>)_InlineBuffer).CopyTo(_HeapBuffer);
+        }
+        else if (Count >= _HeapBuffer.Length)
+        {
+            Array.Resize(ref _HeapBuffer, _HeapBuffer.Length * 2);
+        }
+        _HeapBuffer[Count] = value;
+    }
+
+    /// <summary>Inline buffer for 16 ushort entries (32 bytes on stack).</summary>
+    [InlineArray(_InlineCapacity)]
+    private struct InlineBuffer16
+    {
+        /// <summary>The first element; the <see cref="InlineArrayAttribute"/> repeats it to the declared length.</summary>
+        private ushort _Element0;
+    }
+}
+
+#endregion

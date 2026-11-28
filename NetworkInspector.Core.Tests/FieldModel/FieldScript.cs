@@ -2,6 +2,8 @@
 
 namespace NetworkInspector.Core.Tests.FieldModel;
 
+#region Operation generation
+
 /// <summary>One write against the root (zero) or a previously created node, named by its unique numeric value.</summary>
 internal readonly record struct FieldScript(int Anchor, int Kind, int Slot, int Token)
 {
@@ -19,7 +21,9 @@ internal readonly record struct FieldScript(int Anchor, int Kind, int Slot, int 
                 kind = 0;
             }
 
-            int slot = kind == 3 ? random.Next(6, 8) : random.Next(6);
+            int slot = kind == 3
+                ? random.Next(6, 8)
+                : random.Next(6);
             script[i] = new(anchor, kind, slot, i + 1);
             if (kind != 3)
             {
@@ -30,6 +34,10 @@ internal readonly record struct FieldScript(int Anchor, int Kind, int Slot, int 
         return script;
     }
 }
+
+#endregion
+
+#region Script replay protocol
 
 /// <summary>Replays writes through public writable cursors. Every node carries a unique token so a wrong link is observable.</summary>
 internal sealed class ScriptProtocol(FieldScript[] script) : IProtocol
@@ -113,3 +121,5 @@ internal sealed class ScriptProtocol(FieldScript[] script) : IProtocol
         return 0;
     }
 }
+
+#endregion

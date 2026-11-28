@@ -189,7 +189,7 @@ internal struct FieldStorage
             return ref _First![_FirstOffset + index]; // Invariant: slots are only addressed on an initialized (Build-mode) packet.
         }
 
-        return ref _ChunkSlot(_Chunks!, (uint)(index - FirstChunkSize));
+        return ref _ChunkSlot(_Chunks!, (uint)(index - FirstChunkSize)); // Invariant: _AppendChunk initialized _Chunks for index >= FirstChunkSize.
     }
 
     /// <summary>
@@ -202,7 +202,7 @@ internal struct FieldStorage
     {
         if ((uint)index < FirstChunkSize)
         {
-            return ref _First![_FirstOffset + index];
+            return ref _First![_FirstOffset + index]; // Invariant: EnsureSlot is only called on an initialized Build-mode packet.
         }
 
         uint relative = (uint)(index - FirstChunkSize);
@@ -214,7 +214,7 @@ internal struct FieldStorage
             table = _Chunks;
         }
         // Growth publishes an immutable descriptor for this slot. A concurrent later resize preserves it.
-        return ref _ChunkSlot(table!, relative);
+        return ref _ChunkSlot(table!, relative); // Invariant: _AppendChunk ensures _Chunks is non-null with room for chunkIndex.
     }
 
     /// <summary>

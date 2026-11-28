@@ -9,12 +9,12 @@ namespace NetworkInspector.Core;
 /// follow-up chunks of <see cref="FieldStorage.ChunkSize"/> slots for larger trees. A recycle keeps the chunks within
 /// the retention policy of <see cref="FieldStorage.ResetForReuse"/>, so recycled packets stop allocating field storage.
 /// <para>
-/// All per-packet arrays (FieldBody chunks, lazy populator delegates) are
-/// allocated from thread-local <see cref="SlabAllocator{T}"/> instances — a generic slab
+/// FieldBody chunks are allocated from thread-local <see cref="SlabAllocator{T}"/> instances — a generic slab
 /// allocator. Multiple packets share the same backing array; when a slab is full, a new
 /// one is created and the old slab stays alive as long as any packet references its buffer.
 /// Sharing one array across many packets replaces one small heap array per packet and per chunk, which keeps the number of
-/// objects the GC must trace and reclaim low when a trace holds millions of packets.
+/// objects the GC must trace and reclaim low when a trace holds millions of packets. Lazy callback tables are owned directly
+/// by each packet (<see cref="LazyPopulatorRegistry"/>) and allocated on first lazy registration.
 /// </para>
 /// <para>
 /// <b>Recycling:</b> For high-throughput loops over packets owned by one thread (initial trace
@@ -130,8 +130,8 @@ public sealed partial class Packet
     /// <summary>
     /// The published field count at <see cref="Seal"/>: slots below it are the sealed tree. After Seal an append is allowed
     /// under such a parent only for the thread that claimed it (see <c>_InsertField</c>). Written by <see cref="Seal"/> before
-    /// the release store of the seal flag, so a thread that sees the seal sees this value; reset by
-    /// <see cref="PrepareForReuse"/>.
+    /// the release store of the seal flag, so every reader that observes <c>_Finalized != 0</c> sees the current parse's count.
+    /// Kept non-zero across <see cref="PrepareForReuse"/> so a concurrent second recycler is distinguishable from a never-sealed packet.
     /// </summary>
     private int _SealedFieldCount;
 
@@ -251,7 +251,7 @@ public sealed partial class Packet
     /// <summary>
     /// Validates preconditions and resets this packet for reuse with a new frame,
     /// eliminating the heap allocation of <c>new Packet(...)</c> on the hot path.
-    /// Existing slab-backed storage (FieldBody chunks and lazy populator slots) is cleared and reused in
+    /// Existing slab-backed FieldBody chunks and packet-owned lazy registration arrays are cleared and reused in
     /// place within the retention policy of <see cref="FieldStorage.ResetForReuse"/>, so a recycled packet
     /// that keeps parsing similar frames stops allocating field storage.
     /// <para>
@@ -290,10 +290,13 @@ public sealed partial class Packet
     /// </returns>
     internal RecycleError? PrepareForReuse(PacketId id, Stack stack, Frame frame, FieldTreeMode fieldTree)
     {
-        if (Interlocked.CompareExchange(ref _Writer, Environment.CurrentManagedThreadId, 0) != 0)
+        int currentThread = Environment.CurrentManagedThreadId;
+        int owner = Interlocked.CompareExchange(ref _Writer, currentThread, 0);
+        if (owner != 0)
         {
-            // An object that was never sealed is distinguishable from a recycler already parsing its next frame.
-            return _Finalized == 0 && _SealedFieldCount == 0
+            // Same-thread reentry during an unsealed parse (including a recycled parse) or a never-sealed packet is NotFinalized;
+            // another thread holding _Writer (a post-seal materializer or a racing recycler) is MaterializerActive.
+            return _Finalized == 0 && (owner == currentThread || _SealedFieldCount == 0)
                 ? RecycleError.NotFinalized
                 : RecycleError.MaterializerActive;
         }
@@ -781,7 +784,7 @@ public sealed partial class Packet
             {
                 if (recording)
                 {
-                    cache!.NotePacket(packet.Id.Value, packet.Timestamp.AsNanos);
+                    cache!.NotePacket(packet.Id.Value, packet.Timestamp.AsNanos); // Invariant: recording is true only when cache is non-null.
                     if (cache.RecordsRootPresence)
                     {
                         // The synthetic root has no append hook. Record its presence before any children, in Build and Skip.
