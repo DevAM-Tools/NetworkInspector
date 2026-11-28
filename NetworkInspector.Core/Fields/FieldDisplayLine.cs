@@ -261,14 +261,9 @@ internal static class FieldDisplayLine
     /// <returns>
     /// <see langword="true"/> for every cursor of a packet with a field tree and for the root (index 0) of a
     /// <see cref="FieldTreeMode.Skip"/> packet. <see langword="false"/> for any other cursor of a skip-tree packet, the index
-    /// <see cref="FieldBody.SkipStorageIndex"/> included: such a packet keeps no field slab, and the slot of that index is only the
-    /// scratch body of a populator in flight, never a stored field, so the line must not read it.
+    /// <see cref="FieldBody.SkipStorageIndex"/> included. Only the synthetic root stores a value in Skip mode.
     /// </returns>
-    /// <remarks>
-    /// The line never throws, so it cannot use the guard of <c>Field.Value</c> as it is: that guard lets the scratch index pass and
-    /// <c>GetFieldRef</c> then throws outside a populator. Sync: the skip-packet guard of <c>Value</c> and <c>CustomText</c> in
-    /// <c>Field</c> and <c>MutField</c> (the same rule, without the scratch index).
-    /// </remarks>
+    /// <remarks>Sync: the Skip value accessors in <see cref="Field"/> and <see cref="MutField"/> use the same rule.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static bool _HasBody(Packet packet, ushort storageIndex) => packet.HasFieldTree
         || storageIndex == 0;

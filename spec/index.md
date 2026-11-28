@@ -30,7 +30,9 @@ file system below the settings folder and the paths a user or agent names, and N
 build reads.
 
 Inputs: start options, settings files, plugin assemblies, HTTP requests and MCP messages from local clients, command
-line calls, user input in the UI. Outputs: the UI, REST and MCP answers, command line output and exit codes, files below
+line calls, user input in the UI, and—when the live capture source is used—frames read locally from operating-system
+network interfaces through an installed `Npcap` or `libpcap` runtime without transmitting captured data off the machine.
+Outputs: the UI, REST and MCP answers, command line output and exit codes, files below
 the settings folder (settings, profiles, license markers, logs, journals, UI state), and the files a command writes on
 request.
 
@@ -44,10 +46,14 @@ request.
 - English and German for the base texts; the mechanism for an application to add further languages.
 - The value types package of Network Inspector (MAC address, EUI-64, IPv4 and IPv6 address, UUID, nanosecond timestamp):
   a standalone library that the domain packages share; it is specified here because it has no spec of its own.
+- Newly specified Network Inspector domain capabilities: numeric signal-message decoding and encoding, cross-platform
+  live packet capture (`NetworkInspector.Sources.Live`) with its built-in plugin registration and CLI interface listing,
+  and tiered random-access frame caching with scan-resistant `2Q` memory retention and optional disk spill (`CachedFrameSource`).
 
 ## Out of scope
 
-- Network analysis and everything Network Inspector specific (protocol stacks, captures, exporters).
+- Earlier Network Inspector domain packages that predate this spec and have not been imported yet (protocol dissectors
+  beyond signal messages, file-based capture readers, and exporters).
 - Charts: a separate package family next to the base, planned with Network Inspector as its first user and generic from
   the start; it is not part of this spec yet.
 - A tree view in lists and as a base component; the list design keeps room for it, and Network Inspector builds its own.
@@ -86,4 +92,6 @@ request.
 | Widget | [widget](requirements/widget.md) | [widget](tests/widget.md) | Dashboard, widget types, arranging, detaching, frame, persistence |
 | Values | [values](requirements/values.md) | [values](tests/values.md) | Value types of network identifiers and time: forms, parsing, classification |
 | Signal Messages | [signal](requirements/signal.md) | [signal](tests/signal.md) | Signed integers, IEEE 754 signals and unsigned profiles |
+| Live Capture | [live](requirements/live.md) | [live](tests/live.md) | Live packet capture from local network interfaces, overload counters, CLI interface listing |
+| Frame Cache | [cache](requirements/cache.md) | [cache](tests/cache.md) | Tiered `IRandomAccessFrameSource` wrapper (`CachedFrameSource`) with `2Q` block cache and optional disk spill |
 | Doc | [doc](requirements/doc.md) | [doc](tests/doc.md) | README, agent document, limit register, plugin guide, debugging guide |

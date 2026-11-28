@@ -129,14 +129,15 @@ internal sealed class FieldWatchExtractionTests
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            _ = parentField.AppendLazy(LocalContainer, FieldValue.None, (in MutField _) =>
+            _ = parentField.AppendLazy(LocalContainer, FieldValue.None, (in LazyContext _) =>
             {
                 LocalCalls++;
                 return 0;
             });
             FieldId inner = Inner;
-            _ = parentField.AppendLazy(_Container, FieldValue.None, (in MutField container) =>
+            _ = parentField.AppendLazy(_Container, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 _ = container.Append(inner, FieldValue.NewU64(77));
                 return 0;
             });

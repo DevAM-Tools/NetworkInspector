@@ -741,8 +741,8 @@ payloads (HTTP content-type, WebSocket, …). It is not the leftover fallback.
 ### 9.1 Why Lazy?
 
 An ordinary group anywhere in the tree can defer its children. Readers, a field watch, or a value cache can trigger
-the outer callback. Once inside a lazy container, use ordinary appends. All lazy insertion overloads below it execute
-their callbacks immediately and retain the resulting fields. Independent sibling containers remain eligible for deferral.
+the callback. Nested callbacks can remain pending in Build. A consumer requesting the whole subtree also requests its
+nested callbacks. Skip runs requested callbacks synchronously and supplies the same input value as Build.
 
 Choose the first lazy boundary around a protocol whose descriptive tree is expensive and often goes unread.
 For every valid HTTP/1 message, the ordinary `http` field holds the message bytes. A decoder selected by
@@ -751,7 +751,7 @@ value-less `http.details` sibling owns the start line, header list, well-known h
 decoded payloads, and HTTP limit diagnostics. Header-only messages have `http.details` as their sole HTTP child.
 Opening the details leaves a deferred body decoder such as JSON unopened. Opening JSON leaves the details
 unopened. This independence also applies to a field observer or value cache that requests one protocol's values.
-If an outer lazy callback dispatches HTTP during ingest, Core completes both siblings during that callback.
+A consumer requesting the entire HTTP subtree receives both siblings.
 Run protocol dispatch before sealing so the parser can still publish packet metadata, index entries and admitted body buffers.
 The `http.details` callback counts toward `packet.maxLazyDepth` in both Build and Skip. A refused expansion records a
 packet error and leaves the start-line and header fields absent from that projection.
@@ -760,10 +760,7 @@ Consumers navigating direct children of `http` should descend through `http.deta
 Field-name lookups such as `http.request.method` and `http.payload` use the same registered names. A malformed
 start line that fails HTTP recognition still emits its diagnostic directly at the dispatch site.
 
-HTTP's ordinary details callback reads the raw message from its parent. Parser extensions that use `MutField.SetValue`
-on the `http` field before sealing should open its details before replacing the bytes to preserve the original fields.
-Replacing unopened raw bytes changes their later interpretation, while the body dispatch and presence index already
-describe the message seen at ingest. A replacement of a different value type produces a details error.
+HTTP passes the bounded message bytes as the input of its value-less details field.
 
 A populator that emits only its protocol's fields can declare that fact with
 `IStackBuilder.DeclareProtocolLocalLazyContainer` after field registration. Selective readers may then skip this
@@ -774,7 +771,7 @@ whenever the parse requires them, even without an index. [HTTP](HttpProtocol.cs)
 ### 9.2 The Pre-Allocated Populator Pattern
 
 Use a populator delegate created once at stack startup for ordinary messages. A decoder that must retain
-an admitted representation or a per-message diagnostic can capture that result for affected messages. For example,
+an admitted representation or a per-message diagnostic can pass that result through the shared-state argument for affected messages. For example,
 HTTP shares its cached delegate for raw messages and retains the admitted bytes for a successfully decoded body.
 A later read then shows the same bytes dispatched at ingest, without repeating decompression or byte-budget admission.
 
@@ -792,7 +789,7 @@ This eliminates the per-packet closure allocation that a lambda would generate.
 
 ### 9.3 How Data Flows to the Populator
 
-The populator re-parses header data from the `FieldValue` stored in the container field.
+The populator reads `LazyContext.Input`. The short overload supplies the visible field value. The longer overload accepts a separate input and shared object.
 At `Parse()` time, store the raw header bytes (or the entire datagram) as a `BytesField`:
 
 ```csharp
@@ -805,10 +802,10 @@ parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, summary, 
 In the populator method, re-read and re-parse from the stored bytes:
 
 ```csharp
-private ParseResult PopulateIPv4Fields(in MutField container)
+private ParseResult PopulateIPv4Fields(in LazyContext context)
 {
-    // Re-read the header bytes stored in the container's field value
-    ReadOnlyMemory<byte> headerBytes = container.Value.Data.AsBytes();
+    MutField container = context.Container;
+    ReadOnlyMemory<byte> headerBytes = context.Input.Data.AsBytes();
     if (!IPv4Header.TryParse(headerBytes.Span, out IPv4Header header, out _))
     {
         return ParseError.InvalidData(ProtocolName, "Failed to parse IPv4 header");
@@ -825,7 +822,7 @@ private ParseResult PopulateIPv4Fields(in MutField container)
 ### 9.4 LazyPopulator Delegate
 
 ```csharp
-public delegate ParseResult LazyPopulator(in MutField parentField);
+public delegate ParseResult LazyPopulator(in LazyContext context);
 ```
 
 - Called at most once per insertion. A deferred container can remain unread for the lifetime of the packet.
@@ -898,48 +895,15 @@ LazyString summary = LazyString.FormatLazy(
 
 ### 9.8 Pre-Computed Values Pattern (Parse → Populator)
 
-Sometimes the lazy populator needs a derived value (e.g., a pre-computed
-checksum pseudo-header sum) that would require an expensive operation to
-re-derive inside the populator. The pattern is:
-
-1. **Eagerly compute and append** an internal helper field during `Parse()` —
-   just before the lazy container.
-2. **Read it back** inside the populator via a short sibling walk.
-
-This keeps the populator allocation-free and avoids re-computing or capturing
-state.
-
-**Step 1 — Eager append of internal helper field in `Parse()`:**
+A derived scalar or byte slice can be passed in the separate `FieldValue` input. A protocol descriptor or a retained
+decode result can travel in `shared`. Both survive deferred reads and are also available during tree-free parsing.
 
 ```csharp
-// Compute the pseudo-header checksum sum eagerly so the populator can read it
-// without needing to walk the entire field tree or capture IP addresses.
-ulong pseudoSum = InternetChecksum.ComputeIPv4PseudoHeaderSum(
-    src.RawValue, dst.RawValue, ProtocolNumber, length);
-parentField.Append(_PseudoHeaderSumFieldId, FieldValue.NewU64(pseudoSum), in context);
+FieldValue display = FieldValue.NewBytes(data);
+FieldValue input = FieldValue.NewU64(pseudoHeaderSum);
+parentField.AppendLazy(_ProtocolFieldId, display, _Populator, input, null);
 
-// Append the lazy container immediately after — the helper field is now 1 sibling back.
-FieldValue containerValue = FieldValue.NewBytes(data).WithCustomRepresentation(summary);
-parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, summary, _Populator);
-```
-
-**Step 2 — Read back in the populator via MutField navigation:**
-
-```csharp
-private ParseResult PopulateMyProtocolFields(in MutField container)
-{
-    // Walk previous siblings with MutField APIs (no AsField conversion required).
-    // Use materialize: false so sibling lazy containers are not populated.
-    MutField current = container;
-    while (current.TryGetPrev(out current))
-    {
-        // Read FieldId / Value of eagerly-appended helper fields only.
-    }
-
-    // Append remaining fields ...
-    container.Append(_MyFieldId, FieldValue.NewU64(value));
-    return 0;
-}
+// The cached method uses context.Input and appends through context.Container.
 ```
 
 **Tree navigation API (Field and MutField are parallel; MutField returns `MutField`):**
@@ -961,11 +925,9 @@ private ParseResult PopulateMyProtocolFields(in MutField container)
 > **Rules:**
 > - Read accessors and tree navigation are equivalent on `Field` and `MutField`.
 > - Only `MutField` may mutate the tree (`Append`/`Prepend`/`InsertAfter`, lazy registration,
->   value/custom-text setters, packet-info helpers, protocol dispatch).
+>   packet-info helpers, protocol dispatch).
 > - The populator **must not** trigger lazy materialization of sibling containers —
 >   pass `materialize: false` and only read `FieldId` / `Value` of eagerly-appended fields.
-> - The walk length must be bounded (e.g., `maxWalk = 3`) — helper fields are
->   always placed immediately before the container, so longer walks indicate a bug.
 > - `context.RecordGroupPresence()` must NOT be called inside the populator —
 >   all presence recording belongs in `Parse()`.
 > - There are **no default values** for `materialize` — callers must choose explicitly.
@@ -1198,8 +1160,9 @@ detected and never throw. A faulty signal does not take down the rest of that me
 `MutField.Append*()` methods do not require a `ParseContext`:
 
 ```csharp
-private ParseResult PopulateMyFields(in MutField container)
+private ParseResult PopulateMyFields(in LazyContext context)
 {
+    MutField container = context.Container;
     container.Append(_MyFieldId, FieldValue.NewU64(value));
     return 0;
 }
@@ -1745,8 +1708,9 @@ private LazyPopulator _Populator = null!;
 
 partial void OnStartCustom(Stack stack) => _Populator = PopulateFoo;
 
-private ParseResult PopulateFoo(in MutField container)
+private ParseResult PopulateFoo(in LazyContext context)
 {
+    MutField container = context.Container;
     // Append all decoded fields directly under the protocol container.
     // For ip/ipv6: src/dst stay in Parse (eager); everything else goes here.
     container.Append(_VersionFieldId, FieldValue.NewU64(version));
@@ -1780,7 +1744,7 @@ deferred until (or if) a container is later expanded.
 
 A lazy populator must **never** mutate the index, record presence, or dispatch.
 It only builds the field tree. This is enforced by the type system: a populator
-receives a `MutField` cursor with **no `ParseContext`**, so it has
+receives a `LazyContext` with a container, input and shared state, so it has
 no API surface to touch the index. Everything index-affecting happens during the
 eager `Parse()` pass.
 
@@ -1851,7 +1815,7 @@ Follow this strict priority order:
 |----------|---------|------------|-------------|
 | 1 | `DisplayTables.Get*(value)` | **Zero** | Value from precomputed static table |
 | 2 | Literal string `"constant text"` | **Zero** | Well-known constant text |
-| 3 | `$"text {var}"` in lazy populator | **Deferred** | Dynamic text built when the populator runs (on demand, or immediately below a lazy ancestor) |
+| 3 | `$"text {var}"` in lazy populator | **Deferred** | Dynamic text built when the populator runs (on demand, including when a consumer requests the entire subtree) |
 | 4 | `LazyString.FormatLazy(tuple, static …)` | **One state box** per packet | Summary text, packet info |
 | 5 | `$"text {var}"` in Parse() | **One string** per packet | **Avoid** — only if no other option |
 
@@ -1958,13 +1922,9 @@ field without a custom text shows its UI name for a container (value `None`) and
 custom representation (§ 14.6) replaces only the value part: `UI name: representation`. A representation on a value of type
 `None` is not part of the line (the field has no value part); give such a field a custom text instead.
 
-**Custom text is final at append.** Field observers and value caches receive a field when it is appended; they never see a
-later change. Changing the text afterwards (`SetCustomText`, `AppendCustomText`, `ClearCustomText`) is therefore
-discouraged: a tree-free export would show the old text while the field tree shows the new one. After the packet is sealed
-the three methods throw `InvalidOperationException` — a sealed packet is read by other threads, and the text store is not
-synchronized (a lazy populator that decodes a payload when a reader asks for it runs after the seal, so it is covered too).
-A change *before* the seal still works, but observers do not see it. When the text depends on data decoded later (an element
-count), append a deferred text over a small state object and complete the object before the parse returns:
+**A field is final when appended.** Pass its value and display text in the same call so the tree, observers and cache
+receive the same data. When the text depends on a count decoded later, append a deferred text over a small state object
+and complete the object before the parse returns.
 
 ```csharp
 ArrayText text = new(element);                                   // sealed class: Count property, ToString() = the text
@@ -2632,7 +2592,7 @@ Frame ──[frame.link_type]──► Ethernet ──[eth.type]──► IPv4/I
 - [ ] Append lazy container with pre-allocated `_Populator`
 - [ ] Eagerly append cross-protocol fields if needed (src/dst addresses)
 - [ ] If upstream address data is needed on hot path: implement `[ThreadStatic]` cache with `PacketId` guard (§7 Thread-Local Address Caches)
-- [ ] If pre-computed values are needed in the populator: eagerly append internal helper field before the container (§9.8)
+- [ ] Pass precomputed scalar values or bounded bytes through the callback input (§9.8)
 - [ ] If the dispatch key is needed without re-parsing: use `context.Dispatch.TryGetU64()` / `TryGetString()` (§10.7)
 - [ ] If work is index-only (expensive derived fields): guard with `context.HasIndex` (§10.8)
 - [ ] Dispatch on `parentField` (siblings) — **not** on container
@@ -2644,7 +2604,7 @@ Frame ──[frame.link_type]──► Ethernet ──[eth.type]──► IPv4/I
 ### Lazy Populator
 
 - [ ] Pre-allocate delegate in `OnStartCustom()` (captures only `this`)
-- [ ] Re-parse header from `container.Value.Data.AsBytes()`
+- [ ] Read the supplied bytes from `context.Input.Data.AsBytes()`
 - [ ] Read pre-computed helper fields via `TryGetPrev` on `MutField` with `materialize: false` (bounded walk)
 - [ ] Append all child fields via `container.Append()` / `container.AppendWithCustomText()`
 - [ ] May call `TryCallNextProtocol*()` dispatch methods

@@ -236,14 +236,10 @@ public sealed partial class TlsProtocol : IProtocol
 
     private readonly TlsProtection _Protection = new();
     private readonly EffectStore<byte> _ProtectionEffects = new();
-    private LazyPopulator _ProtectedPopulator = null!;
-    private LazyPopulator _Tls13Populator = null!;
 
     partial void _OnStartCustom(Stack stack)
     {
-        _Populator = (in MutField field) => _PopulateTls(in field, 0);
-        _ProtectedPopulator = (in MutField field) => _PopulateTls(in field, 1);
-        _Tls13Populator = (in MutField field) => _PopulateTls(in field, 2);
+        _Populator = _PopulateTls;
     }
 
     /// <summary>
@@ -368,12 +364,7 @@ public sealed partial class TlsProtocol : IProtocol
 
         // Store entire TLS data (a slice of the packet buffer, no copy) in the container; _PopulateTls re-walks it on first access.
         FieldValue containerValue = FieldValue.NewBytes(data);
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, "Transport Layer Security, ", contentTypeName, protection switch
-        {
-            1 => _ProtectedPopulator,
-            2 => _Tls13Populator,
-            _ => _Populator
-        });
+        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, "Transport Layer Security, ", contentTypeName, _Populator);
 
         return data.Length;
     }
@@ -385,11 +376,18 @@ public sealed partial class TlsProtocol : IProtocol
     /// and the handshake/alert sub-fields are siblings under the <c>tls</c> container.
     /// The decisions about which fields exist are mirrored by <c>_DetectTlsGroups</c>; change both together.
     /// </summary>
-    private ParseResult _PopulateTls(in MutField container, byte protection)
+    private ParseResult _PopulateTls(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tlsData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tlsData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
+        }
+
+        byte protection = 0;
+        if (container.TryGetEffectLayerKey(tlsData, out int key))
+        {
+            _ = _ProtectionEffects.TryGet(container.Packet.Id.Value, key, out protection);
         }
 
         // Record walk. Each iteration consumes one complete record (5-byte header + Length payload bytes). Length is a

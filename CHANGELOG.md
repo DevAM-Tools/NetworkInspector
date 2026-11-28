@@ -7,10 +7,62 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased] — Core field model review
+## Unreleased
 
-Plugins run on a generic plugin system and list their licenses without running, and the base application packages for local
-tools arrive.
+- **feat!** Fields are final when appended. Replace `MutField.SetValue`, `SetCustomText`, `AppendCustomText` and
+  `ClearCustomText` calls with an append that supplies the final value and optional display text.
+- **feat!** Migrate lazy callbacks to `ParseResult Populate(in LazyContext context)`. Append through
+  `context.Container` and read the original input from `context.Input` in Build and Skip. A cached delegate can
+  receive shared state through the overload with separate input and `shared`. After sealing, callbacks append under
+  their own container or descendants created by that invocation. Use prepend and insert-after during the initial parse.
+  [Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md#93-how-data-flows-to-the-populator)
+
+## [0.23.0] — Base application packages for local tools, generic plugins with licenses, and limits as settings everywhere
+
+Delta since 0.22.0. Version is `0.23.0` in `Directory.Build.props`.
+
+**A base for local tools with a window, agents, and a command line.** `NetworkInspector.BaseApp.Core`,
+`NetworkInspector.BaseApp`, and `NetworkInspector.BaseApp.Desktop` start an application that a person uses in the browser or
+a desktop window and an agent uses over REST (with a generated OpenAPI document), MCP on standard input and output, or the
+executable as a command-line client: one command pipeline, one shared UI state, and one journal for all of them. Every
+application gets the base pages Messages, Jobs, Commands, Plugins, Settings, and About, a dashboard with widgets, popups, a
+page rail and app menu, profiles, a license gate, and a compact dark look from tokens that works from a 320 px phone up.
+`samples/Sample.Application` shows every extension point:
+
+```sh
+dotnet run --project samples/Sample.Application -c Release
+```
+
+**Plugins run on a generic plugin system and list their licenses without running.** An application declares plugin kinds;
+a plugin carries `[PluginEntry(name, uiName, description)]`, a semantic version, an optional host range, and a license
+inventory that `NetworkInspector.Licensing.Build` embeds at build time. The loader reads all of that from the file before
+anything runs, keeps one plugin per name by version, and bounds every call into plugin code.
+
+**Limits are settings across the stack.** Filter, exporter, source, protocol stream, SOME/IP, cached-source, and plugin bounds
+are named limits with a default, a range, and `off`, settable per profile (`ni settings set`, `--set`) and named in the
+sentence of every hit.
+
+**Core's field model is safer, and readers keep going.** A `Field` belongs to one parse, a sealed tree refuses late writes,
+failed formatters become errors instead of exceptions, and PCAPNG, BLF, and ASC readers skip and report an oversized record
+instead of ending the read. New decoders: raw IP link types, IPv6 jumbograms, DHCPv6 relays, HTTP/2 PUSH_PROMISE, stateful
+WebSocket, and signal messages with signed and float values.
+
+Bullets marked "breaking for code built on the unreleased base packages" concern only pre-release builds of the base packages
+from this repository; against 0.22.0 those packages are new.
+
+### Highlights
+
+| Area | What you get | Start here |
+| --- | --- | --- |
+| Base app | Window, REST, MCP, and CLI over one command pipeline; base pages, dashboard, profiles, license gate | [Base app guide](docs/guides/base-app.md) |
+| Desktop | An Avalonia window with the system WebView: `--desktop` | [Architecture](docs/architecture.md) |
+| Plugins | Kinds, `[PluginEntry]`, semantic versions, one plugin per name, contained calls | [Plugin guide](docs/plugins/guide.md) |
+| Licenses | Build-time inventory per assembly, `NILIC001`–`NILIC005`, licenses on About and `ni plugins list` | [Licensing.Build README](NetworkInspector.Licensing.Build/README.md) |
+| Jobs | `NetworkInspector.Jobs`: pooled or own-thread jobs, progress, bounded history; sessions run on it | [Architecture](docs/architecture.md) |
+| Limits | `filter.*`, `export.*`, `asc.*`, `pcapng.*`, `pcap.*`, `blf.*`, `http.*`, `tls.*`, `http2.*`, `frames.maxCachedPayload` | [Limits guide](docs/guides/limits.md) |
+| Core | One parse per `Field`, sealed trees, lazy containers, protocol-local containers, reassembly bounds | [Concepts](docs/concepts.md) § Packet field model |
+| Protocols | Raw IP, jumbograms, DHCPv6 relays, PUSH_PROMISE, WebSocket, CAN `can.dlc`, typed signals | [Protocols README](NetworkInspector.Protocols/README.md) |
+| Tests | A run that leaves the machine alone; a release gate with requirement trace | [README](README.md) § Build From Source |
 
 ### Changed
 
@@ -291,6 +343,9 @@ tools arrive.
 - **Plugin registry in its own package.** `PluginRegistry`, `ExportTargets`, `TargetReplacement`, `RegistrationOptions`, and
   `PluginContributionFailure` moved from `NetworkInspector.Plugins.Loader` to the new package `NetworkInspector.Plugins.Registry`
   (namespace `NetworkInspector.Plugins.Registry`); `PluginFailures.Describe` is the public one-line failure text of the loader.
+  The package also holds `NetworkInspectorPlugins.Kind(registry)` (the kind `networkinspector`) and
+  `NetworkInspectorContributionKinds` (`Protocol`, `Heuristic`, `PostParser`, `Reassembly`, `Setting`, `Source`, `Exporter`,
+  `All`).
 - **Sessions run on the jobs library.** Every session job (sources, listeners, value caches, restart events, user jobs, exports)
   runs on the session's `JobManager` from `NetworkInspector.Jobs`. `JobContext` gains `Progress` (constructor change: the token
   is now the last member), and `JobInfo.Progress` reads what the work reported; an export counts its visited packets there. A job
@@ -300,12 +355,15 @@ tools arrive.
   `[PluginEntry(name, uiName, description)]`, and `IPluginBuilder` derives from `IPluginBuilderStage` (`Commit`, `Discard`).
 - **Generic plugin loader.** `PluginLoader.Scan` and `LoadAsync` replace `Load(PluginTier, …)`; plugins load by
   application-defined kinds (`PluginKind<TPlugin, TBuilder>`), and Network Inspector's kind is `networkinspector`.
-  `PluginTier`, `PluginTierStep`, `IPluginBuilderFactory`, and `PluginRecordDraft` are removed. Construction and
-  `Configure` are bounded by the new limit `plugins.callTimeout`. The settings `plugins.startTimeoutSeconds` and
-  `plugins.stopTimeoutSeconds` are replaced by the limits `plugins.startTimeout` and `plugins.stopTimeout` (stored old values
-  are kept as orphans and ignored); `plugins.metadataSize` bounds the plugin metadata read before acceptance. `ni plugins
-  list` shows the required host and the kinds instead of the tier; its JSON form adds `kinds`, `uiName`, `description`,
-  `entryType`, and `requiresHost`, and dependencies carry `holder`.
+  `PluginTier`, `PluginTierStep`, `IPluginBuilderFactory`, and `PluginRecordDraft` are removed. Construction, `Configure`,
+  and every guarded call after the start are bounded by the new limit `plugins.callTimeout` (120 s). The settings
+  `plugins.startTimeoutSeconds` and `plugins.stopTimeoutSeconds` (1 to 2,147,483 s, no off) are replaced by the limits
+  `plugins.startTimeout` (120 s) and `plugins.stopTimeout` (60 s), each 1 s to 24 h or `off` (stored old values are kept as
+  orphans and ignored); `plugins.metadataSize` bounds the plugin metadata read before acceptance. `ni plugins list` shows the
+  required host and the kinds instead of the tier; its JSON form drops `tier`, adds `kinds`, `uiName`, `description`,
+  `entryType`, and `requiresHost`, renames a dependency's `copyrightHolder` to `holder`, writes `not stated` for a missing
+  license, and lists contribution kinds in a fixed order. The required host is checked against the informational version of
+  `ni`.
 - **Plugin folders are searched non-recursively.** A folder in `plugins.paths` contributes only the `.dll` files directly
   inside it; a plugin in a subfolder needs its own `plugins.paths` entry (any number of folders and files may be listed). A
   plugin whose name, UI name, or description breaks the rules, or whose version is not a semantic version, is listed as
@@ -542,26 +600,42 @@ tools arrive.
   the entry and the fix; `licenses.overrides.json` states facts per exact version, and its text files lie in a `licenses/` folder
   next to it (a text elsewhere fails with `NILIC003`, because a change there would not rebuild the inventory); a license file
   outside its package folder fails with `NILIC002` and is never read; a text above 16 MiB on disk fails with `NILIC003` before it
-  is read. Projects of this repository opt in with `NiLicenseInRepo`.
+  is read; `NILIC003` also stops an inventory above 16 MiB; `NILIC004` names a declared asset that misses a fact or its text
+  file; `NILIC005` says the collecting tool was not found. MSBuild surface: `NiLicenseKind` (`Application`, `Component`, or
+  `Plugin`; derived from `OutputType` when unset), `NiLicenseCollect` (`false` turns collection off; off for test projects),
+  `NiLicenseOverridesFile`, `NiLicenseAsset` items, and `NiLicenseIgnore` metadata on a `ProjectReference`. A plugin's
+  inventory leaves out `Private="false"` project references and their closure (the host ships them); runtime entries carry the
+  framework band (`10.0`); packages that ship no file (analyzers) are not listed; a failed run deletes the old inventory, so a
+  stale one is never embedded. Projects of this repository opt in with `NiLicenseInRepo` (defined in `Directory.Build.targets`,
+  not part of the package), and every project answers the target `NiGetLicenseFacts`.
 - **Jobs library.** `NetworkInspector.Jobs` starts asynchronous work on the thread pool or blocking work on its own thread as a
   job (`JobManager.TryStart`, `TryStartBlocking`), with the states Pending, Running, Completed, Cancelled, and Failed,
   allocation-free progress (status, fraction, or count with total and rate), a cooperative cancel that stops a pending job
-  before it runs, a list of ended jobs bounded by the limit `jobs.endedKept` (1,000), and `StopAllAsync`, which waits up to
-  `jobs.stopWait` (30 s) and returns the jobs that did not end. It references only `NetworkInspector.Limits`.
+  before it runs, a list of ended jobs bounded by the limit `jobs.endedKept` (1,000; 1 to 1,000,000), and `StopAllAsync(wait)`,
+  which waits the time the caller passes and returns the jobs that did not end (applications pass the limit `jobs.stopWait`,
+  30 s; 1 s to 1 h). The rest of the surface: `TryCancel(id, reason)`, `TryRemove`, `RemoveEnded`, `Read`, `TryRead`,
+  `Version`, the events `Changed`, `LimitHit`, and `HandlerFailed`, `JobEndReason` (`None`, `Completed`, `Cancelled`,
+  `Failed`, `Shutdown`, `Superseded`), and `JobFailureCode` (`NotFound`, `AlreadyEnded`, `StillRunning`, `NotAccepting`,
+  `InvalidRequest`). A job name has 1 to 200 characters; a blocking job's thread is named `{Kind}-{Id}-{UiName}`; no job
+  inherits the starter's `ExecutionContext`. It references only `NetworkInspector.Limits`.
 - **Generic plugin contract.** `NetworkInspector.Plugins.Abstractions` holds `[PluginEntry]`, `IPluginModule`,
   `IPluginModule<TBuilder>`, `IPluginBuilderStage`, `IPluginContext`, and `IPluginLog`; a plugin's identity is read from its
   file without loading it. The loader scans plugin files for kinds an application declares (`PluginKind<TPlugin, TBuilder>`),
   lists a plugin of a kind the application does not define as skipped, and reads a plugin's embedded license inventory; the
   limit `plugins.metadataSize` (4 MiB) bounds every identity, version, and license read before the licenses are accepted.
 - **Plugin versions.** `SemanticVersion` (SemVer 2.0.0) and `[PluginRequiresHost(minimum, MaximumExclusive = maximum)]`: a
-  plugin's version is its assembly's informational version and must be a semantic version; the scan checks name, UI name, and
-  description by rule and lists a plugin that breaks one as skipped.
+  plugin's version is its assembly's informational version and must be a semantic version (at most 256 characters; build
+  metadata is dropped); the scan checks name, UI name, and description by rule and lists a plugin that breaks one as skipped.
+  The rules: a name has 1 to 256 characters of dotted identifiers, a UI name 1 to 100 characters, a description at most 1,000
+  characters (line breaks allowed), and a kind name 1 to 64 lower-case letters and digits.
 - **One plugin per name.** Plugin names are unique (ignoring case). When several files carry one name the highest semantic
   version wins (a pre-release ranks below its release); equal versions keep the first in load order; a built-in plugin
   always wins; a plugin that needs another host version (`[PluginRequiresHost(minimum, MaximumExclusive = maximum)]`) or
   whose version is not a semantic version is listed skipped with the reason.
-- **Contained plugin calls.** `PluginGuard` and `PluginCalls` bound and report calls into plugin code; the new limit
-  `plugins.abandonedCalls` fails a plugin that keeps hanging.
+- **Contained plugin calls.** `PluginGuard` and `PluginCalls` bound and report calls into plugin code: every guarded call is
+  bounded by `plugins.callTimeout`, its outcome is a `PluginCallResult` or `PluginCallResult<T>`, and `AbandonedCount` and
+  `FaultCount` count per plugin. The new limit `plugins.abandonedCalls` (8; 1 to 1,000, or `off`) fails a plugin that keeps
+  hanging, and the event `PluginCalls.PluginFaulted` (`PluginFaultedEventArgs`) reports it.
 - **Base application core.** The new package `NetworkInspector.BaseApp.Core` composes the UI-free core of an application:
   `ApplicationIdentity` (its version must be a semantic version), the settings folder with every limit of `BaseAppLimits`
   (34 limits, register in `docs/limits/base-app.md`), `--set` values that are never saved, a `MessageHub` that accepts every
@@ -983,10 +1057,344 @@ tools arrive.
   Settings page shows what an Apply left waiting as window notices with `TakeEffectAfterRestart`, `TakeEffectAfterReset`,
   `TakeEffectAtNextReset`, and `ResetInstance`; an application that overrode the old texts overrides the new ones.
 
+### Core: limits, reassembly, dispatch, and lazy containers
+
+- **A cached source has a payload budget.** The new limit `frames.maxCachedPayload` (`CoreLimits.MaxCachedPayload`,
+  `CoreLimitSet.MaxCachedPayload`, live through `FrameInterfaceRegistry.CachedPayloadLimit`; 4 GiB per cached source, 1 B to
+  1 PiB, or `off`) ends the capture of a source at the first frame over the budget; the frames accepted before stay readable.
+  Before, a cached source grew without bound. Sessions and `CachedFrameSource` enforce it (see the sources section).
+- **`packet.maxProtocolDepth` is public and refuses with a parse error.** `CoreLimits.MaxProtocolDepth` and
+  `CoreLimitSet.MaxProtocolDepth` (range 4 to 256): the refused protocol call records a `ParseError` of kind `stack` with the
+  limit's hit sentence. The bound also covers the cached delegates of `ResolveParseDelegate` and `DispatchCacheHelper`.
+- **A stored limit value the stack refuses is a build diagnostic.** `StackBuilder` reports it as the new
+  `BuildSettingWarning(Key, Reason, Detail)` in the build diagnostics; before, the refusal was silent.
+  `CoreLimitPolicy.ChangeHint(LimitDefinition)` returns the sentence that names where to change a limit.
+- **`valuecache.maxRows` is no longer sticky.** A value cache refuses rows only while it is at the limit: raise the setting and
+  recording continues; the gap stays and `RecordingLimitMessage` keeps the first hit. Before, recording stopped for good.
+- **Stream reassembly takes protocol and wire bounds.** `StreamReassemblyConfig` gains `ProtocolPduLimit` and
+  `ProtocolBufferLimit` (`Limit?`, read once per direction), `BufferHeadroomAboveProtocolPdu`, `WirePduMaximum`,
+  `PduLimitDefinition`, `BufferLimitDefinition`, and the read-only `PduLimitedByWireFormat`. `RegisterStreamReassemblyConfig`
+  no longer refuses a buffer below the PDU size when a protocol or wire bound is set, and an explicitly set global
+  `reassembly.maxStream*` value caps a protocol's own value. `PduBoundaryResult.AwaitingLength(int)` and `MinimumLength` let a
+  detector say how many bytes it needs (`IsIncomplete` is true for it; `LengthPrefixDetector` returns it; a negative length
+  throws `ArgumentOutOfRangeException`). `IResyncHeuristic.WithMaximumPdu(int)` (a default interface method, called once per
+  direction) hands a heuristic the PDU bound.
+- **Fragment reassembly names its limit hits.** `FragmentOutcome.FirstEvictedKey`, `FragmentOutcome.DescribeLimitHit(in
+  FragmentReassemblyOptions)` (a hit sentence naming the `reassembly.*` key), and `FragmentReassembler.Options` are new. A
+  refused fragment, or a datagram that cannot fit alone, no longer evicts other datagrams: eviction runs only after validation
+  and counts only the net growth. With `FragmentOverlapPolicy.DiscardDatagram` a same-offset replacement whose new tail overlaps
+  the next fragment now discards the datagram (`Overlap`); before, the larger duplicate won.
+- **A direct protocol call starts with an empty dispatch** (breaking for protocols that read `ParseContext.Dispatch` after
+  `CallProtocol` or a heuristic call). The callee sees `TableId` and `CallerProtocolId` as `Invalid`; before, the previous
+  table match leaked into it. `SelfProtocolId` is `Invalid` when there is no stack.
+- **Protocols can ask what anyone consumes.** `MutField.HasFieldConsumers`, `MutField.WantsFieldContents(FieldId)`, and
+  `MutField.CallCachedProtocolU64(protocolId, tableId, key, data, in context)` (a dispatch through the per-stack cache) are
+  public; `ParseResult.TryGetError` is public. When nothing consumes fields, `PacketProtocol` no longer adds `packet`,
+  `packet.id`, `packet.timestamp`, `packet.frameSourceId`, and `packet.unparsedData`, and adds `packet.info` only when something
+  wants it.
+- **A protocol can keep its lazy containers closed for extraction.** `IStackBuilder.DeclareProtocolLocalLazyContainer(FieldId)`
+  (a default method; before `Build`; an unknown id throws `ArgumentOutOfRangeException`) and `FieldInfo.HasProtocolLocalLazyOutput`.
+  `FieldWatch.ForExtraction` now opens every undeclared lazy container, and every container when `packet.error` is requested;
+  a declared container of another protocol stays closed. Before, only the containers of the owning protocols opened, so a field
+  that an extension protocol added below them was missed.
+
+  ```csharp
+  builder.DeclareProtocolLocalLazyContainer(myDetailsContainerId);
+  ```
+
+- **The value cache reads bytes and says when recording is incomplete.** `IReadOnlyValueCache.TryGetBytes(fieldId, row, out
+  ReadOnlyMemory<byte>)`, `IsRecordingIncomplete`, and `RecordingLimitMessage` (default methods; implemented by
+  `ReadOnlyValueCache` and `ValueCache`). `IsMaterializationIncomplete` no longer reflects a pass cap (there is none); it is
+  set only when a pull from inside a populator meets a container that is still being filled. A payload-only cache no longer
+  runs custom-text or representation formatters, and with one display column selected the other formatter does not run.
+- **The packet index knows complete entries.** `PacketIndex.HasCompleteEntry(uint)` is new and an aborted parse is marked rolled
+  back. `PresenceQuery` and `IPacketIndexReader` document their results as index-group candidates, not exact per-field
+  presence.
+- **`LazyString` may run a formatter more than once.** Readers that arrive at the same time can each run it; the doc promised
+  at most once. A formatter must tolerate concurrent calls (the Core README says so).
+- **Smaller changes.** `default(Xoroshiro128PlusPlus)` behaves like seed 0 for `NextU64` and `FillBytes`; before, the all-zero
+  state returned zeros for ever. `NameValidation.IsValidInterfaceName` is public, and a null interface name throws
+  `ArgumentNullException`. `FrameSourceInfo` no longer confuses a stop callback that was registered again. `Field.FieldInfo`
+  returns null for a stale or default field. `IFrameSource.Start` documents `InvalidOperationException` (already started) and
+  `ObjectDisposedException`. A protocol's `OnShutdown` that disposes the `Stack` is deferred until the shutdown ends; before,
+  later `OnShutdown` callbacks saw a disposed settings manager.
+
+### Protocols: stream limits, SOME/IP endpoints, and more decoders
+
+- **Stream limits per protocol, named in the hit.** New limits `http.maxStreamPduSize` (16 MiB), `http.maxStreamBufferSize`
+  (16 MiB), `tls.maxStreamPduSize` (2 MiB), `tls.maxStreamBufferSize` (4 MiB), `http2.maxStreamBufferSize` (16 MiB + 9 bytes),
+  and `http2.maxPendingHeaderBlock` (256 KiB, 1 KiB to 64 MiB; before a constant). The new field `http2.header_block.limit`
+  marks a dropped HPACK block, after which the decoder resynchronizes on a table-size update. `tcp.error.reassembly_limit` now
+  carries the hit sentence of the limit that applied (stream index, direction, key) instead of one fixed sentence listing three
+  keys.
+- **SOME/IP learns endpoints precisely and pairs only within a flow.** The new limit `someip.maxLearnedEndpoints` (65,536) and
+  the field `someip.sd.learned_endpoint_limit`. Port learning matches family, address, port, capture interface, and innermost
+  VLAN (before: the port only) and learns multicast event endpoints from subscribe and acknowledge. Response timing and TP keys
+  include the flow (addresses, ports, carrier, VLAN), so a request and a response on unrelated flows no longer pair. All 12
+  SOME/IP limits accept `off`. A TCP message above `tcp_max_message_size` is refused at its header packet (before, it was
+  dropped when the buffer overflowed). The SD label `(unicast)` or `(multicast)` comes from the IP destination (before: the
+  unicast flag) and is absent when the destination is unknown. New field `someip_sd.option.discardable`;
+  `someip_sd.option.reserved` holds only the low 7 bits (check saved filters); `someip_sd.error.subscribe_after_stop` is no
+  longer emitted (the field stays for saved filters); `config_malformed` needs a flags byte and a final zero-length item. E2E
+  is not verified on a message the capture cut, and a TP segment cut by the capture shows its bytes and leaves the transfer open.
+- **CAN shows the raw DLC.** The new field `can.dlc` (classic CAN) carries the raw data length code, 9 to 15 included;
+  `can.len` keeps its value and is now displayed as `Length`. An RTR frame has no `can.data` and needs no payload bytes.
+- **Signal messages declare a value type.** The JSON configuration takes `value_type` (`unsigned`, `signed`, or `float`; a float
+  is 32 or 64 bits and has no `value_names`) and `significant_digits` (1 to 17); `SignalFieldConfig.ValueType` and
+  `SignificantDigits` are public. Signed `value_names` keys such as `"-1"` are allowed. A typed signal prints with automatic
+  precision; an untyped one keeps two decimals. A signal entry (other keys left out):
+
+  ```json
+  { "name": "temperature", "start_bit": 8, "bit_length": 32, "value_type": "float", "significant_digits": 4 }
+  ```
+
+- **Raw IP captures decode.** Link types Raw (101, dispatched by the IP version nibble), IPv4 (228), and IPv6 (229); before,
+  nothing was registered for them.
+- **IPv6 jumbograms and limit fields.** RFC 2675 jumbograms are dispatched, and UDP with length 0 uses the jumbo length. The
+  fields `ip.reassembly.limit` and `ipv6.reassembly.limit` mark a reassembly limit hit.
+- **ICMPv6** walks the extension headers of the quoted packet to find its ports and adds `icmpv6.orig_ipv6.echo_identifier` and
+  `icmpv6.orig_ipv6.echo_sequence`.
+- **DHCPv6 relays.** Relay-Forw and Relay-Reply decode with `dhcpv6.hopcount`, `dhcpv6.linkaddr`, `dhcpv6.peeraddr`, the
+  nested `OPTION_RELAY_MSG` (option 9, at most 32 levels), and `dhcpv6.relay.error`.
+- **FlexRay** symbol records (2 bytes) decode with `flexray.symbol_length`.
+- **HTTP/2** decodes PUSH_PROMISE headers with `http2.push_promise.promised_stream_id`, frames an unknown frame type instead of
+  refusing it, and detects a connection preface split across TCP segments. On TCP port 8443 TLS record bytes go to TLS and
+  anything else to HTTP/2 cleartext.
+- **TLS and DTLS.** After ChangeCipherSpec, or after a ServerHello that selects TLS 1.3, records are no longer parsed as
+  cleartext handshake messages. DTLS decodes every handshake message of a record, not only the first.
+- **WebSocket is stateful.** TCP frames the upgraded stream, a `101` upgrade applies to both directions, fragmented messages are
+  joined, and permessage-deflate follows `Sec-WebSocket-Extensions` with a 32 KiB context-takeover history. Before, every frame
+  was inflated alone and continuation frames were misread.
+- **HTTP/1** accepts any RFC token as a method (WebDAV and others), and `Connection: upgrade` must be a whole token.
+
+### Capture sources: every reader bound by named limits
+
+- **Limits you can list and set.** `SourcesLimits.Asc`, `SourcesLimits.Pcapng`, and `SourcesLimits.Blf` list the reader limits
+  (each also a static property of its source); every key accepts `off`, and `ni settings describe --limits` lists them.
+
+  | Reader | Limits (default) |
+  | --- | --- |
+  | ASC | `asc.maxPreloadSize` (256 MiB), `asc.maxLineLength` (64 KiB), `asc.maxEthernetRecordSize` (32 KiB) |
+  | PCAPNG, PCAP | `pcapng.maxPreloadSize`, `pcapng.maxBlockSize` (134,348,832 B), `pcap.maxRecordSize` (134,348,832 B), `pcap.maxRecordSizeWithoutSnapLength` (262,144 B), `pcapng.maxInterfaces` (1,048,576), `pcapng.maxReportedSkips` (100,000) |
+  | BLF | `blf.maxPreloadSize`, `blf.maxContainerSize` (128 MiB), `blf.containerCacheSize` (32 MiB), `blf.maxParallelDecompressions` (8), `blf.maxChannelNameLength` (256), `blf.maxReportedSkips` (100,000) |
+
+- **Typed options.** `AscSourceOptions`, `PcapngSourceOptions`, and `BlfSourceOptions` take each limit as a `LimitValue`
+  (checked in `init`; out of range throws `ArgumentOutOfRangeException` with the refusal text) and `LiveLimits`
+  (`Func<LimitDefinition, Limit?>`) for live values. The old members (`PreloadBudget`, `CacheBudget`,
+  `MaxUncompressedContainerSize` with 0 for off, `MaxDecompressionConcurrency`, `DefaultMaxUncompressedContainerSize`,
+  `AscSourceOptions.DefaultPreloadBudget`) stay and map onto the typed ones, and so do the request options
+  `preloadBudgetBytes`, `cacheBudgetBytes`, `maxContainerBytes`, and `maxDecompressionConcurrency`; an explicit old option wins.
+  The built-in file sources plugin registers all of them as profile settings and typed source options.
+
+  ```csharp
+  var options = new BlfSourceOptions
+  {
+      MaxContainerSize = LimitValue.Of(128L << 20),
+      MaxParallelDecompressions = LimitValue.Of(2),
+  };
+  ```
+
+- **Defaults that changed.** The preload threshold is 256 MiB on 32-bit processes too (before 64 MiB), and BLF decompresses at
+  most 8 containers at once (before `Environment.ProcessorCount`).
+- **PCAPNG and PCAP skip what is too large and keep reading.** A block above `pcapng.maxBlockSize` is skipped with the hit
+  sentence while its trailing length matches; before, it ended the scan (`exceeds the 128 MiB safety cap`). A first section
+  header above the limit opens the section without its options and reports the hit at the first `NextFrame`; before, it threw
+  `PcapException` (`not a valid PCAPNG file`). A legacy record above a limit is stepped over (`FrameReadErrorKind.Other`); a
+  record larger than the declared snap length is `MalformedHeader`; too many interfaces stop the read with the hit sentence; an
+  unsupported `if_tsresol` is reported once per interface (before: once per packet) and its packets are only counted; after
+  `maxReportedSkips` one summary event follows and later problems are only counted; a cut record header or record is
+  `TruncatedStream`. Strict mode stops after any report.
+- **BLF.** A container above `blf.maxContainerSize` is skipped (tolerant) or stops the read (strict); before, it always threw
+  `BlfDecompressionLimitExceededException`, which now happens only when the old `MaxUncompressedContainerSize` is set and no
+  live limit is bound, with the hit sentence as its text. A channel name that is too long, blank, or holds control characters
+  keeps the default name (`CAN 1`) with one report; before, control characters made the interface registry throw. A cut file
+  header or object is `TruncatedStream` or `CorruptedBlock`.
+- **ASC.** `asc.maxLineLength` applies to every line in all three readers, with a report; before, only a line across a 4 MiB
+  chunk boundary was bounded, and it was dropped silently. An Ethernet packet above `asc.maxEthernetRecordSize` is skipped with
+  a report; before, it was cut at a hidden 16 KiB. A file with no data line is `MalformedHeader`, and a line with an unusable
+  timestamp is reported. CAN and FlexRay channels must be 1 to 65,535 and Ethernet channels at most 255, written in full. A CAN
+  data length above 64 or a LIN DLC above 8 is refused (before clamped), and a CAN line with fewer data bytes than its DLC is
+  refused (before zero-padded): a file that relied on either now reports those lines. A full interface registry no longer
+  throws at `Start`.
+- **`CachedFrameSource` enforces `frames.maxCachedPayload`** (breaking for callers that expect an unbounded cache). The first
+  frame over the budget makes `NextFrame` throw `InvalidOperationException` with the hit sentence, later `Start` calls rethrow
+  it, and `IsRunning` turns false. An `OutOfMemoryException` is rethrown; before, it only stopped caching. `EstimatedPayloadBytes`
+  costs O(1); the statistics come from the inner `IFrameSourceStatistics`, and without one `ReadFrameCount` counts the returned
+  frames (before 0). A second `Start` throws.
+- **`RandomFrameSource`.** A second `Start` throws `InvalidOperationException`; `RandomSourceOptions` refuses an undefined `Mode`
+  and a null `TcpStreamOptions`.
+
+### Filter: limits as settings, and failures that stop a filter
+
+- **Four filter limits are profile settings** (`FilterLimits`): `filter.maxExpressionLength` (65,536 UTF-16 code units, new),
+  `filter.nesting` (64), `filter.terms` (1,024), and `filter.regexTimeout` (1,000 ms); each accepts `off`. Before, nesting,
+  terms, and the regex timeout were fixed. `FilterLimits.Register(SettingsManager)` returns load warnings; `ni` registers them
+  per profile. An explicit `FilterCompileOptions.RegexTimeout` still wins, and the stack-free `TryParse` uses the defaults.
+
+  ```sh
+  ni settings set filter.terms 512
+  ni export capture.pcapng -o out.csv --set filter.nesting=128
+  ```
+
+- **An oversized expression is refused everywhere.** `Compile`, `TryParse`, and `GetCompletions` refuse it with `InvalidValue`,
+  spanning from the limit to the end (white space counts). The new `FilterCompletions.Error` (`FilterError?`) is set when
+  completion is refused; the items and the prefix are then empty and the range is zero-width at the caret.
+- **Limit errors use the standard hit sentence**, for example `… more than 1024 terms (term 1025). Use a set for long value
+  lists` followed by the limit text. An error span may have length 0, and the unknown-name error of a scope points at the name
+  instead of `$`.
+- **A filter that cannot decide now fails instead of not matching** (breaking in behavior). A string field whose deferred
+  formatter failed is a runtime error that poisons the filter (before, a silent non-match); `TryIsMatch` with a packet of
+  another stack returns `Packet belongs to another stack…`; `FilterObserver.EndPacket(complete: false)` fails with
+  `Incomplete field observation.`, and `IsMatch` is `TryReadMatch && matched`. So `ni export` and `ni convert` with `--filter`
+  stop with `Error: filter evaluation failed: …` where they kept or dropped the packet silently.
+- **Colon literals match mixed-type aliases.** `eth.addr == 00:11:22:33:44:55` also matches the MAC-as-bytes reading of an
+  alias, and an 8-group colon literal the bytes-as-IPv6 reading.
+- **The lexer accepts `_` only between digits** (`0x_FF` and a trailing `_` end the number). `default(FilterResult<T>).Error`
+  returns `Filter result was not initialized.` instead of null.
+
+### Exporters: batch limits as settings, and a replace that keeps the old database
+
+- **Batch and nesting limits are live profile settings** (`ExporterLimits`): `export.maxBatchPackets` (50,000),
+  `export.maxBatchSize` (16 MiB), and `export.maxNestingDepth` (16, PBF Standard; before fixed), each read at every flush and
+  accepting `off`. The PBF, Parquet, and DuckDB builders gain `WithLimits(ExporterLimits)`; the format options
+  `maxBatchPackets`, `maxBatchSize`, and PBF `maxNestingDepth` are new, and an explicit `batchPackets` or `batchBytes` still
+  wins. The batch byte estimate counts superseded bytes and the topology too. Example: `--set export.maxBatchPackets=10000`.
+- **No exporter recurses into the tree.** PBF, CSV hierarchy, JSON, Text, and the columnar formats walk the field tree with an
+  explicit stack, so a deep tree cannot overflow the thread stack; the PBF nesting warning ends with `Change the
+  maxNestingDepth export setting.`
+- **DuckDB replaces a database only when the new one is complete** (breaking for scripts that relied on the old WAL being
+  deleted). The export writes a sibling `.export-{guid}.duckdb` and moves it over the destination after the checkpoint; a fatal
+  error or a cancel keeps the old database. An existing `<destination>.wal` throws `IOException` (`The destination database has
+  a write-ahead log. Close and checkpoint it before replacing it.`); before, the old file and its WAL were deleted up front. The
+  fields catalog lists every selected field, and a container field has `TableName` null.
+- **JSON stops on a write failure.** A failed stream write or flush ends the export with `IoError` in both tolerance modes;
+  before, it skipped the packet. The skip message reads `could not be serialized`.
+- **Error positions and progress.** `ExportError.ItemIndex` is the input index (skipped packets counted) in every exporter;
+  before, the accepted count. `EstimatedOutputBytes` counts only committed bytes, never decreases, and keeps its final value
+  after finish (BLF, PBF, JSON, PCAPNG, CSV, Text), which moves the points where `--split-size` splits.
+- **Fixes.** BLF, ASC, and PCAPNG key interfaces by registry and interface id, so two registries no longer share a channel or an
+  interface block; the ASC time anchor is cut to whole milliseconds; the BLF timestamp delta no longer overflows; the CSV and
+  compact "previous value" store copies byte values instead of aliasing packet memory. Closing a Parquet entry that fails
+  raises `AggregateException` (`Closing Parquet dataset entries failed.`), and a dataset entry that is a link or reparse point
+  is refused with `IOException` (`Linked dataset entry … cannot be used`).
+- **Faster flat layouts.** The per-field lookup of the flat CSV and JSON layouts is no longer a scan of all entries, and byte
+  slices in filters are no longer copied.
+
+### Command line (`ni`)
+
+- **Every output is staged and published when finished.** Each split is written into `.ni-stage-{guid}` next to its target and
+  moved in only when complete; a split whose listener stopped is discarded. Before, `--overwrite` moved the old output aside and
+  settled it after the run. `ni convert` writes directory (dataset) formats, and cancellation is checked more often.
+- **`ni profile` refuses options it does not take** (breaking for scripts). `--profile`, `--set`, and other unknown options end
+  with a usage error (exit code 2), and `--copy-from` is accepted only by `create`; before, they were ignored.
+
+  ```sh
+  ni profile list --set x=1      # now: usage error, exit code 2
+  ni profile create work --copy-from default
+  ```
+
+- **`ni.log` is shared safely between processes.** Every writer takes a named mutex per path and opens the file for each line,
+  and rotation is coordinated across processes, so two writes in the same instant no longer lose a line. A writer that waits
+  more than 5 s fails the write with `Timed out waiting for another log writer.`
+- **Filter, source, and export limits** are registered per profile and settable with `ni settings set` or `--set` (see the
+  filter, sources, and exporters sections).
+
+### Sessions
+
+- **`SubscriptionStatus.Failed`** is new (breaking for exhaustive switches): a listener whose worker failed ends in it, and its
+  job records the exception. The first terminal transition wins.
+- **Lifecycle rules.** `OnAllSourcesCompleted` fires at most once per generation and never while restarting. `TryUnsubscribe`
+  refuses a call from the job's own callback (`InvalidPhase`), a second request (`JobTerminal`), and any call after shutdown
+  started. `TryRestart` throws `ArgumentException` when the factory returns a stack already installed in the session, and a
+  restart during shutdown is refused. A graceful shutdown drains in-flight source reads, and late errors of the stack disposal
+  appear in `ShutdownErrors`.
+- **Session exports and value caches.** `SessionExport` refuses a blank `uiName` (`JobUiNameEmpty`), and a setup failure
+  followed by a cleanup failure throws `AggregateException`. A `ValueCacheRequest` is copied at registration, so later edits are
+  ignored; a null list or entry gives `SessionException` `ValueCacheInvalidRequest`. Range windows near `int.MaxValue` no longer
+  overflow. Cached sources honor `frames.maxCachedPayload`.
+
+### FrameBuilder: signal encodings and checked layouts
+
+- **Signals encode signed and float values.** `SignalValueEncoding` (`Unsigned`, `Signed`, `Float`) and `SignalSpec.ValueEncoding`:
+  `Signed` writes two's complement, `Float` the IEEE 754 bits (32 or 64 bits). An unsigned value above 2^63 now encodes
+  correctly (before, it went through a `long`), and rounding is half away from zero.
+
+  ```csharp
+  new SignalSpec("temperature", "Temperature", StartBit: 8, BitLength: 32, SignalEndian.Little, Factor: 1, Offset: 0, "°C")
+  {
+      ValueEncoding = SignalValueEncoding.Float,
+  }
+  ```
+
+- **A layout is checked when it is built** (breaking for invalid layouts). `SignalMessageLayout.Signals` and `MuxGroups` throw
+  `ArgumentException` for a negative start bit, a width outside 1 to 64, an unknown byte order or encoding, or a float that is
+  not 32 or 64 bits; the `SignalMessageLayer` constructor throws when a signal, the multiplexer selector, or a mux group does not
+  fit in `ByteLength`. Before, bits outside the buffer were dropped silently.
+- **`SignalMessageLayer` takes a snapshot.** The constructor encodes at once and keeps its own bytes, so the value set can be
+  reused or changed afterwards and the layer written from several threads; `FromRawBytes` copies its input. A signal with
+  factor 0 accepts only its `Offset` (encoded as raw 0) and throws `InvalidOperationException` for any other value; before,
+  factor 0 counted as 1.
+- **`SomeIpTpLayer`** throws `ArgumentOutOfRangeException` for `tpOffsetIn16Bytes > 0x0FFF_FFFF`; before, the upper bits were
+  lost.
+
+### Plugin loader and registry API
+
+These are breaking for hosts that drive `NetworkInspector.Plugins.Loader` directly; plugins see them only through the
+contract changes described above.
+
+- **`PluginLoaderOptions`** is `(ScanCacheFile, ApplicationName, HostVersion, Kinds, BuiltInPlugins, Limits, Texts)`: the
+  application name has 1 to 200 characters, `HostVersion` is a `SemanticVersion`, `Kinds` lists the `PluginKind`s, and
+  `BuiltInPlugins` lists entry types (the loader creates one instance of each per load) instead of `IPlugin` instances.
+  `PluginLoaderLimits(MetadataSize, CallTimeout)` and `PluginLimitTexts` (with `WithChangeHint(Func<LimitDefinition, string>)`)
+  are new.
+- **`PluginRecord`** is `(Identity, State, Reason, LoadTime, Contributions, Licenses, Instance)` with the new
+  `PluginIdentity(Name, UiName, Description, Version, RequiresHost, Kinds, Path, EntryType, BuiltIn)`; `PluginState` (`Waiting`,
+  `Starting`, `Loaded`, `Failed`, `Skipped`) replaces `PluginLoadState`. The scan returns `PluginScan` with
+  `ScannedPlugin(Identity?, Path, State, Reason, Licenses)`, `Admitted`, and `AdmittedLicenses()`.
+- **`ContributionKind`** is a `readonly record struct ContributionKind(string Name)` instead of an enum of 16 tier values;
+  `ContributionEntry` gains a leading `Kind`, and `ContributionRecorder.IsConfiguring` is new.
+- **`PluginLifecycle.StartAsync` and `StopAsync`** take a `PluginLimitTexts` and accept `Timeout.InfiniteTimeSpan` (limit off).
+  `PluginLimits` (`Group`, `MetadataSize`, `CallTimeout`, `StartTimeout`, `StopTimeout`, `AbandonedCalls`, `All`,
+  `Register(SettingsManager)`, `TimeoutOf(Limit)`) replaces `PluginTimeoutSettings`.
+- **The loader package references `NetworkInspector.Plugins.Abstractions` and `NetworkInspector.Licensing`** instead of
+  `NetworkInspector.Plugins`, so it no longer brings Core along; code that relied on that transitive reference must reference
+  Core itself.
+- **`PluginRegistry`** no longer implements `IPluginBuilderFactory`: its kind comes from `NetworkInspectorPlugins.Kind(registry)`,
+  `Create(PluginRecordDraft, …)` and `TierSteps` are gone, and the staging builder's `Commit` and `Discard` are public and throw
+  `InvalidOperationException` during `Configure`. `TargetReplacement.Restore()` puts the moved-aside output back after a failed
+  publication. A stored limit seeds a request option as inherited (`Setting.TryInheritLimitOption`), so an option text
+  overrides it even when it equals the stored value.
+- **`NetworkInspectorBuiltIns.CreateAll()` is replaced by `NetworkInspectorBuiltIns.Types`** (`IReadOnlyList<Type>`).
+
+### Settings and limits libraries
+
+- **Inherited and migrated limits.** `SettingsRegistrar.RegisterInheritedLimit(definition, activation)` stores an explicitly
+  applied value, even one equal to the default, and lets it override consumers; a reset restores inheritance.
+  `RegisterMigratedUnsignedLimit` still accepts an old unsigned 64-bit value, and `RegisterI64Alias` lets an explicit default
+  override the profile. Core's `StackBuilder`, SOME/IP, and the BLF and file sources use them.
+- **"Set to default" is a change.** `Setting.FromLimitOption` keeps an explicitly set default, so `IsDirty`, `Apply`, and `Save`
+  treat it as a change and sparse files keep it. New members: `Setting.TryInheritLimitOption`,
+  `ReadOnlySettingView.HasExplicitValue` and `GetLimitOverride()`, `SettingsManager.WasKeyLoaded(group, name)`, and
+  `SettingsManager.GroupJsonMaxDepth`.
+- **`SettingsManager.Save` never replaces what it did not read.** It throws `InvalidOperationException` while a `Load` runs.
+  After a load that stopped at `settings.maxGroupFiles`, a full save refuses to replace a group file it did not read
+  (`JsonException`: `Cannot replace '<file>': the last load did not read this group…`). An oversized or unreadable ownership
+  manifest aborts the save (before, it counted as empty), and the manifest is written atomically.
+- **Profiles are safe across processes.** `SettingsProfiles` holds the lock file `.profiles.lock` in the profiles folder while it
+  creates, renames, or deletes a profile; new refusals read `Profile 'x' cannot be created: <lock error>` (also renamed,
+  deleted) and `Profile 'x' does not exist.` when the folder is missing.
+- **Limits.** `LimitDefinition.FromLegacyKey(key, unit, default, min, max, texts)` admits a published key that ends with a unit
+  word (`someip.tp_max_buffered_bytes`). `UnitWordSet.With` refuses a word equal to a reserved spelling (`MB` in a binary set:
+  `the spelling is reserved for a unit correction`). `TableUnit` refuses a fraction with a decimal unit with a correct hint:
+  `1.5 MB` gives `'MB' is a decimal unit and is not accepted; express the full quantity as a whole number in a binary unit`
+  (before, it suggested `use 1 MiB`). A text refusal of `LimitDefinition` names the parameter `texts`. The Limits package lists
+  no dependency.
+
 ### Fixed
 
-- ASC, BLF and PCAPNG readers report truncated records and honor strict stops. Source limits are discoverable with compatible legacy options. Generated IPv6 UDP datagrams carry a valid checksum, and sequential TCP generation advances once per frame.
-
+- `RandomFrameSource` wrote IPv6 UDP datagrams with checksum 0; they now carry a valid pseudo-header checksum (`0xFFFF` when
+  the sum is 0).
+- An ASC file with CRLF line ends ended a wrapped Ethernet packet after its first line; the packet is now read in full.
 - Several selected rows collapsed to one on a list whose rows are replaced while a person works, so on Messages and Jobs a
   Ctrl or Shift selection fell back to the keyboard row at the next refresh (every 250 to 500 ms) and Copy copied one line. A
   replace now keeps every selected item the source still finds at its new row, and a selection of all rows (Ctrl+A) stays all
@@ -1063,6 +1471,11 @@ tools arrive.
 
 ### Performance
 
+- Frame, Ethernet, IPv4, IPv6, UDP, and VLAN skip building fields when nothing consumes them, the DNS, TLS, DTLS, and HTTP/2
+  group walks run only when an index is present, and repeated dispatch goes through the per-stack cache
+  (`CallCachedProtocolU64`).
+- `RandomFrameSource` keeps one cursor per TCP stream in sequential mode, so each frame costs O(1) instead of replaying the
+  earlier segments; the bytes are the same.
 - `IPv6Address.TryFormat` splits the groups and searches the zero run once per text instead of twice. The `TryFrom*`
   factories and `TryParse` of `Timestamp` refuse an out-of-range value with a range check in 128 bits instead of a thrown and
   caught exception.
@@ -1080,6 +1493,23 @@ tools arrive.
 | `new MacAddress(wide)` dropped bits above 47 | mask first: `new MacAddress(wide & 0xFFFF_FFFF_FFFF)` |
 | `IPv4Address.TryParse("010.0.0.1")` gave 10.0.0.1 | refused; strip the leading zeros only when the source means decimal |
 | `ip.ToString("x")`, `$"{ts:O}"` ignored the specifier | throws; drop the specifier |
+| `PluginRegistry` as `IPluginBuilderFactory`, `registry.Create(draft, …)` | `NetworkInspectorPlugins.Kind(registry)` in `PluginLoaderOptions.Kinds` |
+| `new PluginLoaderOptions(cacheFile, builtInInstances)` | `new PluginLoaderOptions(cacheFile, applicationName, hostVersion, kinds, builtInTypes, limits, texts)` |
+| `PluginLoadState`, `record.Name`, `record.Tier` | `PluginState`; `record.Identity.Name`; `record.Identity.Kinds` |
+| `ContributionKind.Protocol` (enum) | `NetworkInspectorContributionKinds.Protocol` (`ContributionKind(string Name)`) |
+| `PluginTimeoutSettings.Register(manager)` | `PluginLimits.Register(manager)`; pass `PluginLimitTexts` to `PluginLifecycle.StartAsync` and `StopAsync` |
+| `NetworkInspectorBuiltIns.CreateAll()` | `NetworkInspectorBuiltIns.Types` |
+| The loader package brought Core along | reference `NetworkInspector.Core` (or `NetworkInspector.Plugins`) yourself |
+| A filter treated a failed string formatter, a packet of another stack, or an incomplete observation as no match | the filter fails with a runtime error; `ni export --filter` stops with `Error: filter evaluation failed: …` |
+| A protocol read `ParseContext.Dispatch` after `CallProtocol` | the dispatch is empty after a direct call; pass what the callee needs explicitly |
+| A `switch` over `SubscriptionStatus` without a default | add `SubscriptionStatus.Failed` |
+| DuckDB deleted `<destination>.wal` before replacing a database | checkpoint and close the database first; an existing WAL is refused with `IOException` |
+| `ni profile list --set …` or `--profile` on `ni profile` | drop the option; `--copy-from` only with `ni profile create` |
+| `CachedFrameSource` grew without bound | it stops at `frames.maxCachedPayload` (4 GiB); raise it or set `off` |
+| An ASC file whose CAN lines carry fewer bytes than their DLC, or a DLC above 64 | those lines are refused and reported; fix the file |
+| A `SignalSpec` with factor 0, or a layout with bits outside `ByteLength` | factor 0 accepts only `Offset`; the layout throws `ArgumentException` |
+| A saved filter on `someip_sd.option.reserved` above 127 | the field holds the low 7 bits; the high bit is `someip_sd.option.discardable` |
+| `TsharkVerifier.AllowMissingEnvVar` (test support) | `TsharkVerifier.AllowMissingParameter` (`allow-missing-tshark`) and `AllowMissing(bool)` |
 | A UI test pressed the app menu entry `data-menu="exit"` | press the Exit control `data-test="rail-exit"` at the foot of the rail, then Close in the close question (`data-test="confirm-ok"`) |
 | A UI test pressed `data-tool="message-copy"`, `message-delete`, `job-cancel`, or `job-remove` on an entry | open the entry's menu with its More `data-test="list-more"`, then pick `Copy ▸ Text`, `Delete`, `Cancel`, or `Remove` in `data-test="context-menu"` |
 | A UI test expected the header `Row {n}` in the menu of an entry list | an entry list's menu starts with `Copy`; a `VirtualList` keeps the header unless it passes `NumberRowsInMenu="false"` |
@@ -1095,6 +1525,89 @@ tools arrive.
 | An application overrode `BaseTexts.GateClosed`, `ReadLicenses`, `NotAccepted`, or `Broken` | removed: no window shows a page before acceptance, so the gate card, its link, the rail's gate tooltip, and About's states before acceptance are gone |
 | A UI test waited for `data-test="gate-closed"` in the page area | wait for the license popup `data-test="license-popup"`; the page area stays empty until `data-test="license-accept"` |
 | A UI test read a license entry's `[data-field=holder]` or `[data-field=link]` only after opening it | both stand in the entry's line (`[role=row]`), open or closed; the opened part holds `requiredBy` and `text` |
+
+Plugins built against 0.22 must be rebuilt: the contract assemblies changed, and a plugin now needs `[PluginEntry]` and a
+semantic informational version.
+
+### Dependencies
+
+New packages (none removed or upgraded):
+
+| Package | Version | Used by |
+| --- | --- | --- |
+| `Avalonia`, `Avalonia.Desktop` | 12.1.6 | `NetworkInspector.BaseApp.Desktop` |
+| `Avalonia.Controls.WebView` | 12.1.2 | `NetworkInspector.BaseApp.Desktop` (system WebView) |
+| `ModelContextProtocol.AspNetCore` | 2.4.0 | `NetworkInspector.BaseApp` (MCP over standard input and output) |
+| `Avalonia.Headless` | 12.1.6 | desktop shell tests only |
+| `TUnit.Playwright` | 1.* | browser journeys (`NetworkInspector.BaseApp.UiTest`) only |
+
+The base bundles the Lucide 1.73.0 icons and a font as recorded assets with their digest
+([bundled assets](docs/decisions/bundled-assets.md)). `global.json` keeps SDK `10.0.100` and rolls forward to the latest
+installed major version (`rollForward: latestMajor`, before `latestFeature`).
+
+### Contributors
+
+- **New projects in `NetworkInspector.slnx`.** Jobs, Licensing, Licensing.Build, Plugins.Abstractions, Plugins.Registry,
+  BaseApp.Core, BaseApp, and BaseApp.Desktop with their tests; `NetworkInspector.BaseApp.UiTest` (browser journeys) with the
+  fixture applications in `NetworkInspector.BaseApp.UiTest.Apps`; `NetworkInspector.BaseApp.Core.Tests.Tool` (a console core
+  without UI that the core tests start as a process); `NetworkInspector.BaseApp.LimitRegisterTool`; and the samples below.
+- **Samples.** `samples/Sample.Application` is the base app with every extension point; `Sample.Application.Contract` holds its
+  plugin kind and the commands plugins may run, `Sample.Application.Plugin` a plugin with settings, a job, a command call, and a
+  private dependency (`Sample.Application.Plugin.Greeting`, loaded into the plugin's own load context), and eight
+  `Sample.Application.TestPlugins*` projects feed the UI tests. The build copies the plugin into `plugins/sample/` next to the
+  executable. `Sample.Protocol` is a plugin of kind `networkinspector` with version 0.1.0 and an embedded license inventory.
+
+  ```sh
+  dotnet run --project samples/Sample.Application -c Release
+  dotnet run --project samples/Sample.Application -c Release -- --desktop
+  ```
+
+- **The test run leaves the machine alone** (see Fixed for the effect). The files of `NetworkInspector.Testing.TestRun` are
+  compiled into every test project: `RunGuard` (a sampler that fails the next test when a window, a foreground change, a build,
+  a clipboard write, or a priority change appears; tests marked `Gate=release` are exempt), `TestRunBudget` (512 MB per heavy
+  test, two heavy processes, at most four test projects at once through lock-file slots), `TestRunPriority` (below-normal
+  priority, a quarter of the processors left free, a raised thread-pool floor), `TestRunCrashDialogs` (no Windows crash
+  dialog), `TestRunTemp` (per-process run folders), and `TestParameters` (`--test-parameter name=value`, for example
+  `browser-channel=chrome`). Test projects (`*.Tests` and `*.UiTest`) collect with workstation GC. On Linux start a run with
+  `nice -n 10`.
+
+  ```sh
+  dotnet test --solution NetworkInspector.slnx -c Release
+  dotnet test --project NetworkInspector.Core.Tests -c Release --treenode-filter "/*/*/ValueCache*/*"
+  dotnet test --solution NetworkInspector.slnx -c Release --max-parallel-test-modules 2 --treenode-filter "/**[Gate=release]"
+  ```
+
+  The release gate with requirement trace is in README § Build From Source; it ends with
+  `dotnet tool run reqtrace check --results artifacts/trace-results`.
+- **Living spec.** `spec/` holds the requirements (`REQ-…`) and test cards (`TEST-…`) of the base application, one file per
+  area (action, agent, app, base, cmd, doc, i18n, instance, jobs, license, list, log, msg, page, plugin, popup, profile,
+  settings, signal, state, ui, values, widget, and more), with `spec/index.md`, `spec/open.md`, `spec/state.md`, and
+  `spec/trace.lock` (335 requirements, 562 test cards) checked by `reqtrace`.
+- **Docs.** `docs/architecture.md` gains sections and SVG diagrams (components, jobs flow, limits flow, settings flow) for
+  Jobs, Licensing, Licensing.Build, the plugin packages, BaseApp.Core, BaseApp, BaseApp.Desktop, and Sessions. New decision
+  records in `docs/decisions/`: batch hand-off, bundled assets, packet bytes opt-in, license build tool, limit units, limits
+  policy, list row heights, log file per process, plugins in process, plugin kinds, plugin metadata identity, plugin version
+  selection, settings and limits libraries, style layer, test run isolation, tooltip follows target, and typed texts. New
+  domain pages in `docs/domain/` (network identifiers, time, UI terms), the limit register `docs/limits/filter.md`,
+  `docs/packet-field-model-alternatives.md`, and revised guides `docs/plugins/guide.md`, `docs/plugins/reference.md`,
+  `docs/guides/settings.md`, and `docs/guides/limits.md`. The README lists the new packages and gains § Base App For Local
+  Tools and install hints for tshark 4.6.x.
+- **Tools.** `dotnet run --project NetworkInspector.BaseApp.LimitRegisterTool -c Release -- docs/limits/base-app.md` writes
+  the base limit register (exit code 0 written, 2 usage error). `pwsh scripts/Test-SourceWidth.ps1 [-Project …]` fails on a
+  `.cs` line above 160 characters (by default for CLI.Core, CLI.Tests, Licensing, Licensing.Build, and Licensing.Tests).
+  `/.tools/` is ignored for a local `dotnet-trace` installed with `--tool-path`.
+- **Build.** `ReferenceInvariantStringHelper=false` leaves out the InvariantStringHelper analyzer (Limits, Jobs, Licensing, and
+  Licensing.Build list no dependency). The `Append/Prepend/InsertAfter[Lazy]WithCustomText<T0..T8>` overloads of `MutField`
+  (54) are generated by the internal `MutFieldLadderGenerator`; their behavior is unchanged.
+- **Agent workflow kit.** The default test run must keep the machine usable (no window, no clipboard, setting, or environment
+  change, no process flood, no product switch through environment variables; `tech-test.md` § Host safety with the host effect
+  classes Contained, Visible, Global, and Heavy, and an opt-in mark per test framework). Lines default to 120 characters unless
+  a language skill sets a project width; diagrams are SVG by default and never ASCII; architecture docs require a component and
+  a flow diagram; product UIs are compact and dark with a light theme only on request (`tech-web.md` § Density, § Lists and
+  tables); browser traces are headless unless the person asks to watch; one-off tasks may use file-based C# apps
+  (`dotnet run --file`). `/council` gains a Spec mode, Spec deltas name the architecture impact, `/dream` checks architecture
+  coverage, `/illustrate` has an SVG-only form, and `AGENTS.md` adds the Codex integration with
+  `.agents/skills/repo-workflow/SKILL.md`.
 
 ---
 

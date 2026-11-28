@@ -12,7 +12,7 @@ public enum ParseDepth : byte
     None = 0,
 
     /// <summary>
-    /// Parse without field tree: observers, value cache, index, and <see cref="Packet.Info"/> work; no field slab is
+    /// Parse without field tree: observers, value cache, index, and <see cref="Packet.Info"/> work; no field tree is
     /// written, so this is the cheap depth for consumers that need a few values.
     /// </summary>
     Packet = 1,

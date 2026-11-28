@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Core.Fields;
 
 /// <summary>
-/// Thin-cursor mutable field wrapper for protocol parsers to build the field tree.
-/// Occupies exactly 16 bytes (Packet reference 8 B + index 2 B + ancestry 2 B + field or scratch identity 4 B).
+/// Writable cursor for building the field tree. A field's value and custom text are final when appended.
+/// Occupies exactly 16 bytes (Packet reference 8 B + index 2 B + padding 2 B + field id 4 B).
 /// Keeping it at 16 bytes or less lets ABIs that return 16-byte structs in two registers (System V x64, Arm64) return a
 /// cursor from every <c>Append</c> / <c>Prepend</c> / <c>InsertAfter</c> call without a hidden return buffer; Windows x64 returns only
 /// up to 8 bytes in registers and still uses a return buffer there. The <see cref="FieldId"/> is cached in the cursor so that
@@ -54,49 +54,16 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// </summary>
     internal readonly ushort StorageIndex { get; }
 
-    // Descent from the root has known ancestry; a cursor reconstructed by slot or navigation
-    // resolves ancestry only if it is later used to request a lazy insertion.
-    internal enum Ancestry : byte { Unknown, Ordinary, InsideLazy }
-    private readonly Ancestry _Path;
-    private readonly Ancestry _ParentPath;
+    /// <summary>The registered field id, including on tree-free cursors.</summary>
+    public readonly FieldId FieldId { get; }
 
-    // A normal cursor holds its validated FieldId. A temporary Skip callback cursor instead holds
-    // the complement of its scratch depth (at most -2; the only negative FieldId is Invalid, -1).
-    // The callback's frame already stores its original id. This keeps ordinary inserts at one raw
-    // slot and two byte copies and fits both cursor kinds into the same 16-byte ABI.
-    [StructLayout(LayoutKind.Explicit)]
-    private struct CursorIdentity
-    {
-        [FieldOffset(0)] internal FieldId Field;
-        [FieldOffset(0)] internal int Tag;
-    }
-
-    private readonly CursorIdentity _Identity;
-
-    /// <summary>The registered field id. A temporary Skip callback reads it from its own scratch frame.</summary>
-    public readonly FieldId FieldId => _Identity.Tag >= -1
-        ? _Identity.Field
-        : Packet.GetSkipScratchFieldId(~_Identity.Tag);
-
-    /// <summary>Builds a cursor with a published field id and the known ancestry of its logical path.</summary>
+    /// <summary>Builds a cursor for a stored field or a field emitted during a Skip parse.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal MutField(Packet packet, ushort index, FieldId fieldId, Ancestry path = Ancestry.Unknown, Ancestry parentPath = Ancestry.Unknown)
+    internal MutField(Packet packet, ushort index, FieldId fieldId)
     {
         Packet = packet;
         StorageIndex = index;
-        _Path = path;
-        _ParentPath = parentPath;
-        _Identity = new CursorIdentity { Field = fieldId };
-    }
-
-    /// <summary>Builds the temporary cursor handed to one Skip callback. Its frame owns the only readable slot.</summary>
-    internal MutField(Packet packet, int scratchDepth, Ancestry parentPath)
-    {
-        Packet = packet;
-        StorageIndex = FieldBody.SkipStorageIndex;
-        _Path = Ancestry.InsideLazy;
-        _ParentPath = parentPath;
-        _Identity = new CursorIdentity { Tag = ~scratchDepth };
+        FieldId = fieldId;
     }
 
     #endregion
@@ -121,13 +88,11 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
         get => Packet.HasFieldTree;
     }
 
-    // An unretained child shares its numeric index with the callback's scratch body. Only the
-    // stack-only cursor issued for the current callback may use that body.
     private ushort _ReadableIndex
     {
         get
         {
-            if (!HasFieldTree && StorageIndex != 0 && (_Identity.Tag >= -1 || !Packet.IsActiveSkipScratch(~_Identity.Tag)))
+            if (!HasFieldTree && StorageIndex != 0)
             {
                 ThrowHelpers.ThrowSkipFieldTreeValue();
             }
@@ -139,21 +104,21 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     public readonly FieldInfo? FieldInfo => Packet.Stack.GetField(FieldId);
 
     /// <summary>Whether this parser has any consumer for field output. A retained tree, parse hooks or
-    /// an inline lazy subtree require fields. Dispatch, validation, effects and index recording remain parser work.</summary>
-    public readonly bool HasFieldConsumers => Packet.HasFieldConsumers || _Path == Ancestry.InsideLazy;
+    /// an active field consumer requires fields. Dispatch, validation, effects and index recording remain parser work.</summary>
+    public readonly bool HasFieldConsumers => Packet.HasFieldConsumers;
 
     /// <summary>Whether details of an ordinary container are needed in this parse. A retained tree keeps them;
-    /// a tree-free parser emits them for an active lazy subtree or a matching cache or observer selection.</summary>
+    /// a tree-free parser emits them for a matching cache or observer selection.</summary>
     /// <param name="id">The id of the container whose details would otherwise be deferred.</param>
-    public readonly bool WantsFieldContents(FieldId id) => Packet.HasFieldTree || _Path == Ancestry.InsideLazy || Packet.WantsSkipContents(id);
+    public readonly bool WantsFieldContents(FieldId id) => Packet.HasFieldTree || Packet.WantsSkipContents(id);
 
     /// <summary>
     /// The field's value, as a reference to the field's own storage (see <see cref="Field.Value"/> for what a reference saves
     /// over a copy).
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The packet was parsed with <see cref="FieldTreeMode.Skip"/> and this cursor is neither the root nor the field currently
-    /// being populated by a skip-tree lazy populator: a skip parse keeps no stored values to read back.
+    /// The packet was parsed with <see cref="FieldTreeMode.Skip"/> and this cursor denotes a field below the root.
+    /// The callback receives its input in <see cref="LazyContext.Input"/>.
     /// </exception>
     public readonly ref readonly FieldValue Value
     {
@@ -309,7 +274,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     internal readonly bool NeedsLazyMaterialization
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Packet.GetFieldRef(StorageIndex).NeedsMaterialization;
+        get => Packet.GetFieldRef(StorageIndex).IsLazyPending;
     }
 
     #endregion
@@ -317,9 +282,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     #region Default string representation
 
     // The default display line of the field being built, by the same rule as Field.ToString: FieldDisplayLine builds it for both
-    // cursors. Inside a dissector the line reflects the value and the texts set so far: a text that is set later (SetCustomText)
-    // is not in a line that was already read, and a deferred text is built by the first read, so a text that the dissector
-    // completes later in the parse must not be read before then.
+    // cursors. Read deferred texts after their formatter state is complete, as the first read freezes the result.
 
     /// <summary>
     /// Returns the default display line of this field as built so far (see <see cref="Field.ToString()"/> for the rule and for
@@ -366,60 +329,6 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <returns><see langword="false"/> when <paramref name="utf8Destination"/> is too small.</returns>
     public readonly bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
         => FieldDisplayLine.TryFormat(Packet, StorageIndex, FieldId, utf8Destination, out bytesWritten);
-
-    #endregion
-
-    #region Changing values and texts
-
-    /// <summary>
-    /// Replaces the stored field value in place. This is a plain store into the field body: the value cache and any field
-    /// observers recorded or saw the value when the field was appended and are not told about this change. The store is
-    /// unsynchronized (a multi-word struct write), so it is refused once the packet is sealed: readers on other threads could
-    /// combine words of the old and the new value.
-    /// </summary>
-    /// <param name="value">The new value; replaces the old one, its custom text stays.</param>
-    /// <exception cref="InvalidOperationException">
-    /// The packet is sealed (for example inside a lazy populator that runs after the parse), or the packet was parsed with
-    /// <see cref="FieldTreeMode.Skip"/> and this cursor is neither the root nor the field currently being populated by a
-    /// skip-tree lazy populator (same condition as <see cref="Value"/>).
-    /// </exception>
-    /// <remarks>Cost: one volatile read of the seal flag and one slot write, no allocation.</remarks>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void SetValue(FieldValue value) => Packet.SetFieldValue(_ReadableIndex, FieldId, value);
-
-    /// <summary>
-    /// Sets custom display text. Goes through the packet (not a direct store) so an attached value cache that records
-    /// display text sees the change.
-    /// </summary>
-    /// <param name="text">The deferred text that replaces the current one; <c>default</c> clears it.</param>
-    /// <remarks>
-    /// <b>Discouraged.</b> Set the text when appending the field (<c>AppendWithCustomText</c> with a state object whose
-    /// <c>ToString()</c> you complete before the parse returns). Field observers
-    /// receive a field when it is appended and never see a later change, so tree-free exports and the field tree would show
-    /// different texts. <b>Refused after seal:</b> throws <see cref="InvalidOperationException"/> once the packet is sealed
-    /// (for example inside a lazy populator that runs after the parse), because readers on other threads may read the text.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void SetCustomText(LazyString text) => Packet.SetFieldCustomText(_ReadableIndex, FieldId, text);
-
-    /// <summary>Clears custom display text. Goes through the packet so an attached value cache is updated as well.</summary>
-    /// <remarks>
-    /// <b>Discouraged</b> for the same reason as <see cref="SetCustomText"/>: observers never see the change. <b>Refused after
-    /// seal.</b> Set the text when appending the field instead.
-    /// </remarks>
-    /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public readonly void ClearCustomText() => Packet.ClearFieldCustomText(_ReadableIndex, FieldId);
-
-    /// <summary>Appends to custom display text. Goes through the packet so an attached value cache is updated as well.</summary>
-    /// <remarks>
-    /// <b>Discouraged</b> for the same reason as <see cref="SetCustomText"/>: observers never see the change. <b>Refused after
-    /// seal.</b> Build the whole text and set it when appending the field instead.
-    /// </remarks>
-    /// <param name="suffix">The deferred text to add after the current text; becomes the text when there is none.</param>
-    /// <exception cref="InvalidOperationException">The packet is sealed.</exception>
-    public readonly void AppendCustomText(LazyString suffix) => Packet.AppendFieldCustomText(_ReadableIndex, FieldId, suffix);
 
     #endregion
 
@@ -475,7 +384,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField Append(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.AppendChild(StorageIndex, fieldId, value), fieldId, _Path, _Path);
+        => new(Packet, Packet.AppendChild(StorageIndex, fieldId, value), fieldId);
 
     /// <summary>Appends a field as the last child of this field, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -492,7 +401,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField AppendWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.AppendChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _Path, _Path);
+        => new(Packet, Packet.AppendChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
 
     /// <summary>Prepends a field as the first child of this field (before all existing children).</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -502,7 +411,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <remarks>Same cost and threading as <see cref="Append(FieldId, FieldValue)"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField Prepend(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.PrependChild(StorageIndex, fieldId, value), fieldId, _Path, _Path);
+        => new(Packet, Packet.PrependChild(StorageIndex, fieldId, value), fieldId);
 
     /// <summary>Prepends a field as the first child of this field, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -513,7 +422,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <remarks>See <see cref="AppendWithCustomText(FieldId, FieldValue, LazyString)"/> for the text rules.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField PrependWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.PrependChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _Path, _Path);
+        => new(Packet, Packet.PrependChildWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
 
     /// <summary>Inserts a field right after this field, as its next sibling.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -523,7 +432,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <remarks>Same cost and threading as <see cref="Append(FieldId, FieldValue)"/>.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField InsertAfter(FieldId fieldId, FieldValue value)
-        => new(Packet, Packet.InsertAfter(StorageIndex, fieldId, value), fieldId, _ParentPath, _ParentPath);
+        => new(Packet, Packet.InsertAfter(StorageIndex, fieldId, value), fieldId);
 
     /// <summary>Inserts a field right after this field, as its next sibling, with custom display text.</summary>
     /// <param name="fieldId">The registered field; an id of another stack is not detected.</param>
@@ -534,7 +443,7 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <remarks>See <see cref="AppendWithCustomText(FieldId, FieldValue, LazyString)"/> for the text rules.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public readonly MutField InsertAfterWithCustomText(FieldId fieldId, FieldValue value, LazyString customText)
-        => new(Packet, Packet.InsertAfterWithCustomText(StorageIndex, fieldId, value, customText), fieldId, _ParentPath, _ParentPath);
+        => new(Packet, Packet.InsertAfterWithCustomText(StorageIndex, fieldId, value, customText), fieldId);
 
     #region Typed custom text overloads
 
@@ -574,94 +483,143 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
 
     #region Lazy containers
 
-    /// <summary>
-    /// Appends a lazy container field whose children will be populated on first access.
-    /// The <paramref name="populator"/> closure is called at most once: when children are first accessed, or right away
-    /// when a field watch (or, on a skip parse, the value cache) needs the children; a container nobody reads is never
-    /// populated. See <see cref="LazyPopulator"/> for what a populator may and may not do.
-    /// </summary>
-    /// <remarks>
-    /// Lazy containers exist so that a sub-tree costs nothing for parses that never look inside it. The container field
-    /// itself is appended eagerly so its position in the tree is fixed. Ordinary groups can contain lazy containers.
-    /// Below a lazy container all lazy insertion overloads create ordinary fields and run their callbacks before returning.
-    /// </remarks>
-    /// <param name="fieldId">The field ID for the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>).</param>
-    /// <param name="populator">
-    /// A closure that creates child fields on demand. A <see langword="null"/> closure is a dissector bug: it is recorded as a
-    /// <c>packet.error</c> field (counted in <see cref="Packet.ErrorCount"/>), nothing is thrown, and the container stays empty.
-    /// </param>
-    /// <returns>
-    /// The cursor of the new container; in a <see cref="FieldTreeMode.Skip"/> parse it has <see cref="FieldBody.SkipStorageIndex"/>
-    /// as its storage index (see <see cref="Append(FieldId, FieldValue)"/>).
-    /// </returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the last child.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField AppendLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, default, populator, _Path);
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, default, populator, in value, null, useContainerValue: true);
 
-    /// <summary>
-    /// Appends a lazy container field as the last child of this field, with custom display text.
-    /// </summary>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="customText">The text shown for the container; default means "no custom text".</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once (see <see cref="AppendLazy"/>).</param>
-    /// <returns>The cursor of the new lazy container; see <see cref="AppendLazy"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the last child.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField AppendLazy(
+        FieldId fieldId, FieldValue value, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, default, populator, in input, shared);
+
+    /// <summary>Inserts a deferred container as the last child with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField AppendLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, customText, populator, _Path);
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, customText, populator, in value, null, useContainerValue: true);
 
-    /// <summary>
-    /// Prepends a lazy container field as the first child of this field; its children are populated on first access.
-    /// </summary>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once (see <see cref="AppendLazy"/>).</param>
-    /// <returns>The cursor of the new lazy container; see <see cref="AppendLazy"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the last child with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField AppendLazyWithCustomText(
+        FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.AppendLazy, StorageIndex, fieldId, in value, customText, populator, in input, shared);
+
+    /// <summary>Inserts a deferred container as the first child.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField PrependLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, default, populator, _Path);
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, default, populator, in value, null, useContainerValue: true);
 
-    /// <summary>
-    /// Prepends a lazy container field as the first child of this field, with custom display text.
-    /// </summary>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="customText">The text shown for the container; default means "no custom text".</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once (see <see cref="AppendLazy"/>).</param>
-    /// <returns>The cursor of the new lazy container; see <see cref="AppendLazy"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">The packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the first child.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField PrependLazy(
+        FieldId fieldId, FieldValue value, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, default, populator, in input, shared);
+
+    /// <summary>Inserts a deferred container as the first child with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField PrependLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, customText, populator, _Path);
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, customText, populator, in value, null, useContainerValue: true);
 
-    /// <summary>
-    /// Inserts a lazy container field right after this field, as its next sibling; its children are populated on first access.
-    /// </summary>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once (see <see cref="AppendLazy"/>).</param>
-    /// <returns>The cursor of the new lazy container; see <see cref="AppendLazy"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the first child with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField PrependLazyWithCustomText(
+        FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.PrependLazy, StorageIndex, fieldId, in value, customText, populator, in input, shared);
+
+    /// <summary>Inserts a deferred container as the next sibling.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField InsertAfterLazy(
         FieldId fieldId, FieldValue value, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, default, populator, _ParentPath);
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, default, populator, in value, null, useContainerValue: true);
 
-    /// <summary>
-    /// Inserts a lazy container field right after this field, as its next sibling, with custom display text.
-    /// </summary>
-    /// <param name="fieldId">The registered field of the container.</param>
-    /// <param name="value">The container's value (typically <see cref="FieldValue.None"/>); copied into the packet.</param>
-    /// <param name="customText">The text shown for the container; default means "no custom text".</param>
-    /// <param name="populator">A closure that creates the child fields on demand; called at most once (see <see cref="AppendLazy"/>).</param>
-    /// <returns>The cursor of the new lazy container; see <see cref="AppendLazy"/> for the cursor in Skip mode.</returns>
-    /// <exception cref="FieldAppendException">This field is the root, or the packet holds the maximum number of fields.</exception>
+    /// <summary>Inserts a deferred container as the next sibling.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField InsertAfterLazy(
+        FieldId fieldId, FieldValue value, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, default, populator, in input, shared);
+
+    /// <summary>Inserts a deferred container as the next sibling with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value and default callback input.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
     public readonly MutField InsertAfterLazyWithCustomText(
         FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator)
-        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, customText, populator, _ParentPath);
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, customText, populator, in value, null, useContainerValue: true);
+
+    /// <summary>Inserts a deferred container as the next sibling with custom display text.</summary>
+    /// <param name="fieldId">The registered field id.</param>
+    /// <param name="value">The published container value.</param>
+    /// <param name="customText">The display text stored with the field.</param>
+    /// <param name="populator">The callback that builds the children when requested.</param>
+    /// <param name="input">The separate value passed to the callback in Build and Skip.</param>
+    /// <param name="shared">Optional shared data for the callback.</param>
+    /// <returns>The cursor on the new container.</returns>
+    /// <exception cref="FieldAppendException">The callback is null, capacity is exhausted or this insertion is outside the writer's claim.</exception>
+    public readonly MutField InsertAfterLazyWithCustomText(
+        FieldId fieldId, FieldValue value, LazyString customText, LazyPopulator populator, in FieldValue input, object? shared)
+        => Packet.InsertLazy(Packet.InsertKind.AfterLazy, StorageIndex, fieldId, in value, customText, populator, in input, shared);
 
     /// <summary>
     /// Materializes this field's lazy children if it is a lazy container that has not been populated yet.
@@ -1283,8 +1241,8 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
 
     /// <summary>
     /// Converts to a read-only <see cref="Field"/> cursor of the same packet, storage index, and field id. Reads no field data,
-    /// and is valid on a tree-free packet too. Only its synthetic root has a storable value. The temporary
-    /// callback scratch body is accessible exclusively through the supplied mutable cursor.
+    /// and is valid on a tree-free packet too. Only the synthetic root stores a value in Skip mode.
+    /// A lazy callback reads its input through <see cref="LazyContext.Input"/>.
     /// </summary>
     /// <returns>The read-only cursor; no allocation.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

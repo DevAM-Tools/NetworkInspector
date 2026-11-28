@@ -73,6 +73,31 @@ internal sealed class FieldWatchTests
     #region Reports
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task RecycleObservesChangedSelectionsInTheSameObserverArray(bool usePlan)
+    {
+        using Stack stack = _Standard();
+        FieldId src = stack.GetFieldId("udp.srcport")!.Value;
+        FieldId dst = stack.GetFieldId("udp.dstport")!.Value;
+        ListWatch observer = new();
+        ParseObserver[] entries = [new() { Observer = observer, Watch = FieldWatch.Only(stack, src) }];
+        ParseOptions options = new(FieldTreeMode.Skip, observers: entries);
+        if (usePlan)
+        {
+            bool created = ParsePlan.TryCreate(stack, [ParseDemand.Fields(entries[0])], out ParsePlan? plan, out _);
+            await Assert.That(created).IsTrue();
+            options = plan!.Options with { Observers = entries };
+        }
+        bool parsed = Packet.TryParse(0, stack, _Udp(stack, 0), in options, out Packet? packet, out _);
+        await Assert.That(parsed).IsTrue();
+        entries[0] = new ParseObserver { Observer = observer, Watch = FieldWatch.Only(stack, dst) };
+        bool recycled = Packet.TryParse(packet!, 1, stack, _Udp(stack, 1), in options, out _);
+        await Assert.That(recycled).IsTrue();
+        await Assert.That(observer.Ids.ToArray()).IsEquivalentTo(new[] { src, dst });
+    }
+
+    [Test]
     [Arguments(FieldTreeMode.Build, "http.host", "example.test", "json.key")]
     [Arguments(FieldTreeMode.Build, "json.key", "rate", "http.host")]
     [Arguments(FieldTreeMode.Skip, "http.host", "example.test", "json.key")]

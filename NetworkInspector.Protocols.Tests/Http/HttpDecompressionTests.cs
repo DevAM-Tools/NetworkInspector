@@ -92,6 +92,7 @@ internal sealed class HttpDecompressionTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(_GzipResponse(plain));
         using (stack)
         {
+            await LazyRegistrationProbe.Check(packet, typeof(HttpProtocol), LazyRegistrationProbe.State.DecodedHttp);
             await ProtocolTestHelper.AssertBytesField(stack, packet, "http.payload.decoded", plain).ConfigureAwait(false);
             await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, "http.error.decompress_limit").ConfigureAwait(false);
         }

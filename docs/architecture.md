@@ -760,18 +760,17 @@ enums). `Job._ManagerNameLength` copies the 200-character name bound of the mana
 **Flows.** Core registers its settings through `SettingsRegistrar` and turns a limit hit into the `ni` sentence with
 `CoreLimitPolicy.HitMessage`, which supplies the change hint (`ni settings set` and `--set`) that the library leaves to the
 application. The field tree of a packet follows the field model in [concepts](concepts.md#packet-field-model): one parse thread
-until the seal. Independent outer lazy containers can appear under any ordinary group. A reader claims one with CAS and
-owns writes to its subtree until the callback returns. A nested lazy request immediately fills an ordinary field.
-Published slots carry their outer owner so a write can check ownership in constant time. Recycle requires exclusive access.
-See the [Core limits register](limits/core.md) for dispatch depth, callback depth and the diagnostics visible during replay.
+until the seal, then one materializing writer per packet. Lazy callbacks get their input and shared state through
+`LazyContext`. A reader requesting children can expand another pending container on the same writer thread.
+Read-only traversal follows published links. Recycle acquires exclusive writer ownership.
+See the [writer decision](decisions/field-model-single-writer.md) and the [Core limits register](limits/core.md) for dispatch depth, callback depth and the diagnostics visible during replay.
 
 **Invariants.** Every front end passes `CoreSettingsLayout.Instance` to the manager, the factory, and the profile functions. A
 `Field` handle belongs to one parse of its packet; a recycle makes every earlier handle stale.
 
 **Easy to miss.** The change hint in `CoreLimitPolicy` names commands of the CLI (`Sync:` with `custom_instructions.md` § Trust-boundary
-limits). Three couplings that the compiler does not check: the 64-byte `FieldBody` that the slab and pool sizes of
-[`FieldStorage`](../NetworkInspector.Core/Fields/FieldStorage.cs) and [`FieldChunkPool`](../NetworkInspector.Core/Fields/FieldChunkPool.cs)
-rely on (`SizeTests.FieldBodyIsSixtyFourBytes`); the field type → CLR type mapping of `_CreatePayloadSeries`, `_RecordPayload`, and
+limits). Three couplings that the compiler does not check: the 64-byte `FieldBody` that the chunk sizes of
+[`FieldStorage`](../NetworkInspector.Core/Fields/FieldStorage.cs) rely on (`SizeTests.FieldBodyIsSixtyFourBytes`); the field type → CLR type mapping of `_CreatePayloadSeries`, `_RecordPayload`, and
 `_PayloadTypeMatches` in [`ValueCache`](../NetworkInspector.Core/ValueCaches/ValueCache.cs) (`Sync:` at all three); and the typed
 custom-text overloads of `MutField`, which `MutFieldLadderGenerator` in `NetworkInspector.Generators` emits for the struct marked
 `[CustomTextLadders]`. The exporters read texts only through the Try members of Core (`ExportTextReader`), so a failed text is

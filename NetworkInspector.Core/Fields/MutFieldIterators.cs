@@ -96,7 +96,7 @@ public ref struct MutFieldChildEnumerator
         if (materialize && packet.HasUnpopulatedLazyFields)
         {
             ref readonly FieldBody parentBody = ref packet.GetFieldRef(parentIndex);
-            if (parentBody.NeedsMaterialization)
+            if (parentBody.IsLazyPending)
             {
                 packet.MaterializeLazyField(parentIndex);
             }
@@ -229,7 +229,7 @@ public ref struct MutFieldDescendantEnumerator
         if (materialize && packet.HasUnpopulatedLazyFields)
         {
             ref readonly FieldBody rootBody = ref packet.GetFieldRef(rootIndex);
-            if (rootBody.NeedsMaterialization)
+            if (rootBody.IsLazyPending)
             {
                 packet.MaterializeLazyField(rootIndex);
             }
@@ -264,7 +264,7 @@ public ref struct MutFieldDescendantEnumerator
 
         // Optionally materialize before descending into children.
         // Fast outer guard: if no lazy fields are pending at all, skip the per-field check.
-        if (_Materialize && _Packet.HasUnpopulatedLazyFields && _Packet.GetFieldRef(_Current).NeedsMaterialization)
+        if (_Materialize && _Packet.HasUnpopulatedLazyFields && _Packet.GetFieldRef(_Current).IsLazyPending)
         {
             _Packet.MaterializeLazyField(_Current);
         }

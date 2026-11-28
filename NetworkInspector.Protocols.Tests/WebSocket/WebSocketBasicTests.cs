@@ -142,6 +142,7 @@ internal sealed class WebSocketBasicTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(frame);
         using (stack)
         {
+            await LazyRegistrationProbe.Check(packet, typeof(WebSocketProtocol), LazyRegistrationProbe.State.None);
             // Trigger HTTP lazy populator first — WebSocket fields are nested inside the
             // HTTP 101 response body dispatch and only appear in the flat field array
             // after the HTTP container has been materialised.

@@ -422,9 +422,10 @@ public sealed partial class SomeIpProtocol
     #region Population
 
     /// <summary>Builds the subtree of the discovery container from its stored payload bytes. Reads nothing else but the immutable model.</summary>
-    private ParseResult _PopulateSd(in MutField container)
+    private ParseResult _PopulateSd(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> sd))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> sd))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }
@@ -634,7 +635,8 @@ public sealed partial class SomeIpProtocol
                 {
                     ushort priority = BinaryPrimitives.ReadUInt16BigEndian(option[4..]);
                     ushort weight = BinaryPrimitives.ReadUInt16BigEndian(option[6..]);
-                    field = _AppendOptionContainer(offset, option.Length, string.Create(CultureInfo.InvariantCulture, $"{typeName} (Priority {priority}, Weight {weight})"));
+                    field = _AppendOptionContainer(offset, option.Length,
+                        string.Create(CultureInfo.InvariantCulture, $"{typeName} (Priority {priority}, Weight {weight})"));
                     _AppendOptionHead(in field, option, type);
                     field.Append(_Owner._SdOptionLbPriorityFieldId, FieldValue.NewU64(priority));
                     field.Append(_Owner._SdOptionLbWeightFieldId, FieldValue.NewU64(weight));

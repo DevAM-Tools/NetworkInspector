@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Protocols;
 
@@ -7,6 +7,11 @@ public sealed partial class WebSocketProtocol
     #region Eager opcode-based payload dispatch (_DispatchWebSocketPayloads + helpers)
 
     private readonly record struct FrameMessage(byte Opcode, ReadOnlyMemory<byte> Payload, DecompressionStatus? Inflate, bool Derived);
+
+    /// <summary>Exceptional frame state that cannot be reconstructed from the wire slice or a recorded fragment.</summary>
+    private sealed record FrameState(FrameMessage Message, MessageReplay? Replay, bool Deferred);
+
+    private LazyPopulator _FramePopulator = null!;
 
     private sealed class Direction
     {
@@ -84,7 +89,8 @@ public sealed partial class WebSocketProtocol
 
             FrameMessage message = default;
             int key = 0;
-            bool keyed = tracked && container.TryGetEffectLayerKey(wsData.Slice(start, offset + size - start), out key);
+            ReadOnlyMemory<byte> frameWire = wsData.Slice(start, offset + size - start);
+            bool keyed = tracked && container.TryGetEffectLayerKey(frameWire, out key);
             MessageReplay? record = null;
             if (replay && keyed && _Messages.TryGet(packetId.Value, key, out MessageReplay saved))
             {
@@ -124,12 +130,18 @@ public sealed partial class WebSocketProtocol
             {
                 // On refusal keep the wire slice and immutable reassembly inputs. A closed tree must not pin an
                 // expansion that the per-packet limit declined. Opening a field can materialize its bounded value.
-                LazyPopulator populate = failed && (message.Derived || header.Masked)
-                    ? _DeferredFrame(header, wire, message.Opcode, message.Inflate, record)
-                    : _ResolvedFrame(header, raw, message);
+                FrameState? state = null;
+                if (failed && (message.Derived || header.Masked))
+                {
+                    state = new(new FrameMessage(message.Opcode, default, message.Inflate, true), record, true);
+                }
+                else if (message.Inflate.HasValue || (!keyed && record.HasValue))
+                {
+                    state = new(message, null, false);
+                }
                 container.AppendLazyWithCustomText(_FrameFieldId, FieldValue.None, WebSocketDisplayTables.GetOpcodeDisplayText(header.Opcode),
                     header.Fin ? " [FIN]" : "", ", Length: ", header.PayloadLength,
-                    populate);
+                    _FramePopulator, FieldValue.NewBytes(frameWire), state);
             }
             if (dispatchable && !dispatchBytes.IsEmpty)
             {
@@ -248,19 +260,46 @@ public sealed partial class WebSocketProtocol
         }
     }
 
-    private LazyPopulator _ResolvedFrame(FrameHeader header, ReadOnlyMemory<byte> raw, FrameMessage message) =>
-        (in MutField frame) => _PopulateFrame(in frame, header, raw, message);
-
-    private LazyPopulator _DeferredFrame(FrameHeader header, ReadOnlyMemory<byte> wire, byte opcode,
-        DecompressionStatus? status, MessageReplay? record) => (in MutField frame) =>
+    /// <summary>Expands one frame using its original bytes, published replay data and any accepted decoded payload.</summary>
+    private ParseResult _PopulateFrameLazy(in LazyContext context)
     {
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> input))
+        {
+            return ParseError.InvalidData(ProtocolName, "A WebSocket frame requires its wire bytes");
+        }
+        int offset = 0;
+        if (!_TryReadFrameHeader(input.Span, ref offset, out FrameHeader header))
+        {
+            return ParseError.InvalidData(ProtocolName, "Invalid WebSocket frame header");
+        }
+        MutField frame = context.Container;
+        ReadOnlyMemory<byte> wire = input[offset..];
         ReadOnlyMemory<byte> raw = header.Masked ? _UnmaskPayload(wire.Span, header.MaskingKey) : wire;
-        ReadOnlyMemory<byte> input = record is { Fragmented: true } joined ? joined.Joined : raw;
-        FrameMessage message = status == DecompressionStatus.Succeeded
-            ? _FinishMessage(opcode, input, true, true, record?.History ?? default, null)
-            : new(opcode, input, status, true);
+        FrameMessage message;
+        if (context.Shared is FrameState state)
+        {
+            message = state.Message;
+            if (state.Deferred)
+            {
+                ReadOnlyMemory<byte> body = state.Replay is { Fragmented: true } joined ? joined.Joined : raw;
+                message = message.Inflate == DecompressionStatus.Succeeded
+                    ? _FinishMessage(message.Opcode, body, true, true, state.Replay?.History ?? default, null)
+                    : new FrameMessage(message.Opcode, body, message.Inflate, true);
+            }
+        }
+        else if (header.Opcode == 0 && frame.TryGetEffectLayerKey(input, out int key)
+            && _Messages.TryGet(frame.Packet.Id.Value, key, out MessageReplay saved) && saved.Fragmented)
+        {
+            message = new FrameMessage(saved.Opcode, saved.Joined, null, true);
+        }
+        else
+        {
+            message = header.Fin && header.Opcode is 1 or 2 && !raw.IsEmpty
+                ? new FrameMessage(header.Opcode, raw, null, header.Masked)
+                : default;
+        }
         return _PopulateFrame(in frame, header, raw, message);
-    };
+    }
 
     /// <summary>
     /// The text of the parse error for a packet whose unmasked or inflated payloads would pass

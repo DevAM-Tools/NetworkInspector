@@ -84,7 +84,7 @@ internal sealed class SlabAllocator<T>
     /// <remarks>
     /// The uninitialized policy saves the zeroing pass over the whole slab (a memory-bandwidth cost proportional to the slab
     /// size, paid once per slab). It is only safe when the consumer never reads a slot it has not written first, which is
-    /// the contract of the frame byte slabs. The field-table and lazy-populator slabs are created through the zeroing
+    /// the contract of the frame byte slabs. The field storage slabs are created through the zeroing
     /// constructor (<c>SlabAllocation.Allocate</c>), so their unwritten slots read as <c>default</c>.
     /// </remarks>
     internal SlabAllocator(int capacity, bool uninitialized)

@@ -462,11 +462,12 @@ public sealed partial class IPv6Protocol : IProtocol
     /// bytes and the field ids fixed at start, and shares no mutable protocol state.
     /// </para>
     /// </summary>
-    private ParseResult _PopulateIPv6(in MutField container)
+    private ParseResult _PopulateIPv6(in LazyContext context)
     {
+        MutField container = context.Container;
         // The container value is the header slice stored by _ParseBody (fixed header plus the walked extension
         // headers). Both checks only guard against a foreign or corrupt container; _ParseBody already validated it.
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

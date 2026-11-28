@@ -116,4 +116,36 @@ internal sealed class LazyAppendDiagnosticsTests
     }
 
     #endregion
+
+    #region NIGEN016
+
+    [Test]
+    [Arguments("(in LazyContext ctx) => number", true)]
+    [Arguments("delegate (in LazyContext ctx) { return local; }", true)]
+    [Arguments("static (in LazyContext ctx) => 0", false)]
+    [Arguments("Fill", false)]
+    [Arguments("(in LazyContext ctx) => _Value", false)]
+    [Arguments("static (in LazyContext ctx) => { int inner = 1; return inner; }", false)]
+    public async Task LazyCallbackCaptureDiagnostic(string callback, bool expected)
+    {
+        string source = """
+            using NetworkInspector.Core.Fields;
+            using NetworkInspector.Core.Protocols;
+            class Protocol
+            {
+                private int _Value = 7;
+                private int Fill(in LazyContext ctx) => _Value;
+                void Parse(MutField parent, FieldId id, int number)
+                {
+                    int local = number;
+                    parent.AppendLazy(id, FieldValue.None, CALLBACK);
+                }
+            }
+            """.Replace("CALLBACK", callback, StringComparison.Ordinal);
+
+        GeneratorDriverRunResult result = RunLazyAppendDiagnostics(source);
+        await Assert.That(HasDiagnostic(result, "NIGEN016")).IsEqualTo(expected);
+    }
+
+    #endregion
 }

@@ -73,6 +73,22 @@ internal static class MeasurementCsv
     internal static bool TryRead(string path, out List<MeasurementRow> rows, out string error)
     {
         rows = [];
+        string? expectedHeader = null;
+        foreach (string file in path.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (!_TryAppend(file, rows, ref expectedHeader, out error))
+            {
+                return false;
+            }
+        }
+
+        error = string.Empty;
+        return true;
+    }
+
+    /// <summary>Appends a batch only when its schema matches the first batch.</summary>
+    private static bool _TryAppend(string path, List<MeasurementRow> rows, ref string? expectedHeader, out string error)
+    {
         if (!File.Exists(path))
         {
             error = Invariant($"File not found: {path}");
@@ -82,6 +98,13 @@ internal static class MeasurementCsv
         using StreamReader reader = new(path, System.Text.Encoding.UTF8);
         // Files written before the retained column existed stay readable; their rows have no retained value.
         string? header = reader.ReadLine();
+        expectedHeader ??= header;
+        if (!string.Equals(header, expectedHeader, StringComparison.Ordinal))
+        {
+            error = Invariant($"{path}: header differs from the first batch.");
+            return false;
+        }
+
         int columnCount;
         if (string.Equals(header, Header, StringComparison.Ordinal))
         {

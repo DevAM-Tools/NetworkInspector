@@ -301,17 +301,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// </summary>
     private LazyPopulator _Populator = null!;
 
-    /// <summary>Shared callback for projected HTTP details. Skip calls it synchronously within the scope that supplies the message.</summary>
-    private LazyPopulator _SkipPopulator = null!;
-
-    /// <summary>
-    /// Input for this thread's current synchronous Skip callback. A field observer can start another HTTP parse before
-    /// the outer callback runs. Each scope restores its predecessor, and the outermost scope releases all packet references.
-    /// </summary>
-    [ThreadStatic]
-    private static SkipDetails _CurrentSkipDetails;
-
-    private readonly record struct SkipDetails(ReadOnlyMemory<byte> Data, BodyDecoding Decoding, int FirstLineEnd, string? Method);
+    /// <summary>Decoded body or limit status shared with the deferred details callback.</summary>
+    private sealed record HttpBodyState(BodyDecoding Decoding);
 
     /// <summary>Cached protocol ID for JSON sub-protocol (resolved at startup).</summary>
     private ProtocolId _JsonProtocolId;
@@ -334,7 +325,6 @@ public sealed partial class HttpProtocol : IProtocol
     partial void _OnStartCustom(Stack stack)
     {
         _Populator = _PopulateHttpFields;
-        _SkipPopulator = _PopulateSkipDetails;
         _JsonProtocolId = stack.GetProtocolId("json") ?? ProtocolId.Invalid;
         _TextProtocolId = stack.GetProtocolId("text") ?? ProtocolId.Invalid;
     }
@@ -464,17 +454,10 @@ public sealed partial class HttpProtocol : IProtocol
             }
         }
 
-        // Both modes enter the packet's populator guard: a protocol can run during another callback while ingest is active.
-        if (container.HasFieldTree)
+        if (container.HasFieldConsumers)
         {
-            LazyPopulator populator = bodyDecoding.Decoded || bodyDecoding.LimitExceeded ? _BodyPopulator(data, bodyDecoding) : _Populator;
-            container.AppendLazy(_DetailsFieldId, FieldValue.None, populator);
-        }
-        else if (container.HasFieldConsumers)
-        {
-            // AppendLazy delivers the group and checks descendant demand after observer notification.
-            // Doing the same cache and watch lookup here would charge selected packets twice.
-            _AppendSkipDetails(in container, new SkipDetails(data, bodyDecoding, firstLineEnd, method));
+            HttpBodyState? body = bodyDecoding.Decoded || bodyDecoding.LimitExceeded ? new HttpBodyState(bodyDecoding) : null;
+            container.AppendLazy(_DetailsFieldId, FieldValue.None, _Populator, FieldValue.NewBytes(data), body);
         }
 
         if (bodyError is { } failure)
@@ -820,52 +803,16 @@ public sealed partial class HttpProtocol : IProtocol
         public bool ConnectionUpgrade;
     }
 
-    /// <summary>
-    /// Reads the retained HTTP message of a stored details node and populates its descriptive fields.
-    /// </summary>
-    /// <param name="container">The details node directly beneath the HTTP message.</param>
-    /// <returns>0 on success (not significant for a populator), or an error for a non-bytes or line-less container.</returns>
-    /// <remarks>
-    /// Runs when the container is expanded, on the expanding thread. It reads only the immutable message bytes and
-    /// instance state that is read-only after start, so it needs no synchronization.
-    /// </remarks>
-    private ParseResult _PopulateHttpFields(in MutField container)
+    /// <summary>Builds details from the original message and any body already decoded during Parse.</summary>
+    private ParseResult _PopulateHttpFields(in LazyContext context)
     {
-        // The HTTP field is already stored before the callback is published. Reading its unchanged retained slice
-        // lets every ordinary message use one shared callback and keeps RecordAll from capturing the bytes twice.
-        if (!container.TryGetParent(out MutField http) || !http.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
         {
-            return ParseError.InvalidData(ProtocolName, "The HTTP Details parent must contain the HTTP message bytes");
+            return ParseError.InvalidData(ProtocolName, "HTTP details require message bytes");
         }
-        return _PopulateHttpFields(in container, data, default);
+        BodyDecoding decoding = context.Shared is HttpBodyState state ? state.Decoding : default;
+        return _PopulateHttpFields(context.Container, data, decoding);
     }
-
-    /// <summary>Scopes the selected Skip projection around the synchronous Core callback, including any reentrant field observers.</summary>
-    private void _AppendSkipDetails(in MutField container, in SkipDetails details)
-    {
-        SkipDetails previous = _CurrentSkipDetails;
-        _CurrentSkipDetails = details;
-        try
-        {
-            container.AppendLazy(_DetailsFieldId, FieldValue.None, _SkipPopulator);
-        }
-        finally
-        {
-            _CurrentSkipDetails = previous;
-        }
-    }
-
-    /// <summary>Uses the already recognized start line and method from ingest. This callback never escapes its Skip scope.</summary>
-    private ParseResult _PopulateSkipDetails(in MutField container)
-    {
-        ref readonly SkipDetails details = ref _CurrentSkipDetails;
-        _AppendHttpFields(in container, details.Data, details.Decoding, details.FirstLineEnd, details.Method is null, details.Method);
-        return 0;
-    }
-
-    /// <summary>Preserves the admitted decoded body or inflation diagnostic together with its original message in Build.</summary>
-    private LazyPopulator _BodyPopulator(ReadOnlyMemory<byte> data, BodyDecoding decoding) =>
-        (in MutField container) => _PopulateHttpFields(in container, data, decoding);
 
     /// <summary>Emits HTTP description fields without dispatching or allocating another decoded body.</summary>
     private ParseResult _PopulateHttpFields(in MutField container, ReadOnlyMemory<byte> httpData, BodyDecoding decoding)

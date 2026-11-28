@@ -52,8 +52,9 @@ internal sealed class MutFieldCustomTextLadderTests
         return texts;
     }
 
-    private static ParseResult _Populate(in MutField container)
+    private static ParseResult _Populate(in LazyContext context)
     {
+        MutField container = context.Container;
         _ = container.Append(container.Packet.Stack.GetFieldId("packet.info")!.Value, FieldValue.NewString("populated"));
         return 0;
     }

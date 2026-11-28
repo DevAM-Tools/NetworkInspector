@@ -314,9 +314,10 @@ public sealed partial class IPv4Protocol : IProtocol
     /// address, and protocol number are eagerly appended by <see cref="IProtocol.Parse"/>.
     /// Called on first access of the IPv4 container's children.
     /// </summary>
-    private ParseResult _PopulateIPv4(in MutField container)
+    private ParseResult _PopulateIPv4(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> headerBytes))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> headerBytes))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

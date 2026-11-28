@@ -133,12 +133,11 @@ internal sealed class ErrorTypesTests
         _ = protoId;
         Packet packet = new(0, stack, frame, FieldTreeMode.Build);
 
-        // Slot reservation throws on _AllocatedFieldCount, not the reader-visible _FieldCount.
-        // Poking _FieldCount leaves reservation below the cap and _PublishFieldCount spins forever.
-        System.Reflection.FieldInfo allocatedField = typeof(Packet).GetField(
-            "_AllocatedFieldCount",
+        // The pre-seal insert checks the published count before it touches a slot or a link.
+        System.Reflection.FieldInfo countField = typeof(Packet).GetField(
+            "_FieldCount",
             BindingFlags.NonPublic | BindingFlags.Instance)!;
-        allocatedField.SetValue(packet, ushort.MaxValue - 1);
+        countField.SetValue(packet, ushort.MaxValue - 1);
 
         FieldAppendException ex = Assert.Throws<FieldAppendException>(() =>
         {

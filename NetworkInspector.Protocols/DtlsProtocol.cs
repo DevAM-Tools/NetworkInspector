@@ -273,9 +273,10 @@ public sealed partial class DtlsProtocol : IProtocol
     /// IDs. It stops at the first record that has no valid content type, like the eager detector, and returns 0
     /// (success) in that case: trailing garbage after valid records is not reported as an error.
     /// </summary>
-    private ParseResult _PopulateDtls(in MutField container)
+    private ParseResult _PopulateDtls(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> dtlsData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> dtlsData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

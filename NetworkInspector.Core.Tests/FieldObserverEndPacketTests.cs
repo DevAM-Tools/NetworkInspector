@@ -325,10 +325,12 @@ internal sealed class FieldObserverEndPacketTests
         {
             FieldId childId = ChildId;
             _ = parentField.Append(PlainId, FieldValue.NewU64(1));
-            parentField.AppendLazy(_ContainerId, FieldValue.None, (in container) =>
+            parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext containerContext) =>
             {
-                _ = container.AppendLazy(_InnerId, FieldValue.None, (in group) =>
+                MutField container = containerContext.Container;
+                _ = container.AppendLazy(_InnerId, FieldValue.None, (in LazyContext groupContext) =>
                 {
+                    MutField group = groupContext.Container;
                     _ = group.Append(childId, FieldValue.NewU64(2));
                     return 0;
                 });

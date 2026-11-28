@@ -40,8 +40,9 @@ internal sealed class LazyValueProtocol : IProtocol
     {
         FieldId valueId = ValueId;
         ulong value = Value;
-        parentField.AppendLazy(ContainerId, FieldValue.None, (in MutField container) =>
+        parentField.AppendLazy(ContainerId, FieldValue.None, (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             System.Threading.Interlocked.Increment(ref _PopulateCount);
             container.Append(valueId, FieldValue.NewU64(value));
             return 0;

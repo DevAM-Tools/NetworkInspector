@@ -493,7 +493,7 @@ internal sealed class CoreLimitsTests
 
             for (int i = 0; i < EmptySiblings; i++)
             {
-                _ = parentField.AppendLazy(Container, FieldValue.None, static (in MutField _) => 0);
+                _ = parentField.AppendLazy(Container, FieldValue.None, static (in LazyContext _) => 0);
             }
 
             if (NestedLazyLevels > 0)
@@ -505,8 +505,9 @@ internal sealed class CoreLimitsTests
         }
 
         private LazyPopulator _Nest(int levels) =>
-            (in MutField container) =>
+            (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 if (levels > 1)
                 {
                     _ = container.AppendLazy(Container, FieldValue.None, _Nest(levels - 1));

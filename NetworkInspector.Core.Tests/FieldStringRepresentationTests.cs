@@ -911,8 +911,9 @@ internal sealed class FieldStringRepresentationTests
                 ContainerId,
                 FieldValue.None,
                 new LazyString("Box: custom"),
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     PopulatorRuns++;
                     LineInsidePopulator = container.ToString(null, CultureInfo.InvariantCulture);
 

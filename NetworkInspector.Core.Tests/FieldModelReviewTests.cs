@@ -4,7 +4,7 @@ namespace NetworkInspector.Core.Tests;
 
 /// <summary>
 /// Tests for the field model of <see cref="Packet"/>: the lazy populator registry under growth, populators that ask for all fields,
-/// tombstones, failing deferred texts, values after the seal, handles across a recycle, deferred cache texts, ownership of a
+/// insert failures, failing deferred texts, handles across a recycle, deferred cache texts, ownership of a
 /// parent after the seal, failed chunk appends, and the row limit of the value cache. One test double drives all of them.
 /// </summary>
 internal sealed class FieldModelReviewTests
@@ -102,22 +102,45 @@ internal sealed class FieldModelReviewTests
         return (T)field.GetValue(instance)!;
     }
 
-    /// <summary>Sets a private field of a class, or of a struct that the class embeds, by boxing the struct and storing it back.</summary>
-    private static void _SetEmbedded(object owner, string embeddedField, string name, object value)
-    {
-        System.Reflection.FieldInfo embedded = owner.GetType().GetField(embeddedField, BindingFlags.NonPublic | BindingFlags.Instance)!;
-        object boxed = embedded.GetValue(owner)!;
-        boxed.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(boxed, value);
-        embedded.SetValue(owner, boxed);
-    }
-
     private static void _SetPrivate(object owner, string name, object value) =>
         owner.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(owner, value);
 
     #endregion
 
     [Test]
-    public async Task DefaultAndTemporarySkipCursorsNeverExposeAnUnrelatedBody()
+    [Arguments(FieldTreeMode.Build)]
+    [Arguments(FieldTreeMode.Skip)]
+    public async Task LazyCallbacksReceiveTheExplicitInputAndSharedInstance(FieldTreeMode mode)
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            object shared = new();
+            bool same = false;
+            ulong input = 0;
+            protocol.Script = (in MutField root) =>
+            {
+                root.AppendLazy(protocol.Container, FieldValue.NewU64(11), (in LazyContext context) =>
+                {
+                    same = ReferenceEquals(context.Shared, shared);
+                    _ = context.Input.Data.TryGetAsU64(out input);
+                    context.Container.Append(protocol.Item, context.Input);
+                    return 0;
+                }, FieldValue.NewU64(42), shared);
+            };
+            ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true });
+            ParseOptions options = new(mode, cache, firstProtocol: id);
+            bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
+            await Assert.That(parsed).IsTrue();
+            packet!.MaterializeAll();
+            await Assert.That(same).IsTrue();
+            await Assert.That(input).IsEqualTo(42UL);
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task SkipCursorsReadCallbackInputWithoutExposingAnUnrelatedBody()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -126,16 +149,16 @@ internal sealed class FieldModelReviewTests
             Field unretained = default;
             bool storableRead = false;
             bool valueRefused = false;
-            bool writeRefused = false;
             ulong before = 0;
             ulong after = 0;
             ulong nested = 0;
             protocol.Script = (in MutField root) =>
             {
-                MutField skipped = root.AppendLazy(protocol.Container, FieldValue.None, static (in MutField _) => 0);
-                skipped.AppendLazy(protocol.Item, FieldValue.NewU64(11), (in MutField outer) =>
+                MutField skipped = root.AppendLazy(protocol.Container, FieldValue.None, static (in LazyContext _) => 0);
+                skipped.AppendLazy(protocol.Item, FieldValue.NewU64(11), (in LazyContext outerContext) =>
                 {
-                    _ = outer.Value.Data.TryGetAsU64(out before);
+                    MutField outer = outerContext.Container;
+                    _ = outerContext.Input.Data.TryGetAsU64(out before);
                     escaped = outer.AsField();
                     MutField child = outer.Append(protocol.Item, FieldValue.NewU64(22));
                     unretained = child.AsField();
@@ -148,28 +171,21 @@ internal sealed class FieldModelReviewTests
                     {
                         valueRefused = true;
                     }
-                    try
+                    child.AppendLazy(protocol.Item, FieldValue.NewU64(33), (in LazyContext innerContext) =>
                     {
-                        child.SetValue(FieldValue.NewU64(99));
-                    }
-                    catch (InvalidOperationException)
-                    {
-                        writeRefused = true;
-                    }
-                    child.AppendLazy(protocol.Item, FieldValue.NewU64(33), (in MutField inner) =>
-                    {
-                        _ = inner.Value.Data.TryGetAsU64(out nested);
+                        _ = innerContext.Input.Data.TryGetAsU64(out nested);
                         return 0;
                     });
-                    _ = outer.Value.Data.TryGetAsU64(out after);
+                    _ = outerContext.Input.Data.TryGetAsU64(out after);
                     return 0;
                 });
             };
-            ParseOptions options = new(FieldTreeMode.Skip, firstProtocol: id);
+            ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true });
+            ParseOptions options = new(FieldTreeMode.Skip, cache, firstProtocol: id);
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
             await Assert.That(parsed && packet!.RootField().TryGetValue(out _)).IsTrue();
             await Assert.That((before, nested, after)).IsEqualTo((11UL, 33UL, 11UL));
-            await Assert.That(valueRefused && writeRefused).IsTrue();
+            await Assert.That(valueRefused).IsTrue();
             await Assert.That(storableRead).IsFalse();
             foreach (Field field in new Field[] { default, escaped, unretained })
             {
@@ -221,10 +237,12 @@ internal sealed class FieldModelReviewTests
             List<FieldId> seen = [];
             protocol.Script = (in MutField root) =>
             {
-                root.AppendLazy(protocol.Container, FieldValue.None, (in MutField outer) =>
+                root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                 {
-                    outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in MutField sibling) =>
+                    MutField outer = outerContext.Container;
+                    outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in LazyContext siblingContext) =>
                     {
+                        MutField sibling = siblingContext.Container;
                         sibling.Append(protocol.Item, FieldValue.None);
                         return 0;
                     });
@@ -264,7 +282,7 @@ internal sealed class FieldModelReviewTests
         {
             Packet packet = new(0, stack, _Frame(stack, 0));
             MutField root = packet.RootFieldMut();
-            Field outer = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField _) =>
+            Field outer = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext _) =>
             {
                 if (throwing)
                 {
@@ -293,21 +311,30 @@ internal sealed class FieldModelReviewTests
             Packet packet = new(0, stack, _Frame(stack, 0));
             MutField root = packet.RootFieldMut();
             int calls = 0;
-            LazyPopulator count = (in MutField _) => ++calls;
+            LazyPopulator count = (in LazyContext _) => ++calls;
             Field last = default;
-            for (int i = 1; i < FieldBody.LazyIndexMaterializingBit; i++)
+            for (int i = 1; i <= LazyPopulatorRegistry.MaxEntries; i++)
             {
                 last = root.AppendLazy(protocol.Container, FieldValue.None, count).AsField();
             }
-            Field refused = root.AppendLazy(protocol.Container, FieldValue.None, count).AsField();
+            int before = packet.FieldCount(false);
+            bool refused = false;
+            try
+            {
+                root.AppendLazy(protocol.Container, FieldValue.None, count);
+            }
+            catch (FieldAppendException)
+            {
+                refused = true;
+            }
             packet.Seal();
             _ = last.ChildCount(true);
-            Field error = refused.Children(true).Single();
-            await Assert.That(error.Value.ToString(null, CultureInfo.InvariantCulture)).Contains("maximum slot count");
+            await Assert.That(refused).IsTrue();
+            await Assert.That(packet.FieldCount(false)).IsEqualTo(before);
             await Assert.That(calls).IsEqualTo(1);
-            await Assert.That(packet.ErrorCount).IsEqualTo(1);
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
             packet.MaterializeAll();
-            await Assert.That(calls).IsEqualTo(FieldBody.LazyIndexMaterializingBit - 1);
+            await Assert.That(calls).IsEqualTo(LazyPopulatorRegistry.MaxEntries);
         }
     }
 
@@ -321,8 +348,9 @@ internal sealed class FieldModelReviewTests
         {
             Packet packet = new(0, stack, _Frame(stack, 0));
             MutField root = packet.RootFieldMut();
-            Field neighbour = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+            Field neighbour = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
             {
+                MutField c = cContext.Container;
                 c.Append(protocol.Item, FieldValue.NewU64(1));
                 ready.Set();
                 if (!release.Wait(TimeSpan.FromSeconds(10)))
@@ -332,8 +360,9 @@ internal sealed class FieldModelReviewTests
                 return 0;
             }).AsField();
             int refused = 0;
-            Field other = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+            Field other = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
             {
+                MutField c = cContext.Container;
                 if (!c.TryGetPrev(out MutField sibling) || !sibling.TryGetFirstChild(out MutField leaf, false))
                 {
                     return 0;
@@ -370,7 +399,9 @@ internal sealed class FieldModelReviewTests
             try
             {
                 await Assert.That(ready.Wait(TimeSpan.FromSeconds(10))).IsTrue();
-                _ = other.ChildCount(true);
+                Task<ushort> second = Task.Run(() => other.ChildCount(true));
+                release.Set();
+                await second.WaitAsync(TimeSpan.FromSeconds(10));
             }
             finally
             {
@@ -454,9 +485,10 @@ internal sealed class FieldModelReviewTests
         int foreign = 0;
         FieldId wanted = stack.PacketChoiceFieldId;
         MutField root = packet.RootFieldMut();
-        root.AppendLazy(protocol.Container, FieldValue.None, (in MutField _) => ++unrelated);
-        root.AppendLazy(protocol.Item, FieldValue.None, (in MutField container) =>
+        root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext _) => ++unrelated);
+        root.AppendLazy(protocol.Item, FieldValue.None, (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             foreign++;
             container.Append(wanted, FieldValue.NewU64(42));
             return 0;
@@ -471,39 +503,6 @@ internal sealed class FieldModelReviewTests
         await Assert.That(found && expanded && lazy.Equals(complete)).IsTrue();
         await Assert.That(selected).IsEqualTo(0);
         await Assert.That((unrelated, foreign)).IsEqualTo((1, 1));
-    }
-
-    [Test]
-    public async Task MissingChunksAreSkippedByReentrantBulkLookupAndCachePull()
-    {
-        (Stack stack, ScriptProtocol protocol, ProtocolId _) = _BuildStack();
-        using (stack)
-        {
-            Packet packet = new(0, stack, _Frame(stack, 0));
-            MutField root = packet.RootFieldMut();
-            root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
-            {
-                c.Packet.MaterializeAll();
-                return 0;
-            });
-            root.Append(protocol.Item, FieldValue.NewU64(9));
-            // Fill every addressable slot, then model the ordered publication of a failed first extension chunk.
-            while (packet.FieldCount(false) < FieldStorage.FirstChunkSize)
-            {
-                root.Append(protocol.Container, FieldValue.None);
-            }
-            _SetEmbedded(packet, "_Fields", "_ChunkFailure", 1);
-            _SetPrivate(packet, "_AllocatedFieldCount", FieldStorage.FirstChunkSize + 1);
-            _SetPrivate(packet, "_FieldCount", FieldStorage.FirstChunkSize + 1);
-            packet.Seal();
-            bool found = packet.TryGetFieldValue(stack.PacketChoiceFieldId, out _, true);
-            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item)]);
-            cache.RecordPacket(packet);
-            await Assert.That(found).IsFalse();
-            await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-            await Assert.That(packet.ErrorCount).IsEqualTo(0);
-            await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(1);
-        }
     }
 
     private sealed class ExpandOnError : IFieldObserver
@@ -534,8 +533,9 @@ internal sealed class FieldModelReviewTests
             protocol.Script = (in MutField root) =>
             {
                 // The earlier callback runs from OnField while the parser is still inserting the new sibling.
-                MutField sibling = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField current) =>
+                MutField sibling = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext currentContext) =>
                 {
+                    MutField current = currentContext.Container;
                     bool found = position == 1
                         ? current.TryGetPrev(out MutField newSibling)
                         : current.TryGetNext(out newSibling);
@@ -544,8 +544,9 @@ internal sealed class FieldModelReviewTests
                         throw new InvalidOperationException("The observed sibling is missing.");
                     }
                     MutField group = newSibling.Append(protocol.Container, FieldValue.None);
-                    group.AppendLazy(protocol.Container, FieldValue.None, (in MutField nested) =>
+                    group.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext nestedContext) =>
                     {
+                        MutField nested = nestedContext.Container;
                         calls.Add("nested");
                         nested.Append(protocol.Container, FieldValue.None);
                         return 0;
@@ -554,8 +555,9 @@ internal sealed class FieldModelReviewTests
                     return 0;
                 });
                 earlier = sibling.AsField();
-                LazyPopulator complete = (in MutField outer) =>
+                LazyPopulator complete = (in LazyContext outerContext) =>
                 {
+                    MutField outer = outerContext.Container;
                     calls.Add("outer");
                     outer.Append(protocol.Container, FieldValue.None);
                     return 0;
@@ -586,15 +588,17 @@ internal sealed class FieldModelReviewTests
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
             await Assert.That(parsed).IsTrue();
             await Assert.That(packet!.ErrorCount).IsEqualTo(0);
-            await Assert.That(string.Join(",", calls)).IsEqualTo("observer,nested,nested returned,outer,observer returned");
+            await Assert.That(string.Join(",", calls)).IsEqualTo("observer,nested returned,outer,observer returned");
+            packet.MaterializeAll();
+            await Assert.That(calls[^1]).IsEqualTo("nested");
             await Assert.That(childrenDuringVisit).IsEqualTo((ushort)2);
-            await Assert.That(_ReadAllocated(packet)).IsEqualTo(2);
+            await Assert.That(_ReadAllocated(packet)).IsEqualTo(3);
             await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
         }
     }
 
     [Test]
-    public async Task CachedPacketInfoCanMaterializeChildrenWithoutExposingAnUnfinishedSlot()
+    public async Task InfoIsLinkedBeforeItsCacheFormatterAppendsMoreFields()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -605,12 +609,14 @@ internal sealed class FieldModelReviewTests
             int before = 0;
             int during = 0;
             bool sawInfoDuringFormatter = false;
+            Field infoDuringFormatter = default;
             int innerChildren = 0;
             int childTotal = FieldStorage.FirstChunkSize + 3;
             protocol.Script = (in MutField parent) =>
             {
-                Field deferred = parent.AppendLazy(protocol.Container, FieldValue.None, (in MutField fields) =>
+                Field deferred = parent.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext fieldsContext) =>
                 {
+                    MutField fields = fieldsContext.Container;
                     MutField first = fields.Prepend(protocol.Item, FieldValue.NewU64(1));
                     first.InsertAfter(protocol.Item, FieldValue.NewU64(2));
                     for (int i = 2; i < childTotal; i++)
@@ -625,7 +631,7 @@ internal sealed class FieldModelReviewTests
                     before = packet.FieldCount(materialize: false);
                     innerChildren = deferred.ChildCount(materialize: true);
                     during = packet.FieldCount(materialize: false);
-                    sawInfoDuringFormatter = packet.TryGetNextField(infoId, ref infoCookie, out _, materialize: false);
+                    sawInfoDuringFormatter = packet.TryGetNextField(infoId, ref infoCookie, out infoDuringFormatter, materialize: false);
                     return "expanded";
                 }));
             };
@@ -634,9 +640,11 @@ internal sealed class FieldModelReviewTests
             await Assert.That(result.ErrorCount).IsEqualTo(0);
             await Assert.That(innerChildren).IsEqualTo(childTotal);
             await Assert.That(during).IsEqualTo(before + childTotal);
-            await Assert.That(sawInfoDuringFormatter).IsFalse();
-            await Assert.That(result.FieldCount(materialize: false)).IsEqualTo(during + 1);
-            await Assert.That(result.TryGetNextField(infoId, ref infoCookie, out _, materialize: false)).IsTrue();
+            await Assert.That(sawInfoDuringFormatter).IsTrue();
+            await Assert.That(result.IterFieldsFlat(false).Where(f => f.FieldId == protocol.Item)
+                .All(f => f.StorageIndex > infoDuringFormatter.StorageIndex && f.TryGetParent(out _))).IsTrue();
+            await Assert.That(result.FieldCount(materialize: false)).IsEqualTo(during);
+            await Assert.That(result.TryGetNextField(infoId, ref infoCookie, out _, materialize: false)).IsFalse();
             await Assert.That(result.IterFieldsFlat(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(childTotal);
             await Assert.That(result.IterFieldsDfs(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(childTotal);
             await Assert.That(cache.GetSeries<string>(infoId)[0].Value).IsEqualTo("expanded");
@@ -653,8 +661,9 @@ internal sealed class FieldModelReviewTests
             protocol.Script = (in MutField root) =>
             {
                 root.AppendWithCustomText(protocol.Item, FieldValue.None, LazyString.Lazy(() => throw new InvalidOperationException("expected")));
-                root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+                root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
                 {
+                    MutField c = cContext.Container;
                     c.AppendWithCustomText(protocol.Item, FieldValue.None, LazyString.Lazy(() => "during the error observer"));
                     return 0;
                 });
@@ -689,11 +698,12 @@ internal sealed class FieldModelReviewTests
             {
                 for (int outer = 0; outer < 64; outer++)
                 {
-                    _ = root.AppendLazy(container, FieldValue.None, (in MutField c) =>
+                    _ = root.AppendLazy(container, FieldValue.None, (in LazyContext cContext) =>
                     {
+                        MutField c = cContext.Container;
                         for (int nested = 0; nested < 4; nested++)
                         {
-                            _ = c.AppendLazy(container, FieldValue.None, static (in MutField _) => 0);
+                            _ = c.AppendLazy(container, FieldValue.None, static (in LazyContext _) => 0);
                         }
 
                         return 0;
@@ -710,14 +720,14 @@ internal sealed class FieldModelReviewTests
                 await Task.WhenAll(readers).WaitAsync(TimeSpan.FromSeconds(10));
 
                 await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-                await Assert.That(_ReadAllocated(packet)).IsEqualTo(64);
+                await Assert.That(_ReadAllocated(packet)).IsEqualTo(64 * 5);
                 await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(before + 64 * 4);
             }
         }
     }
 
     [Test]
-    public async Task ARefusedReRegistrationReservesNoSlotAndKeepsNoPopulator()
+    public async Task ANullCallbackReservesNoSlotAndKeepsNoPopulator()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -726,11 +736,11 @@ internal sealed class FieldModelReviewTests
             Packet? seen = null;
             protocol.Script = (in MutField root) =>
             {
-                _ = root.AppendLazy(container, FieldValue.None, (in MutField c) =>
+                _ = root.AppendLazy(container, FieldValue.None, (in LazyContext cContext) =>
                 {
-                    // Re-registering the container that is being populated is refused with an error under it.
-                    c.Packet.RegisterLazyPopulator(c.FieldId, c.StorageIndex, FieldValue.None, default, static (in MutField _) => 0);
+                    MutField c = cContext.Container;
                     seen = c.Packet;
+                    c.AppendLazy(container, FieldValue.None, null!);
                     return 0;
                 });
             };
@@ -748,7 +758,7 @@ internal sealed class FieldModelReviewTests
     [Test]
     [Arguments(FieldTreeMode.Build)]
     [Arguments(FieldTreeMode.Skip)]
-    public async Task DescendantsRunInlineAndAnOuterSiblingStaysIndependent(FieldTreeMode mode)
+    public async Task UndemandedLazyDescendantsAreDeferredInBuildAndDroppedInSkip(FieldTreeMode mode)
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -756,9 +766,10 @@ internal sealed class FieldModelReviewTests
             List<string> events = [];
             FieldId group = protocol.Container;
             FieldId item = protocol.Item;
-            LazyPopulator fill = (in MutField c) =>
+            LazyPopulator fill = (in LazyContext cContext) =>
             {
-                _ = c.Value.Data.TryGetAsU64(out ulong value);
+                MutField c = cContext.Container;
+                _ = cContext.Input.Data.TryGetAsU64(out ulong value);
                 events.Add(Invariant($"{c.CustomText.AsString}:{value}"));
                 _ = c.Append(item, FieldValue.NewU64(value));
                 return 0;
@@ -766,17 +777,18 @@ internal sealed class FieldModelReviewTests
 
             protocol.Script = (in MutField root) =>
             {
-                MutField outer = root.AppendLazy(group, FieldValue.None, (in MutField c) =>
+                MutField outer = root.AppendLazy(group, FieldValue.None, (in LazyContext cContext) =>
                 {
+                    MutField c = cContext.Container;
                     events.Add("outer");
-                    MutField child = c.Prepend(group, FieldValue.None);
-                    _ = child.InsertAfterLazyWithCustomText(group, FieldValue.NewU64(7), new LazyString("sibling"), fill);
+                    c.Append(group, FieldValue.None);
+                    _ = c.AppendLazyWithCustomText(group, FieldValue.NewU64(7), new LazyString("sibling"), fill);
                     events.Add("outer done");
                     return 0;
                 });
                 MutField ordinary = outer.Append(group, FieldValue.None);
                 _ = ordinary.PrependLazyWithCustomText(group, FieldValue.NewU64(3), new LazyString("nested"), fill);
-                _ = outer.InsertAfterLazy(group, FieldValue.None, (in MutField _) =>
+                _ = outer.InsertAfterLazy(group, FieldValue.None, (in LazyContext _) =>
                 {
                     events.Add("independent");
                     return 0;
@@ -784,19 +796,17 @@ internal sealed class FieldModelReviewTests
                 events.Add("parse done");
             };
 
-            // Skip with no subscriber drops outer callbacks. A nested request through a retained cursor
-            // still fills its own logical subtree inline and sees the value/text of its own scratch body.
             ParseOptions options = new(mode, firstProtocol: id);
             bool parsed = Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? packet, out _);
             string before = string.Join(",", events);
             packet!.MaterializeAll();
 
             await Assert.That(parsed).IsTrue();
-            await Assert.That(before).IsEqualTo("nested:3,parse done");
+            await Assert.That(before).IsEqualTo("parse done");
             if (mode == FieldTreeMode.Build)
             {
-                await Assert.That(string.Join(",", events)).IsEqualTo("nested:3,parse done,outer,sibling:7,outer done,independent");
-                await Assert.That(_ReadAllocated(packet)).IsEqualTo(2);
+                await Assert.That(string.Join(",", events)).IsEqualTo("parse done,outer,sibling:7,outer done,nested:3,independent");
+                await Assert.That(_ReadAllocated(packet)).IsEqualTo(4);
             }
             else
             {
@@ -808,7 +818,7 @@ internal sealed class FieldModelReviewTests
     }
 
     [Test]
-    public async Task NavigatingBackToAnExpandedOuterFieldPreservesItsLazyBoundary()
+    public async Task NavigatingBackToAnExpandedOuterFieldDefersNewChildren()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -816,19 +826,21 @@ internal sealed class FieldModelReviewTests
             int calls = 0;
             protocol.Script = (in MutField parent) =>
             {
-                MutField outer = parent.AppendLazy(protocol.Container, FieldValue.None, static (in MutField _) => 0);
+                MutField outer = parent.AppendLazy(protocol.Container, FieldValue.None, static (in LazyContext _) => 0);
                 outer.MaterializeIfLazy();
                 if (parent.TryGetFirstChild(out MutField again, materialize: false))
                 {
                     MutField group = again.Append(protocol.Container, FieldValue.None);
-                    _ = group.AppendLazy(protocol.Item, FieldValue.NewU64(9), (in MutField _) => ++calls);
+                    _ = group.AppendLazy(protocol.Item, FieldValue.NewU64(9), (in LazyContext _) => ++calls);
                 }
             };
             Packet packet = _Parse(stack, id);
 
+            await Assert.That(calls).IsEqualTo(0);
+            await Assert.That(packet.HasUnpopulatedLazyFields).IsTrue();
+            packet.MaterializeAll();
             await Assert.That(calls).IsEqualTo(1);
-            await Assert.That(packet.HasUnpopulatedLazyFields).IsFalse();
-            await Assert.That(_ReadAllocated(packet)).IsEqualTo(1);
+            await Assert.That(_ReadAllocated(packet)).IsEqualTo(2);
         }
     }
 
@@ -841,8 +853,9 @@ internal sealed class FieldModelReviewTests
         using (ManualResetEventSlim resume = new())
         using (ManualResetEventSlim recording = new())
         {
-            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
             {
+                MutField c = cContext.Container;
                 claimed.Set();
                 if (!resume.Wait(TimeSpan.FromSeconds(5)))
                 {
@@ -863,7 +876,7 @@ internal sealed class FieldModelReviewTests
                     cache.RecordPacket(packet);
                 });
                 await Assert.That(recording.Wait(TimeSpan.FromSeconds(5))).IsTrue();
-                bool joined = SpinWait.SpinUntil(() => packet.ActiveLazyMaterializations >= 3, TimeSpan.FromSeconds(4));
+                bool joined = await Task.WhenAny(pull, Task.Delay(50)) != pull;
                 resume.Set();
                 await Task.WhenAll(materializer, pull).WaitAsync(TimeSpan.FromSeconds(5));
                 await Assert.That(joined).IsTrue();
@@ -887,8 +900,9 @@ internal sealed class FieldModelReviewTests
         using (ManualResetEventSlim resume = new())
         using (ManualResetEventSlim reading = new())
         {
-            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in MutField outer) =>
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
             {
+                MutField outer = outerContext.Container;
                 MutField inner = outer.Append(protocol.Item, FieldValue.NewU64(1));
                 linked.Set();
                 if (!resume.Wait(TimeSpan.FromSeconds(5)))
@@ -913,7 +927,7 @@ internal sealed class FieldModelReviewTests
                     return inner.ChildCount(materialize: true);
                 });
                 await Assert.That(reading.Wait(TimeSpan.FromSeconds(5))).IsTrue();
-                bool joined = SpinWait.SpinUntil(() => packet.ActiveLazyMaterializations >= 3, TimeSpan.FromSeconds(4));
+                bool joined = await Task.WhenAny(reader, Task.Delay(50)) != reader;
                 resume.Set();
                 ushort count = await reader.WaitAsync(TimeSpan.FromSeconds(5));
                 await Assert.That(joined).IsTrue();
@@ -938,10 +952,12 @@ internal sealed class FieldModelReviewTests
             bool found = false;
             protocol.Script = (in MutField root) =>
             {
-                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField outer) =>
+                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext outerContext) =>
                 {
-                    _ = outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in MutField sibling) =>
+                    MutField outer = outerContext.Container;
+                    _ = outer.InsertAfterLazy(protocol.Container, FieldValue.None, (in LazyContext siblingContext) =>
                     {
+                        MutField sibling = siblingContext.Container;
                         _ = sibling.Append(protocol.Item, FieldValue.NewU64(5));
                         return 0;
                     });
@@ -963,7 +979,7 @@ internal sealed class FieldModelReviewTests
     private static int _ReadAllocated(Packet packet)
     {
         object registry = packet.GetType().GetField("_Lazy", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(packet)!;
-        return _Read<int>(registry, "_AllocatedCount");
+        return _Read<int>(registry, "_CallbackCount") + _Read<int>(registry, "_EntryCount");
     }
 
     #endregion
@@ -979,8 +995,9 @@ internal sealed class FieldModelReviewTests
             Packet packet = new(0, stack, _Frame(stack, 0), FieldTreeMode.Build);
             int seen = -1;
             FieldId item = protocol.Item;
-            MutField box = packet.RootFieldMut().AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+            MutField box = packet.RootFieldMut().AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
             {
+                MutField c = cContext.Container;
                 _ = c.Append(item, FieldValue.NewU64(1));
 
                 // Before the seal the container of this populator is pending and in progress; waiting for it would never end.
@@ -988,10 +1005,7 @@ internal sealed class FieldModelReviewTests
                 return 0;
             });
 
-            ushort boxIndex = box.StorageIndex;
-            Task<bool> run = Task.Run(() => packet.MaterializeLazyField(boxIndex));
-
-            bool populated = await run.WaitAsync(TimeSpan.FromSeconds(5));
+            bool populated = packet.MaterializeLazyField(box.StorageIndex);
 
             await Assert.That(populated).IsTrue();
             await Assert.That(seen).IsEqualTo(packet.FieldCount(materialize: false));
@@ -1007,10 +1021,12 @@ internal sealed class FieldModelReviewTests
             Packet packet = new(0, stack, _Frame(stack, 0), FieldTreeMode.Build);
             FieldId container = protocol.Container;
             FieldId item = protocol.Item;
-            _ = packet.RootFieldMut().AppendLazy(container, FieldValue.None, (in MutField outer) =>
+            _ = packet.RootFieldMut().AppendLazy(container, FieldValue.None, (in LazyContext outerContext) =>
             {
-                _ = outer.AppendLazy(container, FieldValue.None, (in MutField inner) =>
+                MutField outer = outerContext.Container;
+                _ = outer.AppendLazy(container, FieldValue.None, (in LazyContext innerContext) =>
                 {
+                    MutField inner = innerContext.Container;
                     _ = inner.Append(item, FieldValue.NewU64(1));
                     return 0;
                 });
@@ -1026,10 +1042,36 @@ internal sealed class FieldModelReviewTests
 
     #endregion
 
-    #region Tombstones (E3)
+    #region Pre-seal cache eviction
 
     [Test]
-    public async Task ErrorLookupAfterAFailedInsertReturnsTheRecordedMessageAndFlatReadersSkipTheTombstone()
+    public async Task CacheFailureDuringNotificationKeepsTheFieldAndDetachesTheCache()
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            ValueCache cache = new(stack, [new ValueCacheFieldConfig(protocol.Item, ValueCaptureMode.AllOccurrences)]);
+            protocol.Script = (in MutField container) =>
+            {
+                cache.Abandon();
+                // The diagnostic slot limit bypasses the eviction pre-check. This deterministically reaches the
+                // notification with a committed field and an evicted cache, as when eviction races an ordinary append.
+                container.Packet.AppendChild(container.StorageIndex, protocol.Item, FieldValue.NewU64(11), FieldBody.SkipStorageIndex);
+                container.Append(protocol.Item, FieldValue.NewU64(22));
+            };
+
+            Packet packet = _Parse(stack, id, cache);
+            ulong[] observed = [.. packet.IterFieldsDfs(false).Where(field => field.FieldId == protocol.Item)
+                .Select(field => field.Value.Data.TryGetAsU64(out ulong number) ? number : 0)];
+            await Assert.That(observed.SequenceEqual(new ulong[] { 11, 22 })).IsTrue();
+            await Assert.That(packet.ErrorCount).IsEqualTo(1);
+            await Assert.That(packet.IterFieldsFlat(false).Count(field => field.FieldId == stack.PacketErrorFieldId)).IsEqualTo(1);
+            await Assert.That(cache.GetSeries<ulong>(protocol.Item).Count).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    public async Task CacheEvictionRejectsTheAppendWithoutChangingTheTree()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
         using (stack)
@@ -1037,34 +1079,39 @@ internal sealed class FieldModelReviewTests
             FieldId item = protocol.Item;
             ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true });
 
-            // The cache is evicted after two children, so the third append throws between reservation and publication.
+            int before = 0;
+            int after = 0;
+            bool hadDiagnostic = false;
+            string? caught = null;
             protocol.Script = (in MutField c) =>
             {
                 _ = c.Append(item, FieldValue.NewU64(1));
                 _ = c.Append(item, FieldValue.NewU64(2));
                 cache.Abandon();
-                _ = c.Append(item, FieldValue.NewU64(3));
+                before = c.Packet.FieldCount(false);
+                try
+                {
+                    _ = c.Append(item, FieldValue.NewU64(3));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    caught = ex.Message;
+                    after = c.Packet.FieldCount(false);
+                    hadDiagnostic = c.Packet.TryGetFieldValue(stack.PacketErrorFieldId, out _, false);
+                    throw;
+                }
             };
             Packet packet = _Parse(stack, id, cache);
 
             bool found = packet.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue value, materialize: false);
             bool isText = value.Data.TryGetAsString(out string message);
-            int tombstones = 0;
-            for (int i = 0; i < packet.FieldCount(materialize: false); i++)
-            {
-                if (packet.IsTombstone(i))
-                {
-                    tombstones++;
-                }
-            }
-
             int orphans = 0;
             int flat = 0;
             foreach (Field field in packet.IterFieldsFlat(materialize: false))
             {
                 flat++;
 
-                // Every flat field but the root hangs in the tree; a tombstone would show up here as a field without a parent.
+                // Every published field except the root has a parent.
                 if (!field.IsRoot && !field.TryGetParent(out _))
                 {
                     orphans++;
@@ -1074,10 +1121,11 @@ internal sealed class FieldModelReviewTests
             await Assert.That(found).IsTrue();
             await Assert.That(isText).IsTrue();
             await Assert.That(message.Length).IsGreaterThan(0);
-            await Assert.That(tombstones).IsGreaterThanOrEqualTo(1);
+            await Assert.That(caught).IsEqualTo("ValueCache was evicted");
+            await Assert.That(after).IsEqualTo(before);
+            await Assert.That(hadDiagnostic).IsFalse();
             await Assert.That(orphans).IsEqualTo(0);
-            await Assert.That(flat).IsEqualTo(packet.FieldCount(materialize: false) - tombstones);
-            await Assert.That(packet.IsTombstone(0)).IsFalse();
+            await Assert.That(flat).IsEqualTo(packet.FieldCount(materialize: false));
         }
     }
 
@@ -1195,64 +1243,6 @@ internal sealed class FieldModelReviewTests
             await Assert.That(noneOk).IsTrue();
             await Assert.That(noneInfo).IsEqualTo(string.Empty);
             await Assert.That(noneError.Code).IsEqualTo(LazyStringErrorCode.None);
-        }
-    }
-
-    #endregion
-
-    #region SetValue after the seal (E5)
-
-    [Test]
-    public async Task SetValueInAPostSealPopulatorThrowsAndTheValueStays()
-    {
-        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
-        using (stack)
-        {
-            Exception? caught = null;
-            FieldId item = protocol.Item;
-            protocol.Script = (in MutField root) =>
-                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
-                {
-                    MutField child = c.Append(item, FieldValue.NewU64(1));
-                    try
-                    {
-                        child.SetValue(FieldValue.NewU64(2));
-                    }
-                    catch (InvalidOperationException ex)
-                    {
-                        caught = ex;
-                    }
-
-                    return 0;
-                });
-            Packet packet = _Parse(stack, id);
-
-            packet.MaterializeAll();
-
-            _ = packet.TryGetFieldValue(item, out FieldValue value, materialize: false);
-            bool isU64 = value.Data.TryGetAsU64(out ulong number);
-            await Assert.That(caught).IsNotNull();
-            await Assert.That(caught!.Message).Contains("sealed");
-            await Assert.That(isU64).IsTrue();
-            await Assert.That(number).IsEqualTo(1UL);
-        }
-    }
-
-    [Test]
-    public async Task SetValueBeforeTheSealChangesTheValue()
-    {
-        (Stack stack, ScriptProtocol protocol, ProtocolId _) = _BuildStack();
-        using (stack)
-        {
-            Packet packet = new(0, stack, _Frame(stack, 0), FieldTreeMode.Build);
-            MutField child = packet.RootFieldMut().Append(protocol.Item, FieldValue.NewU64(1));
-
-            child.SetValue(FieldValue.NewU64(7));
-
-            _ = packet.TryGetFieldValue(protocol.Item, out FieldValue value, materialize: false);
-            bool isU64 = value.Data.TryGetAsU64(out ulong number);
-            await Assert.That(isU64).IsTrue();
-            await Assert.That(number).IsEqualTo(7UL);
         }
     }
 
@@ -1449,8 +1439,9 @@ internal sealed class FieldModelReviewTests
             Exception? own = null;
             FieldId item = protocol.Item;
             protocol.Script = (in MutField root) =>
-                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
+                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
                 {
+                    MutField c = cContext.Container;
                     try
                     {
                         // The parent of the container belongs to the sealed tree and nobody is populating it.
@@ -1489,6 +1480,84 @@ internal sealed class FieldModelReviewTests
     }
 
     [Test]
+    public async Task OuterClaimCannotAppendUnderAChildCreatedByANestedSiblingExpansion()
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            bool refused = false;
+            bool opened = false;
+            protocol.Script = (in MutField root) =>
+            {
+                root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext currentContext) =>
+                {
+                    MutField current = currentContext.Container;
+                    MutField owned = current.Append(protocol.Item, FieldValue.NewU64(1));
+                    if (current.TryGetNext(out MutField sibling) && sibling.MaterializeIfLazy()
+                        && sibling.TryGetFirstChild(out MutField foreign, materialize: false))
+                    {
+                        opened = true;
+                        try
+                        {
+                            foreign.Append(protocol.Item, FieldValue.NewU64(3));
+                        }
+                        catch (FieldAppendException)
+                        {
+                            refused = true;
+                        }
+                    }
+                    owned.Append(protocol.Item, FieldValue.NewU64(4));
+                    return 0;
+                });
+                root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext siblingContext) =>
+                {
+                    MutField sibling = siblingContext.Container;
+                    sibling.Append(protocol.Item, FieldValue.NewU64(2));
+                    return 0;
+                });
+            };
+            Packet packet = _Parse(stack, id);
+            packet.MaterializeAll();
+            await Assert.That(opened && refused).IsTrue();
+            await Assert.That(packet.IterFieldsFlat(false).Count(f => f.FieldId == protocol.Item)).IsEqualTo(3);
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
+        }
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task PostSealPrependAndInsertAfterFailBeforeChangingTheTree(bool after)
+    {
+        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
+        using (stack)
+        {
+            FieldAppendException? refused = null;
+            protocol.Script = (in MutField root) => root.AppendLazy(protocol.Container, FieldValue.None, (in LazyContext cContext) =>
+            {
+                MutField c = cContext.Container;
+                MutField child = c.Append(protocol.Item, FieldValue.NewU64(1));
+                try
+                {
+                    _ = after ? child.InsertAfter(protocol.Item, FieldValue.None) : c.Prepend(protocol.Item, FieldValue.None);
+                }
+                catch (FieldAppendException ex)
+                {
+                    refused = ex;
+                }
+                return 0;
+            });
+            Packet packet = _Parse(stack, id);
+            int before = packet.FieldCount(false);
+            packet.MaterializeAll();
+            await Assert.That(refused).IsNotNull();
+            await Assert.That(refused!.Message).Contains("only Append");
+            await Assert.That(packet.FieldCount(false)).IsEqualTo(before + 1);
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
+        }
+    }
+
+    [Test]
     public async Task PostSealDepthLimitAttachesTheErrorToTheRefusedDescendant()
     {
         (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
@@ -1498,8 +1567,9 @@ internal sealed class FieldModelReviewTests
             FieldId item = protocol.Item;
 
             // A chain deeper than the default limit of 128 levels; the item sits at the bottom.
-            LazyPopulator Nest(int levels) => (in MutField c) =>
+            LazyPopulator Nest(int levels) => (in LazyContext cContext) =>
             {
+                MutField c = cContext.Container;
                 if (levels > 1)
                 {
                     _ = c.AppendLazy(container, FieldValue.None, Nest(levels - 1));
@@ -1522,94 +1592,6 @@ internal sealed class FieldModelReviewTests
             await Assert.That(packet.ErrorCount).IsEqualTo(1);
             await Assert.That(hasErrorField).IsTrue();
             await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThanOrEqualTo(before);
-        }
-    }
-
-    #endregion
-
-    #region Failed chunk appends (E9)
-
-    [Test]
-    public async Task AWaiterOfAChunkThatItsOwnerCouldNotAddStopsWithAnException()
-    {
-        FieldStorage storage = default;
-        storage.Initialize();
-        object boxed = storage;
-        typeof(FieldStorage).GetField("_ChunkFailure", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(boxed, 1);
-        storage = (FieldStorage)boxed;
-
-        // A slot that is not the first of its chunk waits for the owner; the owner of a later chunk waits for the earlier one.
-        FieldAppendException waiter = Assert.Throws<FieldAppendException>(() => storage.EnsureSlot(FieldStorage.FirstChunkSize + 1, postSeal: true));
-        FieldAppendException owner = Assert.Throws<FieldAppendException>(
-            () => storage.EnsureSlot(FieldStorage.FirstChunkSize + FieldStorage.ChunkSize, postSeal: true));
-
-        await Assert.That(storage.HasChunkFailure).IsTrue();
-        await Assert.That(waiter.ParseError.Message).Contains("chunk could not be added");
-        await Assert.That(owner.ParseError.Message).Contains("chunk could not be added");
-    }
-
-    [Test]
-    public async Task AResetClearsTheChunkFailureAndSlotsOfMissingChunksAreNotAddressable()
-    {
-        FieldStorage storage = default;
-        storage.Initialize();
-        int firstFollowUp = FieldStorage.FirstChunkSize;
-        bool beforeAppend = storage.IsAddressable(firstFollowUp + 1);
-
-        storage.EnsureSlot(firstFollowUp, postSeal: false);
-        bool afterAppend = storage.IsAddressable(firstFollowUp + 1);
-        bool firstChunk = storage.IsAddressable(0);
-        bool laterChunk = storage.IsAddressable(firstFollowUp + FieldStorage.ChunkSize);
-        object boxed = storage;
-        typeof(FieldStorage).GetField("_ChunkFailure", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(boxed, 1);
-        storage = (FieldStorage)boxed;
-        bool flagged = storage.HasChunkFailure;
-        storage.ResetForReuse(1);
-
-        await Assert.That(beforeAppend).IsFalse();
-        await Assert.That(afterAppend).IsTrue();
-        await Assert.That(firstChunk).IsTrue();
-        await Assert.That(laterChunk).IsFalse();
-        await Assert.That(flagged).IsTrue();
-        await Assert.That(storage.HasChunkFailure).IsFalse();
-    }
-
-    [Test]
-    public async Task ACountThatCoversAFailedChunkMovesOnAndTheSlotCountsAsATombstone()
-    {
-        (Stack stack, ScriptProtocol protocol, ProtocolId id) = _BuildStack();
-        using (stack)
-        {
-            FieldId item = protocol.Item;
-            int index = FieldStorage.FirstChunkSize + 1;
-            FieldAppendException? failure = null;
-            protocol.Script = (in MutField root) =>
-                _ = root.AppendLazy(protocol.Container, FieldValue.None, (in MutField c) =>
-                {
-                    // Simulate the state after an owner failed: the chunk of `index` was never added, the owner's own slot
-                    // (the one before) published its tombstone, so the count stands right below this slot.
-                    _SetEmbedded(c.Packet, "_Fields", "_ChunkFailure", 1);
-                    _SetPrivate(c.Packet, "_AllocatedFieldCount", index);
-                    _SetPrivate(c.Packet, "_FieldCount", index);
-                    try
-                    {
-                        _ = c.Append(item, FieldValue.NewU64(1));
-                    }
-                    catch (FieldAppendException ex)
-                    {
-                        failure = ex;
-                    }
-
-                    return 0;
-                });
-            Packet packet = _Parse(stack, id);
-
-            Task materialize = Task.Run(packet.MaterializeAll);
-            await materialize.WaitAsync(TimeSpan.FromSeconds(5));
-
-            await Assert.That(failure).IsNotNull();
-            await Assert.That(packet.FieldCount(materialize: false)).IsEqualTo(index + 1);
-            await Assert.That(packet.IsTombstone(index)).IsTrue();
         }
     }
 

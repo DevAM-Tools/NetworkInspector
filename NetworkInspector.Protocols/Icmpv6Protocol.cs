@@ -684,9 +684,10 @@ public sealed partial class Icmpv6Protocol : IProtocol
     /// the shared decision functions; keep both in step by changing the functions, not the call sites.
     /// </para>
     /// </summary>
-    private ParseResult _PopulateIcmpv6Fields(in MutField container)
+    private ParseResult _PopulateIcmpv6Fields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> icmpData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> icmpData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

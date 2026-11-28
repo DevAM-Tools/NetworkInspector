@@ -316,11 +316,6 @@ public sealed class SomeIpMemberInfo
     /// <summary>The index group of the response direction; assigned by the registration.</summary>
     public IndexGroupId OutGroup { get; set; } = IndexGroupId.Invalid;
 
-    /// <summary>
-    /// The first of the two payload populator slots of this member (request direction at this index, response direction at the
-    /// next); -1 until the registration assigns it. Assigned exactly once on the single-threaded build phase, like the group ids.
-    /// </summary>
-    internal int PayloadSlot { get; set; } = -1;
 }
 
 /// <summary>One service at one major version.</summary>

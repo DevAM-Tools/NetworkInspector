@@ -49,21 +49,6 @@ internal static class ThrowHelpers
         => throw new InvalidOperationException("Cannot access Error on a successful ParseResult.");
 
     /// <summary>
-    /// Throws when the custom text of a field changes after the packet was sealed (see <c>Packet.SetFieldCustomText</c>).
-    /// This is a broken contract of the calling dissector, not an expected failure: custom text is final at append, and a
-    /// sealed packet is read by other threads. The message names the rule and the remedy.
-    /// </summary>
-    /// <param name="fieldId">The field whose text was changed; named in the message.</param>
-    /// <exception cref="InvalidOperationException">Always.</exception>
-    [DoesNotReturn]
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static void ThrowCustomTextAfterSeal(FieldId fieldId)
-        => throw new InvalidOperationException(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"Custom text cannot change after the packet is sealed (field id {fieldId.Value}). Set the text when appending the field."));
-
-    /// <summary>
     /// Throws when a <see cref="Fields.Field"/> handle of an earlier parse is read after its packet was recycled. A broken
     /// contract of the caller (see the type remarks of <c>Field</c>), not an expected failure.
     /// </summary>
@@ -73,20 +58,6 @@ internal static class ThrowHelpers
     internal static void ThrowStaleField()
         => throw new InvalidOperationException(
             "This field belongs to an earlier parse of its packet: the packet was recycled since. Do not keep fields across a recycle.");
-
-    /// <summary>
-    /// Throws when the value of a field changes after the packet was sealed (see <c>Packet.SetFieldValue</c>). A broken contract
-    /// of the calling dissector: a sealed packet is read by other threads, and the value store is several words wide.
-    /// </summary>
-    /// <param name="fieldId">The field whose value was changed; named in the message.</param>
-    /// <exception cref="InvalidOperationException">Always.</exception>
-    [DoesNotReturn]
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static void ThrowValueAfterSeal(FieldId fieldId)
-        => throw new InvalidOperationException(
-            string.Create(
-                CultureInfo.InvariantCulture,
-                $"The value of a field cannot change after the packet is sealed (field id {fieldId.Value})."));
 
     /// <summary>
     /// Throws when a skip-tree cursor is read outside the synthetic root or an in-flight lazy populator.

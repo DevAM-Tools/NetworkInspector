@@ -514,9 +514,10 @@ public sealed partial class IcmpProtocol : IProtocol
     /// the shared decision functions above; keep both in step by changing the functions, not the call sites.
     /// </para>
     /// </summary>
-    private ParseResult _PopulateIcmpFields(in MutField container)
+    private ParseResult _PopulateIcmpFields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> icmpData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> icmpData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

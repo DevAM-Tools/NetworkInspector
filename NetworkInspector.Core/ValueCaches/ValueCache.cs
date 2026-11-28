@@ -804,12 +804,12 @@ public sealed class ValueCache : IReadOnlyValueCache
     }
 
     /// <summary>
-    /// Custom-text record after <see cref="MutField.SetCustomText"/> / append / clear.
+    /// Records the completed text of a field whose display was deferred at append.
     /// Null text is a no-op.
     /// </summary>
     /// <param name="packetId">Id of the packet being parsed.</param>
     /// <param name="timestampNanos">Packet timestamp in nanoseconds.</param>
-    /// <param name="fieldId">The field whose custom text changed.</param>
+    /// <param name="fieldId">The field whose display text was deferred.</param>
     /// <param name="customText">The new custom text; a null text records nothing.</param>
     /// <exception cref="InvalidOperationException">This cache was evicted.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -827,11 +827,11 @@ public sealed class ValueCache : IReadOnlyValueCache
             return;
         }
 
-        RecordTextAt(slotIndex, packetId, timestampNanos, in customText);
+        _RecordTextAt(slotIndex, packetId, timestampNanos, in customText);
     }
 
-    /// <summary>Records a present custom text after its slot has been selected by the parse hook or deferred queue.</summary>
-    internal void RecordTextAt(int slotIndex, int packetId, long timestampNanos, in LazyString customText)
+    /// <summary>Records a present custom text after selecting its series from the deferred queue.</summary>
+    private void _RecordTextAt(int slotIndex, int packetId, long timestampNanos, in LazyString customText)
     {
         if (_Probe[slotIndex].CustomText is { } series && series.AcceptsOccurrence(packetId) && _TryReserveRow())
         {
@@ -847,32 +847,9 @@ public sealed class ValueCache : IReadOnlyValueCache
     {
         ArgumentNullException.ThrowIfNull(packet);
         _ThrowIfAbandoned();
-        if (!packet.HasFieldTree || !packet.HasUnpopulatedLazyFields)
+        if (packet.HasFieldTree && !packet.MaterializeFor(this))
         {
-            return;
-        }
-
-        int count = packet.FieldCount(materialize: false);
-        for (int i = 0; i < count && packet.HasUnpopulatedLazyFields; i++)
-        {
-            if (packet.IsTombstone(i))
-            {
-                continue;
-            }
-
-            ref FieldBody body = ref packet.GetFieldRef(i);
-            if (body.IsLazyPending && _ShouldMaterialize(body.FieldId))
-            {
-                packet.MaterializeLazyField((ushort)i);
-                if (!packet.IsFinalized)
-                {
-                    count = packet.FieldCount(materialize: false);
-                }
-                if (body.IsLazyPending)
-                {
-                    _MaterializationIncomplete = 1;
-                }
-            }
+            _MaterializationIncomplete = 1;
         }
     }
 

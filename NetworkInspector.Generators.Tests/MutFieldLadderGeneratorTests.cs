@@ -26,7 +26,7 @@ internal sealed class MutFieldLadderGeneratorTests
         using System;
         namespace NetworkInspector.Core.Ids { public readonly struct FieldId { } }
         namespace NetworkInspector.Core.Errors { public sealed class FieldAppendException : Exception { } }
-        namespace NetworkInspector.Core.Protocols { public delegate int LazyPopulator(in NetworkInspector.Core.Fields.MutField parent); }
+        namespace NetworkInspector.Core.Protocols { public readonly ref struct LazyContext { } public delegate int LazyPopulator(in LazyContext context); }
         namespace NetworkInspector.Core.Fields
         {
             using NetworkInspector.Core.Ids;
@@ -55,14 +55,21 @@ internal sealed class MutFieldLadderGeneratorTests
                 public MutField Prepend(FieldId f, FieldValue v) => this;
                 public MutField InsertAfter(FieldId f, FieldValue v) => this;
                 public MutField AppendLazy(FieldId f, FieldValue v, LazyPopulator p) => this;
+                public MutField AppendLazy(FieldId f, FieldValue v, LazyPopulator p, in FieldValue input, object? shared) => this;
                 public MutField PrependLazy(FieldId f, FieldValue v, LazyPopulator p) => this;
+                public MutField PrependLazy(FieldId f, FieldValue v, LazyPopulator p, in FieldValue input, object? shared) => this;
                 public MutField InsertAfterLazy(FieldId f, FieldValue v, LazyPopulator p) => this;
+                public MutField InsertAfterLazy(FieldId f, FieldValue v, LazyPopulator p, in FieldValue input, object? shared) => this;
                 public MutField AppendWithCustomText(FieldId f, FieldValue v, LazyString t) => this;
                 public MutField PrependWithCustomText(FieldId f, FieldValue v, LazyString t) => this;
                 public MutField InsertAfterWithCustomText(FieldId f, FieldValue v, LazyString t) => this;
                 public MutField AppendLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p) => this;
+                public MutField AppendLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p, in FieldValue input, object? shared) => this;
                 public MutField PrependLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p) => this;
+                public MutField PrependLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p, in FieldValue input, object? shared) => this;
                 public MutField InsertAfterLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p) => this;
+                public MutField InsertAfterLazyWithCustomText(FieldId f, FieldValue v, LazyString t, LazyPopulator p,
+                    in FieldValue input, object? shared) => this;
             }
         }
         """;
@@ -130,16 +137,17 @@ internal sealed class MutFieldLadderGeneratorTests
             "AppendLazyWithCustomText", "PrependLazyWithCustomText", "InsertAfterLazyWithCustomText",
         ];
 
-        await Assert.That(ladders.Length).IsEqualTo(54);
+        await Assert.That(ladders.Length).IsEqualTo(81);
         foreach (string family in families)
         {
             int[] arities = ladders.Where(m => m.Name == family).Select(static m => m.TypeParameters.Length).Order().ToArray();
-            await Assert.That(arities).IsEquivalentTo(_Arities);
+            int[] expected = family.Contains("Lazy", StringComparison.Ordinal) ? [.. _Arities, .. _Arities] : _Arities;
+            await Assert.That(arities).IsEquivalentTo(expected);
         }
     }
 
     [Test]
-    public async Task EveryOverload_TakesTheFieldIdTheValueAndThePartsInOrder_AndLazyFamiliesEndWithThePopulator()
+    public async Task EveryOverloadForwardsPartsAndItsDeclaredLazyInputsInOrder()
     {
         (Compilation updated, _) = _Run(_Compile(_Stubs));
 
@@ -147,7 +155,8 @@ internal sealed class MutFieldLadderGeneratorTests
         {
             int arity = method.TypeParameters.Length;
             bool lazy = method.Name.Contains("Lazy", StringComparison.Ordinal);
-            int expectedParameters = 2 + arity + (lazy ? 1 : 0);
+            bool explicitInput = method.Parameters[^1].Name == "shared";
+            int expectedParameters = 2 + arity + (lazy ? 1 : 0) + (explicitInput ? 2 : 0);
             string[] parameterNames = method.Parameters.Select(static p => p.Name).ToArray();
 
             await Assert.That(method.Parameters.Length).IsEqualTo(expectedParameters);
@@ -155,7 +164,15 @@ internal sealed class MutFieldLadderGeneratorTests
             await Assert.That(parameterNames[1]).IsEqualTo("value");
             await Assert.That(parameterNames[2]).IsEqualTo("arg0");
             await Assert.That(parameterNames[1 + arity]).IsEqualTo(_ArgName(arity - 1));
-            await Assert.That(parameterNames[^1]).IsEqualTo(lazy ? "populator" : _ArgName(arity - 1));
+            if (lazy)
+            {
+                await Assert.That(parameterNames[2 + arity]).IsEqualTo("populator");
+            }
+            if (explicitInput)
+            {
+                await Assert.That(parameterNames[^2]).IsEqualTo("input");
+                await Assert.That(method.Parameters[^2].RefKind).IsEqualTo(RefKind.In);
+            }
         }
     }
 

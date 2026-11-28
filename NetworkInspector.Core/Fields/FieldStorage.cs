@@ -17,10 +17,10 @@ namespace NetworkInspector.Core.Fields;
 /// therefore holds the surplus of one large frame only until its next recycle. Every slot of a kept or pooled chunk
 /// that no field count covers is zero, so no field data crosses from one parse or packet to the next.</para>
 /// <para><b>Thread-safety:</b> not synchronized by itself; <see cref="Packet"/> owns the protocol. Before Seal one
-/// thread writes. After Seal, <see cref="Packet"/> serializes slot reservation; only follow-up chunks are added, each
+/// thread writes. One writer owns the packet while it appends. New chunks are
 /// published (a grown descriptor table first, then the volatile count store) before any field count covers it. The
 /// first chunk never changes while the packet is readable. <see cref="ResetForReuse"/> requires exclusive access (the
-/// packet's recycle gate). A reader that breaks this stays memory-safe: every slot access is a checked array access, so
+/// packet's writer claim). A reader that breaks this stays memory-safe: every slot access is a checked array access, so
 /// a stale or torn state yields a slot of some slab array (possibly another packet's, type-safe) or an exception, never
 /// a reference outside an array. The pool is thread-local and only its own thread touches it.</para>
 /// </summary>
@@ -41,10 +41,6 @@ internal struct FieldStorage
     /// parsing more than the agreed tolerance and pinned more slab memory for sparsely kept packets.
     /// </summary>
     internal const int ChunkSize = 16;
-
-    /// <summary>After early spins, yield repeatedly before sleeping a timer tick for a preceding slot or chunk writer.
-    /// A prolonged stall still backs off. Uncontended reads and inserts never enter these waits.</summary>
-    internal const int PublicationSleepThreshold = 256;
 
     /// <summary>Slots of the root plus a materialized frame without interface: root, frame node, five frame fields.</summary>
     internal const int FrameFieldBudget = 7;
@@ -110,17 +106,6 @@ internal struct FieldStorage
         internal int Allocated;
     }
 
-    /// <summary>
-    /// 1 once appending a follow-up chunk threw (out of memory) since the last recycle. Waiters of a chunk that its owner could
-    /// not add check it and stop with a <c>FieldAppendException</c> instead of spinning for ever; a reader asks
-    /// <see cref="IsAddressable"/> before it touches a slot that may belong to such a chunk. Written by the failing appender,
-    /// cleared by <see cref="ResetForReuse"/> (exclusive).
-    /// </summary>
-    private volatile int _ChunkFailure;
-
-    /// <summary>Whether appending a follow-up chunk failed since the last recycle (see <see cref="_ChunkFailure"/>).</summary>
-    internal readonly bool HasChunkFailure => _ChunkFailure != 0;
-
     /// <summary>Whether <see cref="Initialize"/> ran (Build-mode packets; a Skip-only packet never initializes).</summary>
     internal readonly bool IsInitialized => _First is not null;
 
@@ -151,15 +136,12 @@ internal struct FieldStorage
 
     /// <summary>
     /// Clears every used slot, keeps the chunks for the next parse, and passes follow-up chunks beyond
-    /// <see cref="RetainedSlots"/> to the thread's pool. Caller holds the recycle gate; no reader exists.
+    /// <see cref="RetainedSlots"/> to the thread's pool. Caller holds the packet writer; no reader exists.
     /// </summary>
-    /// <param name="usedSlots">Reserved slots of the previous parse (root included); at least 1.</param>
+    /// <param name="usedSlots">Published slots of the previous parse (root included); at least 1.</param>
     /// <exception cref="NullReferenceException">The storage was never initialized (a caller bug; recycle checks <see cref="IsInitialized"/> first).</exception>
     internal void ResetForReuse(int usedSlots)
     {
-        // 0. A new parse starts without the chunk failure of the last one (exclusive access: no waiter exists).
-        _ChunkFailure = 0;
-
         // 1. Clear GC-visible references in the used first-chunk slots (unused tail slots are still zero).
         int firstUsed = Math.Min(usedSlots, FirstChunkSize);
         Array.Clear(_First!, _FirstOffset, firstUsed); // Invariant: a packet that is reset was initialized (Build mode) first.
@@ -194,10 +176,9 @@ internal struct FieldStorage
     #region Access
 
     /// <summary>
-    /// Reference to slot <paramref name="index"/>. Callers pass only reserved or published indices (below
-    /// <c>Packet._AllocatedFieldCount</c>); <see cref="EnsureSlot"/> made follow-up indices addressable first.
+    /// Reference to a published slot. The writer makes it addressable before storing its field value and tree links.
     /// </summary>
-    /// <param name="index">Slot index, below the packet's allocated field count.</param>
+    /// <param name="index">Slot index below the packet's published field count.</param>
     /// <returns>A reference to the slot; stays valid across growth because chunks never move.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal readonly ref FieldBody Slot(int index)
@@ -212,47 +193,28 @@ internal struct FieldStorage
     }
 
     /// <summary>
-    /// Makes <paramref name="reservedIndex"/> addressable. Pre-Seal the single writer appends the next chunk. Post-Seal
-    /// the thread that reserved a chunk's first slot appends it after the previous chunk is visible; others spin.
+    /// Makes the next sequential slot addressable. Only the packet's writer can grow the chunk table.
     /// </summary>
-    /// <param name="reservedIndex">The slot index the caller reserved.</param>
-    /// <param name="postSeal">Whether the packet is sealed (other threads may reserve slots concurrently).</param>
+    /// <param name="index">The next field index.</param>
     /// <returns>The stable address for the new body. The common first-chunk path needs one bounds check.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal ref FieldBody EnsureSlot(int reservedIndex, bool postSeal)
+    internal ref FieldBody EnsureSlot(int index)
     {
-        if ((uint)reservedIndex < FirstChunkSize)
+        if ((uint)index < FirstChunkSize)
         {
-            return ref _First![_FirstOffset + reservedIndex];
+            return ref _First![_FirstOffset + index];
         }
 
-        uint relative = (uint)(reservedIndex - FirstChunkSize);
+        uint relative = (uint)(index - FirstChunkSize);
         int chunkIndex = (int)(relative / ChunkSize);
         ChunkTable? table = _Chunks;
         if (table is null || chunkIndex >= table.Count)
         {
-            _EnsureChunk(chunkIndex, reservedIndex, postSeal);
+            _AppendChunk();
             table = _Chunks;
         }
         // Growth publishes an immutable descriptor for this slot. A concurrent later resize preserves it.
         return ref _ChunkSlot(table!, relative);
-    }
-
-    /// <summary>
-    /// Whether slot <paramref name="index"/> lies in a chunk that exists: the first chunk, or a follow-up chunk that readers can
-    /// see. After a chunk failure (<see cref="HasChunkFailure"/>) a published index can belong to a chunk that was never added.
-    /// </summary>
-    /// <param name="index">A slot index below the packet's published field count.</param>
-    /// <returns><see langword="false"/> when the slot has no storage; <see cref="Slot"/> must not be called for it.</returns>
-    internal readonly bool IsAddressable(int index)
-    {
-        if ((uint)index < FirstChunkSize)
-        {
-            return true;
-        }
-
-        int chunkIndex = (int)((uint)(index - FirstChunkSize) / ChunkSize);
-        return chunkIndex < _VisibleChunks();
     }
 
     /// <summary>
@@ -276,97 +238,7 @@ internal struct FieldStorage
 
     #region Chunk growth and release
 
-    /// <summary>
-    /// Slow path of <see cref="EnsureSlot"/>: makes follow-up chunk <paramref name="chunkIndex"/> visible, appending it
-    /// itself when this thread is the one allowed to, otherwise waiting for the thread that is. Kept out of line so the
-    /// inlined fast path of <see cref="EnsureSlot"/> stays small; it runs once per chunk, not once per field.
-    /// </summary>
-    /// <param name="chunkIndex">Zero-based follow-up chunk index.</param>
-    /// <param name="reservedIndex">The slot index this caller reserved.</param>
-    /// <param name="postSeal">Whether the packet is sealed (other threads may reserve slots concurrently).</param>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private void _EnsureChunk(int chunkIndex, int reservedIndex, bool postSeal)
-    {
-        // The waiter backs off for threads that did not reserve the chunk's first slot.
-        SpinWait waiter = default;
-        while (true)
-        {
-            if (chunkIndex < _VisibleChunks())
-            {
-                return;
-            }
-
-            // Pre-Seal: reservations are sequential, so chunkIndex is exactly the next chunk.
-            if (!postSeal)
-            {
-                _AppendChunkOrFlag();
-                return;
-            }
-
-            // Post-Seal: the owner of the chunk's first slot appends after the previous chunk became visible.
-            // Exactly one thread reserves that slot, which is what makes the append single-writer without a lock; the
-            // other threads only spin (waiter.SpinOnce below) until the chunk shows up in the count. Chunks become
-            // visible in order, because each owner waits for the previous chunk first.
-            if ((reservedIndex - FirstChunkSize) % ChunkSize == 0)
-            {
-                SpinWait spin = default;
-                while (_VisibleChunks() < chunkIndex)
-                {
-                    // The owner of an earlier chunk failed: this chunk can never become visible in order.
-                    _ThrowIfChunkFailed();
-                    spin.SpinOnce(PublicationSleepThreshold);
-                }
-
-                _AppendChunkOrFlag();
-                return;
-            }
-
-            // Not the owner: the chunk shows up when its owner added it. If the owner failed, nobody will, so stop instead of
-            // spinning for ever (the insert then ends in a tombstone like any failed insert).
-            _ThrowIfChunkFailed();
-            waiter.SpinOnce(PublicationSleepThreshold);
-        }
-    }
-
-    /// <summary>
-    /// Appends one follow-up chunk and records a failure for the waiters: an exception of <see cref="_AppendChunk"/> (out of
-    /// memory) sets <see cref="_ChunkFailure"/> before it propagates. The owner's own insert fails with that exception.
-    /// </summary>
-    private void _AppendChunkOrFlag()
-    {
-        try
-        {
-            _AppendChunk();
-        }
-        catch
-        {
-            // Rethrown at once: the flag exists only so that threads waiting for this chunk do not wait for ever.
-            _ChunkFailure = 1;
-            throw;
-        }
-    }
-
-    /// <summary>Throws when a chunk append failed, so a waiter ends instead of spinning for a chunk that will not come.</summary>
-    /// <exception cref="Errors.FieldAppendException">A follow-up chunk could not be added since the last recycle.</exception>
-    private readonly void _ThrowIfChunkFailed()
-    {
-        if (_ChunkFailure != 0)
-        {
-            ThrowHelpers.ThrowFieldAppend(ParseError.Custom("packet", "Field storage chunk could not be added"));
-        }
-    }
-
-    /// <summary>Number of follow-up chunks readers may use (acquire read of the published count).</summary>
-    /// <returns>The published chunk count; 0 before the first follow-up chunk.</returns>
-    private readonly int _VisibleChunks()
-    {
-        ChunkTable? table = _Chunks;
-        return table is null
-            ? 0
-            : table.Count;
-    }
-
-    /// <summary>Appends one follow-up chunk. Callers are serialized (single writer pre-Seal, chunk owner post-Seal).</summary>
+    /// <summary>Appends one follow-up chunk on the packet's sole writing thread. Existing slot addresses stay valid.</summary>
     private void _AppendChunk()
     {
         // Count first (acquire), then the plain fields it orders.
@@ -420,7 +292,7 @@ internal struct FieldStorage
 
     /// <summary>
     /// Passes kept chunks beyond the retention limit to this thread's pool and replaces a grown descriptor table with a
-    /// small one. Caller holds the recycle gate.
+    /// small one. Caller holds the packet writer.
     /// </summary>
     /// <param name="table">The current descriptor table; chunks from <see cref="_RetainedChunks"/> on are released.</param>
     [MethodImpl(MethodImplOptions.NoInlining)]

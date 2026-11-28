@@ -119,7 +119,7 @@ internal sealed class MutFieldTests
             await Assert.That(rootFieldId).IsEqualTo(expectedRootFieldId);
             await Assert.That(fieldInfo).IsNotNull();
             await Assert.That(rootPacket).IsSameReferenceAs(packet);
-            await Assert.That(valueType).IsEqualTo(FieldType.U64);
+            await Assert.That(valueType).IsEqualTo(FieldType.None);
             await Assert.That(customIsNull).IsTrue();
             await Assert.That(info).Contains("start ");
             await Assert.That(info).Contains(" more");
@@ -640,13 +640,8 @@ internal sealed class MutFieldTests
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            parentField.SetValue(FieldValue.NewU64(7));
-            parentField.SetCustomText(new LazyString("custom"));
-            _ = parentField.CustomText.AsString;
-            parentField.AppendCustomText(new LazyString(" suffix"));
-            parentField.ClearCustomText();
-
-            MutField chain = parentField.Append(_ChainFieldId, FieldValue.None);
+            MutField chain = parentField.AppendWithCustomText(_ChainFieldId, FieldValue.None, new LazyString("custom"));
+            _ = chain.CustomText.AsString;
             MutField current = chain;
             for (int i = 0; i < 17; i++)
             {
@@ -658,8 +653,9 @@ internal sealed class MutFieldTests
             MutField lazy = parentField.PrependLazy(
                 _LazyFieldId,
                 FieldValue.None,
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     container.Append(lazyChildFieldId, FieldValue.NewString("lazy-child"));
                     return 0;
                 });
@@ -670,8 +666,9 @@ internal sealed class MutFieldTests
                 _LazyFieldId,
                 FieldValue.None,
                 new LazyString("prepend-lazy"),
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     container.Append(lazyChildFieldId, FieldValue.NewString("prepend-lazy-child"));
                     return 0;
                 });
@@ -680,8 +677,9 @@ internal sealed class MutFieldTests
                 _LazyFieldId,
                 FieldValue.None,
                 new LazyString("lazy-label"),
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     container.Append(lazyChildFieldId, FieldValue.NewString("append-child"));
                     return 0;
                 });
@@ -690,8 +688,9 @@ internal sealed class MutFieldTests
             chain.InsertAfterLazy(
                 _LazyFieldId,
                 FieldValue.None,
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     container.Append(lazyChildFieldId, FieldValue.NewString("insert-lazy-child"));
                     return 0;
                 });
@@ -700,8 +699,9 @@ internal sealed class MutFieldTests
                 _LazyFieldId,
                 FieldValue.None,
                 new LazyString("insert-lazy"),
-                (in MutField container) =>
+                (in LazyContext containerContext) =>
                 {
+                    MutField container = containerContext.Container;
                     container.Append(lazyChildFieldId, FieldValue.NewString("insert-lazy-custom"));
                     return 0;
                 });
@@ -1256,7 +1256,7 @@ internal sealed class MutFieldTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task ThrowingValueCacheLeavesATombstoneAndPublishingContinues(bool viaLazyPopulator)
+    public async Task AbandonedCacheRejectsTheNextInsertWithoutTakingASlot(bool viaLazyPopulator)
     {
         (Stack stack, InsertScriptProtocol protocol, ProtocolId id) = _BuildInsertStack();
         using (stack)
@@ -1264,7 +1264,7 @@ internal sealed class MutFieldTests
             FieldId item = protocol.Item;
             ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true });
 
-            // Two recorded children, then the cache is evicted: the third Record throws between reserve and publish.
+            // The third append must detect eviction before changing the field count or linking a child.
             void Fill(in MutField parent)
             {
                 _ = parent.Append(item, FieldValue.NewU64(1));
@@ -1274,8 +1274,9 @@ internal sealed class MutFieldTests
             }
 
             protocol.Script = viaLazyPopulator
-                ? (in MutField c) => _ = c.AppendLazy(item, FieldValue.NewU64(0), (in MutField lazy) =>
+                ? (in MutField c) => _ = c.AppendLazy(item, FieldValue.NewU64(0), (in LazyContext lazyContext) =>
                 {
+                    MutField lazy = lazyContext.Container;
                     Fill(in lazy);
                     return 0;
                 })
@@ -1287,8 +1288,7 @@ internal sealed class MutFieldTests
                 packet.MaterializeAll();
             }
 
-            // The tombstone is storage, not a field: it holds a slot (FieldCount), but flat iteration skips it. A tombstone is
-            // recognized by packet.error id, no value, no parent link.
+            // Every reported slot, including the diagnostic, must be reachable by a flat reader.
             int allocated = packet.FieldCount(materialize: false);
             int flat = 0;
             int tombstones = 0;
@@ -1310,7 +1310,7 @@ internal sealed class MutFieldTests
             bool hasError = packet.TryGetFieldValue(stack.PacketErrorFieldId, out _, materialize: false);
 
             await Assert.That(packet.IsFinalized).IsTrue();
-            await Assert.That(allocated - flat).IsGreaterThanOrEqualTo(1);
+            await Assert.That(allocated).IsEqualTo(flat);
             await Assert.That(tombstones).IsEqualTo(0);
             await Assert.That(values).IsEqualTo(viaLazyPopulator ? 3 : 2);
             await Assert.That(hasError).IsTrue();
@@ -1328,7 +1328,7 @@ internal sealed class MutFieldTests
             FieldId item = protocol.Item;
             ValueCache cache = new(stack, [], options: new ValueCacheBuildOptions { RecordAllFields = true });
 
-            // Two children, then the cache is evicted: the third insert throws between reserve and publish.
+            // Two children, then the cache is evicted: the third insert fails before linking.
             protocol.Script = (in MutField container) =>
             {
                 MutField first = container.Append(item, FieldValue.NewU64(1));
@@ -1356,27 +1356,32 @@ internal sealed class MutFieldTests
     }
 
     [Test]
-    public async Task AppendLazyWithANullPopulatorIsRecordedAsAPacketErrorUnderTheContainer()
+    public async Task AppendLazyWithANullPopulatorRejectsTheInsertBeforeCommit()
     {
         (Stack stack, InsertScriptProtocol protocol, ProtocolId id) = _BuildInsertStack();
         using (stack)
         {
-            FieldId item = protocol.Item;
-            protocol.Script = (in MutField container) => _ = container.AppendLazy(item, FieldValue.NewU64(1), null!); // Invariant: null on purpose.
+            bool rejected = false;
+            int before = 0;
+            int after = 0;
+            protocol.Script = (in MutField container) =>
+            {
+                before = container.Packet.FieldCount(false);
+                try
+                {
+                    container.AppendLazy(protocol.Item, FieldValue.NewU64(1), null!);
+                }
+                catch (FieldAppendException)
+                {
+                    rejected = true;
+                }
+                after = container.Packet.FieldCount(false);
+            };
             ParseOptions options = new(FieldTreeMode.Build, firstProtocol: id);
-
             Packet packet = _ParseScript(stack, id, 0, in options);
-            packet.MaterializeAll();
-
-            // Nothing was thrown, the failure is counted once, and the only child of the lazy container is the error field.
-            Field container = _Container(packet, protocol.Container);
-            Field lazy = container.TryGetFirstChild(out Field first, materialize: true)
-                ? first
-                : default;
-            await Assert.That(packet.ErrorCount).IsEqualTo(1);
-            await Assert.That(lazy.IsValid).IsTrue();
-            await Assert.That(lazy.ChildCount(materialize: true)).IsEqualTo((ushort)1);
-            await Assert.That(lazy.TryGetFirstChild(out Field error, materialize: true) && error.FieldId == stack.PacketErrorFieldId).IsTrue();
+            await Assert.That(rejected).IsTrue();
+            await Assert.That(after).IsEqualTo(before);
+            await Assert.That(packet.ErrorCount).IsEqualTo(0);
         }
     }
 
@@ -1446,7 +1451,7 @@ internal sealed class MutFieldTests
     }
 
     [Test]
-    public async Task CacheRecordsBeforePublishAndObserversSeeThePublishedField()
+    public async Task ObserversSeeTheCommittedFieldAndItsCacheRow()
     {
         (Stack stack, InsertScriptProtocol protocol, ProtocolId id) = _BuildInsertStack();
         using (stack)
@@ -1501,6 +1506,8 @@ internal sealed class MutFieldTests
             await Assert.That(hookedTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(new ulong[] { 1, 2, 3 })).IsTrue();
             await Assert.That(plainTree.Where(e => e.Item1 == item.Value).Select(static e => e.Item2).SequenceEqual(new ulong[] { 1, 2, 3 })).IsTrue();
             await Assert.That(failing.Seen.Count).IsEqualTo(2);
+            await Assert.That(failed.ErrorCount).IsEqualTo(1);
+            await Assert.That(failed.IterFieldsFlat(false).Count(f => f.FieldId == item)).IsEqualTo(3);
             await Assert.That(failed.TryGetFieldValue(stack.PacketErrorFieldId, out _, materialize: false)).IsTrue();
         }
     }

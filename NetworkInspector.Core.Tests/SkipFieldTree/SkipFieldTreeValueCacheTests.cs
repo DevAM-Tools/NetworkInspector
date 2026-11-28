@@ -298,8 +298,9 @@ internal sealed class SkipLazyProbeProtocol : IProtocol
 
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
-        parentField.AppendLazy(ContainerId, FieldValue.None, (in MutField container) =>
+        parentField.AppendLazy(ContainerId, FieldValue.None, (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             Interlocked.Increment(ref PopulatorInvocations);
             _ = container;
             return 0;

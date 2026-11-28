@@ -118,12 +118,13 @@ public sealed partial class FrameProtocol : IProtocol
     /// Reads all needed data from <see cref="MutField.Packet"/> and the stored bytes
     /// to avoid per-packet closure allocations.
     /// </summary>
-    private ParseResult _PopulateFrameFields(in MutField container)
+    private ParseResult _PopulateFrameFields(in LazyContext context)
     {
+        MutField container = context.Container;
         Frame frame = container.Packet.Frame;
 
         // Re-read metadata — no captured variables needed.
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

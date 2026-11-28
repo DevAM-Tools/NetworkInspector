@@ -218,6 +218,7 @@ public sealed partial class WebSocketProtocol : IProtocol
 
     partial void _OnStartCustom(Stack stack)
     {
+        _FramePopulator = _PopulateFrameLazy;
         _Instances.AddOrUpdate(stack, this);
 
         // Resolve Text and Data protocol IDs for payload dispatch fallback

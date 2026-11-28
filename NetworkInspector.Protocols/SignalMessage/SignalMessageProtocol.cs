@@ -145,7 +145,7 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// No-op populator so <see cref="IProtocol.Parse"/> never sees a null delegate when
     /// <see cref="RegisterFields"/> does not finish (best-effort registration).
     /// </summary>
-    private static ParseResult _NoOpPopulator(in MutField _) => 0;
+    private static ParseResult _NoOpPopulator(in LazyContext _) => 0;
 
     /// <summary>
     /// Creates a message protocol from a compiled config. Field IDs are assigned in
@@ -186,7 +186,7 @@ internal sealed class SignalMessageProtocol : IProtocol
     /// <para>
     /// Eager/lazy contract (PROTOCOL_GUIDE §9 / §13b): <see cref="IProtocol.Parse"/> only
     /// records presence and appends the lazy message container
-    /// (<see cref="MutField.AppendLazyWithCustomText"/> with <see cref="FieldValue.NewBytes"/>).
+    /// (<see cref="MutField.AppendLazyWithCustomText(FieldId, FieldValue, LazyString, LazyPopulator)"/> with <see cref="FieldValue.NewBytes"/>).
     /// All signal and mux fields are appended inside <see cref="_PopulateContainerFields"/>.
     /// Optional <c>.raw</c>/<c>.enum</c> children are appended with their parent signal
     /// in that same materialization pass.
@@ -226,11 +226,12 @@ internal sealed class SignalMessageProtocol : IProtocol
     #region Lazy Populator
 
     /// <summary>
-    /// Materializes signal and mux children from the bytes stored on the container.
+    /// Materializes signal and mux children from the input payload.
     /// </summary>
-    private ParseResult _PopulateContainerFields(in MutField container)
+    private ParseResult _PopulateContainerFields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> payload))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> payload))
         {
             return ParseError.InvalidData(Name, "Container value is not of type Bytes");
         }

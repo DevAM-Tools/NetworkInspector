@@ -1315,9 +1315,10 @@ public sealed partial class TcpProtocol
     }
 
     /// <summary>Lazy populator of <c>tcp.completeness</c>: the letter string and one boolean per conversation part.</summary>
-    private ParseResult _PopulateCompleteness(in MutField container)
+    private ParseResult _PopulateCompleteness(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsU64(out ulong value))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsU64(out ulong value))
         {
             return ParseError.InvalidData(ProtocolName, "Completeness container value is not of type U64");
         }

@@ -279,6 +279,7 @@ internal sealed class HttpBasicTests
         (Stack stack, Packet packet) = ProtocolTestHelper.BuildAndParse(_BuildHttpFrame(_HttpPostRequest));
         using (stack)
         {
+            await LazyRegistrationProbe.Check(packet, typeof(HttpProtocol), LazyRegistrationProbe.State.None);
             FieldLookupCookie cookie = default;
             bool found = packet.TryGetNextField(stack.GetFieldId("http")!.Value, ref cookie, out Field http, materialize: false);
             await Assert.That(found).IsTrue();
@@ -306,7 +307,7 @@ internal sealed class HttpBasicTests
     }
 
     [Test]
-    public async Task AnOuterLazyParserFillsBothHttpSiblingsInline()
+    public async Task OpeningTheDeferredHttpAndJsonSiblingsFillsBothGroups()
     {
         using SettingsManager settings = new();
         StackBuilder builder = new(settings, new FrameInterfaceRegistry());
@@ -326,7 +327,7 @@ internal sealed class HttpBasicTests
             FieldLookupCookie cookie = default;
             bool found = packet.TryGetNextField(stack.GetFieldId(name)!.Value, ref cookie, out Field group, materialize: false);
             await Assert.That(found).IsTrue();
-            await Assert.That(group.ChildCount(materialize: false)).IsGreaterThan((ushort)0);
+            await Assert.That(group.ChildCount(materialize: true)).IsGreaterThan((ushort)0);
         }
     }
 
@@ -339,8 +340,8 @@ internal sealed class HttpBasicTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             ProtocolId http = context.Stack!.GetProtocolId("http")!.Value;
-            MutField outer = parentField.AppendLazy(Group, FieldValue.None, static (in MutField _) => 0);
-            // Opening an ancestor does not release its descendants from the single-lazy-level rule.
+            MutField outer = parentField.AppendLazy(Group, FieldValue.None, static (in LazyContext _) => 0);
+            // Opening this ancestor leaves later nested containers available for independent reads.
             // Dispatch on the ingest stack while packet metadata may still be updated.
             outer.MaterializeIfLazy();
             return outer.CallProtocol(http, data, in context);
@@ -403,7 +404,8 @@ internal sealed class HttpBasicTests
                 // The header-only message needs neither an index nor a content-type dispatch context.
                 return http(in parent, data, ParseContext.Empty);
             }
-            MutField child = parent.AppendLazy(Group, FieldValue.None, (in MutField group) => _Nest(in group, remaining - 1, data, http));
+            MutField child = parent.AppendLazy(Group, FieldValue.None,
+                (in LazyContext groupContext) => _Nest(groupContext.Container, remaining - 1, data, http));
             if (remaining == levels && child.HasFieldTree)
             {
                 child.MaterializeIfLazy();

@@ -64,6 +64,12 @@ internal sealed record ProfilingArguments
     /// </summary>
     internal double Floor { get; private set; } = AbReport.MinRegressionLimit;
 
+    /// <summary>Throughput statistic used to select the representative runs.</summary>
+    internal ReportStatistic Statistic { get; private set; }
+
+    /// <summary>Maximum relative gap between the two fastest runs in best-run mode.</summary>
+    internal double StableLimit { get; private set; } = 0.10;
+
     /// <summary>True when <c>--min-improvement</c> or <c>--floor</c> was given; both are valid only with <c>--report</c>.</summary>
     private bool _HasGateOption { get; set; }
 
@@ -90,6 +96,9 @@ internal sealed record ProfilingArguments
 
     /// <summary>Reference-input directory of <c>--write-filter-verdicts</c>.</summary>
     internal string? VerdictInputs { get; private set; }
+
+    /// <summary>Capture directory for the field-tree, observer and cache digest.</summary>
+    internal string? FieldDigestInputs { get; private set; }
 
     /// <summary>Reference-input directory of <c>--write-session-digest</c>.</summary>
     internal string? DigestInputs { get; private set; }
@@ -244,6 +253,9 @@ internal sealed record ProfilingArguments
             case "--write-filter-verdicts":
                 parsed.VerdictInputs = value;
                 return true;
+            case "--write-field-digest":
+                parsed.FieldDigestInputs = value;
+                return true;
             case "--write-session-digest":
                 parsed.DigestInputs = value;
                 return true;
@@ -256,6 +268,27 @@ internal sealed record ProfilingArguments
             case "--min-improvement":
                 parsed.MinImprovement = _ParseFraction(value, "--min-improvement", -1, 1, out error);
                 parsed._HasGateOption = true;
+                return error.Length == 0;
+            case "--statistic":
+                parsed._HasGateOption = true;
+                if (value is not ("best" or "median"))
+                {
+                    error = "Option --statistic needs best or median.";
+                    return false;
+                }
+
+                parsed.Statistic = value == "best"
+                    ? ReportStatistic.Best
+                    : ReportStatistic.Median;
+                return true;
+            case "--stable":
+                parsed._HasGateOption = true;
+                parsed.StableLimit = _ParseFraction(value, "--stable", 0, 1, out error);
+                if (!(parsed.StableLimit > 0 && parsed.StableLimit < 1))
+                {
+                    error = "Option --stable needs a fraction strictly between zero and one.";
+                }
+
                 return error.Length == 0;
             case "--floor":
                 parsed.Floor = _ParseFraction(value, "--floor", 0, 1, out error);
@@ -451,12 +484,13 @@ internal sealed record ProfilingArguments
             + (parsed.GoldenDirectory is not null ? 1 : 0)
             + (parsed.VerdictInputs is not null ? 1 : 0)
             + (parsed.DigestInputs is not null ? 1 : 0)
+            + (parsed.FieldDigestInputs is not null ? 1 : 0)
             + (parsed.SizesDirectory is not null ? 1 : 0)
             + (parsed.CompareBefore is not null ? 1 : 0);
         if (modes > 1)
         {
             error = "Use only one of --run-once, --ab, --report, --write-golden-inputs, --write-filter-verdicts, "
-                + "--write-session-digest, --write-export-sizes, --compare-export-sizes.";
+                + "--write-field-digest, --write-session-digest, --write-export-sizes, --compare-export-sizes.";
             return false;
         }
 
@@ -485,15 +519,15 @@ internal sealed record ProfilingArguments
         bool hasPhaseOption = parsed.WarmupSeconds is not null || parsed.DurationSeconds is not null;
         if (hasPhaseOption
             && (parsed.ReportCsv is not null || parsed.GoldenDirectory is not null
-                || parsed.VerdictInputs is not null || parsed.DigestInputs is not null || isSizeMode))
+                || parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed.FieldDigestInputs is not null || isSizeMode))
         {
             error = "Options --warmup and --duration apply only to --ab, --run-once, and scenario runs.";
             return false;
         }
 
-        if ((parsed.VerdictInputs is not null || parsed.DigestInputs is not null) && parsed.OutPath is null)
+        if ((parsed.VerdictInputs is not null || parsed.DigestInputs is not null || parsed.FieldDigestInputs is not null) && parsed.OutPath is null)
         {
-            error = "Options --write-filter-verdicts and --write-session-digest need --out.";
+            error = "Options --write-filter-verdicts, --write-field-digest and --write-session-digest need --out.";
             return false;
         }
 
@@ -517,7 +551,7 @@ internal sealed record ProfilingArguments
         // The gate options only change the report verdict; anywhere else they would be silently ignored.
         if (parsed._HasGateOption && parsed.ReportCsv is null)
         {
-            error = "Options --min-improvement and --floor are valid only with --report.";
+            error = "Options --statistic, --stable, --min-improvement and --floor are valid only with --report.";
             return false;
         }
 

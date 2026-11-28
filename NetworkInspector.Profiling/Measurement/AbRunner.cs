@@ -114,7 +114,7 @@ internal static class AbRunner
         long? affinityMask,
         PhaseOverrides phases)
     {
-        // Child stdout is drained and dropped (the CSV row is the result); stderr stays attached so failures show.
+        // Drain stdout for latency and pause diagnostics. Stderr stays attached so a failed child explains why.
         ProcessStartInfo info = new(exe)
         {
             UseShellExecute = false,
@@ -170,7 +170,14 @@ internal static class AbRunner
             }
         }
 
-        child.OutputDataReceived += static (_, _) => { };
+        // Keep the per-packet latency and GC pause evidence from the workload while omitting the regular console progress.
+        child.OutputDataReceived += (_, args) =>
+        {
+            if (args.Data is string line && (line.StartsWith("Latency ", StringComparison.Ordinal) || line.StartsWith("Pauses ", StringComparison.Ordinal)))
+            {
+                Console.WriteLine(Invariant($"{name} {variant}{run} {line}"));
+            }
+        };
         child.BeginOutputReadLine();
         if (!child.WaitForExit(_ChildTimeout))
         {

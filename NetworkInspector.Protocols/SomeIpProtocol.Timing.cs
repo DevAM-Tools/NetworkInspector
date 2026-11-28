@@ -229,9 +229,10 @@ public sealed partial class SomeIpProtocol
     }
 
     /// <summary>Builds the children of a timing container from the pair that the first parse recorded.</summary>
-    private ParseResult _PopulateTiming(in MutField timing)
+    private ParseResult _PopulateTiming(in LazyContext context)
     {
-        if (!timing.Value.Data.TryGetAsU64(out ulong key) || !_TryGetEffect(timing.Packet.Id, (int)key, out SomeIpMessageEffect effect))
+        MutField timing = context.Container;
+        if (!context.Input.Data.TryGetAsU64(out ulong key) || !_TryGetEffect(timing.Packet.Id, (int)key, out SomeIpMessageEffect effect))
         {
             // Cannot happen for a container the parse appended; an empty container is the safe answer when it does.
             return 0;
@@ -248,11 +249,11 @@ public sealed partial class SomeIpProtocol
         _ = timing.Append(_TimingRequestMissingFieldId, FieldValue.NewBool(true));
         if (effect.TimingPendingEvicted)
         {
+            const string cause = "requests were pending (setting someip.timing_max_pending).";
             _ = timing.Append(
                 _TimingErrorFieldId,
-                FieldValue.NewString(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The request of this response was forgotten because more than {Settings.TimingMaxPending} requests were pending (setting someip.timing_max_pending).")));
+                FieldValue.NewString(Invariant(
+                    $"The request of this response was forgotten because more than {Settings.TimingMaxPending} {cause}")));
         }
 
         return 0;

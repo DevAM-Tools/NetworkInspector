@@ -298,7 +298,7 @@ internal sealed class LazyFieldTests
     }
 
     [Test]
-    public async Task LazyField_MoreContainersThanRepresentableSlots_AreRefusedWithoutCorruptingTheMarker()
+    public async Task LazyField_MoreContainersThanRepresentableSlots_AreRefused()
     {
         // Arrange: a protocol that registers more lazy containers than the 15-bit populator index can address.
         using SettingsManager settingsManager = new();
@@ -311,27 +311,20 @@ internal sealed class LazyFieldTests
         {
             Packet packet = _ParseFrame(stack, new byte[14], protoId);
 
-            // Act: count the fields whose lazy index is set, and those that carry the materializing marker without a materializer.
+            // Count accepted registry slots.
             int lazyCount = 0;
-            int markedCount = 0;
             int fieldCount = packet.FieldCount(materialize: false); // materialize: false — current materialized count only
             for (int i = 0; i < fieldCount; i++)
             {
-                ushort lazyIndex = packet.GetFieldRef(i).ReadLazyIndexVolatile();
+                ushort lazyIndex = packet.GetFieldRef(i).LazyIndex;
                 if (lazyIndex != 0)
                 {
                     lazyCount++;
                 }
 
-                if ((lazyIndex & FieldBody.LazyIndexMaterializingBit) != 0)
-                {
-                    markedCount++;
-                }
             }
 
-            // Assert: no field is born "being materialized"; the surplus containers are refused (they carry an error child).
-            await Assert.That(markedCount).IsEqualTo(0);
-            await Assert.That(lazyCount).IsEqualTo(FieldBody.LazyIndexMaterializingBit - 1);
+            await Assert.That(lazyCount).IsEqualTo(LazyPopulatorRegistry.MaxEntries);
 
             // Everything that was accepted can be materialized; the refused containers must not keep the packet "pending".
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(30));
@@ -389,8 +382,9 @@ internal sealed class LazyFieldTests
             FieldId srcFieldId = _SrcFieldId;
             FieldId typeFieldId = _TypeFieldId;
 
-            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in container) =>
+            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 Interlocked.Increment(ref _PopulateCallCount);
                 container.Append(dstFieldId, FieldValue.NewMacAddress(dst));
                 container.Append(srcFieldId, FieldValue.NewMacAddress(src));
@@ -422,7 +416,7 @@ internal sealed class LazyFieldTests
         {
             for (int i = 0; i < _ContainerCount; i++)
             {
-                parentField.AppendLazy(_ContainerFieldId, FieldValue.None, static (in container) => 0);
+                parentField.AppendLazy(_ContainerFieldId, FieldValue.None, static (in LazyContext _) => 0);
             }
 
             return 14;
@@ -462,16 +456,18 @@ internal sealed class LazyFieldTests
             FieldId innerContainerId = _InnerContainerId;
             FieldId innerChildId = _InnerChildId;
 
-            parentField.AppendLazy(_OuterContainerId, FieldValue.None, (in container) =>
+            parentField.AppendLazy(_OuterContainerId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 Interlocked.Increment(ref _OuterCallCount);
 
                 // Append an eager child
                 container.Append(outerChildId, FieldValue.NewU64(42));
 
                 // The nested request creates an ordinary container and immediately adds its child.
-                container.AppendLazy(innerContainerId, FieldValue.None, (in innerContainer) =>
+                container.AppendLazy(innerContainerId, FieldValue.None, (in LazyContext innerContainerContext) =>
                 {
+                    MutField innerContainer = innerContainerContext.Container;
                     Interlocked.Increment(ref _InnerCallCount);
                     innerContainer.Append(innerChildId, FieldValue.NewU64(99));
                     return 0;
@@ -483,5 +479,3 @@ internal sealed class LazyFieldTests
         }
     }
 }
-
-

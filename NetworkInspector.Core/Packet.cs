@@ -37,13 +37,11 @@ namespace NetworkInspector.Core;
 /// </para>
 /// <para>
 /// <b>Thread-safety contract:</b> After <see cref="Seal"/> completes, a finalized packet is safe
-/// for concurrent reads from multiple threads. Lazy field materialization uses per-field
-/// CAS on <see cref="FieldBody.LazyIndex"/> (materializing marker bit) so unrelated lazy
-/// branches can populate concurrently after <see cref="Seal"/>.
+/// for concurrent reads from multiple threads. One writer at a time expands lazy fields within each packet.
 /// All cross-thread visibility is ensured via <see cref="Volatile"/> reads/writes — no locks.
 /// <see cref="FieldBody"/> tree links are published with <see cref="Volatile"/> load/store.
 /// Additional buffers freeze at <see cref="Seal"/>. Recycle is exclusive. The rules of the field tree (who writes which word
-/// before and after the seal, tombstones, deferred texts) are in <c>docs/concepts.md</c> § Packet field model
+/// before and after the seal, deferred texts) are in <c>docs/concepts.md</c> § Packet field model
 /// (<c>docs/architecture.md</c> § Core).
 /// </para>
 /// <para>
@@ -98,18 +96,16 @@ public sealed partial class Packet
     private bool _HasFieldTree = true;
 
     /// <summary>
-    /// Number of fields a reader may see. Range [0, <see cref="_MaxFieldCount"/>]. Published (volatile store) only after the
-    /// parent and sibling links of the new field are written, so a reader that sees a count also sees consistent links. Uses
-    /// <see cref="int"/> because <see cref="ushort"/> has no <see cref="Volatile"/> overload. Readers are
-    /// <see cref="FieldCount"/>, <see cref="TryGetFieldAt"/>, and the enumerators.
+    /// Number of published slots, bounded by <see cref="_MaxFieldCount"/>. The writer initializes the slot before
+    /// publishing its count, then publishes the link through which another reader can reach it.
     /// </summary>
     private volatile int _FieldCount;
 
     /// <summary>
     /// How many lazy populators have been published and not yet invoked (<see cref="int"/> for <see cref="Volatile"/>
-    /// compatibility). Raised by <see cref="RegisterLazyPopulator"/>, lowered by <see cref="MaterializeLazyField"/>. Enables O(1)
-    /// <see cref="HasUnpopulatedLazyFields"/> and the fast exit of every materialization path. Always mutated with
-    /// <see cref="Interlocked"/>; plain volatile reads serve the fast-path checks.
+    /// compatibility). Raised by <see cref="InsertLazy"/>, lowered by <see cref="MaterializeLazyField"/>. Enables O(1)
+    /// <see cref="HasUnpopulatedLazyFields"/> and the fast exit of every materialization path. The sole writer updates the count.
+    /// Readers use acquire loads for fast-path checks.
     /// </summary>
     /// <remarks>
     /// Perf: declared next to <see cref="_FieldCount"/> on purpose. Every iterator step reads both, and the runtime lays the fields
@@ -120,11 +116,16 @@ public sealed partial class Packet
     private int _PendingLazyCount;
 
     /// <summary>
-    /// Reservation watermark: unique <see cref="FieldBody"/> slot indexes for concurrent post-Seal appends. Distinct from
-    /// <see cref="_FieldCount"/> so the interlocked increment does not publish a slot to readers before its parent and sibling
-    /// links are written. Always at least <see cref="_FieldCount"/>.
+    /// Thread id of the parse writer, recycler or reader expanding lazy fields. Released when parsing or expansion ends.
+    /// Materializing reads join the writer. Read-only navigation follows published links directly.
     /// </summary>
-    private volatile int _AllocatedFieldCount;
+    private int _Writer;
+
+    /// <summary>The writer's current lazy container, or the null index outside a populator.</summary>
+    private ushort _ClaimContainer = FieldBody.NullIndex;
+
+    /// <summary>First slot of this claim, complemented after nested expansion can interleave another subtree's slots.</summary>
+    private int _ClaimStart;
 
     /// <summary>
     /// The published field count at <see cref="Seal"/>: slots below it are the sealed tree. After Seal an append is allowed
@@ -136,15 +137,9 @@ public sealed partial class Packet
 
     /// <summary>
     /// 0 = not sealed, 1 = sealed. Written with a release store by <see cref="Seal"/>; <see cref="PrepareForReuse"/> stores 0
-    /// after it holds <see cref="_RecycleGate"/>.
+    /// after it holds <see cref="_Writer"/>.
     /// </summary>
     private volatile int _Finalized;
-
-    /// <summary>
-    /// 0 = idle and readable, 1 = recycle in progress. Makes a recycle exclusive against a concurrent
-    /// <see cref="MaterializeAll"/> and <see cref="MaterializeLazyField"/>.
-    /// </summary>
-    private volatile int _RecycleGate;
 
     /// <summary>
     /// Number of packet-level errors of this packet: dissector errors, exceptions caught at a parse, dispatch, observer, or
@@ -193,7 +188,7 @@ public sealed partial class Packet
             _SkipRootBody = new FieldBody(stack.RootFieldId);
         }
 
-        _AllocatedFieldCount = 1;
+        _Writer = Environment.CurrentManagedThreadId;
         _FieldCount = 1;
         InfoLazy = LazyString.Empty;
         _InfoFieldIndex = FieldBody.NullIndex;
@@ -277,7 +272,7 @@ public sealed partial class Packet
     /// but keeps the registry, and a buffer of recycled packets would otherwise cost one allocation per slot per restart. This
     /// is safe because everything in a packet that is specific to a stack is reset here anyway: the field slots (their
     /// <see cref="FieldId"/>s name fields of the old stack), the root slot (re-seeded with the new stack's root id), the lazy
-    /// populators (closures over the old protocol instances), the additional buffers, the first-protocol override and the
+    /// populator delegates and their explicit inputs, the additional buffers, the first-protocol override and the
     /// active value cache. What stays is the field storage layout (chunks of <c>FieldBody</c>), which is stack-independent.
     /// A stack of another registry is refused (<see cref="RecycleError.StackMismatch"/>): its interface and source ids would
     /// not match the frame. A refused call leaves the packet exactly as it was.
@@ -295,28 +290,17 @@ public sealed partial class Packet
     /// </returns>
     internal RecycleError? PrepareForReuse(PacketId id, Stack stack, Frame frame, FieldTreeMode fieldTree)
     {
-        // Exclusive recycle vs concurrent MaterializeAll: take the gate first so a materializer
-        // that observes the gate cannot claim a field while Array.Clear runs.
-        // MaterializeAll and MaterializeLazyField increment _ActiveLazyMaterializations before
-        // they re-read the gate. Recycle never plain-stores that counter to 0.
-        // On success the gate intentionally stays at 1 until Seal clears it at the end of the re-parse, so a second
-        // recycle of the same packet fails with MaterializerActive instead of corrupting the parse in progress.
-        // Every failure path below must release it again.
-        if (Interlocked.CompareExchange(ref _RecycleGate, 1, 0) != 0)
+        if (Interlocked.CompareExchange(ref _Writer, Environment.CurrentManagedThreadId, 0) != 0)
         {
-            return RecycleError.MaterializerActive;
-        }
-
-        if (_ActiveLazyMaterializations != 0 || _Finalized == 0)
-        {
-            // No Array.Clear here (Active is non-zero) and no wait: a materializer that counted itself in Active re-reads the gate
-            // and aborts while the gate is held, and the refusal below releases the gate at once. A spin that holds the gate
-            // longer would protect nothing: the recycle did not start, and the caller is told so by the error.
-            RecycleError err = _Finalized == 0
+            // An object that was never sealed is distinguishable from a recycler already parsing its next frame.
+            return _Finalized == 0 && _SealedFieldCount == 0
                 ? RecycleError.NotFinalized
                 : RecycleError.MaterializerActive;
-            _RecycleGate = 0;
-            return err;
+        }
+        if (_Finalized == 0)
+        {
+            Volatile.Write(ref _Writer, 0);
+            return RecycleError.NotFinalized;
         }
 
         // Registry checks against the NEW stack, before anything is reset: a refused rebind leaves the packet exactly as it
@@ -327,14 +311,14 @@ public sealed partial class Packet
         if (rebind && !ReferenceEquals(stack.FrameInterfaceRegistry, Stack.FrameInterfaceRegistry))
         {
             // A stack of another registry cannot be adopted: its interface and source ids would not match the frame.
-            _RecycleGate = 0;
+            Volatile.Write(ref _Writer, 0);
             return RecycleError.StackMismatch;
         }
 
         // Then the frame against that stack (same check as the constructor).
         if (!ReferenceEquals(frame.Registry, stack.FrameInterfaceRegistry))
         {
-            _RecycleGate = 0;
+            Volatile.Write(ref _Writer, 0);
             return RecycleError.RegistryMismatch;
         }
 
@@ -355,20 +339,19 @@ public sealed partial class Packet
         // Step 1, clear used slots; FieldStorage keeps chunks within its retention policy.
         // Array.Clear zeroes entire FieldBody structs (FieldValue and LazyString references included) so the GC does
         // not retain stale references, and only the used slots are touched. Skip packets that never built a tree have
-        // no storage. After a Skip parse _AllocatedFieldCount is 1: the Build slots were cleared by the recycle that
+        // no storage. After a Skip parse _FieldCount is 1: the Build slots were cleared by the recycle that
         // switched to Skip.
         if (_Fields.IsInitialized)
         {
-            _Fields.ResetForReuse(_AllocatedFieldCount);
+            _Fields.ResetForReuse(_FieldCount);
         }
 
         // Step 2, clear lazy populator references.
-        // Unconsumed populators are closures over the previous frame's parse state; clearing them lets the GC reclaim that
-        // state. The registry keeps its table (a slab slice) for the next parse and restarts its counters.
+        // Release pending callbacks, inputs and shared state. Reuse the registry arrays on the next parse.
         _Lazy.Reset();
         _PendingLazyCount = 0;
 
-        // Step 3, drop additional buffers and skip scratch; reset the field tree root.
+        // Step 3, drop additional buffers and reset the field tree root.
         // Additional buffers hold reassembled bytes of the previous parse. A reparse of the same packet binds them again.
         if (_AdditionalBufferCount > 0 && _AdditionalBuffers is not null)
         {
@@ -381,11 +364,6 @@ public sealed partial class Packet
         _AdditionalBufferBytes = 0;
 
         _HasFieldTree = fieldTree == FieldTreeMode.Build;
-        if (_SkipScratchDepth > 0 && _SkipScratchStack is not null)
-        {
-            Array.Clear(_SkipScratchStack, 0, _SkipScratchDepth);
-            _SkipScratchDepth = 0;
-        }
 
         _SkipRootBody = default;
         if (_HasFieldTree)
@@ -403,9 +381,7 @@ public sealed partial class Packet
             _SkipRootBody = new FieldBody(Stack.RootFieldId);
         }
 
-        _AllocatedFieldCount = 1;
         _FieldCount = 1;
-        _SealedFieldCount = 0;
         _Finalized = 0;
         _ErrorCount = 0;
         InfoLazy = LazyString.Empty;
@@ -448,7 +424,7 @@ public sealed partial class Packet
     /// the tree-walking exporters).
     /// </para>
     /// <para>
-    /// Written only by the constructor and by <see cref="PrepareForReuse"/> on the thread that recycles (the recycle gate excludes
+    /// Written only by the constructor and by <see cref="PrepareForReuse"/> on the thread that recycles (the packet writer excludes
     /// every reader that could still use an old handle); read by every <see cref="Field"/> member. A plain field is enough: a
     /// handle that races with a recycle is a misuse of the recycle contract that no ordering can make safe. Residual risk: a handle
     /// kept across exactly a multiple of 32 768 recycles matches again.
@@ -682,9 +658,8 @@ public sealed partial class Packet
         // On ARM64 this emits STLR (store-release) — no expensive DSB/DMB barrier.
         _Finalized = 1;
 
-        // Release the gate that PrepareForReuse left held for the duration of a re-parse (no-op for a first parse).
-        // It is cleared after _Finalized so a recycle that gets in sees a sealed packet.
-        _RecycleGate = 0;
+        // A reader or recycler can acquire the writer only after it can see the sealed parse.
+        Volatile.Write(ref _Writer, 0);
     }
 
     #endregion
@@ -781,7 +756,7 @@ public sealed partial class Packet
         {
             // Jump is a caller contract violation, not a parser bug, and must reach the caller.
             // Stay inside the Seal finally so a throw after PrepareForReuse cannot stick
-            // _RecycleGate at 1 with _Finalized still 0.
+            // the writer claimed with _Finalized still 0.
             replay = packet.Stack.ObserveParse(packet.Id);
 
             // Replays never write the index, including when the first parse did not use one.
@@ -792,7 +767,7 @@ public sealed partial class Packet
                 packet._ActiveValueCache = cache;
             }
 
-            // One flag for both hooks: false for most parses, so inserts skip the span conversion and the cache load.
+            // Most parses have no consumers. A single flag skips notification after committing each field.
             packet._HasParseHooks = recording || !observers.IsEmpty;
 
             // indexing implies a non-null index; the null test lets the compiler see it.
@@ -822,10 +797,10 @@ public sealed partial class Packet
                     _ParseFrameInternal(packet, in frame, in context);
                 }
 
-                if (recording)
+                if (packet._ActiveValueCache is { } activeCache)
                 {
-                    cache!.EnsureMaterialized(packet); // Invariant: recording is true only when cache is not null.
-                    packet._RecordDeferredCacheTexts(cache);
+                    activeCache.EnsureMaterialized(packet);
+                    packet._RecordDeferredCacheTexts(activeCache);
                     recordedTexts = true;
                 }
             }
@@ -849,9 +824,9 @@ public sealed partial class Packet
 
                     // An end call that expanded lazy fields may have kept new texts for the cache; record them like the others.
                     // Only after a completed parse: a failed parse records no deferred texts (see the outer finally).
-                    if (recordedTexts)
+                    if (recordedTexts && packet._ActiveValueCache is { } remainingCache)
                     {
-                        packet._RecordDeferredCacheTexts(cache!); // Invariant: recordedTexts is set only when cache is not null.
+                        packet._RecordDeferredCacheTexts(remainingCache);
                     }
                 }
                 finally

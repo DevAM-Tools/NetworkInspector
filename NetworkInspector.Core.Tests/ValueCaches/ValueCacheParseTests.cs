@@ -768,37 +768,6 @@ internal sealed class ValueCacheParseTests
     #region Custom text
 
     [Test]
-    public async Task ParseFrame_CustomText_FirstOccurrence_SkipsLaterMutation()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        CustomTextExerciseProtocol proto = new();
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-        ValueCache first = new(
-            stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false, RecordCustomText: true)]);
-        proto.OverwriteCustomText = true;
-        {
-            ParseOptions options = new(FieldTreeMode.Build, first, firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                _Frame(stack, 0),
-                in options,
-                out Packet? _,
-                out ParseFailure failure))
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-        }
-        ValueCacheSeries<string> series = first.GetCustomTextSeries(proto.NumberId);
-        await Assert.That(series.Count).IsEqualTo(1);
-        await Assert.That(series[0].Value).IsEqualTo("first");
-    }
-
-    [Test]
     [Arguments(FieldTreeMode.Build)]
     [Arguments(FieldTreeMode.Skip)]
     public async Task ParseFrame_CustomText_CompletedAfterAppend_IsRecordedFinal(FieldTreeMode tree)
@@ -812,7 +781,6 @@ internal sealed class ValueCacheParseTests
         ValueCache cache = new(
             stack,
             [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false, RecordCustomText: true)]);
-        proto.DeferredText = true;
         ParseOptions options = new(tree, cache, firstProtocol: protoId);
         if (!Packet.TryParse(0, stack, _Frame(stack, 0), in options, out Packet? _, out ParseFailure failure))
         {
@@ -860,40 +828,6 @@ internal sealed class ValueCacheParseTests
         await Assert.That(allSeries.Count).IsEqualTo(2);
         await Assert.That(allSeries[0].Value).IsEqualTo("final");
         await Assert.That(allSeries[1].Value).IsEqualTo("plain");
-    }
-
-    [Test]
-    public async Task AReplacedDeferredTextIsRecordedLikeAReplacedPlainText()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        CustomTextExerciseProtocol proto = new();
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-        ValueCache first = new(
-            stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.FirstOccurrence, RecordValue: false, RecordCustomText: true)]);
-        ValueCache all = new(
-            stack,
-            [new ValueCacheFieldConfig(proto.NumberId, ValueCaptureMode.AllOccurrences, RecordValue: false, RecordCustomText: true)]);
-        proto.DeferredThenOverwrite = true;
-        ParseOptions firstOptions = new(FieldTreeMode.Build, first, firstProtocol: protoId);
-        ParseOptions allOptions = new(FieldTreeMode.Build, all, firstProtocol: protoId);
-        bool firstParsed = Packet.TryParse(0, stack, _Frame(stack, 0), in firstOptions, out Packet? _, out _);
-        bool allParsed = Packet.TryParse(1, stack, _Frame(stack, 1), in allOptions, out Packet? _, out _);
-
-        ValueCacheSeries<string> firstSeries = first.GetCustomTextSeries(proto.NumberId);
-        ValueCacheSeries<string> allSeries = all.GetCustomTextSeries(proto.NumberId);
-
-        // Same rule as ParseFrame_CustomText_FirstOccurrence_SkipsLaterMutation for plain text: the text of the append (here
-        // completed to "final"), then the change; never the changed text twice.
-        await Assert.That(firstParsed && allParsed).IsTrue();
-        await Assert.That(firstSeries.Count).IsEqualTo(1);
-        await Assert.That(firstSeries[0].Value).IsEqualTo("final");
-        await Assert.That(allSeries.Count).IsEqualTo(2);
-        await Assert.That(allSeries[0].Value).IsEqualTo("final");
-        await Assert.That(allSeries[1].Value).IsEqualTo("second");
     }
 
     [Test]
@@ -1009,16 +943,10 @@ internal sealed class ThrowingExerciseProtocol : IProtocol
 internal sealed class CustomTextExerciseProtocol : IProtocol
 {
     public FieldId NumberId;
-    public bool OverwriteCustomText;
-
-    /// <summary>Appends a deferred text and completes it after the append, still inside the parse (like a SOME/IP variable array).</summary>
-    public bool DeferredText;
 
     /// <summary>Appends the field twice: first with a deferred text completed to "final", then with the plain text "plain".</summary>
     public bool MixedOccurrences;
 
-    /// <summary>Appends a deferred text, completes it to "final", then replaces it with "second" before the parse ends.</summary>
-    public bool DeferredThenOverwrite;
     private int _Resets;
 
     /// <summary>State of a deferred text; the text is read when it is first needed, not when it is appended.</summary>
@@ -1041,41 +969,14 @@ internal sealed class CustomTextExerciseProtocol : IProtocol
 
     public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
     {
-        if (DeferredText)
-        {
-            CompletedLater state = new();
-            _ = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(1), state);
-            state.Value = "final";
-            return data.Length;
-        }
-
+        CompletedLater state = new();
+        _ = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(1), state);
+        state.Value = "final";
         if (MixedOccurrences)
         {
-            CompletedLater state = new();
-            _ = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(1), state);
-            state.Value = "final";
             _ = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(2), new LazyString("plain"));
-            return data.Length;
         }
 
-        if (DeferredThenOverwrite)
-        {
-            CompletedLater state = new();
-            MutField deferred = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(1), state);
-            state.Value = "final";
-            deferred.SetCustomText(new LazyString("second"));
-            return data.Length;
-        }
-
-        MutField child = parentField.AppendWithCustomText(NumberId, FieldValue.NewU64(1), new LazyString("first"));
-        if (OverwriteCustomText)
-        {
-            child.SetCustomText(new LazyString("second"));
-        }
-        else
-        {
-            child.ClearCustomText();
-        }
         return data.Length;
     }
 }

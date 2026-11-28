@@ -3,7 +3,7 @@
 namespace NetworkInspector.Core;
 
 /// <summary>
-/// Controls whether a parse writes the field-tree slab.
+/// Controls whether a parse writes the field tree.
 /// An enum, not a <see langword="bool"/>, so a positional <c>false</c> cannot be misread as skip.
 /// </summary>
 public enum FieldTreeMode : byte

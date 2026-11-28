@@ -209,9 +209,10 @@ public sealed partial class JsonProtocol : IProtocol
     /// so it may run concurrently for different packets.
     /// </para>
     /// </summary>
-    private ParseResult _PopulateJsonFields(in MutField container)
+    private ParseResult _PopulateJsonFields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> jsonData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> jsonData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

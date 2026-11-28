@@ -213,8 +213,9 @@ internal sealed class CustomFieldPacketFactory : IDisposable
             string? containerText = ContainerText;
             int numberCount = NumberCount;
             bool faultyText = FaultyText;
-            LazyPopulator populator = (in container) =>
+            LazyPopulator populator = (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 for (int occurrence = 0; occurrence < numberCount; occurrence++)
                 {
                     container.Append(numberFieldId, FieldValue.NewI64(number + occurrence));

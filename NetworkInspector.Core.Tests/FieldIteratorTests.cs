@@ -1075,8 +1075,9 @@ internal sealed class FieldIteratorTests
             FieldId srcFieldId = _SrcFieldId;
             FieldId typeFieldId = _TypeFieldId;
 
-            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in container) =>
+            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 System.Threading.Interlocked.Increment(ref _PopulateCallCount);
                 container.Append(dstFieldId, FieldValue.NewMacAddress(dst));
                 container.Append(srcFieldId, FieldValue.NewMacAddress(src));

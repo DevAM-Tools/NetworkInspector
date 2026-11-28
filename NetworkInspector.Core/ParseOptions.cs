@@ -54,7 +54,7 @@ public readonly struct ParseObserver
 /// </para>
 /// <para><b>Thread-safety:</b> a readonly struct. The cache, index, and observers it references have their own contracts.</para>
 /// </remarks>
-/// <param name="fieldTree">Whether the parse writes the field-tree slab. Default builds it.</param>
+/// <param name="fieldTree">Whether the parse writes the field tree. Default builds it.</param>
 /// <param name="cache">Value cache the parse fills, or null to record nothing.</param>
 /// <param name="recordOnReplay">Whether a replay of an already first-parsed id also writes <paramref name="cache"/>.</param>
 /// <param name="index">Packet index the parse fills, or null to record no presence.</param>
@@ -68,7 +68,7 @@ public readonly struct ParseOptions(
     ProtocolId? firstProtocol = null,
     ReadOnlyMemory<ParseObserver> observers = default)
 {
-    /// <summary>Whether this parse writes the field-tree slab. Default is <see cref="FieldTreeMode.Build"/>.</summary>
+    /// <summary>Whether this parse writes the field tree. Default is <see cref="FieldTreeMode.Build"/>.</summary>
     public FieldTreeMode FieldTree { get; init; } = fieldTree;
 
     /// <summary>Value cache filled by this parse, or null to record nothing.</summary>

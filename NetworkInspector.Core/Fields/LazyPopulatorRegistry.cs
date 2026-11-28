@@ -2,78 +2,93 @@
 
 namespace NetworkInspector.Core.Fields;
 
-/// <summary>
-/// Per-packet slots for deferred containers. Only the parse writer adds slots. Seal publishes the
-/// final table, after which only the thread holding a field's materialization claim takes its slot.
-/// Reset requires exclusive ownership. Keep this mutable struct embedded in its packet.
-/// </summary>
+/// <summary>Data supplied to one callback.</summary>
+internal struct LazyEntry
+{
+    internal LazyPopulator? Populator;
+    internal FieldValue Input;
+    internal object? Shared;
+}
+
+/// <summary>The short overload stores only a callback. Explicit inputs have their own packet-owned table.</summary>
 internal struct LazyPopulatorRegistry
 {
-    private const int _InitialCapacity = 8;
-    private const int _SlabCapacity = 512;
+    internal const int MaxEntries = 0x7FFF;
+    private const int _ExplicitInputBit = 0x8000;
+    private const int _InitialCapacity = 4;
+    private LazyPopulator?[]? _Callbacks;
+    private LazyEntry[]? _Entries;
+    private int _CallbackCount;
+    private int _EntryCount;
 
-    [ThreadStatic]
-    private static SlabAllocator<LazyPopulator>? _Slab;
+    internal readonly bool HasTable => _Callbacks is not null || _Entries is not null;
 
-    private LazyPopulator[]? _Table;
-    private int _Offset;
-    private int _Capacity;
-    private int _AllocatedCount;
-
-    internal readonly bool HasTable => _Table is not null;
-
-    /// <summary>Adds one delegate and returns its 1-based index. Bit 15 belongs to the field's claim.</summary>
-    internal bool TryAdd(LazyPopulator populator, out ushort lazyIndex)
+    /// <summary>Reserves the appropriate slot before any field or link becomes visible.</summary>
+    internal void EnsureCapacityForOne(bool useContainerValue)
     {
-        if (_AllocatedCount >= FieldBody.LazyIndexMaterializingBit - 1)
+        if (_CallbackCount + _EntryCount == MaxEntries)
         {
-            lazyIndex = 0;
-            return false;
+            ThrowHelpers.ThrowFieldAppend(ParseError.Custom("packet", "Lazy populator table exceeded maximum slot count."));
         }
-
-        if (_AllocatedCount == _Capacity)
+        if (useContainerValue)
         {
-            _Grow();
+            _EnsureSpace(ref _Callbacks, _CallbackCount);
         }
-        _Table![_Offset + _AllocatedCount++] = populator;
-        lazyIndex = (ushort)_AllocatedCount;
-        return true;
+        else
+        {
+            _EnsureSpace(ref _Entries, _EntryCount);
+        }
     }
 
-    private void _Grow()
+    private static void _EnsureSpace<T>(ref T[]? array, int used)
     {
-        if (_Table is null)
+        if (array is null)
         {
-            SlabAllocation.Allocate(ref _Slab, _SlabCapacity, _InitialCapacity, out _Table, out _Offset);
-            _Capacity = _InitialCapacity;
-            return;
+            array = new T[_InitialCapacity];
         }
-
-        LazyPopulator[] grown = new LazyPopulator[_Capacity * 2];
-        _Table.AsSpan(_Offset, _AllocatedCount).CopyTo(grown);
-        // Other packets can keep the slab alive. Release this slice's references after copying.
-        Array.Clear(_Table, _Offset, _AllocatedCount);
-        _Table = grown;
-        _Offset = 0;
-        _Capacity = grown.Length;
+        else if (array.Length == used)
+        {
+            Array.Resize(ref array, Math.Min(used * 2, MaxEntries));
+        }
     }
 
-    /// <summary>The caller holds the field's exclusive claim. Each consumer clears a different slot.</summary>
-    internal readonly LazyPopulator Take(ushort lazyIndex)
+    internal ushort Add(LazyPopulator callback, in FieldValue input, object? shared, bool useContainerValue)
     {
-        ref LazyPopulator slot = ref _Table![_Offset + lazyIndex - 1];
-        LazyPopulator populator = slot;
-        slot = null!;
-        return populator;
+        if (useContainerValue)
+        {
+            _Callbacks![_CallbackCount] = callback;
+            return (ushort)++_CallbackCount;
+        }
+        _Entries![_EntryCount] = new LazyEntry { Populator = callback, Input = input, Shared = shared };
+        return (ushort)(_ExplicitInputBit | ++_EntryCount);
     }
 
-    /// <summary>Releases unconsumed delegates and keeps the table for the next parse.</summary>
+    /// <summary>Detaches the entry before invoking user code. A nested registration may resize either table.</summary>
+    internal readonly LazyEntry Take(ushort slot, in FieldValue containerValue)
+    {
+        int index = (slot & MaxEntries) - 1;
+        if ((slot & _ExplicitInputBit) != 0)
+        {
+            LazyEntry entry = _Entries![index];
+            _Entries[index] = default;
+            return entry;
+        }
+        LazyPopulator? callback = _Callbacks![index];
+        _Callbacks[index] = null;
+        return new LazyEntry { Populator = callback, Input = containerValue };
+    }
+
     internal void Reset()
     {
-        if (_AllocatedCount > 0)
+        if (_CallbackCount > 0)
         {
-            Array.Clear(_Table!, _Offset, _AllocatedCount);
-            _AllocatedCount = 0;
+            Array.Clear(_Callbacks!, 0, _CallbackCount);
+            _CallbackCount = 0;
+        }
+        if (_EntryCount > 0)
+        {
+            Array.Clear(_Entries!, 0, _EntryCount);
+            _EntryCount = 0;
         }
     }
 }

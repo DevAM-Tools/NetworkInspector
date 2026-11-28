@@ -349,6 +349,11 @@ internal static class TestInfrastructure
     /// Stubs for <see cref="LazyAppendDiagnostics"/> tests: MutField custom-text overloads and LazyString.
     /// </summary>
     public const string LazyAppendStubs = """
+        namespace NetworkInspector.Core.Protocols
+        {
+            public readonly ref struct LazyContext { }
+            public delegate int LazyPopulator(in LazyContext context);
+        }
         namespace NetworkInspector.Core.Fields
         {
             public readonly struct FieldId { }
@@ -364,6 +369,7 @@ internal static class TestInfrastructure
                 public MutField AppendWithCustomText(FieldId id, FieldValue v, LazyString t) => this;
                 public MutField AppendWithCustomText<T0, T1>(FieldId id, FieldValue v, T0 a, T1 b) => this;
                 public void SetPacketInfo(LazyString t) { }
+                public MutField AppendLazy(FieldId id, FieldValue value, NetworkInspector.Core.Protocols.LazyPopulator callback) => this;
             }
         }
         """;

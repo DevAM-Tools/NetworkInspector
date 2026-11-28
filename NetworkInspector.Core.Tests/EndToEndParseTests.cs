@@ -513,8 +513,9 @@ internal sealed class EndToEndParseTests
             FieldId srcFieldId = _SrcFieldId;
             FieldId typeFieldId = _TypeFieldId;
 
-            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in container) =>
+            parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 container.Append(dstFieldId, FieldValue.NewMacAddress(dst));
                 container.Append(srcFieldId, FieldValue.NewMacAddress(src));
                 container.Append(typeFieldId, FieldValue.NewU64(ethertype));

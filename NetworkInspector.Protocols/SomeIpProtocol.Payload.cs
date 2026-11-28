@@ -119,12 +119,8 @@ public sealed partial class SomeIpProtocol
     /// </summary>
     private SomeIpPayloadFieldIds? _PayloadIds;
 
-    /// <summary>
-    /// The lazy populator of every member direction, indexed by <see cref="SomeIpMemberInfo.PayloadSlot"/> (request) and the slot
-    /// after it (response). One delegate per direction is created here, once; a message then picks one by index, so a parse
-    /// allocates no delegate per message and a populator needs no way to find its member again.
-    /// </summary>
-    private LazyPopulator[] _PayloadPopulators = [];
+    /// <summary>One cached callback shared by every decoded member and message direction.</summary>
+    private LazyPopulator _PayloadPopulator = null!;
 
     #endregion
 
@@ -170,28 +166,9 @@ public sealed partial class SomeIpProtocol
         };
 
         List<string> problems = [];
-        int slots = SomeIpPayloadFieldRegistry.Register(builder, protocolId, Model, ids, problems.Add);
-
-        // One populator per member direction. The closure holds the member, which is how a populator finds the parameter list of
-        // its message without a lookup: the message that picked this delegate already resolved the member.
-        LazyPopulator[] populators = new LazyPopulator[slots];
-        foreach (SomeIpServiceInfo service in Model.Services.Span)
-        {
-            foreach (SomeIpMemberInfo member in service.Members.Span)
-            {
-                // A member the registration skipped has no slot and no fields; its messages are treated as not configured.
-                if (member.PayloadSlot < 0)
-                {
-                    continue;
-                }
-
-                populators[member.PayloadSlot] = (in MutField container) => _PopulatePayload(in container, member, outDirection: false, 0, verify: false);
-                populators[member.PayloadSlot + 1] = (in MutField container) => _PopulatePayload(in container, member, outDirection: true, 0, verify: false);
-            }
-        }
-
+        SomeIpPayloadFieldRegistry.Register(builder, protocolId, Model, ids, problems.Add);
         _PayloadIds = ids;
-        _PayloadPopulators = populators;
+        _PayloadPopulator = _PopulatePayload;
         PayloadRegistrationProblems = problems;
     }
 
@@ -250,7 +227,9 @@ public sealed partial class SomeIpProtocol
     /// <param name="names">The names of the message; no service appends nothing, no member appends the service node only.</param>
     /// <param name="payload">The value of the method node: the payload, the delivered bytes, or empty.</param>
     /// <param name="populator">The lazy populator of the decoded values, or <see langword="null"/> for a node without children.</param>
-    private static void _AppendIdentity(in MutField container, in MessageNames names, ReadOnlyMemory<byte> payload, LazyPopulator? populator)
+    /// <param name="message">Original message bytes for a deferred payload.</param>
+    private static void _AppendIdentity(in MutField container, in MessageNames names, ReadOnlyMemory<byte> payload,
+        LazyPopulator? populator, ReadOnlyMemory<byte> message = default)
     {
         if (names.Service is not { } service)
         {
@@ -269,7 +248,7 @@ public sealed partial class SomeIpProtocol
             return;
         }
 
-        _ = serviceNode.AppendLazyWithCustomText(member.FieldId, FieldValue.NewBytes(payload), member.UiName, populator);
+        _ = serviceNode.AppendLazyWithCustomText(member.FieldId, FieldValue.NewBytes(payload), member.UiName, populator, FieldValue.NewBytes(message), member);
     }
 
     /// <summary>
@@ -282,24 +261,25 @@ public sealed partial class SomeIpProtocol
     /// <param name="header">The header of the message; for a segmented message the header of the delivering segment.</param>
     /// <param name="names">The names of the message (service and member the model resolved, if any).</param>
     /// <param name="payload">The payload: the message payload, or the bytes a segmented message delivered.</param>
-    /// <param name="partial">Whether the bytes are a captured prefix of a shortened message or a contiguous prefix from TP reassembly.</param>
+    /// <param name="message">Original bytes from the message header through its visible payload.</param>
     /// <param name="context">Parse context, for index recording.</param>
     private void _AppendPayload(
         in MutField container,
         in SomeIpHeader header,
         in MessageNames names,
         ReadOnlyMemory<byte> payload,
-        bool partial,
+        ReadOnlyMemory<byte> message,
         in ParseContext context)
     {
         LazyPopulator? populator = null;
         bool decodable = _TryGetPayloadDirection(in header, names.Member, out bool outDirection);
         if (decodable && Settings.DecodePayload)
         {
-            populator = _SelectPopulator(in header, names.Member!, outDirection, payload, partial, in context); // decodable: the member is set
+            _RecordPayloadGroups(names.Member!, outDirection, in context);
+            populator = _PayloadPopulator; // decodable: the member is set
         }
 
-        _AppendIdentity(in container, in names, payload, populator);
+        _AppendIdentity(in container, in names, payload, populator, message);
 
         MutField raw = container.Append(_PayloadFieldId, FieldValue.NewBytes(payload));
         if (decodable && !Settings.DecodePayload)
@@ -310,23 +290,15 @@ public sealed partial class SomeIpProtocol
         }
     }
 
-    /// <summary>Records the groups of a decodable payload and returns the populator that builds its values.</summary>
-    private LazyPopulator _SelectPopulator(
-        in SomeIpHeader header,
-        SomeIpMemberInfo member,
-        bool outDirection,
-        ReadOnlyMemory<byte> payload,
-        bool partial,
-        in ParseContext context)
+    /// <summary>Records potential decoded fields in the index before lazy expansion.</summary>
+    private void _RecordPayloadGroups(SomeIpMemberInfo member, bool outDirection, in ParseContext context)
     {
         // The member group is a superset: the message may hold a parameter or may not (truncated, or a TLV member that is absent),
         // and the lazy subtree cannot say before it is built. The filter verifies the candidates on the tree.
         IndexGroupId memberGroup = member.InGroup;
-        int directionSlot = 0;
         if (outDirection)
         {
             memberGroup = member.OutGroup;
-            directionSlot = 1;
         }
 
         context.RecordGroupPresence(memberGroup);
@@ -337,32 +309,7 @@ public sealed partial class SomeIpProtocol
             context.RecordGroupPresence(_SomeipE2eGroupId);
         }
 
-        LazyPopulator populator = _PayloadPopulators[member.PayloadSlot + directionSlot];
-        if (Settings.VerifyE2eCrc
-            && !partial
-            && member.E2e is SomeIpE2eProfile.Profile04 or SomeIpE2eProfile.Profile44
-            && payload.Length >= SomeIpE2e.Header12)
-        {
-            // The checksum covers header bytes that the payload container does not hold, and a lazy populator can neither reach its
-            // message (a skip-tree parse has no parent) nor be handed an argument. The eight bytes therefore travel in the delegate
-            // of this one message. Cost: one closure and one delegate per verified message, paid only for a protected member with
-            // verification switched on; rejected alternative: a second effect record per message, which would also cost an
-            // allocation and a lookup for every message of the stack. A partial prefix verifies nothing: the sum is over the
-            // complete payload.
-            ulong region = SomeIpE2e.PackHeaderRegion(in header);
-            populator = _CreateVerifyingPopulator(member, outDirection, region);
-        }
-
-        return populator;
     }
-
-    /// <summary>
-    /// Creates the populator of one verified message. It lives in a method of its own on purpose: a lambda that captures locals
-    /// makes the compiler allocate the closure object when the enclosing scope is entered, not when the lambda is created, so a
-    /// lambda inside <see cref="_AppendPayload"/> would cost an allocation on every message, protected or not.
-    /// </summary>
-    private LazyPopulator _CreateVerifyingPopulator(SomeIpMemberInfo member, bool outDirection, ulong headerRegion) =>
-        (in MutField c) => _PopulatePayload(in c, member, outDirection, headerRegion, verify: true);
 
     /// <summary>
     /// A message without payload for a member whose direction declares parameters is incomplete; the sender left them out. The
@@ -399,17 +346,37 @@ public sealed partial class SomeIpProtocol
     /// Builds the subtree of a payload container: the end-to-end header of a protected member, then the parameter list of the member
     /// direction over the bytes behind it.
     /// </summary>
-    /// <param name="container">The payload container; its value is the payload.</param>
-    /// <param name="member">The member the message belongs to.</param>
-    /// <param name="outDirection">True for the response list.</param>
-    /// <param name="headerRegion">The packed SOME/IP header bytes of the checksum; meaningful when <paramref name="verify"/> is true.</param>
-    /// <param name="verify">Whether the checksum of this message is verified.</param>
-    private ParseResult _PopulatePayload(in MutField container, SomeIpMemberInfo member, bool outDirection, ulong headerRegion, bool verify)
+    private ParseResult _PopulatePayload(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> payload))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> message) || message.Length < SomeIpHeader.Size
+            || context.Shared is not SomeIpMemberInfo member)
         {
-            return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
+            return ParseError.InvalidData(ProtocolName, "Payload requires the SOME/IP message and its member");
         }
+
+        SomeIpHeader header = SomeIpHeader.Parse(message.Span);
+        if (!_TryGetPayloadDirection(in header, member, out bool outDirection))
+        {
+            return ParseError.InvalidData(ProtocolName, "Payload direction is undefined");
+        }
+
+        ReadOnlyMemory<byte> payload = message[SomeIpHeader.Size..];
+        bool partial = SomeIpHeader.LengthPrefixSize + (long)header.Length > message.Length;
+        if (header.IsTp)
+        {
+            // TP publishes its reassembly effect before appending this container, including during synchronous Skip.
+            if (!container.TryGetEffectLayerKey(message, out int key)
+                || !_TryGetEffect(container.Packet.Id, key, out SomeIpMessageEffect effect) || effect.Tp.Payload is null)
+            {
+                return ParseError.InvalidData(ProtocolName, "Reassembled SOME/IP payload is unavailable");
+            }
+            payload = effect.Tp.Payload.AsMemory(0, effect.Tp.PrefixLength);
+            partial = effect.Tp.Kind == FragmentOutcomeKind.PartialPrefix;
+        }
+        bool verify = Settings.VerifyE2eCrc && !partial && member.E2e is SomeIpE2eProfile.Profile04 or SomeIpE2eProfile.Profile44
+            && payload.Length >= SomeIpE2e.Header12;
+        ulong headerRegion = verify ? SomeIpE2e.PackHeaderRegion(in header) : 0;
 
         // The protection header first. A payload that cannot carry it (too short, an unknown profile) is shown as it is, and no
         // parameter is decoded from bytes whose meaning is unknown.

@@ -3,7 +3,7 @@
 namespace NetworkInspector.Core.Fields;
 
 /// <summary>
-/// Slab allocation helper of the packet field storage and the lazy-populator table: takes a slice from the caller's
+/// Slab allocation helper for packet field storage. Takes a slice from the caller's
 /// thread-static <see cref="SlabAllocator{T}"/> and replaces the slab when it cannot serve the request.
 /// </summary>
 /// <remarks>

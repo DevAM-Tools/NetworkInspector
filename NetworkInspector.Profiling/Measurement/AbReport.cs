@@ -2,16 +2,26 @@
 
 namespace NetworkInspector.Profiling.Measurement;
 
+/// <summary>Statistic for comparing interleaved batches.</summary>
+internal enum ReportStatistic
+{
+    /// <summary>Median of each metric across the batch.</summary>
+    Median,
+
+    /// <summary>Metrics from the run with the highest throughput.</summary>
+    Best,
+}
+
 /// <summary>
 /// Turns an A/B CSV into a Markdown comparison and a gate verdict.
-/// <para>Per scenario s: Δs = median(B) / median(A) − 1 on throughput (higher is better); limit_s = max(floor, noise_s)
-/// with noise_s from an A/A CSV (0 when absent). Over the gate set S: geomean = exp(mean ln(median(B)/median(A))) − 1.
+/// <para>Per scenario s: Δs = throughput(B) / throughput(A) − 1 using the selected statistic. limit_s = max(floor, noise_s)
+/// with noise_s from an A/A CSV (0 when absent). The gate uses the geometric mean of eligible throughput ratios.
 /// PASS when geomean ≥ minImprovement and every scenario in S has Δs ≥ −limit_s. Defaults: floor 2 %,
 /// minImprovement +3 %; <c>--floor</c> and <c>--min-improvement</c> override them (for example a "no regression beyond
 /// 10 %" gate is <c>--floor 0.1 --min-improvement -0.1</c>).</para>
 /// <para>Memory: scenarios that report retained bytes per unit get a separate retained-memory table (median per
-/// variant). Retained memory is informational and never part of the gate.</para>
-/// <para>Exit codes: 0 PASS, 3 FAIL, 1 invalid input.</para>
+/// variant in median mode, fastest observation in best mode). Retained memory is informational and never part of the gate.</para>
+/// <para>Exit codes: 0 PASS, 3 FAIL, 4 re-measure unstable scenarios in best mode, 1 invalid input.</para>
 /// <para><b>Thread-safety:</b> stateless; all members are pure functions of their inputs except the file output.</para>
 /// </summary>
 internal static class AbReport
@@ -43,6 +53,8 @@ internal static class AbReport
     /// <param name="title">Report title.</param>
     /// <param name="minImprovement">Smallest geometric-mean Δ that passes, in [−1, 1] (validated by the caller).</param>
     /// <param name="floor">Smallest per-scenario regression limit, in [0, 1] (validated by the caller).</param>
+    /// <param name="statistic">Metric selection for each variant.</param>
+    /// <param name="stableLimit">Largest relative gap between the fastest and runner-up.</param>
     internal static int Run(
         string csv,
         string? noiseCsv,
@@ -50,7 +62,9 @@ internal static class AbReport
         string outMd,
         string title,
         double minImprovement,
-        double floor)
+        double floor,
+        ReportStatistic statistic,
+        double stableLimit)
     {
         if (!MeasurementCsv.TryRead(csv, out List<MeasurementRow> rows, out string error))
         {
@@ -71,7 +85,7 @@ internal static class AbReport
             noise = ComputeNoise(aa);
         }
 
-        List<ScenarioComparison> comparisons = Compare(rows, noise, floor, out error);
+        List<ScenarioComparison> comparisons = Compare(rows, noise, floor, statistic, stableLimit, out error);
         if (error.Length > 0)
         {
             _Error(error);
@@ -91,19 +105,33 @@ internal static class AbReport
             return _ExitInvalid;
         }
 
-        double geomean = GeometricMeanDelta(gateSet);
-        ScenarioComparison worst = _Worst(gateSet);
-        bool pass = geomean >= minImprovement && gateSet.TrueForAll(static c => c.Delta >= -c.Limit);
-        string gateLine =
-            string.Create(CultureInfo.InvariantCulture, $"GATE: {(pass ? "PASS" : "FAIL")} geomean={geomean:+0.00%;-0.00%} ")
-            + string.Create(
-                CultureInfo.InvariantCulture,
-                $"worst={worst.Scenario} {worst.Delta:+0.00%;-0.00%} (limit -{worst.Limit:0.00%})");
-        _WriteMarkdown(outMd, title, comparisons, gateSet, geomean, gateLine);
+        bool best = statistic == ReportStatistic.Best;
+        List<ScenarioComparison> eligible = best
+            ? gateSet.FindAll(static comparison => comparison.Stable)
+            : gateSet;
+        double geomean = GeometricMeanDelta(eligible);
+        bool fail = eligible.Count > 0 && (geomean < minImprovement || eligible.Exists(static c => c.Delta < -c.Limit));
+        bool incomplete = eligible.Count < gateSet.Count;
+        string verdict = fail
+            ? "FAIL"
+            : incomplete
+                ? "UNSTABLE"
+                : "PASS";
+        string gateLine = Invariant($"GATE: {verdict} (no stable scenarios)");
+        if (eligible.Count > 0)
+        {
+            ScenarioComparison worst = _Worst(eligible);
+            gateLine = Invariant($"GATE: {verdict} geomean={geomean:+0.00%;-0.00%} ")
+                + Invariant($"worst={worst.Scenario} {worst.Delta:+0.00%;-0.00%} (limit -{worst.Limit:0.00%})");
+        }
+
+        _WriteMarkdown(outMd, title, comparisons, gateSet, geomean, gateLine, best);
         Console.WriteLine(gateLine);
-        return pass
-            ? _ExitPass
-            : _ExitFail;
+        return fail
+            ? _ExitFail
+            : incomplete
+                ? 4
+                : _ExitPass;
     }
 
     /// <summary>
@@ -138,6 +166,8 @@ internal static class AbReport
         List<MeasurementRow> rows,
         Dictionary<string, double> noise,
         double floor,
+        ReportStatistic statistic,
+        double stableLimit,
         out string error)
     {
         List<ScenarioComparison> result = [];
@@ -158,27 +188,36 @@ internal static class AbReport
             double medianB = _MedianOf(b, static m => m.Throughput);
             double scenarioNoise = noise.GetValueOrDefault(group.Key);
             double limit = Math.Max(floor, scenarioNoise);
+            MeasurementRow fastestA = _Fastest(a);
+            MeasurementRow fastestB = _Fastest(b);
+            bool best = statistic == ReportStatistic.Best;
+            double ratio = best
+                ? fastestB.Measurement.Throughput / fastestA.Measurement.Throughput
+                : medianB / medianA;
             result.Add(new ScenarioComparison(
                 group.Key,
                 a[0].Measurement.WorkUnitName,
                 medianA,
                 medianB,
-                (medianB / medianA) - 1,
+                fastestA.Measurement.Throughput,
+                fastestB.Measurement.Throughput,
+                IsStable(a, stableLimit) && IsStable(b, stableLimit),
+                ratio - 1,
                 Math.Max(_Spread(a), _Spread(b)),
                 scenarioNoise,
                 limit,
-                _MedianOf(a, static m => m.AllocBytesPerUnit),
-                _MedianOf(b, static m => m.AllocBytesPerUnit),
-                _MedianOf(a, static m => m.Gen0),
-                _MedianOf(b, static m => m.Gen0),
-                _MedianOf(a, static m => m.Gen1),
-                _MedianOf(b, static m => m.Gen1),
-                _MedianOf(a, static m => m.Gen2),
-                _MedianOf(b, static m => m.Gen2),
-                _MedianOf(a, static m => m.PausePercent),
-                _MedianOf(b, static m => m.PausePercent),
-                _FiniteMedianOf(a, static m => m.RetainedBytesPerUnit),
-                _FiniteMedianOf(b, static m => m.RetainedBytesPerUnit)));
+                best ? fastestA.Measurement.AllocBytesPerUnit : _MedianOf(a, static m => m.AllocBytesPerUnit),
+                best ? fastestB.Measurement.AllocBytesPerUnit : _MedianOf(b, static m => m.AllocBytesPerUnit),
+                best ? 1_000_000d * fastestA.Measurement.Gen0 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen0),
+                best ? 1_000_000d * fastestB.Measurement.Gen0 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen0),
+                best ? 1_000_000d * fastestA.Measurement.Gen1 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen1),
+                best ? 1_000_000d * fastestB.Measurement.Gen1 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen1),
+                best ? 1_000_000d * fastestA.Measurement.Gen2 / fastestA.Measurement.WorkUnits : _MedianOf(a, static m => m.Gen2),
+                best ? 1_000_000d * fastestB.Measurement.Gen2 / fastestB.Measurement.WorkUnits : _MedianOf(b, static m => m.Gen2),
+                best ? fastestA.Measurement.PausePercent : _MedianOf(a, static m => m.PausePercent),
+                best ? fastestB.Measurement.PausePercent : _MedianOf(b, static m => m.PausePercent),
+                best ? fastestA.Measurement.RetainedBytesPerUnit : _FiniteMedianOf(a, static m => m.RetainedBytesPerUnit),
+                best ? fastestB.Measurement.RetainedBytesPerUnit : _FiniteMedianOf(b, static m => m.RetainedBytesPerUnit)));
         }
 
         error = incomplete.Count == 0
@@ -215,7 +254,7 @@ internal static class AbReport
         double sum = 0;
         foreach (ScenarioComparison comparison in set)
         {
-            sum += Math.Log(comparison.MedianB / comparison.MedianA);
+            sum += Math.Log(1 + comparison.Delta);
         }
 
         return Math.Exp(sum / set.Count) - 1;
@@ -224,6 +263,31 @@ internal static class AbReport
     #endregion
 
     #region Private helpers
+
+    /// <summary>Returns the first run attaining the maximum throughput.</summary>
+    private static MeasurementRow _Fastest(MeasurementRow[] rows) => rows.MaxBy(static row => row.Measurement.Throughput);
+
+    /// <summary>Whether the top two throughputs differ by at most the given fraction of the fastest.</summary>
+    internal static bool IsStable(ReadOnlySpan<MeasurementRow> runs, double limit)
+    {
+        double first = 0;
+        double second = 0;
+        foreach (MeasurementRow row in runs)
+        {
+            double value = row.Measurement.Throughput;
+            if (value >= first)
+            {
+                second = first;
+                first = value;
+            }
+            else if (value > second)
+            {
+                second = value;
+            }
+        }
+
+        return runs.Length >= 2 && first - second <= limit * first;
+    }
 
     private static double _MedianOf(MeasurementRow[] rows, Func<ScenarioMeasurement, double> selector)
     {
@@ -319,7 +383,8 @@ internal static class AbReport
         List<ScenarioComparison> comparisons,
         List<ScenarioComparison> gateSet,
         double geomean,
-        string gateLine)
+        string gateLine,
+        bool best)
     {
         string? directory = Path.GetDirectoryName(Path.GetFullPath(outMd));
         if (directory is not null)
@@ -332,27 +397,50 @@ internal static class AbReport
         using StreamWriter writer = new(outMd, append: false, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         writer.WriteLine(Invariant($"# {title}"));
         writer.WriteLine();
-        writer.WriteLine("Medians per variant; A = baseline, B = candidate; * = gate set.");
+        writer.WriteLine(best
+            ? "Best throughput and metrics from that run. A = baseline, B = candidate. * = gate set."
+            : "Medians per variant; A = baseline, B = candidate; * = gate set.");
         writer.WriteLine();
-        writer.WriteLine("| Scenario | Δ % | A → B (unit/s) | Alloc/unit A → B | Spread / noise / limit % | GC0/1/2 A → B | GC pause % A → B |");
-        writer.WriteLine("|----------|-----|----------------|------------------|--------------------------|---------------|------------------|");
+        if (best)
+        {
+            writer.WriteLine("GC counts are normalized to one million work units. Unstable scenarios are excluded from geometric means.");
+            writer.WriteLine();
+        }
+
+        string extraHeader = best ? " Median A → B | Stable |" : string.Empty;
+        string extraRule = best ? "--------------|--------|" : string.Empty;
+        writer.WriteLine("| Scenario | Δ % | A → B (unit/s) | Alloc/unit A → B | Spread / noise / limit % | GC0/1/2 A → B | GC pause % A → B |" + extraHeader);
+        writer.WriteLine("|----------|-----|----------------|------------------|--------------------------|---------------|------------------|" + extraRule);
         foreach (ScenarioComparison c in comparisons)
         {
             string marker = gateNames.Contains(c.Scenario) ? " *" : string.Empty;
             writer.Write(string.Create(
                 CultureInfo.InvariantCulture,
-                $"| {c.Scenario}{marker} | {c.Delta:+0.00%;-0.00%} | {c.MedianA:N0} → {c.MedianB:N0} {c.WorkUnit} | "));
+                $"| {c.Scenario}{marker} | {c.Delta:+0.00%;-0.00%} | {(best ? c.BestA : c.MedianA):N0} → {(best ? c.BestB : c.MedianB):N0} {c.WorkUnit} | "));
             writer.Write(string.Create(
                 CultureInfo.InvariantCulture,
                 $"{c.AllocA:F1} → {c.AllocB:F1} | {c.Spread:0.0%} / {c.Noise:0.0%} / {c.Limit:0.0%} | "));
             writer.Write(string.Create(
                 CultureInfo.InvariantCulture,
                 $"{c.Gen0A:0.#}/{c.Gen1A:0.#}/{c.Gen2A:0.#} → {c.Gen0B:0.#}/{c.Gen1B:0.#}/{c.Gen2B:0.#} | "));
-            writer.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{c.PauseA:0.00} → {c.PauseB:0.00} |"));
+            writer.Write(Invariant($"{c.PauseA:0.00} → {c.PauseB:0.00} |"));
+            if (best)
+            {
+                string stability = c.Stable ? "stable" : "UNSTABLE";
+                writer.Write(Invariant($" {c.MedianA:N0} → {c.MedianB:N0} | {stability} |"));
+            }
+
+            writer.WriteLine();
         }
 
         writer.WriteLine();
-        _WriteRetainedTable(writer, comparisons);
+        _WriteRetainedTable(writer, comparisons, best);
+        if (best)
+        {
+            comparisons = comparisons.FindAll(static c => c.Stable);
+            gateSet = gateSet.FindAll(static c => c.Stable);
+        }
+
         writer.Write(string.Create(
             CultureInfo.InvariantCulture,
             $"Geomean over all {comparisons.Count} scenarios: {GeometricMeanDelta(comparisons):+0.00%;-0.00%}. "));
@@ -367,7 +455,7 @@ internal static class AbReport
     /// Retained managed memory per work unit for the scenarios that measure it (lower is better). Written only when at
     /// least one scenario has a finite retained value; a variant without one shows "n/a".
     /// </summary>
-    private static void _WriteRetainedTable(StreamWriter writer, List<ScenarioComparison> comparisons)
+    private static void _WriteRetainedTable(StreamWriter writer, List<ScenarioComparison> comparisons, bool best)
     {
         List<ScenarioComparison> measured = comparisons.FindAll(
             static c => double.IsFinite(c.RetainedA) || double.IsFinite(c.RetainedB));
@@ -378,7 +466,9 @@ internal static class AbReport
 
         writer.WriteLine("## Retained memory");
         writer.WriteLine();
-        writer.WriteLine("Retained managed bytes per work unit after a full scan with the object alive (median; lower is better).");
+        writer.WriteLine(best
+            ? "Retained managed bytes per work unit in the fastest run (lower is better)."
+            : "Retained managed bytes per work unit after a full scan with the object alive (median; lower is better).");
         writer.WriteLine();
         writer.WriteLine("| Scenario | A (B/unit) | B (B/unit) | Δ % |");
         writer.WriteLine("|----------|------------|------------|-----|");
@@ -404,32 +494,38 @@ internal static class AbReport
     #endregion
 }
 
-/// <summary>Per-scenario comparison of two variants (medians over runs).</summary>
+/// <summary>Per-scenario comparison of two variants using the selected throughput statistic.</summary>
 /// <param name="Scenario">Scenario name.</param>
 /// <param name="WorkUnit">Work unit label.</param>
 /// <param name="MedianA">Median throughput of A (units/s).</param>
 /// <param name="MedianB">Median throughput of B (units/s).</param>
-/// <param name="Delta">MedianB / MedianA − 1.</param>
+/// <param name="BestA">Highest baseline throughput.</param>
+/// <param name="BestB">Highest candidate throughput.</param>
+/// <param name="Stable">Whether both variants have repeatable fastest runs.</param>
+/// <param name="Delta">Relative change in the selected throughput statistic.</param>
 /// <param name="Spread">Largest (max − min) / median of either variant.</param>
 /// <param name="Noise">A/A noise of the scenario (0 when no A/A file was given).</param>
 /// <param name="Limit">Regression limit max(floor, A/A noise).</param>
-/// <param name="AllocA">Median allocated bytes per unit of A.</param>
-/// <param name="AllocB">Median allocated bytes per unit of B.</param>
-/// <param name="Gen0A">Median gen-0 collections of A.</param>
-/// <param name="Gen0B">Median gen-0 collections of B.</param>
-/// <param name="Gen1A">Median gen-1 collections of A.</param>
-/// <param name="Gen1B">Median gen-1 collections of B.</param>
-/// <param name="Gen2A">Median gen-2 collections of A.</param>
-/// <param name="Gen2B">Median gen-2 collections of B.</param>
-/// <param name="PauseA">Median GC pause time percentage of A.</param>
-/// <param name="PauseB">Median GC pause time percentage of B.</param>
-/// <param name="RetainedA">Median finite retained bytes per unit of A, or NaN when A does not measure it.</param>
-/// <param name="RetainedB">Median finite retained bytes per unit of B, or NaN when B does not measure it.</param>
+/// <param name="AllocA">Representative allocated bytes per unit of A.</param>
+/// <param name="AllocB">Representative allocated bytes per unit of B.</param>
+/// <param name="Gen0A">Representative gen-0 collections of A.</param>
+/// <param name="Gen0B">Representative gen-0 collections of B.</param>
+/// <param name="Gen1A">Representative gen-1 collections of A.</param>
+/// <param name="Gen1B">Representative gen-1 collections of B.</param>
+/// <param name="Gen2A">Representative gen-2 collections of A.</param>
+/// <param name="Gen2B">Representative gen-2 collections of B.</param>
+/// <param name="PauseA">Representative GC pause time percentage of A.</param>
+/// <param name="PauseB">Representative GC pause time percentage of B.</param>
+/// <param name="RetainedA">Representative finite retained bytes per unit of A, or NaN when A does not measure it.</param>
+/// <param name="RetainedB">Representative finite retained bytes per unit of B, or NaN when B does not measure it.</param>
 internal readonly record struct ScenarioComparison(
     string Scenario,
     string WorkUnit,
     double MedianA,
     double MedianB,
+    double BestA,
+    double BestB,
+    bool Stable,
     double Delta,
     double Spread,
     double Noise,

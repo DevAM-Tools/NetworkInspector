@@ -27,6 +27,14 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
         defaultSeverity: DiagnosticSeverity.Warning,
         isEnabledByDefault: true);
 
+    private static readonly DiagnosticDescriptor _DiagCapture = new(
+        id: "NIGEN016",
+        title: "Lazy populator captures a local or parameter",
+        messageFormat: "A lazy populator must not capture locals or parameters; pass per-packet data as the input value or the shared object",
+        category: _DiagCategory,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true);
+
     #endregion
 
     #region Public API
@@ -41,6 +49,12 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
             .Where(static d => d is not null);
 
         context.RegisterSourceOutput(diagnostics, static (spc, d) => spc.ReportDiagnostic(d!));
+
+        IncrementalValuesProvider<Diagnostic?> captures = context.SyntaxProvider.CreateSyntaxProvider(
+            predicate: static (node, _) => node is AnonymousFunctionExpressionSyntax lambda && _LazyCall(lambda) is not null,
+            transform: static (ctx, token) => _CheckCapture((AnonymousFunctionExpressionSyntax)ctx.Node, ctx.SemanticModel, token))
+            .Where(static diagnostic => diagnostic is not null);
+        context.RegisterSourceOutput(captures, static (spc, diagnostic) => spc.ReportDiagnostic(diagnostic!));
     }
 
     #endregion
@@ -95,6 +109,50 @@ public sealed class LazyAppendDiagnostics : IIncrementalGenerator
         }
 
         return Diagnostic.Create(_DiagLazyAppend, lastArg.GetLocation());
+    }
+
+    #endregion
+
+    #region Populator captures
+
+    /// <summary>Recognizes a lambda passed directly, parenthesized, or cast to the delegate of a lazy insert.</summary>
+    private static InvocationExpressionSyntax? _LazyCall(AnonymousFunctionExpressionSyntax lambda)
+    {
+        SyntaxNode node = lambda;
+        while (node.Parent is ParenthesizedExpressionSyntax or CastExpressionSyntax)
+        {
+            node = node.Parent;
+        }
+        if (node.Parent is not ArgumentSyntax { Parent.Parent: InvocationExpressionSyntax call })
+        {
+            return null;
+        }
+
+        return _SimpleName(call.Expression) is "AppendLazy" or "AppendLazyWithCustomText" or "PrependLazy" or
+            "PrependLazyWithCustomText" or "InsertAfterLazy" or "InsertAfterLazyWithCustomText"
+            ? call
+            : null;
+    }
+
+    /// <summary>Reports captured caller state. Locals declared inside the callback and the protocol instance are allowed.</summary>
+    private static Diagnostic? _CheckCapture(AnonymousFunctionExpressionSyntax lambda, SemanticModel model, System.Threading.CancellationToken token)
+    {
+        InvocationExpressionSyntax call = _LazyCall(lambda)!;
+        if (model.GetSymbolInfo(call, token).Symbol is not IMethodSymbol method
+            || method.ContainingType.ToDisplayString() != "NetworkInspector.Core.Fields.MutField"
+            || model.GetTypeInfo(lambda, token).ConvertedType?.ToDisplayString() != "NetworkInspector.Core.Protocols.LazyPopulator")
+        {
+            return null;
+        }
+
+        DataFlowAnalysis? flow = model.AnalyzeDataFlow(lambda);
+        if (flow is { Succeeded: true } && flow.CapturedInside.Any(symbol =>
+            (symbol is ILocalSymbol || symbol is IParameterSymbol { IsThis: false })
+            && symbol.Locations.Any(location => location.SourceTree != lambda.SyntaxTree || !lambda.Span.Contains(location.SourceSpan))))
+        {
+            return Diagnostic.Create(_DiagCapture, lambda.GetLocation());
+        }
+        return null;
     }
 
     #endregion

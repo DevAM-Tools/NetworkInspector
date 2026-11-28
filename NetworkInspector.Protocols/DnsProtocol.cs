@@ -491,9 +491,10 @@ public sealed partial class DnsProtocol : IProtocol
     /// The returned value is not a consumed-byte count (by convention 0 on success); errors become a child of the
     /// container.
     /// </summary>
-    private ParseResult _PopulateDnsFields(in MutField container)
+    private ParseResult _PopulateDnsFields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> dnsData))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> dnsData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

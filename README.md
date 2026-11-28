@@ -314,7 +314,8 @@ The parser recycles packets, decodes lazily, and can skip the field tree entirel
 filter verdicts are needed. Run `NetworkInspector.Profiling` to measure parse, filter, export, and session
 throughput on your hardware. To compare two builds, run the newer build with
 `--ab <baselineExe> --repeat 5 --set <scenario,…> --out <csv>` (interleaved child processes, one CSV row per run) and
-turn the CSV into a Markdown table with a gate verdict through `--report <csv> --out <md>`. Add
+turn the CSV into a Markdown table with a gate verdict through `--report <csv> --out <md>`. The
+[profiling guide](NetworkInspector.Profiling/README.md) covers best-run comparisons, stability, repeat batches and field digests. Add
 `--affinity 0x<mask>` to pin every child to a processor set (for example the performance cores of a hybrid CPU), and
 `--warmup <s>` / `--duration <s>` to shorten the phases of a series. `--write-filter-verdicts <dir> --out <file>` and
 `--write-session-digest <dir> --out <file>` write byte-comparable correctness oracles for filter and session changes

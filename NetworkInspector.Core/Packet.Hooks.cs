@@ -8,7 +8,7 @@ public sealed partial class Packet
 
     /// <summary>
     /// The value cache that records the fields of the running parse; <see langword="null"/> when the parse records nothing.
-    /// Set and cleared only by <c>_ParseAndSeal</c> (besides the temporary swap of <see cref="RecordCaughtError"/>), so it is
+    /// Attached for the parse and detached when it ends or the cache fails, so it is
     /// <see langword="null"/> after the seal. Cold parse-only state. Parse-thread only.
     /// </summary>
     private ValueCache? _ActiveValueCache;
@@ -40,14 +40,9 @@ public sealed partial class Packet
     private bool _ObserversWantDisplayText;
 
     /// <summary>
-    /// Custom texts and custom representations the active value cache records but cannot take yet (the entry's kind says which
-    /// series it feeds). A deferred text can be completed later in the same
-    /// parse (SOME/IP variable arrays learn their count after the elements), and the cache evaluates a text when it records
-    /// it. Once one text is kept, every later text the cache records is kept too, so the texts of one field reach the cache in
-    /// append and change order (FirstOccurrence keeps the first record of a packet). An entry holds a copy: it shares the one
-    /// build with the slot (the deferred object remembers its string), and re-reading the slot would record a replaced text
-    /// twice. Created on first use because most parses keep none; parse-thread only; recorded by
-    /// <see cref="_RecordDeferredCacheTexts"/> when the parse ended.
+    /// Display texts and representations kept until the parse completes their formatter state. After the first deferred
+    /// entry, later selected texts are queued in occurrence order so a first-occurrence column keeps its first value.
+    /// The parse thread drains the queue in <see cref="_RecordDeferredCacheTexts"/>.
     /// </summary>
     private List<(FieldId FieldId, LazyString Text, CacheTextKind Kind)>? _DeferredCacheTexts;
 
@@ -63,9 +58,8 @@ public sealed partial class Packet
 
     /// <summary>
     /// <see langword="true"/> while a value cache or an observer may be active for this parse (set and cleared only by
-    /// <c>_ParseAndSeal</c>, the only writer of <see cref="_ActiveValueCache"/> and <see cref="_Observers"/> besides
-    /// <see cref="RecordCaughtError"/>'s temporary cache swap). False for most parses, so inserts skip both hook checks with
-    /// one test. Parse-thread only, like the hooks themselves.
+    /// <c>_ParseAndSeal</c>). When false, a committed field needs no consumer notification.
+    /// Parse-thread only, like the hooks themselves.
     /// </summary>
     private bool _HasParseHooks;
 
@@ -361,34 +355,57 @@ public sealed partial class Packet
         }
     }
 
-    /// <summary>Records a produced field into the active value cache, if any. Parse-thread only.</summary>
-    /// <param name="fieldId">The id of the produced field.</param>
-    /// <param name="value">The value to record.</param>
-    /// <param name="customText">The custom text to record; default when none.</param>
-    /// <exception cref="InvalidOperationException">The cache was abandoned by a restart; the caller publishes a tombstone.</exception>
+    /// <summary>Rejects an ordinary insert before it can modify a slot when the attached cache was evicted.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void _RecordValueCache(FieldId fieldId, in FieldValue value, in LazyString customText)
+    private static void _ThrowIfCacheAbandoned(ValueCache? cache, int limit)
     {
-        // Unrecorded parse: predicted not-taken. The slow stub is NoInlining so Record / slot
-        // probe cannot inflate AppendChild native size (I-cache and inline budget).
-        ValueCache? cache = _ActiveValueCache;
-        if (cache is not null)
+        if (limit != _MaxFieldCount && cache is { IsAbandoned: true })
         {
-            _RecordValueCacheSlow(this, cache, fieldId, in value, in customText);
+            throw new InvalidOperationException("ValueCache was evicted");
         }
     }
 
-    /// <summary>
-    /// Records the value of a produced field now and its custom text and custom representation now or, when
-    /// <see cref="_TryKeepCacheText"/> keeps them, when the parse ended.
-    /// </summary>
-    /// <param name="packet">The packet being parsed.</param>
-    /// <param name="cache">The active value cache.</param>
-    /// <param name="fieldId">The id of the produced field.</param>
-    /// <param name="value">The value to record.</param>
-    /// <param name="customText">The custom text; default when none.</param>
+    /// <summary>Keeps tree-free notification out of the common insertion dispatcher, including on Build parses.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void _RecordValueCacheSlow(Packet packet, ValueCache cache, FieldId fieldId, in FieldValue value, in LazyString customText)
+    private void _EmitWithoutStorage(FieldId fieldId, in FieldValue value, in LazyString customText, int limit)
+    {
+        _Emit(fieldId, in value, in customText, FieldBody.SkipStorageIndex, limit);
+    }
+
+    /// <summary>Notifies the cache, then the observers, after the field and any lazy registration are visible.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void _Emit(FieldId fieldId, in FieldValue value, in LazyString customText, ushort storageIndex, int skipLimit = _MaxFieldCount)
+    {
+        if (_ActiveValueCache is { } cache)
+        {
+            // Tree insertions checked the cache before committing. Skip has no slot and checks its cache here.
+            _ThrowIfCacheAbandoned(cache, skipLimit);
+            _RecordCommittedField(cache, fieldId, in value, in customText);
+        }
+        _ObserveProducedField(fieldId, in value, in customText, storageIndex, hasField: storageIndex != FieldBody.SkipStorageIndex);
+    }
+
+    /// <summary>Contains a cache failure after commit. Only the first failure detaches the cache and emits a diagnostic.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void _RecordCommittedField(ValueCache cache, FieldId fieldId, in FieldValue value, in LazyString customText)
+    {
+        try
+        {
+            _RecordValueCache(cache, fieldId, in value, in customText);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // A reentrant formatter can detach the cache and report the error before the outer call returns.
+            if (_ActiveValueCache is not null)
+            {
+                _ActiveValueCache = null;
+                RecordCaughtError(0, BuildCaughtExceptionText(ex, Stack.IncludeExceptionStackTrace));
+            }
+        }
+    }
+
+    /// <summary>Records the payload now and queues display text that needs the completed parse.</summary>
+    private void _RecordValueCache(ValueCache cache, FieldId fieldId, in FieldValue value, in LazyString customText)
     {
         if (!cache.TryGetParseSlot(fieldId, out int slot))
         {
@@ -401,19 +418,19 @@ public sealed partial class Packet
         if (cache.RecordsDisplayText)
         {
             keepText = !customText.IsNull && cache.HasTextColumn(slot, representation: false)
-                && packet._TryKeepCacheText(fieldId, in customText, CacheTextKind.CustomText);
+                && _TryKeepCacheText(fieldId, in customText, CacheTextKind.CustomText);
             keepRepresentation = !value.CustomRepresentation.IsNull && cache.HasTextColumn(slot, representation: true)
-                && packet._TryKeepCacheText(fieldId, in value.CustomRepresentation, CacheTextKind.CustomRepresentation);
+                && _TryKeepCacheText(fieldId, in value.CustomRepresentation, CacheTextKind.CustomRepresentation);
         }
 
         if (keepText)
         {
             LazyString absent = default;
-            cache.RecordParseSlot(slot, fieldId, packet.Id.Value, packet.Timestamp.AsNanos, in value, in absent, !keepRepresentation);
+            cache.RecordParseSlot(slot, fieldId, Id.Value, Timestamp.AsNanos, in value, in absent, !keepRepresentation);
             return;
         }
 
-        cache.RecordParseSlot(slot, fieldId, packet.Id.Value, packet.Timestamp.AsNanos, in value, in customText, !keepRepresentation);
+        cache.RecordParseSlot(slot, fieldId, Id.Value, Timestamp.AsNanos, in value, in customText, !keepRepresentation);
     }
 
     /// <summary>
@@ -422,7 +439,7 @@ public sealed partial class Packet
     /// Parse-thread only.
     /// </summary>
     /// <param name="fieldId">The field the text belongs to.</param>
-    /// <param name="customText">The text at the append or change; an absent text is never kept (the cache ignores it).</param>
+    /// <param name="customText">The text at append; an absent text is never kept (the cache ignores it).</param>
     /// <param name="kind">Whether <paramref name="customText"/> is the custom text or the custom representation of the value.</param>
     /// <returns><see langword="true"/> when the text was kept; the caller then must not record it now.</returns>
     /// <remarks>
@@ -465,7 +482,7 @@ public sealed partial class Packet
         // Copy the current item before calling user code, and drain any appended items in emission order.
         for (int i = 0; i < kept.Count; i++)
         {
-            if (cache.IsAbandoned)
+            if (cache.IsAbandoned || _ActiveValueCache is null)
             {
                 break;
             }
@@ -485,6 +502,10 @@ public sealed partial class Packet
                     continue;
                 }
 
+                if (_ActiveValueCache is null)
+                {
+                    break;
+                }
                 if (entry.Kind == CacheTextKind.CustomText)
                 {
                     cache.RecordCustomText(Id.Value, Timestamp.AsNanos, entry.FieldId, in entry.Text);
@@ -501,42 +522,6 @@ public sealed partial class Packet
         }
 
         kept.Clear();
-    }
-
-    /// <summary>
-    /// Records a custom-text change into the active value cache, if any. Same inline-stub plus out-of-line-slow-path split
-    /// as <see cref="_RecordValueCache"/>, so the unrecorded common case costs one null test.
-    /// </summary>
-    /// <param name="fieldId">The id of the field whose text changed.</param>
-    /// <param name="customText">The text after the change; default after a clear.</param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void _RecordValueCacheCustomText(FieldId fieldId, in LazyString customText)
-    {
-        ValueCache? cache = _ActiveValueCache;
-        if (cache is not null)
-        {
-            _RecordValueCacheCustomTextSlow(this, cache, fieldId, in customText);
-        }
-    }
-
-    /// <summary>Records a custom-text change now or, when <see cref="_TryKeepCacheText"/> keeps it, when the parse ended.</summary>
-    /// <param name="packet">The packet being parsed.</param>
-    /// <param name="cache">The active value cache.</param>
-    /// <param name="fieldId">The id of the field whose text changed.</param>
-    /// <param name="customText">The text after the change; default after a clear.</param>
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void _RecordValueCacheCustomTextSlow(Packet packet, ValueCache cache, FieldId fieldId, in LazyString customText)
-    {
-        // Resolve once even for an immediate setter. A change follows the append's deferred text in parse order.
-        if (!cache.TryGetParseSlot(fieldId, out int slot) || customText.IsNull || !cache.HasTextColumn(slot, representation: false))
-        {
-            return;
-        }
-
-        if (!packet._TryKeepCacheText(fieldId, in customText, CacheTextKind.CustomText))
-        {
-            cache.RecordTextAt(slot, packet.Id.Value, packet.Timestamp.AsNanos, in customText);
-        }
     }
 
     #endregion

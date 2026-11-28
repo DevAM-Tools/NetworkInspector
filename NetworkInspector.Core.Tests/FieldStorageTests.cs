@@ -311,14 +311,14 @@ internal sealed class FieldStorageTests
         FieldId firstZero = first.Slot(0).FieldId;
 
         // The first follow-up slot exists only after EnsureSlot and is distinct from the first chunk.
-        first.EnsureSlot(FieldStorage.FirstChunkSize, postSeal: false);
+        first.EnsureSlot(FieldStorage.FirstChunkSize);
         first.Slot(FieldStorage.FirstChunkSize) = new FieldBody(other, FieldValue.NewU64(4));
         FieldId firstFollowUp = first.Slot(FieldStorage.FirstChunkSize).FieldId;
         FieldId firstLastAfter = first.Slot(last).FieldId;
 
         // The last slot of the first follow-up chunk and the first slot of the second are distinct slots.
         int secondChunkStart = FieldStorage.FirstChunkSize + FieldStorage.ChunkSize;
-        first.EnsureSlot(secondChunkStart, postSeal: false);
+        first.EnsureSlot(secondChunkStart);
         first.Slot(secondChunkStart - 1) = new FieldBody(marker, FieldValue.NewU64(5));
         first.Slot(secondChunkStart) = new FieldBody(other, FieldValue.NewU64(6));
 
@@ -408,7 +408,7 @@ internal sealed class FieldStorageTests
         // One follow-up chunk: the second descriptor exists in the table capacity but owns no buffer.
         FieldStorage oneChunk = default;
         oneChunk.Initialize();
-        oneChunk.EnsureSlot(FieldStorage.FirstChunkSize, postSeal: false);
+        oneChunk.EnsureSlot(FieldStorage.FirstChunkSize);
 
         await Assert
             .That(() => fresh.Slot(FieldStorage.FirstChunkSize).FieldId)
@@ -663,8 +663,9 @@ internal sealed class FieldStorageTests
         for (int k = 0; k < 200; k++)
         {
             int captured = k;
-            _ = root.AppendLazy(fields.Container, FieldValue.NewU64((ulong)(10_000 + k)), (in MutField container) =>
+            _ = root.AppendLazy(fields.Container, FieldValue.NewU64((ulong)(10_000 + k)), (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 for (int j = 0; j < 3; j++)
                 {
                     _ = container.Append(fields.Child, FieldValue.NewU64((ulong)((3 * captured) + j)));
@@ -672,8 +673,9 @@ internal sealed class FieldStorageTests
 
                 if (captured % 10 == 0)
                 {
-                    _ = container.AppendLazy(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)), (in MutField nested) =>
+                    _ = container.AppendLazy(fields.Nested, FieldValue.NewU64((ulong)(20_000 + captured)), (in LazyContext nestedContext) =>
                     {
+                        MutField nested = nestedContext.Container;
                         for (int j = 0; j < 3; j++)
                         {
                             _ = nested.Append(fields.Child, FieldValue.NewU64((ulong)(30_000 + (3 * captured) + j)));
@@ -711,7 +713,10 @@ internal sealed class FieldStorageTests
             {
                 start.SignalAndWait(timeout.Token);
 
-                // Mixed materializing readers; each checks that it never sees a slot without a real field id.
+                // Contend on distinct containers of the same packet before mixing the public traversal paths.
+                Field own = packet.RootField().Children(materialize: false).Where(f => f.FieldId == fields.Container).ElementAt(slot);
+                _ = own.ChildCount(materialize: true);
+                // Mixed materializing readers also reject any default field id.
                 switch (mode)
                 {
                     case 0:
@@ -769,8 +774,9 @@ internal sealed class FieldStorageTests
     {
         Packet packet = new(0, fields.Stack, _Frame(fields.Stack, 0));
         MutField root = packet.RootFieldMut();
-        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in MutField container) =>
+        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             _ = container.Append(fields.Child, FieldValue.NewU64(10));
             inPopulator.Set();
             _ = release.Wait(TimeSpan.FromSeconds(30));
@@ -802,9 +808,14 @@ internal sealed class FieldStorageTests
 
         Task<int> populating = Task.Run(() => _MaterializedChildCount(packet));
         await Assert.That(inPopulator.Wait(TimeSpan.FromSeconds(30))).IsTrue();
-        Task<int> waiting = Task.Run(() => _MaterializedChildCount(packet));
+        using ManualResetEventSlim started = new();
+        Task<int> waiting = Task.Run(() =>
+        {
+            started.Set();
+            return _MaterializedChildCount(packet);
+        });
 
-        bool joined = SpinWait.SpinUntil(() => packet.ActiveLazyMaterializations >= 2, TimeSpan.FromSeconds(10));
+        bool joined = started.Wait(TimeSpan.FromSeconds(10)) && await Task.WhenAny(waiting, Task.Delay(50)) != waiting;
         release.Set();
         int populatingCount = await populating.WaitAsync(TimeSpan.FromSeconds(30));
         int waitingCount = await waiting.WaitAsync(TimeSpan.FromSeconds(30));
@@ -825,8 +836,9 @@ internal sealed class FieldStorageTests
         Packet packet = new(0, stack, _Frame(stack, 0));
         MutField root = packet.RootFieldMut();
         Packet captured = packet;
-        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in MutField container) =>
+        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             _ = container.Append(fields.Child, FieldValue.NewU64(10));
             _ = captured.RootField().TryGetFirstChild(out Field self, materialize: false);
             seenInside = self.ChildCount(materialize: true);
@@ -851,8 +863,9 @@ internal sealed class FieldStorageTests
         Packet packet = new(0, stack, _Frame(stack, 0));
         MutField root = packet.RootFieldMut();
         Packet captured = packet;
-        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in MutField container) =>
+        _ = root.AppendLazy(fields.Container, FieldValue.NewU64(1), (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             _ = container.Append(fields.Child, FieldValue.NewU64(10));
             captured.MaterializeAll();
             returned = true;

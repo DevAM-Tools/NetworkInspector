@@ -776,7 +776,6 @@ public sealed partial class SomeIpProtocol : IProtocol
                 isReplay,
                 ref pending,
                 out ReadOnlyMemory<byte> delivered,
-                out bool partial,
                 out TimingFact segmentTiming);
             if (segment.TryPropagateError(out ParseResult segmentError))
             {
@@ -789,7 +788,7 @@ public sealed partial class SomeIpProtocol : IProtocol
                 return consumed;
             }
 
-            ParseResult handedOn = _HandOffPayload(in container, in header, delivered, in context, isReplay, ref names, true, partial);
+            ParseResult handedOn = _HandOffPayload(in container, in header, delivered, in context, isReplay, ref names, true, messageData[..consumed]);
             if (handedOn.TryPropagateError(out ParseResult handOffError))
             {
                 return handOffError;
@@ -803,7 +802,7 @@ public sealed partial class SomeIpProtocol : IProtocol
             return consumed;
         }
 
-        ParseResult result = _HandOffPayload(in container, in header, payload, in context, isReplay, ref names, false, partial: truncated);
+        ParseResult result = _HandOffPayload(in container, in header, payload, in context, isReplay, ref names, false, messageData[..consumed]);
         if (result.TryPropagateError(out ParseResult resultError))
         {
             return resultError;
@@ -829,7 +828,7 @@ public sealed partial class SomeIpProtocol : IProtocol
     /// <param name="context">Parse context.</param>
     /// <param name="isReplay">Whether this is a re-parse.</param>
     /// <param name="names">Receives the discovery summary for the packet info.</param>
-    /// <param name="partial">Whether the payload is the gap-free prefix of an incomplete segmented message; no checksum is verified then.</param>
+    /// <param name="message">The original message slice, including its header, used to expand decoded fields.</param>
     /// <param name="recordPayloadGroup">
     /// Whether the raw payload group has not been recorded yet for this message: a plain message records it with the other groups
     /// before the tree is built; the payload of a segmented message is only known now.
@@ -842,7 +841,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         bool isReplay,
         ref MessageNames names,
         bool recordPayloadGroup,
-        bool partial)
+        ReadOnlyMemory<byte> message)
     {
         if (header.MessageId == SdMessageId)
         {
@@ -877,7 +876,7 @@ public sealed partial class SomeIpProtocol : IProtocol
 
         // The raw bytes of every payload nobody consumed, the identity nodes, and for a member the model defines the lazy decoded
         // values below the method node (or the marker of a switched-off decode).
-        _AppendPayload(in container, in header, in names, payload, partial, in context);
+        _AppendPayload(in container, in header, in names, payload, message, in context);
         return 0;
     }
 
@@ -965,11 +964,11 @@ public sealed partial class SomeIpProtocol : IProtocol
 
         if (truncated)
         {
+            long declared = SomeIpHeader.LengthPrefixSize + (long)header.Length;
             container.Append(
                 _ErrorTruncatedFieldId,
-                FieldValue.NewString(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The message declares {SomeIpHeader.LengthPrefixSize + (long)header.Length} bytes (length {header.Length} plus 8) but only {available} are available.")));
+                FieldValue.NewString(Invariant(
+                    $"The message declares {declared} bytes (length {header.Length} plus 8) but only {available} are available.")));
         }
 
         if (badVersion)

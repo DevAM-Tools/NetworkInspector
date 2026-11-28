@@ -481,11 +481,12 @@ public sealed partial class Http2Protocol : IProtocol
     /// Populates all HTTP/2 frame fields from the stored data.
     /// Processes multiple frames in the same segment if present.
     /// </summary>
-    /// <param name="container">The lazy HTTP/2 container whose value holds the segment bytes.</param>
+    /// <param name="context">The HTTP/2 container and the segment bytes for this expansion.</param>
     /// <returns>0 on success (the value is not significant for a populator), or an error when the container holds no bytes.</returns>
-    private ParseResult _PopulateHttp2Fields(in MutField container)
+    private ParseResult _PopulateHttp2Fields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> http2Data))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> http2Data))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }

@@ -38,9 +38,8 @@ internal static class SomeIpPayloadFieldRegistry
     /// <param name="model">The compiled model; its sites and members receive their ids.</param>
     /// <param name="ids">The fixed payload fields, for the fallback of a site that cannot be registered.</param>
     /// <param name="warn">Receives the text of each registration problem.</param>
-    /// <returns>The number of populator slots the model needs (two per member: request and response direction).</returns>
     /// <exception cref="InvalidOperationException">The model is already registered on a stack.</exception>
-    internal static int Register(
+    internal static void Register(
         IStackBuilder builder,
         ProtocolId protocolId,
         SomeIpCompiledModel model,
@@ -55,7 +54,7 @@ internal static class SomeIpPayloadFieldRegistry
             bool serviceRegistered = registered.FieldId.IsValid;
             foreach (SomeIpMemberInfo member in registered.Members.Span)
             {
-                if (serviceRegistered || member.PayloadSlot >= 0)
+                if (serviceRegistered || member.FieldId.IsValid)
                 {
                     throw new InvalidOperationException(
                         "The compiled SOME/IP model is already registered on a stack; compile the description again for another stack.");
@@ -63,7 +62,6 @@ internal static class SomeIpPayloadFieldRegistry
             }
         }
 
-        int slots = 0;
         ReadOnlySpan<SomeIpServiceInfo> services = model.Services.Span;
         for (int s = 0; s < services.Length; s++)
         {
@@ -114,15 +112,12 @@ internal static class SomeIpPayloadFieldRegistry
                 member.OutGroup = twoDirections
                     ? builder.GetOrCreateIndexGroup(outGroup)
                     : member.InGroup;
-                member.PayloadSlot = slots;
-                slots += 2;
 
                 _RegisterRange(builder, protocolId, model, ids, warn, member.In.SitesStart, member.In.SitesCount, inGroup, member.InGroup);
                 _RegisterRange(builder, protocolId, model, ids, warn, member.Out.SitesStart, member.Out.SitesCount, outGroup, member.OutGroup);
             }
         }
 
-        return slots;
     }
 
     #endregion
@@ -253,9 +248,9 @@ internal static class SomeIpPayloadFieldRegistry
                 // The site keeps working under the generic field of its kind. The reason is the message of the host, which names
                 // the offending name; the registration list shows it next to the setting of the description file.
                 site.FieldId = FallbackOf(ids, fieldType);
-                warn(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"The payload field '{site.RegisteredName}' could not be registered ({ex.Message}); its value is shown under the generic field of its kind."));
+                const string fallback = "its value is shown under the generic field of its kind.";
+                warn(Invariant(
+                    $"The payload field '{site.RegisteredName}' could not be registered ({ex.Message}); {fallback}"));
             }
 
             site.GroupId = groupId;

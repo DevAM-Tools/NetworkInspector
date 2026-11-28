@@ -5,7 +5,7 @@ namespace NetworkInspector.Generators;
 /// <summary>
 /// Roslyn incremental source generator for the typed custom-text overloads of <c>MutField</c>: for the partial struct marked with
 /// <c>[CustomTextLadders]</c> it emits <c>AppendWithCustomText</c>, <c>PrependWithCustomText</c>, <c>InsertAfterWithCustomText</c>,
-/// and the <c>Lazy</c> forms of the three, each for 1 to 9 text parts (54 overloads).
+/// and the <c>Lazy</c> forms of the three, each for 1 to 9 text parts (81 overloads including the explicit-input lazy forms).
 /// <para>
 /// <b>Why generated:</b> every overload follows one template (ask the packet whether anyone reads the text; if not, call the plain
 /// method; otherwise capture the parts as a value tuple and defer the formatting with <c>LazyString.FormatLazy</c> and a static
@@ -65,9 +65,15 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
         new("Append", "Appends a field as the last child of this field", false, _ExceptionMax),
         new("Prepend", "Prepends a field as the first child of this field", false, _ExceptionMax),
         new("InsertAfter", "Inserts a field right after this field, as its next sibling", false, _ExceptionRoot),
-        new("AppendLazy", "Appends a lazy container as the last child of this field (see <see cref=\"AppendLazy\"/>)", true, _ExceptionMax),
-        new("PrependLazy", "Prepends a lazy container as the first child (see <see cref=\"PrependLazy\"/>)", true, _ExceptionMax),
-        new("InsertAfterLazy", "Inserts a lazy container right after this field (see <see cref=\"InsertAfterLazy\"/>)", true, _ExceptionRoot),
+        new("AppendLazy", "Appends a lazy container as the last child of this field "
+            + "(see <see cref=\"AppendLazy(FieldId, FieldValue, LazyPopulator)\"/>)",
+            true, _ExceptionMax),
+        new("PrependLazy", "Prepends a lazy container as the first child "
+            + "(see <see cref=\"PrependLazy(FieldId, FieldValue, LazyPopulator)\"/>)",
+            true, _ExceptionMax),
+        new("InsertAfterLazy", "Inserts a lazy container right after this field "
+            + "(see <see cref=\"InsertAfterLazy(FieldId, FieldValue, LazyPopulator)\"/>)",
+            true, _ExceptionRoot),
     ];
 
     #endregion
@@ -141,7 +147,12 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
                 }
 
                 first = false;
-                _EmitOverload(sb, kind, arity);
+                _EmitOverload(sb, kind, arity, explicitInput: false);
+                if (kind.Lazy)
+                {
+                    sb.AppendLine();
+                    _EmitOverload(sb, kind, arity, explicitInput: true);
+                }
             }
         }
 
@@ -153,11 +164,12 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
     /// <param name="sb">The writer.</param>
     /// <param name="kind">The overload family.</param>
     /// <param name="arity">The number of text parts, 1 to <see cref="_MaxArity"/>.</param>
-    private static void _EmitOverload(StringBuilder sb, Kind kind, int arity)
+    /// <param name="explicitInput">Whether to forward a separate input value and shared state to the lazy callback.</param>
+    private static void _EmitOverload(StringBuilder sb, Kind kind, int arity, bool explicitInput)
     {
         string name = kind.Method + "WithCustomText";
         bool carriesRemarks = !kind.Lazy && kind.Method == "Append" && arity == 1;
-        _EmitDocumentation(sb, kind, arity, carriesRemarks);
+        _EmitDocumentation(sb, kind, arity, carriesRemarks, explicitInput);
 
         // Signature: the type parameters T0..Tn-1, the field id and value, the parts, and the populator of a lazy family.
         sb.Append("    public readonly global::NetworkInspector.Core.Fields.MutField ");
@@ -176,18 +188,26 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
             sb.Append(", T").Append(index).Append(" arg").Append(index);
         }
 
-        sb.AppendLine(kind.Lazy
-            ? ", global::NetworkInspector.Core.Protocols.LazyPopulator populator)"
-            : ")");
+        if (kind.Lazy)
+        {
+            sb.Append(", global::NetworkInspector.Core.Protocols.LazyPopulator populator");
+            if (explicitInput)
+            {
+                sb.Append(", in global::NetworkInspector.Core.Fields.FieldValue input, object? shared");
+            }
+        }
+
+        sb.AppendLine(")");
         sb.AppendLine("    {");
 
         // Step 1: nobody reads the text, so append without it and capture nothing.
         string plainArguments = kind.Lazy
             ? "fieldId, value, populator"
             : "fieldId, value";
+        string inputs = explicitInput ? ", in input, shared" : string.Empty;
         sb.AppendLine("        if (!Packet.WantsCustomText(fieldId))");
         sb.AppendLine("        {");
-        sb.AppendLine(Invariant($"            return {kind.Method}({plainArguments});"));
+        sb.AppendLine(Invariant($"            return {kind.Method}({plainArguments}{inputs});"));
         sb.AppendLine("        }");
         sb.AppendLine();
 
@@ -195,11 +215,12 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
         // static lambda: no closure, no per-call delegate; the parts are joined without separators in the invariant culture.
         sb.AppendLine("        global::NetworkInspector.Core.Fields.LazyString text = global::NetworkInspector.Core.Fields.LazyString.FormatLazy(");
         sb.AppendLine(Invariant($"            {_State(arity)},"));
-        sb.AppendLine(Invariant($"            static s => string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $\"{_Template(arity)}\"));"));
+        sb.AppendLine(
+            Invariant($"            static s => string.Create(global::System.Globalization.CultureInfo.InvariantCulture, $\"{_Template(arity)}\"));"));
         string textArguments = kind.Lazy
             ? "fieldId, value, text, populator"
             : "fieldId, value, text";
-        sb.AppendLine(Invariant($"        return {name}({textArguments});"));
+        sb.AppendLine(Invariant($"        return {name}({textArguments}{inputs});"));
         sb.AppendLine("    }");
     }
 
@@ -236,7 +257,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
     /// <param name="carriesRemarks">
     /// Whether this overload holds the remarks that every other overload inherits (the first of the append family).
     /// </param>
-    private static void _EmitDocumentation(StringBuilder sb, Kind kind, int arity, bool carriesRemarks)
+    /// <param name="explicitInput">Whether the overload carries explicit callback input and shared state.</param>
+    private static void _EmitDocumentation(StringBuilder sb, Kind kind, int arity, bool carriesRemarks, bool explicitInput)
     {
         string parts = arity == 1
             ? "1 part"
@@ -277,12 +299,18 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
 
         if (kind.Lazy)
         {
-            sb.AppendLine("    /// <param name=\"populator\">A closure that creates the child fields on demand; called at most once.</param>");
+            sb.AppendLine("    /// <param name=\"populator\">The callback that creates the child fields on demand; called at most once.</param>");
+            if (explicitInput)
+            {
+                sb.AppendLine("    /// <param name=\"input\">The value passed to the callback in Build and Skip.</param>");
+                sb.AppendLine("    /// <param name=\"shared\">Optional shared immutable state for the callback.</param>");
+            }
             sb.AppendLine("    /// <returns>The cursor of the new lazy container.</returns>");
         }
         else
         {
-            sb.AppendLine("    /// <returns>The cursor of the new field; see <see cref=\"Append(FieldId, FieldValue)\"/> for the cursor in Skip mode.</returns>");
+            sb.AppendLine(
+                "    /// <returns>The cursor of the new field; see <see cref=\"Append(FieldId, FieldValue)\"/> for the cursor in Skip mode.</returns>");
         }
 
         sb.AppendLine(Invariant($"    /// <exception cref=\"FieldAppendException\">{kind.Exception}</exception>"));
@@ -314,7 +342,8 @@ public sealed class MutFieldLadderGenerator : IIncrementalGenerator
         "    /// <para>",
         "    /// Cost when the text is wanted: one small object that holds the tuple (see <see cref=\"LazyString.FormatLazy{TState}\"/>); the string",
         "    /// is allocated on first read. Parse thread only before the packet is sealed. A <c>Lazy</c> form also takes a",
-        "    /// <see cref=\"LazyPopulator\"/> as the last parameter (see <see cref=\"AppendLazy\"/>) and returns the cursor of the lazy container.",
+        "    /// <see cref=\"LazyPopulator\"/> and optionally separate input and shared state "
+        + "(see <see cref=\"AppendLazy(FieldId, FieldValue, LazyPopulator)\"/>) and returns the cursor of the lazy container.",
         "    /// </para>",
         "    /// <para>",
         "    /// Rejected: a <c>params object[]</c> overload, which allocates the array and boxes every value-type part on every call,",

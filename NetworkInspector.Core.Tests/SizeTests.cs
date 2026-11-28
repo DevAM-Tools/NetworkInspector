@@ -44,6 +44,7 @@ internal sealed class SizeTests
     [Test]
     public async Task FieldBodyIsSixtyFourBytes()
     {
+        // Sync: FieldStorage.FirstPageSize and PageSize determine the bytes retained per packet.
         await Assert.That(Unsafe.SizeOf<FieldBody>()).IsEqualTo(64);
     }
 

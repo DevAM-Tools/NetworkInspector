@@ -121,7 +121,6 @@ public sealed partial class SomeIpProtocol
     /// <param name="isReplay">Whether this is a re-parse.</param>
     /// <param name="pending">The unit's acceptance decision that is still to be recorded.</param>
     /// <param name="delivered">The payload to hand on (empty when this segment delivers nothing).</param>
-    /// <param name="partial">True when <paramref name="delivered"/> is the gap-free prefix of an incomplete message.</param>
     /// <param name="timing">The method-timing outcome of this segment (present for the segment that completes a response).</param>
     /// <returns>
     /// No error, or the parse error that names the limit that stopped the bind of the reassembled message: the full table of
@@ -137,11 +136,9 @@ public sealed partial class SomeIpProtocol
         bool isReplay,
         ref AcceptanceRecord pending,
         out ReadOnlyMemory<byte> delivered,
-        out bool partial,
         out TimingFact timing)
     {
         delivered = default;
-        partial = false;
         timing = default;
 
         // The TP word is decided from this segment's bytes alone, so it is identical on every parse. The presence is recorded
@@ -253,7 +250,6 @@ public sealed partial class SomeIpProtocol
 
         // What is handed on is the decodable part: the whole message when it is complete, the bytes that arrived without a gap
         // when the last segment fixed the length while a hole remains.
-        partial = outcome.Kind == FragmentOutcomeKind.PartialPrefix;
         delivered = bound[..outcome.PrefixLength];
         return 0;
     }
@@ -463,9 +459,10 @@ public sealed partial class SomeIpProtocol
     /// the reassembler: the effect was recorded by the first parse before the gate raised the watermark, so any thread may expand
     /// the list at any time and see the list of the first parse.
     /// </summary>
-    private ParseResult _PopulateTpSegments(in MutField segments)
+    private ParseResult _PopulateTpSegments(in LazyContext context)
     {
-        if (!segments.Value.Data.TryGetAsU64(out ulong key)
+        MutField segments = context.Container;
+        if (!context.Input.Data.TryGetAsU64(out ulong key)
             || !_TryGetEffect(segments.Packet.Id, (int)key, out SomeIpMessageEffect effect)
             || effect.Tp.Contributors is not { } contributors)
         {

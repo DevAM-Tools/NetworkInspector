@@ -92,8 +92,9 @@ internal sealed class ProbeProtocol : IProtocol
             // The populator may run long after the parse, on any thread; it models a protocol that needs a resource the
             // shutdown released.
             FieldId childId = _ChildFieldId;
-            _ = parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in MutField container) =>
+            _ = parentField.AppendLazy(_ContainerFieldId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _ShutdownCount) != 0, typeof(ProbeProtocol));
                 _ = container.Append(childId, FieldValue.NewU64(7));
                 return 0;

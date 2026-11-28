@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Core.Fields;
 
@@ -179,7 +179,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
             ThrowHelpers.ThrowStaleField();
         }
 
-        // A Skip-mode packet has no field slab: only the synthetic root (index 0) can be read. Anything else would
+        // A Skip-mode packet omits the field tree: only the synthetic root (index 0) can be read. Anything else would
         // read memory that does not exist, so it is rejected up front instead of inside the hot GetFieldRef.
         if (Packet is null || StorageIndex != 0)
         {
@@ -333,7 +333,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
     internal bool NeedsLazyMaterialization
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Packet.GetFieldRef(StorageIndex).NeedsMaterialization;
+        get => Packet.GetFieldRef(StorageIndex).IsLazyPending;
     }
 
     #endregion
@@ -473,10 +473,8 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         {
             Packet.PrepareChildRead(StorageIndex);
         }
-        // The child link is read with a volatile load; WaitUntilFieldPublished then makes sure the slot it points to is
-        // covered by the packet's published field count (a concurrent materializer may have linked it a moment earlier),
-        // so a default FieldBody is never observed. The same pattern guards every link read below.
-        ushort idx = Packet.WaitUntilFieldPublished(Packet.GetFieldRef(StorageIndex).FirstChildIndex);
+        // Link publication follows initialization of the destination slot.
+        ushort idx = Packet.GetFieldRef(StorageIndex).FirstChildIndex;
         if (idx != FieldBody.NullIndex)
         {
             firstChild = new Field(Packet, idx);
@@ -508,7 +506,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
         {
             Packet.PrepareChildRead(StorageIndex);
         }
-        ushort idx = Packet.WaitUntilFieldPublished(Packet.GetFieldRef(StorageIndex).LastChildIndex);
+        ushort idx = Packet.GetFieldRef(StorageIndex).LastChildIndex;
         if (idx != FieldBody.NullIndex)
         {
             lastChild = new Field(Packet, idx);
@@ -536,7 +534,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
             return false;
         }
 
-        ushort idx = Packet.WaitUntilFieldPublished(Packet.GetFieldRef(StorageIndex).NextIndex);
+        ushort idx = Packet.GetFieldRef(StorageIndex).NextIndex;
         if (idx != FieldBody.NullIndex)
         {
             next = new Field(Packet, idx);
@@ -561,7 +559,7 @@ public readonly struct Field : IEquatable<Field>, ISpanFormattable, IUtf8SpanFor
             return false;
         }
 
-        ushort idx = Packet.WaitUntilFieldPublished(Packet.GetFieldRef(StorageIndex).PrevIndex);
+        ushort idx = Packet.GetFieldRef(StorageIndex).PrevIndex;
         if (idx != FieldBody.NullIndex)
         {
             prev = new Field(Packet, idx);

@@ -1897,11 +1897,11 @@ internal sealed class PacketExitPointTests
     }
 
     [Test]
-    public async Task MaterializeAll_PopulatorReRegistersOwnContainer_SetsFieldError()
+    public async Task MaterializeAll_NestedNullCallbackSetsFieldError()
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        ReRegisterLazyProtocol proto = new();
+        NullLazyProtocol proto = new();
         ProtocolId protoId = builder.RegisterProtocol(proto);
         proto.RegisterFields(builder, protoId);
         using Stack stack = builder.Build();
@@ -1926,7 +1926,7 @@ internal sealed class PacketExitPointTests
 
         await Assert.That(packet.IsFinalized).IsTrue();
         await Assert.That(packet.TryGetFieldValue(stack.PacketErrorFieldId, out FieldValue error, materialize: false)).IsTrue();
-        await Assert.That(error.ToString(null, CultureInfo.InvariantCulture)).Contains("re-register");
+        await Assert.That(error.ToString(null, CultureInfo.InvariantCulture)).Contains("null");
         await Assert.That(packet.ErrorCount).IsEqualTo(1);
     }
 
@@ -1971,8 +1971,12 @@ internal sealed class PacketExitPointTests
             {
                 if (packet.RootField().TryGetFirstChild(out Field child, materialize: false))
                 {
-                    _ = child.TryGetNext(out _);
-                    _ = child.TryGetFirstChild(out _, materialize: false);
+                    if (!child.IsValid || child.StorageIndex >= packet.FieldCount(false)
+                        || (child.TryGetNext(out Field next) && (!next.IsValid || next.StorageIndex >= packet.FieldCount(false)))
+                        || (child.TryGetFirstChild(out Field nested, false) && (!nested.IsValid || nested.StorageIndex >= packet.FieldCount(false))))
+                    {
+                        throw new InvalidOperationException("A published link reached an unfinished slot.");
+                    }
                 }
             }
         });
@@ -1981,80 +1985,7 @@ internal sealed class PacketExitPointTests
     }
 
     [Test]
-    public async Task WaitUntilFieldPublished_IndexAheadOfCount_ReturnsAfterMaterialize()
-    {
-        using SettingsManager settingsManager = new();
-        StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
-        FatDualLazyProtocol proto = new();
-        ProtocolId protoId = builder.RegisterProtocol(proto);
-        proto.RegisterFields(builder, protoId);
-        using Stack stack = builder.Build();
-
-        Packet packet;
-        {
-            ParseOptions options = new(firstProtocol: protoId);
-            if (!Packet.TryParse(
-                0,
-                stack,
-                _MakeFrame(stack, new byte[14]),
-                in options,
-                out Packet? parsed,
-                out ParseFailure failure) || parsed is null)
-            {
-                throw new InvalidOperationException(failure.ToString());
-            }
-
-            packet = parsed;
-        }
-        ushort ahead = 20;
-        ushort published = 0;
-        using Barrier start = new(2);
-
-        TimeSpan timeout = TimeSpan.FromSeconds(5);
-        using CancellationTokenSource stop = new();
-        Task waiter = DedicatedTestWorker.Start("field-publication-waiter", () =>
-        {
-            // The production wait has no cancellation parameter. Interrupt only this dedicated test thread when
-            // publication fails or times out, so it cannot keep spinning after the failed test.
-            using CancellationTokenRegistration interrupt = stop.Token.Register(Thread.CurrentThread.Interrupt);
-            try
-            {
-                start.SignalAndWait(stop.Token);
-                published = packet.WaitUntilFieldPublished(ahead);
-            }
-            catch (ThreadInterruptedException) when (stop.IsCancellationRequested)
-            {
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested)
-            {
-            }
-        });
-        try
-        {
-            Task publisher = DedicatedTestWorker.Start("field-publisher", () =>
-            {
-                if (!start.SignalAndWait(timeout))
-                {
-                    throw new TimeoutException("The publication waiter did not reach the barrier.");
-                }
-
-                packet.MaterializeAll();
-            });
-            await publisher.WaitAsync(timeout);
-            await waiter.WaitAsync(timeout);
-        }
-        finally
-        {
-            await stop.CancelAsync();
-            await waiter;
-        }
-
-        await Assert.That(published).IsEqualTo(ahead);
-        await Assert.That(packet.FieldCount(materialize: false)).IsGreaterThan(ahead);
-    }
-
-    [Test]
-    public async Task ParseFrame_AbandonedCacheDuringAppend_PublishesTombstoneAndSeals()
+    public async Task ParseFrame_AbandonedCacheDuringAppend_RecordsErrorAndSeals()
     {
         using SettingsManager settingsManager = new();
         StackBuilder builder = new(settingsManager, new FrameInterfaceRegistry());
@@ -2066,8 +1997,7 @@ internal sealed class PacketExitPointTests
         proto.Cache = cache;
         ParseOptions options = new(FieldTreeMode.Build, cache, firstProtocol: protoId);
 
-        // The failing record is caught at the parse boundary; recording that error into the abandoned cache
-        // fails again, so the error is stored without the cache instead of escaping TryParse.
+        // Dispatch catches the rejected insert. Its diagnostic uses the remaining slot after detaching the cache.
         bool parsed = Packet.TryParse(
             0,
             stack,
@@ -2183,7 +2113,7 @@ internal sealed class PacketExitPointTests
         await Assert.That(failure).IsEqualTo(ParseFailure.IndexStackMismatch);
     }
 
-    /// <summary>Every <c>packet.error</c> text of the packet, joined; tombstones have no text.</summary>
+    /// <summary>Every diagnostic text recorded in the packet, joined.</summary>
     private static string _ErrorTexts(Packet packet, Stack stack)
     {
         System.Text.StringBuilder texts = new();
@@ -2359,16 +2289,18 @@ internal sealed class PacketExitPointTests
         {
             FieldId leafId = _LeafId;
             int childCount = childrenPerContainer;
-            MutField containerA = parentField.AppendLazy(_ContainerAId, FieldValue.None, (in MutField field) =>
+            MutField containerA = parentField.AppendLazy(_ContainerAId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 for (int i = 0; i < childCount; i++)
                 {
                     field.Append(leafId, FieldValue.NewU64((ulong)i));
                 }
                 return 0;
             });
-            MutField containerB = parentField.AppendLazy(_ContainerBId, FieldValue.None, (in MutField field) =>
+            MutField containerB = parentField.AppendLazy(_ContainerBId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 for (int i = 0; i < childCount; i++)
                 {
                     field.Append(leafId, FieldValue.NewU64(1000UL + (ulong)i));
@@ -2429,8 +2361,9 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId containerId = _ContainerFieldId;
-            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in MutField field) =>
+            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 _PopulatorEntered?.Set();
                 _ReleasePopulator?.Wait(TimeSpan.FromSeconds(30));
                 field.Append(containerId, FieldValue.NewU64(1));
@@ -2457,8 +2390,9 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId containerId = _ContainerFieldId;
-            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in MutField field) =>
+            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 Thread.Sleep(40);
                 field.Append(containerId, FieldValue.NewU64(1));
                 return 0;
@@ -2507,8 +2441,9 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId containerId = _ContainerFieldId;
-            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in MutField field) =>
+            MutField container = parentField.AppendLazy(containerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 if (throwOnPopulate)
                 {
                     throw new InvalidOperationException("lazy boom");
@@ -2545,10 +2480,12 @@ internal sealed class PacketExitPointTests
         {
             FieldId innerId = _InnerId;
             FieldId innerChildId = _InnerChildId;
-            parentField.AppendLazy(_OuterId, FieldValue.None, (in MutField outer) =>
+            parentField.AppendLazy(_OuterId, FieldValue.None, (in LazyContext outerContext) =>
             {
-                outer.AppendLazy(innerId, FieldValue.None, (in MutField inner) =>
+                MutField outer = outerContext.Container;
+                outer.AppendLazy(innerId, FieldValue.None, (in LazyContext innerContext) =>
                 {
+                    MutField inner = innerContext.Container;
                     inner.Append(innerChildId, FieldValue.NewU64(42));
                     return 0;
                 });
@@ -2581,19 +2518,23 @@ internal sealed class PacketExitPointTests
         {
             FieldId nestedId = _NestedId;
             FieldId leafId = _LeafId;
-            parentField.AppendLazy(_ContainerAId, FieldValue.None, (in MutField container) =>
+            parentField.AppendLazy(_ContainerAId, FieldValue.None, (in LazyContext containerContext) =>
             {
-                container.AppendLazy(nestedId, FieldValue.None, (in MutField nested) =>
+                MutField container = containerContext.Container;
+                container.AppendLazy(nestedId, FieldValue.None, (in LazyContext nestedContext) =>
                 {
+                    MutField nested = nestedContext.Container;
                     nested.Append(leafId, FieldValue.NewU64(1));
                     return 0;
                 });
                 return 0;
             });
-            parentField.AppendLazy(_ContainerBId, FieldValue.None, (in MutField container) =>
+            parentField.AppendLazy(_ContainerBId, FieldValue.None, (in LazyContext containerContext) =>
             {
-                container.AppendLazy(nestedId, FieldValue.None, (in MutField nested) =>
+                MutField container = containerContext.Container;
+                container.AppendLazy(nestedId, FieldValue.None, (in LazyContext nestedContext) =>
                 {
+                    MutField nested = nestedContext.Container;
                     nested.Append(leafId, FieldValue.NewU64(2));
                     return 0;
                 });
@@ -2627,10 +2568,12 @@ internal sealed class PacketExitPointTests
             for (int i = 0; i < 7; i++)
             {
                 ulong captured = (ulong)i;
-                parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField container) =>
+                parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext containerContext) =>
                 {
-                    container.AppendLazy(nestedId, FieldValue.None, (in MutField nested) =>
+                    MutField container = containerContext.Container;
+                    container.AppendLazy(nestedId, FieldValue.None, (in LazyContext nestedContext) =>
                     {
+                        MutField nested = nestedContext.Container;
                         nested.Append(leafId, FieldValue.NewU64(captured));
                         return 0;
                     });
@@ -2660,8 +2603,9 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId leafId = _LeafId;
-            parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField field) =>
+            parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 field.Append(leafId, FieldValue.NewU64(1));
                 throw new InvalidOperationException("boom");
             });
@@ -2691,8 +2635,9 @@ internal sealed class PacketExitPointTests
             for (int i = 0; i < 9; i++)
             {
                 ulong captured = (ulong)i;
-                parentField.AppendLazy(containerId, FieldValue.None, (in MutField field) =>
+                parentField.AppendLazy(containerId, FieldValue.None, (in LazyContext fieldContext) =>
                 {
+                    MutField field = fieldContext.Container;
                     field.Append(leafId, FieldValue.NewU64(captured));
                     return 0;
                 });
@@ -2749,7 +2694,7 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             _AppendNested(in parentField, 0);
-            parentField.AppendLazy(_BoxId, FieldValue.None, (in MutField _) => ++SiblingCallbacks);
+            parentField.AppendLazy(_BoxId, FieldValue.None, (in LazyContext _) => ++SiblingCallbacks);
             return data.Length;
         }
 
@@ -2761,8 +2706,9 @@ internal sealed class PacketExitPointTests
             }
 
             FieldId boxId = _BoxId;
-            parent.AppendLazy(boxId, FieldValue.None, (in MutField child) =>
+            parent.AppendLazy(boxId, FieldValue.None, (in LazyContext childContext) =>
             {
+                MutField child = childContext.Container;
                 DeepestCallback = depth;
                 _AppendNested(in child, depth + 1);
                 return 0;
@@ -2788,14 +2734,16 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId leafId = _LeafId;
-            MutField container = parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField field) =>
+            MutField container = parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
+                MutField field = fieldContext.Container;
                 field.Append(leafId, FieldValue.NewU64(1));
                 return 0;
             });
             FieldId nestedLeafId = _LeafId;
-            parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField nested) =>
+            parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext nestedContext) =>
             {
+                MutField nested = nestedContext.Container;
                 nested.Append(nestedLeafId, FieldValue.NewU64(2));
                 return 0;
             });
@@ -2807,7 +2755,7 @@ internal sealed class PacketExitPointTests
         }
     }
 
-    private sealed class ReRegisterLazyProtocol : IProtocol
+    private sealed class NullLazyProtocol : IProtocol
     {
         private FieldId _ContainerId;
 
@@ -2821,10 +2769,10 @@ internal sealed class PacketExitPointTests
 
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
-            parentField.AppendLazy(_ContainerId, FieldValue.None, (in MutField field) =>
+            parentField.AppendLazy(_ContainerId, FieldValue.None, (in LazyContext fieldContext) =>
             {
-                field.Packet.RegisterLazyPopulator(
-                    field.FieldId, field.StorageIndex, FieldValue.None, default, static (in MutField _) => 0);
+                MutField field = fieldContext.Container;
+                field.AppendLazy(field.FieldId, FieldValue.None, null!);
                 return 0;
             });
             return 14;
@@ -2850,8 +2798,9 @@ internal sealed class PacketExitPointTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             FieldId leafId = _LeafId;
-            parentField.AppendLazy(_ContainerAId, FieldValue.None, (in MutField container) =>
+            parentField.AppendLazy(_ContainerAId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 for (int i = 0; i < 24; i++)
                 {
                     container.Append(leafId, FieldValue.NewU64((ulong)i));
@@ -2859,8 +2808,9 @@ internal sealed class PacketExitPointTests
 
                 return 0;
             });
-            parentField.AppendLazy(_ContainerBId, FieldValue.None, (in MutField container) =>
+            parentField.AppendLazy(_ContainerBId, FieldValue.None, (in LazyContext containerContext) =>
             {
+                MutField container = containerContext.Container;
                 for (int i = 0; i < 24; i++)
                 {
                     container.Append(leafId, FieldValue.NewU64((ulong)(100 + i)));

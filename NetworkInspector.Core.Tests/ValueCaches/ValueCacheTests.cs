@@ -761,13 +761,14 @@ internal sealed class ValueCacheExerciseProtocol : IProtocol
         parentField.Append(NoneId, FieldValue.None);
 
         FieldId ttlId = LazyTtlId;
-        parentField.AppendLazy(LazyContainerId, FieldValue.None, (in MutField container) =>
+        parentField.AppendLazy(LazyContainerId, FieldValue.None, (in LazyContext containerContext) =>
         {
+            MutField container = containerContext.Container;
             container.Append(ttlId, FieldValue.NewU64(64));
             return 0;
         });
 
-        parentField.AppendLazy(LazyNoGroupId, FieldValue.None, (in MutField _) => 0);
+        parentField.AppendLazy(LazyNoGroupId, FieldValue.None, (in LazyContext _) => 0);
 
         return data.Length;
     }

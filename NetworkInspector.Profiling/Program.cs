@@ -25,10 +25,10 @@ namespace NetworkInspector.Profiling;
 ///                                           --affinity pins every child to the processor mask (Windows,
 ///                                           Linux); --warmup/--duration replace the phase lengths of
 ///                                           every child (both variants alike)
-///   profiling.exe --report &lt;csv&gt; --out &lt;md&gt; [--noise &lt;aaCsv&gt;] [--set a,b,…] [--title &lt;text&gt;]
-///                 [--min-improvement &lt;fraction&gt;] [--floor &lt;fraction&gt;]
+///   profiling.exe --report &lt;csv[,csv…]&gt; --out &lt;md&gt; [--noise &lt;aaCsv&gt;] [--set a,b,…] [--title &lt;text&gt;]
+///                 [--min-improvement &lt;fraction&gt;] [--floor &lt;fraction&gt;] [--statistic median|best] [--stable &lt;fraction&gt;]
 ///                                         — medians, Δ, noise limits, geomean, GC pause, retained memory,
-///                                           gate verdict (exit 0 PASS, 3 FAIL, 1 invalid input);
+///                                           gate verdict (exit 0 PASS, 3 FAIL, 4 re-measure unstable scenarios, 1 invalid input);
 ///                                           defaults: --min-improvement 0.03, --floor 0.02
 ///   profiling.exe --run-once &lt;name&gt; --result &lt;csv&gt; --variant &lt;A|B&gt; --run &lt;n&gt;
 ///                                         — one child run (used by --ab)
@@ -36,6 +36,8 @@ namespace NetworkInspector.Profiling;
 ///                                         — deterministic reference captures for export comparisons
 ///   profiling.exe --write-filter-verdicts &lt;dir&gt; --out &lt;file&gt;
 ///                                         — filter verdict oracle over the captures in &lt;dir&gt;
+///   profiling.exe --write-field-digest &lt;dir&gt; --out &lt;file&gt;
+///                                         — tree paths, observer visits and value-cache rows for each capture frame
 ///   profiling.exe --write-session-digest &lt;dir&gt; --out &lt;file&gt;
 ///                                         — session result oracle over the captures in &lt;dir&gt;
 ///   profiling.exe --write-export-sizes &lt;dir&gt; --out &lt;csv&gt; [--frames &lt;n&gt;]
@@ -91,7 +93,9 @@ internal static class Program
                 parsed.OutPath!,
                 parsed.Title ?? "A/B comparison",
                 parsed.MinImprovement,
-                parsed.Floor);
+                parsed.Floor,
+                parsed.Statistic,
+                parsed.StableLimit);
         }
 
         if (parsed.GoldenDirectory is not null)
@@ -127,6 +131,11 @@ internal static class Program
         if (parsed.VerdictInputs is not null)
         {
             return FilterVerdictWriter.Run(parsed.VerdictInputs, parsed.OutPath!);
+        }
+
+        if (parsed.FieldDigestInputs is not null)
+        {
+            return FieldDigestWriter.Run(parsed.FieldDigestInputs, parsed.OutPath!);
         }
 
         if (parsed.DigestInputs is not null)
@@ -228,6 +237,8 @@ internal static class Program
 
             // ── Ingest / Redissect ───────────────────────────────────────────────
             new ParseIngestUdpScenario(),
+            new PacketSharedReadersScenario(4),
+            new PacketSharedReadersScenario(8),
             new RedissectParallelUdpScenario(threadCount: 1),
             new RedissectParallelUdpScenario(threadCount: 2),
             new RedissectParallelUdpScenario(threadCount: 4),
@@ -564,9 +575,11 @@ internal static class Program
         // Timed profiling phase: call Run() until the configured duration has elapsed.
         Console.WriteLine(
             Invariant($"Running for {timedDuration.TotalSeconds:F1} s..."));
+        TimeSpan pauseBefore = GC.GetTotalPauseDuration();
         Stopwatch sw = Stopwatch.StartNew();
         (long timedIterations, long runTicks, long runAlloc) = _RunForDuration(scenario, timedDuration);
         sw.Stop();
+        double pausePercent = (GC.GetTotalPauseDuration() - pauseBefore).TotalSeconds * 100 / sw.Elapsed.TotalSeconds;
 
         // Capture GC counters after the timed phase.
         // The precise: true heap walk overhead (same as above) is again outside the hot loop.
@@ -623,7 +636,7 @@ internal static class Program
                 $"  GC Collections: Gen0={gen0After - gen0Before}, Gen1={gen1After - gen1Before}, Gen2={gen2After - gen2Before}"));
         Console.WriteLine(
             Invariant(
-                $"  GC Heap: {gcInfo.HeapSizeBytes / 1024.0 / 1024:F1} MB, Pause: {gcInfo.PauseTimePercentage:F1}%"));
+                $"  GC Heap: {gcInfo.HeapSizeBytes / 1024.0 / 1024:F1} MB, Pause: {pausePercent:F1}%"));
         Console.WriteLine(
             Invariant($"  Lock contentions (timed phase): {contentionAfter - contentionBefore:N0}"));
         if (totalWorkUnits > 0)
@@ -663,7 +676,7 @@ internal static class Program
             gen0After - gen0Before,
             gen1After - gen1Before,
             gen2After - gen2Before,
-            gcInfo.PauseTimePercentage,
+            pausePercent,
             retained);
     }
 

@@ -101,12 +101,12 @@ public sealed partial class VlanProtocol : IProtocol
 
     /// <summary>
     /// Populates VLAN child fields at materialisation time.
-    /// Re-parses the 4-byte header from the stored bytes to avoid per-packet closures: the container value is the only
-    /// state a populator receives, and capturing the decoded values would allocate a closure per packet.
+    /// Re-parses the four-byte input header so the callback can expand each packet without capturing decoded values.
     /// </summary>
-    private ParseResult _PopulateVlanFields(in MutField container)
+    private ParseResult _PopulateVlanFields(in LazyContext context)
     {
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> headerBytes))
+        MutField container = context.Container;
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> headerBytes))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }
@@ -169,7 +169,8 @@ public sealed partial class VlanProtocol : IProtocol
         ReadOnlyMemory<byte> headerBytes = data[.._HeaderSize];
         FieldValue headerValue = FieldValue.NewBytes(headerBytes)
             .WithCustomRepresentation(new LazyString("4 bytes"));
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, headerValue, "802.1Q Virtual LAN, PRI: ", pcp, ", DEI: ", dei ? 1 : 0, ", ID: ", vid, _Populator);
+        parentField.AppendLazyWithCustomText(_ProtocolFieldId, headerValue, "802.1Q Virtual LAN, PRI: ", pcp,
+            ", DEI: ", dei ? 1 : 0, ", ID: ", vid, _Populator);
 
         // Dispatch to next protocol on parentField (sibling dispatch: the next layer is a sibling of the lazy vlan node, and
         // is parsed eagerly; only the VLAN's own child fields are deferred). The payload is a slice, not a copy.

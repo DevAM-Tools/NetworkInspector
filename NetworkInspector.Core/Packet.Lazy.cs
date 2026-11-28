@@ -6,39 +6,22 @@ public sealed partial class Packet
 {
     #region Lazy fields
 
+    /// <summary>Number of spin iterations before a waiting materializing reader may sleep.</summary>
+    private const int _WriterSleepThreshold = 256;
+
     /// <summary>
-    /// How many lazy populators the current thread is executing right now (nesting counts). A thread inside a populator never
-    /// waits for another lazy field that is being populated: the field in progress may be the one it is populating itself
-    /// (post-Seal a populator that reads its own container would spin for ever), and two populators waiting for each other's
-    /// field would deadlock. Such a read sees the children linked so far, without waiting. Thread-static
-    /// because the limit and reentrant wait decision concern the calling thread. Updated once
-    /// per populator call. Rejected: a thread id in the field body (a layout change on the hottest struct for a rare case) and
-    /// a try/finally-free counter (an exception in a populator would leave the thread "inside" for good).
+    /// Depth of callbacks on the current thread, including callbacks on other packets. Enforces the nesting limit and
+    /// avoids a wait cycle when two callbacks read each other's packets. A same-thread read of its own callback
+    /// sees the children published so far.
     /// </summary>
     [ThreadStatic]
     private static int _PopulatorDepth;
 
-    // A post-seal writer can only modify links in its claimed subtree. Nested materialization on this
-    // thread temporarily replaces the claim and restores it before returning to its calling populator.
-    [ThreadStatic]
-    private static Packet? _WritingPacket;
-    [ThreadStatic]
-    private static ushort _WritingContainer;
-
     /// <summary>
-    /// The parse writer stores outer callbacks here. Each field's claim gives one reader exclusive
+    /// The packet writer stores pending callbacks here. Its materialization claim gives it exclusive
     /// access to its delegate slot. The pending count lives on the packet for cheap reader fast paths.
     /// </summary>
     private LazyPopulatorRegistry _Lazy;
-
-    /// <summary>
-    /// Number of lazy materializations in flight after the seal (<see cref="Interlocked"/>). A recycle refuses to run while it
-    /// is not 0, so no populator reads storage that is cleared.
-    /// </summary>
-    private volatile int _ActiveLazyMaterializations;
-
-    /// <summary>Number of active materializing calls. A joined reader participates in the same recycle exclusion as its writer.</summary>
-    internal int ActiveLazyMaterializations => _ActiveLazyMaterializations;
 
     /// <summary>
     /// Whether any lazy fields exist that have not been populated yet.
@@ -50,136 +33,35 @@ public sealed partial class Packet
         get => Volatile.Read(ref _PendingLazyCount) > 0;
     }
 
-    /// <summary>
-    /// Completes a lazy insertion. Only the parse writer can register deferred work. A descendant of a lazy
-    /// container is filled inline, including descendants added through a cursor obtained by navigation.
-    /// </summary>
-    internal void RegisterLazyPopulator(
-        FieldId fieldId, ushort fieldIndex, scoped in FieldValue value, LazyString customText, LazyPopulator populator,
-        MutField.Ancestry parentPath = MutField.Ancestry.Unknown, bool notifyInsert = false)
-    {
-        if (!_HasFieldTree)
-        {
-            _RegisterSkipPopulator(fieldId, in value, customText, populator, parentPath);
-            return;
-        }
-
-        ref FieldBody body = ref _Fields.Slot(fieldIndex);
-        bool inline = false;
-        string? error = null;
-        if (populator is null)
-        {
-            error = "Lazy populator must not be null.";
-        }
-        else if (!notifyInsert && body.IsLazyMaterializationInProgress())
-        {
-            error = "Lazy populator must not re-register the container being materialized.";
-        }
-        else
-        {
-            inline = parentPath == MutField.Ancestry.InsideLazy || _Finalized != 0 ||
-                (parentPath == MutField.Ancestry.Unknown && _HasLazyAncestor(body.ParentIndex));
-            if (!inline)
-            {
-                if (_Lazy.TryAdd(populator, out ushort lazyIndex))
-                {
-                    body.LazyIndex = lazyIndex;
-                    // Only the parse writer may register; no concurrent decrement exists before seal.
-                    _PendingLazyCount++;
-                }
-                else
-                {
-                    error = "Lazy populator table exceeded maximum slot count.";
-                }
-            }
-        }
-
-        // Publish the outer container's pending state before notifying user code. A reentrant observer may materialize
-        // this container, or another populator may navigate here and append a logical descendant during OnField.
-        // Parent notification still precedes child notification when the watch requests immediate expansion.
-        bool observed = !_Observers.IsEmpty;
-        if (notifyInsert && observed)
-        {
-            _ObserveProducedField(fieldId, in body.Value, in body.CustomText, fieldIndex, hasField: true);
-        }
-        if (error is not null)
-        {
-            SetFieldError(fieldIndex, error);
-        }
-        else if (inline)
-        {
-            MutField container = new(this, fieldIndex, fieldId, MutField.Ancestry.InsideLazy, MutField.Ancestry.InsideLazy);
-            _RunPopulator(in container, populator!); // A null populator set error above.
-        }
-        else if (observed && _WatchExpands(fieldId))
-        {
-            MaterializeLazyField(fieldIndex);
-        }
-    }
-
-    private void _RegisterSkipPopulator(FieldId fieldId, in FieldValue value, LazyString customText, LazyPopulator populator,
-        MutField.Ancestry parentPath)
-    {
-        if (populator is null)
-        {
-            SetFieldError(FieldBody.SkipStorageIndex, "Lazy populator must not be null.");
-        }
-        else if (parentPath == MutField.Ancestry.InsideLazy || WantsSkipContents(fieldId))
-        {
-            _PushSkipScratch(fieldId, in value, customText);
-            try
-            {
-                MutField scratch = new(this, _SkipScratchDepth, parentPath);
-                _RunPopulator(in scratch, populator);
-            }
-            finally
-            {
-                _PopSkipScratch();
-            }
-        }
-    }
-
     internal bool WantsSkipContents(FieldId id) => _HasParseHooks &&
         (_ActiveValueCache?.ShouldMaterialize(id) == true || (!_Observers.IsEmpty && _WatchExpands(id)));
 
-    private bool _HasLazyAncestor(ushort parent)
-    {
-        while (parent != 0 && parent != FieldBody.NullIndex)
-        {
-            ref FieldBody ancestor = ref GetFieldRef(parent);
-            if (ancestor.IsLazyContainer)
-            {
-                return true;
-            }
-            parent = ancestor.ParentIndex;
-        }
-        return false;
-    }
+    // Only the packet writer reads and saves this scope. A request for a whole subtree also covers lazy children
+    // created by its callback, even if an intermediate container is absent from the selected columns.
+    private bool _ExpandNested;
 
     /// <summary>
-    /// Completes the writer of a child list before a materializing read starts at an arbitrary field.
-    /// A flat lookup can reach an eager descendant while its outer callback is still adding children.
-    /// Post-seal descendants carry their outer slot, so joining it takes one lookup at any tree depth.
+    /// Joins an expansion when a materializing reader reached a child while its writer was still appending siblings.
+    /// A lookup on an eager field published after seal may reach the unfinished subtree through storage order.
     /// </summary>
     internal void PrepareChildRead(ushort index)
     {
-        if (!HasUnpopulatedLazyFields)
+        if (!HasUnpopulatedLazyFields || index == FieldBody.NullIndex)
         {
             return;
         }
 
-        int sealedCount = _SealedFieldCount;
-        if (sealedCount > 0 && index >= sealedCount)
+        if (GetFieldRef(index).IsLazyPending)
         {
-            index = GetFieldRef(index).WriterContainer;
+            MaterializeLazyField(index);
         }
-        if (index != FieldBody.NullIndex && GetFieldRef(index).IsLazyPending)
+        else if (_Finalized != 0 && index >= _SealedFieldCount && Volatile.Read(ref _Writer) != 0)
         {
             MaterializeLazyField(index);
         }
     }
 
-    private bool _RunPopulator(in MutField container, LazyPopulator populator)
+    private bool _RunPopulator(in MutField container, in FieldValue input, object? shared, LazyPopulator populator)
     {
         if (_PopulatorDepth != 0)
         {
@@ -195,7 +77,8 @@ public sealed partial class Packet
         _PopulatorDepth++;
         try
         {
-            ParseResult result = populator(in container);
+            LazyContext context = new(in container, in input, shared);
+            ParseResult result = populator(in context);
             if (result.TryGetError(out ParseError error))
             {
                 SetFieldError(container.StorageIndex, Invariant($"Lazy field population failed: {error}"));
@@ -215,192 +98,135 @@ public sealed partial class Packet
     }
 
     /// <summary>
-    /// Materializes a lazy field's children if not already populated.
-    /// <para>
-    /// <b>Pre-Seal (single-threaded):</b> Marks the field in progress before calling parser code, so a nested claim
-    /// sees the marker. Only the parse thread can access the packet here. It neither counts the
-    /// materializer in <c>_ActiveLazyMaterializations</c> nor consults the recycle gate nor spins, because no other thread
-    /// reads or recycles the packet before <see cref="Seal"/>.
-    /// </para>
-    /// <para>
-    /// <b>Post-Seal (concurrent):</b> Counts the materializer in
-    /// <c>_ActiveLazyMaterializations</c> before re-reading the recycle gate, then per-field CAS
-    /// so exactly one thread executes each populator; other threads spin until the field's lazy
-    /// index clears, so every caller returns with a finished child list. Callers must therefore enter this method while the
-    /// field is merely <i>in progress</i> as well (<see cref="FieldBody.IsLazyPending"/>, not
-    /// <see cref="FieldBody.NeedsMaterialization"/>). A thread that is itself inside a populator does not wait (it could be
-    /// waiting for its own field).
-    /// </para>
+    /// Materializes a pending container with the packet's single writer. The registry slot is consumed before invoking
+    /// the callback, so a reentrant read stays within the existing claim. Other threads see pending until it finishes.
     /// </summary>
-    /// <param name="fieldIndex">Storage index of the container field.</param>
-    /// <returns>
-    /// <see langword="true"/> when this call ran the populator to its end; <see langword="false"/> when there was nothing to do,
-    /// another thread populated the field (this call then waited for it), or the populator reported or threw an error (the
-    /// error is recorded under the container and counted in <see cref="ErrorCount"/>).
-    /// </returns>
-    internal bool MaterializeLazyField(ushort fieldIndex)
+    internal bool MaterializeLazyField(ushort fieldIndex, bool descendants = false)
     {
-        if (!HasUnpopulatedLazyFields)
+        if (!HasUnpopulatedLazyFields || !_TryEnterWriter(out bool release))
         {
             return false;
         }
-        if (_Finalized == 0)
-        {
-            return _MaterializeDuringParse(fieldIndex);
-        }
 
-        // Publish Active before re-reading the gate so PrepareForReuse cannot sample zero
-        // under a live materializer and Array.Clear cannot run under GetFieldRef.
-        Interlocked.Increment(ref _ActiveLazyMaterializations);
         try
         {
-            if (!_Lazy.HasTable || !HasUnpopulatedLazyFields || _RecycleGate != 0)
-            {
-                return false;
-            }
-
-            ref FieldBody body = ref GetFieldRef(fieldIndex);
-
-            // Per-field pre-check before claiming (cheap filter)
-            if (!body.NeedsMaterialization)
-            {
-                if (body.ReadLazyIndexVolatile() == 0)
-                {
-                    return false;
-                }
-
-                // Another thread is materializing this field — spin until complete, so the caller reads a finished child
-                // list. Not from inside a populator (see _PopulatorDepth): there the field in progress may be our own.
-                if (_PopulatorDepth == 0 && body.IsLazyMaterializationInProgress())
-                {
-                    SpinWait spin = default;
-                    while (body.IsLazyMaterializationInProgress())
-                    {
-                        spin.SpinOnce();
-                    }
-                }
-                return false;
-            }
-
-            SpinWait waiter = default;
-            ushort lazyPopulatorIndex;
-            while (!body.TryClaimLazyMaterialization(out lazyPopulatorIndex))
-            {
-                if (body.ReadLazyIndexVolatile() == 0 || _PopulatorDepth != 0)
-                {
-                    return false;
-                }
-                waiter.SpinOnce();
-            }
-
-            Packet? previousPacket = _WritingPacket;
-            ushort previousContainer = _WritingContainer;
-            _WritingPacket = this;
-            _WritingContainer = fieldIndex;
-            try
-            {
-                return _RunStoredPopulator(fieldIndex, body.FieldId, lazyPopulatorIndex);
-            }
-            finally
-            {
-                _WritingPacket = previousPacket;
-                _WritingContainer = previousContainer;
-                body.FinishLazyMaterialization();
-                Interlocked.Decrement(ref _PendingLazyCount);
-            }
+            return fieldIndex < _FieldCount && _RunPending(fieldIndex, descendants);
         }
         finally
         {
-            Interlocked.Decrement(ref _ActiveLazyMaterializations);
+            if (release)
+            {
+                Volatile.Write(ref _Writer, 0);
+            }
         }
     }
 
-    // The parse thread is the sole reader and writer. There is no callback between reading the pending slot and
-    // setting the marker. A reentrant call from the populator sees the marker and returns immediately.
-    private bool _MaterializeDuringParse(ushort fieldIndex)
+    /// <summary>Takes the writer or reenters a claim already held by this thread. A recycle invalidates a waiting reader.</summary>
+    private bool _TryEnterWriter(out bool release)
     {
-        ref FieldBody body = ref GetFieldRef(fieldIndex);
+        release = false;
+        int thread = Environment.CurrentManagedThreadId;
+        if (Volatile.Read(ref _Writer) == thread)
+        {
+            return true;
+        }
+
+        ushort stamp = ParseStamp;
+        SpinWait wait = default;
+        while (_Finalized != 0 && stamp == ParseStamp)
+        {
+            if (Interlocked.CompareExchange(ref _Writer, thread, 0) == 0)
+            {
+                if (stamp == ParseStamp && _Finalized != 0)
+                {
+                    release = true;
+                    return true;
+                }
+                Volatile.Write(ref _Writer, 0);
+                return false;
+            }
+            if (_PopulatorDepth != 0)
+            {
+                // This thread already writes another packet. Joining its peer could form an inter-packet cycle.
+                return false;
+            }
+            wait.SpinOnce(_WriterSleepThreshold);
+        }
+        return false;
+    }
+
+    /// <summary>Runs one registry entry once and restores the writer's outer scope before releasing the pending count.</summary>
+    private bool _RunPending(ushort container, bool descendants)
+    {
+        ref FieldBody body = ref GetFieldRef(container);
         ushort slot = body.LazyIndex;
-        if (slot == 0 || slot >= FieldBody.LazyIndexMaterializingBit)
+        if (slot == 0)
         {
             return false;
         }
-        body.LazyIndex = (ushort)(slot | FieldBody.LazyIndexMaterializingBit);
+        LazyEntry entry = _Lazy.Take(slot, in body.Value);
+        if (entry.Populator is not { } populator)
+        {
+            return false;
+        }
+
+        bool previousDemand = _ExpandNested;
+        _ExpandNested = descendants || _ActiveValueCache?.ShouldMaterialize(body.FieldId) == true;
+        (ushort outer, int start) = (_ClaimContainer, _ClaimStart);
+        (_ClaimContainer, _ClaimStart) = (container, _FieldCount);
         try
         {
-            return _RunStoredPopulator(fieldIndex, body.FieldId, slot);
+            MutField cursor = new(this, container, body.FieldId);
+            return _RunPopulator(in cursor, in entry.Input, entry.Shared, populator);
         }
         finally
         {
+            _ExpandNested = previousDemand;
+            bool nestedWrites = outer != FieldBody.NullIndex && start >= 0 && _FieldCount > (_ClaimStart >= 0 ? _ClaimStart : ~_ClaimStart);
+            (_ClaimContainer, _ClaimStart) = (outer, nestedWrites ? ~start : start);
             body.FinishLazyMaterialization();
-            _PendingLazyCount--;
+            Volatile.Write(ref _PendingLazyCount, _PendingLazyCount - 1);
         }
     }
 
-    private bool _RunStoredPopulator(ushort fieldIndex, FieldId fieldId, ushort slot)
-    {
-        MutField container = new(this, fieldIndex, fieldId, MutField.Ancestry.InsideLazy, MutField.Ancestry.Ordinary);
-        return _RunPopulator(in container, _Lazy.Take(slot));
-    }
+    /// <summary>Completes all outstanding containers, taking the writer once for the traversal.</summary>
+    public void MaterializeAll() => _MaterializeSelected(null);
 
-    /// <summary>
-    /// Materializes all lazy fields that have not been populated yet.
-    /// <para>
-    /// <b>Pre-Seal:</b> Called single-threaded during parse. Takes no recycle-gate or active-materializer accounting
-    /// and does not spin; <see cref="MaterializeLazyField"/> makes a single claim attempt per field.
-    /// </para>
-    /// <para>
-    /// <b>Post-Seal:</b> Thread-safe. Multiple threads may call concurrently; each waits
-    /// until all lazy fields are fully populated before returning. A thread that is itself inside a populator does not
-    /// wait for the fields that are still in progress (one of them may be its own container).
-    /// </para>
-    /// </summary>
-    public void MaterializeAll()
+    /// <summary>Completes potential producers of a cache column. A reentrant pull can encounter its own unfinished callback.</summary>
+    internal bool MaterializeFor(ValueCache cache) => _MaterializeSelected(cache);
+
+    private bool _MaterializeSelected(ValueCache? cache)
     {
         if (!HasUnpopulatedLazyFields)
         {
-            return;
+            return true;
+        }
+        if (!_TryEnterWriter(out bool release))
+        {
+            return false;
         }
 
-        // Only the parse writer can append further independent deferred containers. Sealed readers
-        // can restrict the scan to the original prefix and join the claim for each container.
-        if (_Finalized == 0)
+        try
         {
-            _MaterializeRegistered(_FieldCount, parsing: true);
-        }
-        else
-        {
-            // Count the whole scan so PrepareForReuse cannot Array.Clear between fields
-            // while GetFieldRef runs with _ActiveLazyMaterializations at 0.
-            Interlocked.Increment(ref _ActiveLazyMaterializations);
-            try
+            bool complete = true;
+            int end = _FieldCount;
+            for (int i = 0; i < end && HasUnpopulatedLazyFields; i++)
             {
-                if (_RecycleGate == 0)
+                ref FieldBody body = ref GetFieldRef(i);
+                if (body.IsLazyPending && (cache is null || cache.ShouldMaterialize(body.FieldId)))
                 {
-                    _MaterializeRegistered(_SealedFieldCount, parsing: false);
+                    _RunPending((ushort)i, descendants: true);
+                    complete &= !body.IsLazyPending;
+                    end = _FieldCount;
                 }
             }
-            finally
-            {
-                Interlocked.Decrement(ref _ActiveLazyMaterializations);
-            }
+            return complete;
         }
-    }
-
-    // A sealed packet has a fixed set of deferred containers. Acquire or wait for each pending
-    // container in that prefix, including work already claimed by a different reader.
-    private void _MaterializeRegistered(int count, bool parsing)
-    {
-        for (int i = 0; i < count && HasUnpopulatedLazyFields; i++)
+        finally
         {
-            if ((!_Fields.HasChunkFailure || _Fields.IsAddressable(i)) && GetFieldRef(i).IsLazyPending)
+            if (release)
             {
-                MaterializeLazyField((ushort)i);
-                if (parsing)
-                {
-                    // A parse-time callback can also insert an independent sibling outside its own subtree.
-                    count = _FieldCount;
-                }
+                Volatile.Write(ref _Writer, 0);
             }
         }
     }

@@ -91,7 +91,7 @@ public readonly ref struct FieldVisit
     /// <b>Do not evaluate the string in <see cref="IFieldObserver.OnField"/>.</b> A dissector may complete a deferred text after
     /// the append (before the parse ends), and the first evaluation freezes the string for the field, the tree, and every copy.
     /// Keep the text for <see cref="IFieldObserver.EndPacket"/>: with a tree (<see cref="HasField"/>), keep <see cref="Field"/>
-    /// and read <see cref="Field.CustomText"/> there, which sees a replaced text; without a tree, keep the copied struct, which
+    /// and read <see cref="Field.CustomText"/> there. Without a tree, keep the copied struct, which
     /// is the only holder. In a tree-free parse the dissectors build gated texts only for fields that some observer's
     /// <see cref="ParseObserver.DisplayText"/> watch accepts.
     /// </remarks>

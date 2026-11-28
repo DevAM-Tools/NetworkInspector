@@ -204,6 +204,7 @@ internal sealed class SomeIpE2eTests : SomeIpPayloadKit
         Packet withoutVerdict = off.Parse(frame);
         Packet withVerdict = on.Parse(frame);
 
+        await LazyRegistrationProbe.Check(withVerdict, typeof(SomeIpProtocol), LazyRegistrationProbe.State.Member);
         List<string> before = _FieldNames(off, withoutVerdict);
         List<string> after = _FieldNames(on, withVerdict);
         await Assert.That(after.Count).IsEqualTo(before.Count + 2);

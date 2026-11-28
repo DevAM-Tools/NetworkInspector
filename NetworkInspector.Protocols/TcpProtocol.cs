@@ -845,11 +845,12 @@ public sealed partial class TcpProtocol : IProtocol
     /// Source and destination ports are eagerly appended by <see cref="IProtocol.Parse"/>.
     /// Called on first access of the TCP container's children.
     /// </summary>
-    private ParseResult _PopulateTcp(in MutField container)
+    private ParseResult _PopulateTcp(in LazyContext context)
     {
+        MutField container = context.Container;
         // The container value is the whole TCP segment (header + payload) stored by _ParseBody, so the populator can re-read
         // the header itself and the lazy work costs nothing when nobody expands the node.
-        if (!container.Value.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tcpData))
+        if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> tcpData))
         {
             return ParseError.InvalidData(ProtocolName, "Container value is not of type Bytes");
         }
