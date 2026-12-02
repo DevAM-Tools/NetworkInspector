@@ -20,6 +20,9 @@ or in a desktop window; an agent uses the same functions through REST, MCP, or t
   phone-sized browser up to a large desktop screen, in English or German, dark or light.
 - **Agent** — a program (for example an AI assistant) that drives the application; expects every function the UI offers,
   stable English names, typed parameters, errors that say how to fix the call, and no question back.
+- **Frame author** — a developer or a test that calls the frame builder library to build synthetic network and bus
+  frames; expects valid frames by default, every header field reachable for malformed frames, and no dependency on the
+  parser engine.
 
 ## Boundary
 
@@ -47,13 +50,19 @@ request.
 - The value types package of Network Inspector (MAC address, EUI-64, IPv4 and IPv6 address, UUID, nanosecond timestamp):
   a standalone library that the domain packages share; it is specified here because it has no spec of its own.
 - Newly specified Network Inspector domain capabilities: numeric signal-message decoding and encoding, cross-platform
-  live packet capture (`NetworkInspector.Sources.Live`) with its built-in plugin registration and CLI interface listing,
-  and tiered random-access frame caching with scan-resistant `2Q` memory retention and optional disk spill (`CachedFrameSource`).
+  live packet capture (`NetworkInspector.Sources.Live`, including `any`-interface fan-in and tapered kernel buffers) with
+  its built-in plugin registration and CLI interface listing, tiered random-access frame caching with scan-resistant `2Q`
+  memory retention and optional disk spill (`CachedFrameSource`), and `ni` command-line graceful two-stage stop signals
+  plus standard-output frame and packet streaming (`Text` single-line summary and `JSON` line-delimited output).
+- The frame builder library (`NetworkInspector.FrameBuilder`): building valid and malformed frames of every protocol the
+  Network Inspector parsers read, reading wire frames back into layer values, and building new frames from them. Its
+  input is the caller's own values and byte spans; its output is bytes in memory; it reads no file and no network.
 
 ## Out of scope
 
-- Earlier Network Inspector domain packages that predate this spec and have not been imported yet (protocol dissectors
-  beyond signal messages, file-based capture readers, and exporters).
+- Earlier Network Inspector domain packages and capabilities that predate this spec and have not been imported yet
+  (protocol dissectors beyond signal messages, file-based capture readers, and file exporters beyond standard-output
+  streaming and the `text:level=line` / `json:style=lines` modes).
 - Charts: a separate package family next to the base, planned with Network Inspector as its first user and generic from
   the start; it is not part of this spec yet.
 - A tree view in lists and as a base component; the list design keeps room for it, and Network Inspector builds its own.
@@ -92,6 +101,8 @@ request.
 | Widget | [widget](requirements/widget.md) | [widget](tests/widget.md) | Dashboard, widget types, arranging, detaching, frame, persistence |
 | Values | [values](requirements/values.md) | [values](tests/values.md) | Value types of network identifiers and time: forms, parsing, classification |
 | Signal Messages | [signal](requirements/signal.md) | [signal](tests/signal.md) | Signed integers, IEEE 754 signals and unsigned profiles |
-| Live Capture | [live](requirements/live.md) | [live](tests/live.md) | Live packet capture from local network interfaces, overload counters, CLI interface listing |
+| Frame Builder | [frame](requirements/frame.md) | [frame](tests/frame.md) | Single frames, handles, sessions, header fields and malformed frames, bus carriers, decoding and rebuilding, protocol builders for parity with the parsers |
+| Live Capture | [live](requirements/live.md) | [live](tests/live.md) | Live packet capture from local network interfaces, `any`-interface fan-in, overload counters, CLI interface listing |
+| CLI | [cli](requirements/cli.md) | [cli](tests/cli.md) | Two-stage stop signal and standard-output live/file streaming in `ni` (`convert`, `export`, `text:level=line`, `json:style=lines`) |
 | Frame Cache | [cache](requirements/cache.md) | [cache](tests/cache.md) | Tiered `IRandomAccessFrameSource` wrapper (`CachedFrameSource`) with `2Q` block cache and optional disk spill |
 | Doc | [doc](requirements/doc.md) | [doc](tests/doc.md) | README, agent document, limit register, plugin guide, debugging guide |

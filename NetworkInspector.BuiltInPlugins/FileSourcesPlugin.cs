@@ -18,7 +18,7 @@ public sealed class FileSourcesPlugin : IPlugin
         builder.AddSource(AscSourceRegistration.Create());
         builder.AddSettings(Core.Settings.SettingScope.Profile, static settings =>
         {
-            foreach (IReadOnlyList<LimitDefinition> group in new[] { SourcesLimits.Asc, SourcesLimits.Blf, SourcesLimits.Pcapng })
+            foreach (IReadOnlyList<LimitDefinition> group in new[] { SourcesLimits.Asc, SourcesLimits.Blf, SourcesLimits.Cache, SourcesLimits.Pcapng })
             {
                 foreach (LimitDefinition definition in group)
                 {

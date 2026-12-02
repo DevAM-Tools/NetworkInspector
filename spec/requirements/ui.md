@@ -275,7 +275,7 @@ live once in the style values and show on the sample's Gallery page. Only floors
     page.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp/Styles/shell.css`](../../NetworkInspector.BaseApp/Styles/shell.css) `.ni-page-area`, `.ni-page-host`, `.ni-page-fill`; [`NetworkInspector.BaseApp/Styles/listpages.css`](../../NetworkInspector.BaseApp/Styles/listpages.css) `.ni-list-page`
+  - **Built in:** [`NetworkInspector.BaseApp/Styles/shell.css`](../../NetworkInspector.BaseApp/Styles/shell.css) `.ni-page-area`, `.ni-page-fill`; [`NetworkInspector.BaseApp/Styles/listpages.css`](../../NetworkInspector.BaseApp/Styles/listpages.css) `.ni-list-page`
 - **REQ-UI-STATUS-INFO** — The system shall let the base, the application, and plugins declare status bar items that show
     application-wide state as information: a text, an optional icon, a state, and an optional tooltip, set while running
     from any thread; no item shall react to a click or a key; the bar shall stay one line and drop the items of lowest
@@ -402,7 +402,7 @@ live once in the style values and show on the sample's Gallery page. Only floors
     state running return only those.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp.Core/Commands/TextMatcher.cs`](../../NetworkInspector.BaseApp.Core/Commands/TextMatcher.cs) `TextMatcher`, `TextMatchMode`; [`NetworkInspector.BaseApp.Core/BaseAppLimits.cs`](../../NetworkInspector.BaseApp.Core/BaseAppLimits.cs) `BaseAppLimits.UiFilterPatternSize`; [`NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs) `BaseCommandSet.TryFilter`; [`NetworkInspector.BaseApp/Components/Shared/NarrowBar.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/NarrowBar.razor.cs) `NarrowBar`, `NarrowState`
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Commands/TextMatcher.cs`](../../NetworkInspector.BaseApp.Core/Commands/TextMatcher.cs) `TextMatcher`; [`NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/BaseCommandSet.cs) `BaseCommandSet.TryFilter`; [`NetworkInspector.BaseApp/Components/Shared/NarrowBar.razor.cs`](../../NetworkInspector.BaseApp/Components/Shared/NarrowBar.razor.cs) `NarrowBar`
 - **REQ-UI-ARMED-CLEAR** — Clear all on Messages and Clear ended on Jobs shall take two presses without a popup: the
     first arms the tool (shown as dangerous, its tooltip names how many entries go and what keeps them) and shows Cancel
     beside it; the second clears; Cancel and leaving the page disarm it.

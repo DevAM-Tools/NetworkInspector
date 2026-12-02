@@ -373,7 +373,7 @@ public sealed class AscExporter : IFrameListener, IErrorTolerantExporter, IDispo
         // reported as item 0 and ends the export.
         try
         {
-            _Writer = new AscWriter(stream, _AnchorNs, _TimestampDecimals);
+            _Writer = new AscWriter(stream, _AnchorNs, _TimestampDecimals, _Output.IsUnbufferedTarget);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

@@ -418,23 +418,7 @@ public partial class PluginsPage : IDisposable
     /// <remarks>Perf: a plugin with hundreds of contributions of a few thousand characters each would otherwise send every character
     /// to the window on each render, although the line shows one line and the tooltip at most 600 characters. The full text stays in
     /// <c>plugins.list</c> (descriptions) and in the details (descriptions and the reason).</remarks>
-    internal static string LineText(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        int keep = TooltipBound.Characters + 1;
-        if (text.Length <= keep)
-        {
-            return text;
-        }
-
-        // Invariant: never half a character; the longer cut still passes the tooltip's bound, so the note shows.
-        if (char.IsHighSurrogate(text[keep - 1]))
-        {
-            keep++;
-        }
-
-        return text[..keep];
-    }
+    internal static string LineText(string text) => TextClip.Prefix(text, TooltipBound.Characters + 1);
 
     /// <summary>The copy line of an entry (the list's Copy).</summary>
     /// <param name="row">The row.</param>

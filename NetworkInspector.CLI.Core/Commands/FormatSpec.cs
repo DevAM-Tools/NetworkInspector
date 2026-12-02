@@ -120,5 +120,105 @@ internal static class FormatSpec
         return forStreams(new StreamExportRequest(target, options.ReadOnly, stack, 0, cancellationToken), out listener, out error);
     }
 
+    /// <summary>
+    /// Creates a stream-based exporter targeting standard output (<paramref name="target"/>), applying synchronous single-item
+    /// flush defaults on <c>PBF</c> (<c>writeMode=sync,batchPackets=1</c>) and <c>BLF</c> (<c>writeMode=sync</c>) when the caller
+    /// did not specify them explicitly.
+    /// </summary>
+    /// <typeparam name="TListener">The Core listener type.</typeparam>
+    /// <param name="registration">The export format registration.</param>
+    /// <param name="optionTexts">The option texts of the spec.</param>
+    /// <param name="target">The standard-output stream target.</param>
+    /// <param name="stack">The stack of the session.</param>
+    /// <param name="storedLimit">Returns the stored value of a limit key, or <see langword="null"/>.</param>
+    /// <param name="onIgnoredStoredValue">Receives each stored limit that was refused and replaced by the definition default.</param>
+    /// <param name="listener">The created listener; <see langword="null"/> on failure.</param>
+    /// <param name="error">Why no listener was created; <see langword="null"/> on success.</param>
+    /// <param name="cancellationToken">Cancels the exporter on forced stop.</param>
+    /// <returns><see langword="true"/> when <paramref name="listener"/> is set.</returns>
+    internal static bool TryCreateToStdout<TListener>(ExporterRegistration<TListener> registration,
+        IReadOnlyList<KeyValuePair<string, string>> optionTexts, CliStdoutTarget target, IStack stack,
+        Func<string, LimitValue?> storedLimit, Action<PluginError> onIgnoredStoredValue, [NotNullWhen(true)] out TListener? listener,
+        [NotNullWhen(false)] out PluginError? error, CancellationToken cancellationToken)
+        where TListener : class
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (registration.FileExtension.Length == 0 || !registration.Creation.TryGetForStreams(out StreamExporterCreate<TListener>? forStreams))
+        {
+            listener = null;
+            error = new PluginError(
+                PluginErrorCode.InvalidOption,
+                Invariant($"Format '{registration.Format}' requires a file or directory output path and cannot write to standard output."));
+            return false;
+        }
+
+        IReadOnlyList<KeyValuePair<string, string>> effectiveOptions = _WithStdoutDefaults(registration.Format, optionTexts);
+        using SettingsManager options = RegistrationOptions.CreateDefaults(
+            registration.RegisterOptions, storedLimit, out IReadOnlyList<PluginError> ignored);
+        foreach (PluginError ignoredValue in ignored)
+        {
+            onIgnoredStoredValue(ignoredValue);
+        }
+
+        if (!RegistrationOptions.TryApplyTexts(options, effectiveOptions, out error))
+        {
+            listener = null;
+            return false;
+        }
+
+        IExportTarget unbufferedTarget = new StreamExportTarget(target.OpenDelayedStream(), ownsStream: true);
+        return forStreams(new StreamExportRequest(unbufferedTarget, options.ReadOnly, stack, 0, cancellationToken), out listener, out error);
+    }
+
+    #endregion
+
+    #region Private helpers
+
+    /// <summary>Prepends synchronous streaming defaults for <c>PBF</c> and <c>BLF</c> unless overridden in <paramref name="optionTexts"/>.</summary>
+    private static IReadOnlyList<KeyValuePair<string, string>> _WithStdoutDefaults(
+        string formatName,
+        IReadOnlyList<KeyValuePair<string, string>> optionTexts)
+    {
+        bool isPbf = string.Equals(formatName, "PBF", StringComparison.OrdinalIgnoreCase);
+        bool isBlf = string.Equals(formatName, "BLF", StringComparison.OrdinalIgnoreCase);
+        if (!isPbf && !isBlf)
+        {
+            return optionTexts;
+        }
+
+        List<KeyValuePair<string, string>> combined = [];
+        if (!_ContainsKey(optionTexts, "writeMode"))
+        {
+            combined.Add(new KeyValuePair<string, string>("writeMode", "sync"));
+        }
+
+        if (isPbf && !_ContainsKey(optionTexts, "batchPackets"))
+        {
+            combined.Add(new KeyValuePair<string, string>("batchPackets", "1"));
+        }
+
+        if (combined.Count == 0)
+        {
+            return optionTexts;
+        }
+
+        combined.AddRange(optionTexts);
+        return combined;
+    }
+
+    /// <summary>Checks whether <paramref name="optionTexts"/> already contains <paramref name="key"/> (ignoring case).</summary>
+    private static bool _ContainsKey(IReadOnlyList<KeyValuePair<string, string>> optionTexts, string key)
+    {
+        for (int i = 0; i < optionTexts.Count; i++)
+        {
+            if (string.Equals(optionTexts[i].Key, key, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     #endregion
 }

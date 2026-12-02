@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -19,24 +19,31 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// </remarks>
 public readonly struct IPv6HopByHopLayer :
-    IStatelessLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer,
-    IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>,
-    IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader
+    IFixPhaseParticipant, IStatelessLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer,
+    IProvidesProtocolType, INetworkChild,
+    IAcceptsNetworkChild, IProvidesIPv6PseudoHeader
 {
+    #region Configuration and state
+
     /// <summary>Explicit next-header byte.  Meaningful only when <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
     private readonly byte _ExplicitNextHeader;
 
     /// <summary><c>true</c> when the caller pinned NextHeader via <see cref="Auto.Explicit"/>.</summary>
     private readonly bool _NextHeaderIsExplicit;
 
-    /// <summary>
-    /// Largest option block: HdrExtLen is 8 bits, so the header is at most 2048 bytes,
+    /// <summary>Largest option block in bytes that the constructor accepts.</summary>
+    /// <remarks>
+    /// FACT: HdrExtLen is 8 bits, so the header is at most 2048 bytes,
     /// which leaves 2046 option bytes (RFC 8200 §4.3).
-    /// </summary>
+    /// </remarks>
     public const int MaxOptionBytes = 2046;
 
     /// <summary>Caller-supplied option bytes (may be empty); referenced, not copied.</summary>
     private readonly ReadOnlyMemory<byte> _OptionsData;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates a minimal 8-byte Hop-by-Hop options header (PadN only).</summary>
     /// <param name="nextHeader">
@@ -77,6 +84,10 @@ public readonly struct IPv6HopByHopLayer :
         _OptionsData = options;
     }
 
+    #endregion
+
+    #region Header write and next-header patch
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -97,6 +108,20 @@ public readonly struct IPv6HopByHopLayer :
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.IPv6HopByHop;
+    }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ExtensionProtocol;
     }
 
     /// <inheritdoc />
@@ -134,8 +159,20 @@ public readonly struct IPv6HopByHopLayer :
     public void PatchNextProtocol(scoped Span<byte> frame, int myOffset, ushort nextProtocol)
         => IPv6ExtensionLayerHelpers.PatchNextProtocol(frame, myOffset, nextProtocol, _NextHeaderIsExplicit);
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.PublishPseudoHeader;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
         => IPv6ExtensionLayerHelpers.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx, HeaderSize);
+
+    #endregion
 }

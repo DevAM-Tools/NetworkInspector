@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -13,7 +13,7 @@ namespace NetworkInspector.FrameBuilder;
 /// <see cref="FrameStack.Start{TLink}(in TLink)"/>.
 /// </para>
 /// <para>
-/// Replaces the old positional slot tag <c>ILinkLayer</c>.  C# has no
+/// C# has no
 /// negative generic constraint ("<c>where T : !IProvidesNextProtocolValue</c>")
 /// so an explicit positive marker is the pragmatic way to gate
 /// <see cref="FrameStack.Start{TLink}(in TLink)"/> against transports/apps

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -39,36 +39,67 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// <para><b>Thread safety:</b> immutable value type; safe for concurrent use.</para>
 /// </remarks>
-public readonly struct LinLayer : IStatelessLayer, IRootLayer
+public readonly struct LinLayer : IFixPhaseParticipant, IStatelessLayer, IRootLayer
 {
+    #region Configuration and state
+
     /// <summary>Maximum LIN data length (LIN 2.x specification).</summary>
+    /// <remarks>FACT: a LIN frame carries at most 8 data bytes.</remarks>
     public const int MaxDataLength = 8;
 
+    /// <summary>6-bit frame identifier; 0..63 (checked by the constructor), parity is added on write.</summary>
     private readonly byte _FrameId;
+
+    /// <summary>DLT_LIN checksum type: 1 = classic, 2 = enhanced (checked by the constructor).</summary>
     private readonly byte _ChecksumType;
+
+    /// <summary>Error-flags byte written verbatim into byte 7.</summary>
     private readonly byte _ErrorFlags;
+
+    /// <summary>Number of real data bytes, 0..<see cref="MaxDataLength"/>; the stored bytes beyond it are zero.</summary>
     private readonly int _DataLen;
 
-    // Up to 8 data bytes stored inline (LIN specification limit).
+    // Perf: up to 8 data bytes stored inline (LIN specification limit), so the layer owns no heap buffer.
+
+    /// <summary>Data byte 0; zero when <see cref="_DataLen"/> is 0.</summary>
     private readonly byte _D0;
+
+    /// <summary>Data byte 1; zero when <see cref="_DataLen"/> is at most 1.</summary>
     private readonly byte _D1;
+
+    /// <summary>Data byte 2; zero when <see cref="_DataLen"/> is at most 2.</summary>
     private readonly byte _D2;
+
+    /// <summary>Data byte 3; zero when <see cref="_DataLen"/> is at most 3.</summary>
     private readonly byte _D3;
+
+    /// <summary>Data byte 4; zero when <see cref="_DataLen"/> is at most 4.</summary>
     private readonly byte _D4;
+
+    /// <summary>Data byte 5; zero when <see cref="_DataLen"/> is at most 5.</summary>
     private readonly byte _D5;
+
+    /// <summary>Data byte 6; zero when <see cref="_DataLen"/> is at most 6.</summary>
     private readonly byte _D6;
+
+    /// <summary>Data byte 7; zero when <see cref="_DataLen"/> is at most 7.</summary>
     private readonly byte _D7;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates a LIN frame layer.</summary>
     /// <param name="frameId">6-bit frame identifier (0..63).</param>
-    /// <param name="data">Payload bytes (0..8). Excess bytes are silently dropped.</param>
+    /// <param name="data">Payload bytes (0..8).</param>
     /// <param name="checksumType">
     /// 1 = Classic (sums data bytes only);
     /// 2 = Enhanced (includes PID, per ISO 17987); default 2.
     /// </param>
     /// <param name="errorFlags">Error flags byte (default 0 = no errors).</param>
     /// <exception cref="ArgumentOutOfRangeException">
-    /// <paramref name="frameId"/> &gt; 63 or <paramref name="checksumType"/> is not 1 or 2.
+    /// <paramref name="frameId"/> &gt; 63, <paramref name="data"/> is longer than 8 bytes, or
+    /// <paramref name="checksumType"/> is not 1 or 2.
     /// </exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public LinLayer(
@@ -87,11 +118,14 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
         {
             throw new ArgumentOutOfRangeException(nameof(checksumType), checksumType, "LIN checksum type must be 1 (classic) or 2 (enhanced).");
         }
+        // A LIN frame carries at most 8 data bytes; reject more instead of dropping the excess.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(data.Length, MaxDataLength, nameof(data));
+
         _FrameId = frameId;
         _ChecksumType = checksumType;
         _ErrorFlags = errorFlags;
 
-        int len = data.Length > MaxDataLength ? MaxDataLength : data.Length;
+        int len = data.Length;
         _DataLen = len;
         _D0 = len > 0 ? data[0] : (byte)0;
         _D1 = len > 1 ? data[1] : (byte)0;
@@ -102,6 +136,10 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
         _D6 = len > 6 ? data[6] : (byte)0;
         _D7 = len > 7 ? data[7] : (byte)0;
     }
+
+    #endregion
+
+    #region Header write
 
     /// <inheritdoc />
     public int HeaderSize
@@ -142,6 +180,7 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
     }
 
     /// <summary>Writes the first <see cref="_DataLen"/> stored data bytes into <paramref name="data"/>.</summary>
+    /// <param name="data">Data area of the header, at least <see cref="_DataLen"/> bytes long; bytes beyond it are left as they are.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _WriteData(scoped Span<byte> data)
     {
@@ -182,6 +221,8 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
     /// <summary>
     /// DLT_LIN stores 4 payload bytes when the data length is 0..4, and 8 when it is 5..8.
     /// </summary>
+    /// <param name="dataLength">Real data length, 0..<see cref="MaxDataLength"/>.</param>
+    /// <returns>The padded data-area length in bytes: 4 or 8.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int _PaddedDataLength(int dataLength)
     {
@@ -193,14 +234,30 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
         return 8;
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
         // No post-fix processing needed: the entire frame is written in WriteHeader.
     }
 
+    #endregion
+
+    #region Protected ID and checksum
+
     /// <summary>Computes the 8-bit Protected ID (frame id + 2 parity bits per ISO 17987).</summary>
+    /// <param name="frameId">6-bit frame identifier, 0..63.</param>
+    /// <returns>The frame identifier in bits 5..0 with parity P0 in bit 6 and P1 in bit 7.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static byte _WithParity(byte frameId)
     {
@@ -220,6 +277,10 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
     /// Classic (type 1): sums data bytes only.
     /// Enhanced (type 2): includes the PID byte in the sum (ISO 17987).
     /// </summary>
+    /// <param name="data">The real data bytes; pad bytes are not summed.</param>
+    /// <param name="pid">Protected ID; summed only for <paramref name="type"/> 2.</param>
+    /// <param name="type">Checksum type: 1 = classic, 2 = enhanced.</param>
+    /// <returns>The inverted carry-add sum written into byte 6.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static byte _ComputeChecksum(ReadOnlySpan<byte> data, byte pid, byte type)
     {
@@ -234,4 +295,6 @@ public readonly struct LinLayer : IStatelessLayer, IRootLayer
         }
         return (byte)(~sum & 0xFF);
     }
+
+    #endregion
 }

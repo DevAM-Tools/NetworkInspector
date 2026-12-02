@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -13,7 +13,11 @@ public enum BuildStatus : byte
     /// <summary>The frame was built successfully.</summary>
     Success = 0,
 
-    /// <summary>The provided destination buffer is too small to hold a single frame.</summary>
+    /// <summary>
+    /// The provided destination buffer is too small to hold a single frame, or the
+    /// unfragmented frame is longer than <see cref="Array.MaxLength"/>, so no buffer
+    /// (neither the caller's nor the fragmentation scratch) can hold it.
+    /// </summary>
     BufferTooSmall = 1,
 
     /// <summary>
@@ -26,8 +30,11 @@ public enum BuildStatus : byte
     /// A layer reported a state the frame cannot carry; no frame is emitted.
     /// Reported when the active fragmentable layer has a non-power-of-two or
     /// negative alignment, when UDP over IPv6 has a pinned zero checksum
-    /// (RFC 8200 §8.1), and when a length field cannot represent the frame
-    /// (IPv4 TotalLength, IPv6 PayloadLength, UDP Length &gt; 65535).
+    /// (RFC 8200 §8.1), when a length field cannot represent the frame
+    /// (IPv4 TotalLength, IPv6 PayloadLength, UDP Length &gt; 65535, a PDU-Transport
+    /// Length field narrower than its payload), and when a <c>default(...)</c>
+    /// <see cref="PduTransportLayer"/> or <see cref="PduTransportMultiLayer"/> that
+    /// bypassed its factory is built.
     /// </summary>
     InvalidLayerState = 3,
 

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -28,8 +28,9 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>
 /// SEQ self-management: <see cref="WriteHeader"/> snapshots
 /// <see cref="SessionState.TcpStreamNextSeq"/> for the current frame and
-/// then advances it by <c>CurrentPayloadLength</c> + 1 if SYN or FIN
-/// is set in the flags byte.  Mutator-driven flag changes (e.g. caller
+/// then advances it by every byte after the TCP header
+/// (<see cref="SessionState.CurrentInnerBytes"/>: inner headers plus payload), plus one each
+/// for SYN and FIN when set in the flags byte.  Mutator-driven flag changes (e.g. caller
 /// adds FIN to a data segment) therefore feed the bookkeeping
 /// automatically.
 /// </para>
@@ -42,15 +43,27 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>Thread safety: the struct is immutable; the per-frame state lives in <see cref="SessionState"/>.</para>
 /// </remarks>
 public readonly struct TcpStreamLayer :
-    IStatefulLayer, IInteriorLayer, IProvidesProtocolType,
-    IProvidesNextProtocolValue<IpNextProtocolKind>, IRequiresPseudoHeader, IStreamCarrier
+    IFixPhaseParticipant, IStatefulLayer, IInteriorLayer, IProvidesProtocolType,
+    INetworkChild, IRequiresPseudoHeader, IStreamCarrier
 {
+    #region Configuration and construction
+
+    /// <summary>Offset of the 16-bit Checksum field from the start of the TCP header (RFC 9293 §3.1).</summary>
     private const int _ChecksumOffset = 16;
 
+    /// <summary>Source port of this direction; written into every segment.</summary>
     private readonly ushort _SrcPort;
+
+    /// <summary>Destination port of this direction; written into every segment.</summary>
     private readonly ushort _DstPort;
+
+    /// <summary>Initial Send Sequence number that <see cref="InitializeState"/> seeds the NextSeq slot with.</summary>
     private readonly uint _InitialSequence;
+
+    /// <summary>Acknowledgement number that <see cref="InitializeState"/> seeds the Ack slot with.</summary>
     private readonly uint _InitialAck;
+
+    /// <summary>Advertised window that <see cref="InitializeState"/> seeds the Window slot with.</summary>
     private readonly ushort _InitialWindow;
 
     /// <summary>Creates the per-direction TCP layer used by <see cref="TcpConnection{TOld,TTail}"/>.</summary>
@@ -74,6 +87,10 @@ public readonly struct TcpStreamLayer :
         _InitialWindow = initialWindow;
     }
 
+    #endregion
+
+    #region Layer contract
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -87,6 +104,17 @@ public readonly struct TcpStreamLayer :
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.Tcp;
     }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Tcp;
+    }
+
+    #endregion
+
+    #region Session slots and header write
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -115,8 +143,9 @@ public readonly struct TcpStreamLayer :
         ushort window = state.TcpStreamWindow;
         ushort urgent = state.TcpStreamUrgent;
 
-        // Advance SEQ for the NEXT frame: payload bytes, plus one each for SYN and FIN.
-        uint advance = (uint)state.CurrentPayloadLength;
+        // Advance SEQ for the NEXT frame by every octet after the TCP header (inner headers plus
+        // payload, RFC 9293 §3.4), plus one each for SYN and FIN.  The walk sets CurrentInnerBytes >= 0.
+        uint advance = (uint)state.CurrentInnerBytes;
         if ((flags & TcpFlags.Syn) != 0)
         {
             advance++;
@@ -137,7 +166,17 @@ public readonly struct TcpStreamLayer :
         _ = hdr.TryWrite(dst, out _);
     }
 
+    #endregion
+
+    #region Checksum
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -146,9 +185,26 @@ public readonly struct TcpStreamLayer :
             return;
         }
 
+        // Invariant: an outer layer published a pseudo-header whose address length matches its IP
+        // version.  A provider that publishes none reports the broken composition here instead of
+        // letting the checksum routine throw inside MoveNext.
+        if (!ctx.HasPseudoHeader)
+        {
+            ctx.Status = BuildStatus.InvalidLayerState;
+            return;
+        }
+
         _ComputeChecksum(frame, myOffset, myLength, in ctx);
     }
 
+    /// <summary>
+    /// Zeroes the Checksum field, then writes the TCP checksum over the pseudo-header published in
+    /// <paramref name="ctx"/> (IPv4 or IPv6) and the whole segment.
+    /// </summary>
+    /// <param name="frame">Complete frame buffer.</param>
+    /// <param name="myOffset">Offset where this TCP header starts.</param>
+    /// <param name="myLength">TCP header plus everything after it, in bytes.</param>
+    /// <param name="ctx">Post-fix context holding a published pseudo-header.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ComputeChecksum(Span<byte> frame, int myOffset, int myLength, in PostFixContext ctx)
     {
@@ -165,4 +221,6 @@ public readonly struct TcpStreamLayer :
 
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), checksum);
     }
+
+    #endregion
 }

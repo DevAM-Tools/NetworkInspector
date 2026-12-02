@@ -63,7 +63,7 @@ internal sealed class ShellWindow : Window
         webView.NavigationStarting += OnNavigationStarting;
         webView.NewWindowRequested += OnNewWindowRequested;
         webView.ProcessEnded += OnProcessEnded;
-        DesktopBridge bridge = new(webView, shell.ClipboardFor(this));
+        DesktopBridge bridge = new(webView, shell.ClipboardFor(this), shell.ReadByteCeiling);
         webView.MessageReceived += bridge.OnMessage;
 
         // No theme: the template is the web view, which fills the client area.

@@ -1,6 +1,8 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Tests;
+
+using StaleStack = FB.Stack<FB.UdpLayer, FB.Stack<FB.IPv4LayerWithAutoIpId, FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>;
 
 /// <summary>
 /// Multi-thread stress test for the lock-free
@@ -26,17 +28,40 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(SessionPoolStressTests))]
 internal sealed class SessionPoolStressTests
 {
+    #region Endpoints and wire sizes
+
+    /// <summary>Destination MAC address of every frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    /// <summary>Source MAC address of every frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
+
+    /// <summary>Source IPv4 address (10.0.0.1) of every frame.</summary>
     private static readonly IPv4Address _SrcIp4 = IPv4Address.FromBytes([10, 0, 0, 1]);
+
+    /// <summary>Destination IPv4 address (10.0.0.2) of every frame.</summary>
     private static readonly IPv4Address _DstIp4 = IPv4Address.FromBytes([10, 0, 0, 2]);
 
+    /// <summary>Ethernet header size without FCS, in bytes.</summary>
     private const int _EthHeaderSize = 14;
+
+    /// <summary>IPv4 header size without options, in bytes.</summary>
     private const int _IPv4HeaderSize = 20;
+
+    /// <summary>UDP header size, in bytes.</summary>
     private const int _UdpHeaderSize = 8;
 
+    #endregion
+
+    #region Rent and return under contention
+
+    /// <summary>
+    /// Sixteen threads (twice the pool capacity) released together each open, build and dispose 200 sessions of one
+    /// stack: every build succeeds with the expected frame length and an intact IPv4 version/IHL byte, and every
+    /// thread finishes within 30 seconds.
+    /// </summary>
     [Test]
-    public async Task SessionPool_ConcurrentRentAndReturn_ProducesValidFrames()
+    public async Task SessionPoolConcurrentRentAndReturnProducesValidFrames()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 0, dontFragment: true);
@@ -122,4 +147,204 @@ internal sealed class SessionPoolStressTests
 
         await Assert.That(failCount).IsEqualTo(0);
     }
+
+    #endregion
+
+    #region Stale handles across threads
+
+    /// <summary>Marker interceptor that gives the stale-handle stress test its own session pool.</summary>
+    private readonly struct StaleHandleStressMarker : IFrameInterceptor
+    {
+        /// <inheritdoc />
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
+            where TLayer : struct, IProtocolLayer
+        {
+        }
+
+        /// <inheritdoc />
+        public void OnFrameComplete(scoped Span<byte> frame)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Eight threads open and dispose sessions of one shape while the pooled internals travel between them.  Each
+    /// thread publishes its disposed handle and probes the handle another thread published: every probe of a
+    /// disposed handle (<c>HeaderSize</c>, <c>TrailerSize</c>, <c>MaxFrameSize</c>) throws
+    /// <see cref="ObjectDisposedException"/>, even when another thread has re-rented the internals, and every live
+    /// handle reads the right header size.
+    /// </summary>
+    [Test]
+    public async Task DisposedHandlesThrowWhileInternalsAreReRentedOnOtherThreads()
+    {
+        StatefulCreatedStack<
+            Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer,
+            StaleHandleStressMarker> stack = StatefulFrameStack.CreateForSession<
+                Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+                StaleHandleStressMarker>(
+                FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+                    .Then(new IPv4LayerWithAutoIpId(_SrcIp4, _DstIp4))
+                    .Then(new UdpLayer(1, 2)),
+                new());
+        const int Threads = 8;
+        const int Iterations = 300;
+        const int ExpectedHeader = _EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize;
+        Session<StaleStack, NoTrailer, StaleHandleStressMarker>?[] published =
+            new Session<StaleStack, NoTrailer, StaleHandleStressMarker>?[Threads];
+        int failures = 0;
+        int probes = 0;
+        using CountdownEvent barrier = new(Threads);
+        Thread[] threads = new Thread[Threads];
+
+        for (int t = 0; t < Threads; t++)
+        {
+            int self = t;
+            threads[t] = new Thread(() =>
+            {
+                barrier.Signal();
+                barrier.Wait();
+                for (int i = 0; i < Iterations; i++)
+                {
+                    Session<StaleStack, NoTrailer, StaleHandleStressMarker> session =
+                        stack.OpenSession();
+                    if (session.HeaderSize != ExpectedHeader)
+                    {
+                        Interlocked.Increment(ref failures);
+                    }
+
+                    session.Dispose();
+                    Volatile.Write(ref published[self], session);
+
+                    // Probe a handle another thread disposed; its internals may be live in a third session now.
+                    Session<StaleStack, NoTrailer, StaleHandleStressMarker>? other =
+                        Volatile.Read(ref published[(self + 1) % Threads]);
+                    if (other is not null)
+                    {
+                        Interlocked.Increment(ref probes);
+                        if (!_ThrowsDisposed(() => _ = other.HeaderSize)
+                            || !_ThrowsDisposed(() => _ = other.TrailerSize)
+                            || !_ThrowsDisposed(() => _ = other.MaxFrameSize))
+                        {
+                            Interlocked.Increment(ref failures);
+                        }
+                    }
+                }
+            })
+            {
+                IsBackground = true,
+                Name = Invariant($"SessionPool-StaleHandle-{t}"),
+            };
+        }
+
+        foreach (Thread t in threads)
+        {
+            t.Start();
+        }
+
+        foreach (Thread t in threads)
+        {
+            bool joined = t.Join(TimeSpan.FromSeconds(30));
+            await Assert.That(joined).IsTrue();
+        }
+
+        await Assert.That(failures).IsEqualTo(0);
+        await Assert.That(probes).IsGreaterThan(0);
+    }
+
+    /// <summary>
+    /// Returns <c>true</c> when <paramref name="read"/> throws <see cref="ObjectDisposedException"/>.
+    /// </summary>
+    /// <param name="read">The property read to probe.</param>
+    /// <returns><c>true</c> when the read throws <see cref="ObjectDisposedException"/>; <c>false</c> when it returns.</returns>
+    private static bool _ThrowsDisposed(Action read)
+    {
+        try
+        {
+            read();
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return true;
+        }
+    }
+
+    #endregion
+
+    #region Isolation between stacks
+
+    /// <summary>Marker interceptor that gives the cross-talk stress test its own session pool.</summary>
+    private readonly struct CrossTalkStressMarker : IFrameInterceptor
+    {
+        /// <inheritdoc />
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
+            where TLayer : struct, IProtocolLayer
+        {
+        }
+
+        /// <inheritdoc />
+        public void OnFrameComplete(scoped Span<byte> frame)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Sixteen workers on <see cref="Parallel.For(int, int, ParallelOptions, Action{int})"/> (at most eight at once) each
+    /// own a stack of the same shape with their own IPv4 Identification seed, UDP source port and payload, and
+    /// repeatedly rent a session from the shared pool, emit three packets and dispose it.  Every packet carries exactly
+    /// its worker's bytes (Identification seed, seed + 1, seed + 2; source port; payload), so a session that started
+    /// from another worker's stack, kept another session's counter, or wrote into another worker's frame fails.
+    /// </summary>
+    [Test]
+    public async Task ConcurrentSessionsOfDifferentStacksDoNotCrossTalk()
+    {
+        const int Workers = 16;
+        const int Iterations = 40;
+        const int PacketsPerSession = 3;
+        const int FrameLength = _EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize + 3;
+        int failures = 0;
+        int packets = 0;
+
+        Parallel.For(0, Workers, new ParallelOptions { MaxDegreeOfParallelism = 8 }, worker =>
+        {
+            ushort seed = (ushort)(worker * 1000);
+            ushort srcPort = (ushort)(10_000 + worker);
+            StatefulCreatedStack<StaleStack, NoTrailer, CrossTalkStressMarker> stack =
+                StatefulFrameStack.CreateForSession<StaleStack, CrossTalkStressMarker>(
+                    FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+                        .Then(new IPv4LayerWithAutoIpId(_SrcIp4, _DstIp4, initialIdentification: seed))
+                        .Then(new UdpLayer(srcPort, 5678)),
+                    new());
+            byte[] frame = new byte[FrameLength];
+
+            for (int i = 0; i < Iterations; i++)
+            {
+                using Session<StaleStack, NoTrailer, CrossTalkStressMarker> session = stack.OpenSession();
+                for (int k = 0; k < PacketsPerSession; k++)
+                {
+                    byte[] payload = [(byte)worker, (byte)i, (byte)k];
+                    using StatefulFrameSequence<StaleStack, NoTrailer, CrossTalkStressMarker> seq = session.NextPacket(payload);
+                    bool wrote = seq.MoveNext(frame, out int written);
+                    bool exact = wrote
+                        && written == FrameLength
+                        && seq.Status == BuildStatus.Success
+                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + 4, 2)) == (ushort)(seed + k)
+                        && BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(_EthHeaderSize + _IPv4HeaderSize, 2)) == srcPort
+                        && frame.AsSpan(_EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize).SequenceEqual(payload);
+                    if (!exact)
+                    {
+                        Interlocked.Increment(ref failures);
+                    }
+
+                    Interlocked.Increment(ref packets);
+                }
+            }
+        });
+
+        await Assert.That(failures).IsEqualTo(0);
+        await Assert.That(packets).IsEqualTo(Workers * Iterations * PacketsPerSession);
+    }
+
+    #endregion
 }

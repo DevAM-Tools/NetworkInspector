@@ -421,7 +421,7 @@ public sealed class CommandJournal : IAsyncDisposable
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
             return new ReplayResult(0, 0, 0, null, new CommandError(CommandErrorCode.NotFound,
-                Invariant($"The journal {path} cannot be read: {exception.Message}."), "path"));
+                Invariant($"The journal {AgentFileAccess.ClipPath(path)} cannot be read: {AgentFileAccess.ClipPath(exception.Message)}."), "path"));
         }
 
         // Pass 2: line by line with bounded buffering.
@@ -442,7 +442,7 @@ public sealed class CommandJournal : IAsyncDisposable
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return new ReplayResult(0, total, 0, null, new CommandError(CommandErrorCode.NotFound,
-                Invariant($"The journal {path} cannot be read: {exception.Message}."), "path"));
+                Invariant($"The journal {AgentFileAccess.ClipPath(path)} cannot be read: {AgentFileAccess.ClipPath(exception.Message)}."), "path"));
         }
     }
 

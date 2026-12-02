@@ -117,6 +117,371 @@ public sealed class StopTwiceTests
         await Assert.That(_Lines(sample.Error)).IsEquivalentTo([_FirstLine], CollectionOrdering.Matching);
     }
 
+    [Test, Property("Card", "TEST-APP-VERB-STOP-SIGNAL")]
+    public async Task VerbRunObeysTwoStageStopInStandaloneAndAttachedModes()
+    {
+        CommandDefinition<AppExitParameters, Done> waitCommand = new(
+            "test.verb.wait",
+            "Waits on its cancellation token.",
+            CommandKind.Read,
+            reachableBeforeAcceptance: true);
+        CommandDefinition<AppExitParameters, Done> stubbornCommand = new(
+            "test.verb.stubborn",
+            "Ignores its cancellation token.",
+            CommandKind.Read,
+            reachableBeforeAcceptance: true);
+
+        // 1. Standalone verb: one signal stops cleanly (0), runs closing work, writes no waiting line, and leaves no temp files.
+        string standaloneFolder = TestRunTemp.CreateFolder("ni-verb-stop-standalone-").FullName;
+        using CancellationTokenSource standaloneFallback = new();
+        Task<int>? standaloneRun = null;
+        try
+        {
+            ManualTimers standaloneTime = new();
+            TaskCompletionSource standaloneEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            int closingCalls = 0;
+            BaseApplicationBuilder standaloneBuilder = BaseApplication.CreateBuilder(
+                ["run", "test.verb.wait", "--standalone", "--settings-path", standaloneFolder],
+                SampleApplication.CreateIdentity());
+            SampleApplication.Configure(standaloneBuilder);
+            standaloneBuilder.Core.ApplicationInventory = static () =>
+                typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+            standaloneBuilder.Core.Commands.Add(waitCommand, async (parameters, context) =>
+            {
+                _ = parameters;
+                _ = standaloneEntered.TrySetResult();
+                await Task.Delay(TimeSpan.FromSeconds(30), context.Cancellation);
+                return CommandResult.Ok<Done>(new());
+            }, "Test Owner");
+            standaloneBuilder.Core.Closing.Add("test.verb.closing", cancel =>
+            {
+                _ = cancel;
+                _ = Interlocked.Increment(ref closingCalls);
+                return Task.CompletedTask;
+            }, "Test Owner");
+            BaseApp standaloneApp = standaloneBuilder.Build();
+            StringWriter standaloneOut = new();
+            StringWriter standaloneErr = new();
+            HostSeams standaloneSeams = new(standaloneOut, standaloneErr, TextReader.Null, new NoBrowser(), standaloneTime,
+                OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+
+            standaloneRun = standaloneApp.RunAsync(standaloneSeams, standaloneFallback.Token);
+            await standaloneEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            AppStop? standaloneStop = standaloneBuilder.Web.Stop;
+            await Assert.That(standaloneStop).IsNotNull();
+            standaloneStop!.Signal();
+            int standaloneCode = await standaloneRun.WaitAsync(TimeSpan.FromSeconds(30));
+            standaloneTime.Advance(_WaitingDelay);
+
+            await Assert.That(standaloneCode).IsEqualTo(ExitCodes.Done);
+            await Assert.That(Volatile.Read(ref closingCalls)).IsEqualTo(1);
+            await Assert.That(_Lines(standaloneErr)).IsEquivalentTo([_FirstLine], CollectionOrdering.Matching);
+            await Assert.That(Directory.EnumerateFiles(standaloneFolder, "*.tmp", SearchOption.AllDirectories)).IsEmpty();
+            await Assert.That(Directory.EnumerateFiles(standaloneFolder, "*.damaged", SearchOption.AllDirectories)).IsEmpty();
+        }
+        finally
+        {
+            standaloneFallback.Cancel();
+            if (standaloneRun is not null)
+            {
+                try
+                {
+                    _ = await standaloneRun.WaitAsync(TimeSpan.FromSeconds(10));
+                }
+                catch (OperationCanceledException)
+                {
+                    // Fallback teardown cancelled an unstopped run when an earlier assertion failed.
+                }
+            }
+
+            Directory.Delete(standaloneFolder, recursive: true);
+        }
+
+        // 2. Attached verb: one signal cancels the client call (0) while the attached server stays running and answers app.status.
+        TaskCompletionSource attachedEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using ManualResetEventSlim releaseServerCall = new(false);
+        await using (InProcessSample server = await InProcessSample.StartAsync(builder =>
+            builder.Core.Commands.Add(waitCommand, async (parameters, context) =>
+            {
+                _ = parameters;
+                _ = attachedEntered.TrySetResult();
+                try
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), context.Cancellation);
+                }
+                finally
+                {
+                    releaseServerCall.Set();
+                }
+
+                return CommandResult.Ok<Done>(new());
+            }, "Test Owner")))
+        {
+            ManualTimers attachedTime = new();
+            BaseApplicationBuilder attachedBuilder = BaseApplication.CreateBuilder(
+                ["run", "test.verb.wait", "--attach", "--settings-path", server.SettingsPath],
+                SampleApplication.CreateIdentity());
+            SampleApplication.Configure(attachedBuilder);
+            attachedBuilder.Core.ApplicationInventory = static () =>
+                typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+            BaseApp attachedApp = attachedBuilder.Build();
+            StringWriter attachedOut = new();
+            StringWriter attachedErr = new();
+            HostSeams attachedSeams = new(attachedOut, attachedErr, TextReader.Null, new NoBrowser(), attachedTime,
+                OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+
+            Task<int> attachedRun = attachedApp.RunAsync(attachedSeams, CancellationToken.None);
+            await attachedEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            AppStop? attachedStop = attachedBuilder.Web.Stop;
+            await Assert.That(attachedStop).IsNotNull();
+            attachedStop!.Signal();
+            int attachedCode = await attachedRun.WaitAsync(TimeSpan.FromSeconds(30));
+
+            await Assert.That(attachedCode).IsEqualTo(ExitCodes.Done);
+            await Assert.That(_Lines(attachedErr)).IsEquivalentTo([_FirstLine], CollectionOrdering.Matching);
+            await Assert.That(server.Run.IsCompleted).IsFalse();
+            (int statusHttp, JsonDocument statusDoc) = await server.PostCommandAsync("app.status", "{}");
+            using (statusDoc)
+            {
+                await Assert.That(statusHttp).IsEqualTo(200);
+                await Assert.That(statusDoc.RootElement.GetProperty("ok").GetBoolean()).IsTrue();
+            }
+
+            _ = await Task.Run(() => releaseServerCall.Wait(TimeSpan.FromSeconds(10)));
+        }
+
+        // 3. Standalone verb with stubborn command: 1 s waiting line names the step, and second signal ends within 1 s with code 130.
+        string stubbornFolder = TestRunTemp.CreateFolder("ni-verb-stop-stubborn-").FullName;
+        using ManualResetEventSlim releaseStubborn = new(false);
+        AppStop? stubbornStop = null;
+        try
+        {
+            ManualTimers stubbornTime = new();
+            TaskCompletionSource stubbornEntered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            BaseApplicationBuilder stubbornBuilder = BaseApplication.CreateBuilder(
+                ["run", "test.verb.stubborn", "--standalone", "--settings-path", stubbornFolder],
+                SampleApplication.CreateIdentity());
+            SampleApplication.Configure(stubbornBuilder);
+            stubbornBuilder.Core.ApplicationInventory = static () =>
+                typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+            stubbornBuilder.Core.Commands.Add(stubbornCommand, (_, _) =>
+            {
+                _ = stubbornEntered.TrySetResult();
+                return new ValueTask<CommandResult<Done>>(Task.Run(() =>
+                {
+                    _ = releaseStubborn.Wait(TimeSpan.FromSeconds(60));
+                    return CommandResult.Ok<Done>(new());
+                }));
+            }, "Test Owner");
+            BaseApp stubbornApp = stubbornBuilder.Build();
+            StringWriter stubbornOut = new();
+            StringWriter stubbornErr = new();
+            HostSeams stubbornSeams = new(stubbornOut, stubbornErr, TextReader.Null, new NoBrowser(), stubbornTime,
+                OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+
+            Task<int> stubbornRun = stubbornApp.RunAsync(stubbornSeams, CancellationToken.None);
+            await stubbornEntered.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            stubbornStop = stubbornBuilder.Web.Stop;
+            await Assert.That(stubbornStop).IsNotNull();
+
+            stubbornStop!.Signal();
+            stubbornTime.Advance(_WaitingDelay);
+
+            Stopwatch watch = Stopwatch.StartNew();
+            stubbornStop.Signal();
+            int stubbornCode = await stubbornRun.WaitAsync(TimeSpan.FromSeconds(10));
+            TimeSpan took = watch.Elapsed;
+
+            string expectedWaiting = "Sample Application is still stopping while running test.verb.stubborn. Press Ctrl+C again to end it at once.";
+            string expectedForced = "Sample Application ended at once while running test.verb.stubborn.";
+            await Assert.That(stubbornCode).IsEqualTo(ExitCodes.Interrupted);
+            await Assert.That(stubbornCode).IsEqualTo(130);
+            await Assert.That(took).IsLessThan(TimeSpan.FromSeconds(1));
+            await Assert.That(_Lines(stubbornErr)).IsEquivalentTo([_FirstLine, expectedWaiting, expectedForced], CollectionOrdering.Matching);
+        }
+        finally
+        {
+            releaseStubborn.Set();
+            if (stubbornStop is not null)
+            {
+                await stubbornStop.RunEnded.WaitAsync(TimeSpan.FromSeconds(60));
+            }
+
+            Directory.Delete(stubbornFolder, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// Code tests for <see cref="VerbRunner"/> and <see cref="AppStop.SetActivity"/>: parameter guards, <c>--token-stdin</c>
+    /// read cancellation and step naming, pre-build cancellation, and non-cancelled command failure preservation.
+    /// </summary>
+    [Test]
+    public async Task VerbRunnerCoversParameterGuardsTokenCancelStartupCancelAndVerbStepNames()
+    {
+        ApplicationIdentity identity = SampleApplication.CreateIdentity();
+        string folder = TestRunTemp.CreateFolder("ni-verb-code-tests-").FullName;
+        try
+        {
+            // 1. Parameter guards on VerbRunner.RunAsync and ReadTokenAsync.
+            BaseApplicationBuilder guardBuilder = BaseApplication.CreateBuilder(["help", "--settings-path", folder], identity);
+            HostSeams guardSeams = new(StringWriter.Null, StringWriter.Null, TextReader.Null, new NoBrowser(), new ManualTimers(),
+                OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+            CommandLine parsedHelp = CommandLineParser.Parse(["help", "--settings-path", folder]);
+            await Assert.That(async () => await VerbRunner.RunAsync(null!, parsedHelp, guardBuilder.Core, guardBuilder.Web, guardSeams, CancellationToken.None))
+                .Throws<ArgumentNullException>();
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, null!, guardBuilder.Core, guardBuilder.Web, guardSeams, CancellationToken.None))
+                .Throws<ArgumentNullException>();
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, null!, guardBuilder.Web, guardSeams, CancellationToken.None))
+                .Throws<ArgumentNullException>();
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core, null!, guardSeams, CancellationToken.None))
+                .Throws<ArgumentNullException>();
+            await Assert.That(async () => await VerbRunner.RunAsync(identity, parsedHelp, guardBuilder.Core, guardBuilder.Web, null!, CancellationToken.None))
+                .Throws<ArgumentNullException>();
+            await Assert.That(async () => await VerbRunner.ReadTokenAsync(null!)).Throws<ArgumentNullException>();
+
+            // 2. Pre-cancelled caller token before standalone build finishes -> returns 0 cleanly without error output.
+            using (CancellationTokenSource preCancelled = new())
+            {
+                preCancelled.Cancel();
+                BaseApplicationBuilder preBuilder = BaseApplication.CreateBuilder(["license", "show", "--settings-path", folder], identity);
+                SampleApplication.Configure(preBuilder);
+                preBuilder.Core.ApplicationInventory = static () =>
+                    typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+                BaseApp preApp = preBuilder.Build();
+                StringWriter preErr = new();
+                HostSeams preSeams = new(StringWriter.Null, preErr, TextReader.Null, new NoBrowser(), new ManualTimers(),
+                    OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+                int preCode = await preApp.RunAsync(preSeams, preCancelled.Token);
+                await Assert.That(preCode).IsEqualTo(ExitCodes.Done);
+                await Assert.That(_Lines(preErr)).IsEmpty();
+            }
+
+            // 3. Attached --token-stdin blocked on stdin: 1st signal cancels stdin read cleanly (0), and 1 s waiting hint names 'reading the access token'.
+            await using (InProcessSample server = await InProcessSample.StartAsync())
+            {
+                ManualTimers tokenTime = new();
+                using BlockingTextReader blockingInput = new();
+                BaseApplicationBuilder attachTokenBuilder = BaseApplication.CreateBuilder(
+                    ["help", "--token-stdin", "--settings-path", server.SettingsPath],
+                    identity);
+                SampleApplication.Configure(attachTokenBuilder);
+                attachTokenBuilder.Core.ApplicationInventory = static () =>
+                    typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+                BaseApp attachTokenApp = attachTokenBuilder.Build();
+                StringWriter attachErr = new();
+                HostSeams attachSeams = new(StringWriter.Null, attachErr, blockingInput, new NoBrowser(), tokenTime,
+                    OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+
+                Task<int> tokenRun = attachTokenApp.RunAsync(attachSeams, CancellationToken.None);
+                await blockingInput.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                AppStop tokenStop = attachTokenBuilder.Web.Stop!;
+                tokenStop.Signal();
+                int tokenCode = await tokenRun.WaitAsync(TimeSpan.FromSeconds(10));
+                await Assert.That(tokenCode).IsEqualTo(ExitCodes.Done);
+                await Assert.That(_Lines(attachErr)).IsEquivalentTo([_FirstLine], CollectionOrdering.Matching);
+            }
+
+            // 4. Control characters in an untrusted CLI run target are scrubbed in waiting and forced-end stderr lines.
+            TaskCompletionSource slotHeld = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            using ManualResetEventSlim releaseSlot = new(false);
+            await using (InProcessSample busyServer = await InProcessSample.StartAsync(builder =>
+            {
+                builder.Core.Commands.Add(
+                    new CommandDefinition<AppExitParameters, Done>(
+                        "test.verb.hold",
+                        "Holds the agent slot.",
+                        CommandKind.Read,
+                        reachableBeforeAcceptance: true),
+                    (p, ctx) =>
+                    {
+                        _ = p;
+                        _ = ctx;
+                        _ = slotHeld.TrySetResult();
+                        return new ValueTask<CommandResult<Done>>(Task.Run(() =>
+                        {
+                            _ = releaseSlot.Wait(TimeSpan.FromSeconds(30));
+                            return CommandResult.Ok<Done>(new());
+                        }));
+                    },
+                    "Test Owner");
+            }, arguments: ["--set", "agent.connections=1"]))
+            {
+                Task<(int Status, JsonDocument Body)> blocker = busyServer.PostCommandAsync("test.verb.hold", "{}");
+                await slotHeld.Task.WaitAsync(TimeSpan.FromSeconds(10));
+                try
+                {
+                    ManualTimers ctrlTime = new();
+                    BaseApplicationBuilder ctrlBuilder = BaseApplication.CreateBuilder(
+                        ["run", "bad\r\n\u001b[31mname", "--attach", "--settings-path", busyServer.SettingsPath],
+                        identity);
+                    SampleApplication.Configure(ctrlBuilder);
+                    ctrlBuilder.Core.ApplicationInventory = static () =>
+                        typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+                    BaseApp ctrlApp = ctrlBuilder.Build();
+                    StringWriter ctrlErr = new();
+                    HostSeams ctrlSeams = new(StringWriter.Null, ctrlErr, TextReader.Null, new NoBrowser(), ctrlTime,
+                        OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+
+                    Task<int> ctrlRun = ctrlApp.RunAsync(ctrlSeams, CancellationToken.None);
+                    // Poll briefly until VerbRunner assigned Web.Stop and entered _DispatchAsync.
+                    while (ctrlBuilder.Web.Stop is null)
+                    {
+                        await Task.Delay(5);
+                    }
+
+                    AppStop ctrlStop = ctrlBuilder.Web.Stop;
+                    ctrlStop.Signal();
+                    ctrlTime.Advance(_WaitingDelay);
+                    ctrlStop.Signal();
+                    int ctrlCode = await ctrlRun.WaitAsync(TimeSpan.FromSeconds(10));
+                    await ctrlStop.RunEnded.WaitAsync(TimeSpan.FromSeconds(10));
+
+                    await Assert.That(ctrlCode).IsEqualTo(ExitCodes.Interrupted);
+                    string errText = ctrlErr.ToString();
+                    await Assert.That(errText.Contains('\u001b')).IsFalse();
+                }
+                finally
+                {
+                    releaseSlot.Set();
+                    (_, JsonDocument doc) = await blocker;
+                    doc.Dispose();
+                }
+            }
+
+            // 5. Non-cancelled unknown command still fails with exit 1 and writes UnknownCommand error line.
+            BaseApplicationBuilder failBuilder = BaseApplication.CreateBuilder(["run", "nope.missing", "--standalone", "--settings-path", folder], identity);
+            SampleApplication.Configure(failBuilder);
+            failBuilder.Core.ApplicationInventory = static () =>
+                typeof(SampleApplication).Assembly.GetManifestResourceStream(LicenseInventory.ResourceName);
+            BaseApp failApp = failBuilder.Build();
+            StringWriter failErr = new();
+            HostSeams failSeams = new(StringWriter.Null, failErr, TextReader.Null, new NoBrowser(), new ManualTimers(),
+                OwnsProcess: false, PortOverride: 0, IPAddress.Loopback, Started: null);
+            int failCode = await failApp.RunAsync(failSeams, CancellationToken.None);
+            await Assert.That(failCode).IsEqualTo(ExitCodes.Failed);
+            await Assert.That(failErr.ToString()).Contains("UnknownCommand");
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    /// <summary>A <see cref="TextReader"/> whose async read waits on the caller's <see cref="CancellationToken"/>.</summary>
+    private sealed class BlockingTextReader : TextReader
+    {
+        /// <summary>Completes once <see cref="ReadAsync(Memory{char}, CancellationToken)"/> has been entered.</summary>
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <inheritdoc/>
+        public override async ValueTask<int> ReadAsync(Memory<char> buffer, CancellationToken cancellationToken = default)
+        {
+            _ = Entered.TrySetResult();
+            await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+            return 0;
+        }
+    }
+
     #endregion
 
     #region Files

@@ -27,6 +27,7 @@ global using NetworkInspector.Core.Infos;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Core.Fields;
 global using NetworkInspector.Core.Protocols;
+global using NetworkInspector.Limits;
 global using NetworkInspector.Settings;
 global using NetworkInspector.Core.ValueCaches;
 global using NetworkInspector.Values;

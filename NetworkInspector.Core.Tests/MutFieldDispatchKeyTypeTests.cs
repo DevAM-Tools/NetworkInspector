@@ -35,6 +35,9 @@ internal sealed class MutFieldDispatchKeyTypeTests
         ProtocolTableId boolTable,
         ProtocolTableId anyTable) : IProtocol
     {
+        /// <summary>Measured rounds per allocation path; the smallest round counts (a measurement under load).</summary>
+        private const int _AllocationRounds = 5;
+
         public string Name => "kt.probe";
 
         public string UiName => "Key Type Probe";
@@ -73,27 +76,38 @@ internal sealed class MutFieldDispatchKeyTypeTests
                 && parentField.TryCallNextProtocolBool(boolTable, false, data, in context).IsNotDispatched
                 && parentField.TryCallNextProtocolAny(anyTable, data, in context).TryGetConsumed(out _);
 
-            // Allocation of the correct-key miss path (the new comparison runs here, no callee runs): warm up, then count.
+            // Warm up both paths, then count each in several rounds and keep the smallest round (tech-test.md § Allocation tests):
+            // a real per-call allocation shows in every round, while runtime work that lands on this thread under load
+            // (tiered JIT, a one-time cache fill) shows in one round only.
             _ = parentField.TryCallNextProtocolU64(u64Table, 99, data, in context);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int index = 0; index < 1000; index++)
-            {
-                _ = parentField.TryCallNextProtocolU64(u64Table, 99, data, in context);
-                _ = parentField.TryCallNextProtocolString(stringTable, "miss", data, in context);
-            }
-
-            AllocatedOnMissPath = GC.GetAllocatedBytesForCurrentThread() - before;
-
-            // The hit path of the matching key type (the callee allocates nothing either): warm up, then count.
             _ = parentField.TryCallNextProtocolU64(u64Table, 7, data, in context);
-            before = GC.GetAllocatedBytesForCurrentThread();
-            for (int index = 0; index < 1000; index++)
+            long missPath = long.MaxValue;
+            long hitPath = long.MaxValue;
+            for (int round = 0; round < _AllocationRounds; round++)
             {
-                _ = parentField.TryCallNextProtocolU64(u64Table, 7, data, in context);
-                _ = parentField.TryCallNextProtocolString(stringTable, "hit", data, in context);
+                // The correct-key miss path: the key comparison runs, no callee runs.
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int index = 0; index < 1000; index++)
+                {
+                    _ = parentField.TryCallNextProtocolU64(u64Table, 99, data, in context);
+                    _ = parentField.TryCallNextProtocolString(stringTable, "miss", data, in context);
+                }
+
+                missPath = Math.Min(missPath, GC.GetAllocatedBytesForCurrentThread() - before);
+
+                // The hit path of the matching key type (the callee allocates nothing either).
+                before = GC.GetAllocatedBytesForCurrentThread();
+                for (int index = 0; index < 1000; index++)
+                {
+                    _ = parentField.TryCallNextProtocolU64(u64Table, 7, data, in context);
+                    _ = parentField.TryCallNextProtocolString(stringTable, "hit", data, in context);
+                }
+
+                hitPath = Math.Min(hitPath, GC.GetAllocatedBytesForCurrentThread() - before);
             }
 
-            AllocatedOnHitPath = GC.GetAllocatedBytesForCurrentThread() - before;
+            AllocatedOnMissPath = missPath;
+            AllocatedOnHitPath = hitPath;
             return 0;
         }
 

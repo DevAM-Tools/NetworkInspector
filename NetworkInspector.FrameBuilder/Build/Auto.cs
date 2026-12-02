@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -31,9 +31,15 @@ public static class Auto
 /// <typeparam name="T">Underlying unmanaged value type.</typeparam>
 public readonly struct Auto<T> where T : unmanaged
 {
+    /// <summary>The caller-supplied value; <c>default</c> and meaningless while <see cref="_IsExplicit"/> is <c>false</c>.</summary>
     private readonly T _Value;
+
+    /// <summary><c>true</c> when <see cref="_Value"/> is a caller-supplied override; <c>false</c> asks the layer to compute the field.</summary>
     private readonly bool _IsExplicit;
 
+    /// <summary>Creates a wrapper; only <see cref="Auto"/> calls it, so every explicit value comes through one factory.</summary>
+    /// <param name="value">The value to write when <paramref name="isExplicit"/> is <c>true</c>.</param>
+    /// <param name="isExplicit"><c>true</c> to pin <paramref name="value"/>; <c>false</c> to let the layer compute the field.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Auto(T value, bool isExplicit)
     {

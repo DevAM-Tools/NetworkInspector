@@ -19,6 +19,7 @@ global using NetworkInspector.Core.Ids;
 global using NetworkInspector.Core.Interfaces;
 global using NetworkInspector.Settings;
 global using NetworkInspector.Limits;
+global using NetworkInspector.Limits.Utility;
 global using NetworkInspector.Sources;
 #endregion
 
@@ -32,6 +33,7 @@ global using NetworkInspector.Protocols;
 global using NetworkInspector.Sources.Asc;
 global using NetworkInspector.Sources.Blf;
 global using NetworkInspector.Sources.Blf.Format;
+global using NetworkInspector.Sources.Live;
 global using NetworkInspector.Sources.Pcapng;
 global using NetworkInspector.Sources.Pcapng.Format;
 global using NetworkInspector.Sources.Random;

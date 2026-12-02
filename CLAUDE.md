@@ -1,20 +1,15 @@
 # Claude Code bootstrap
 
-Rules and skills are **not** duplicated here. The single source of truth is under `.github/`.
+Rules live only under `.github/`.
 
 @.github/copilot-instructions.md
 
-If `custom_instructions.md` exists at the repository root, read and apply it (Section 1 above). Missing is not an error.
+Read and apply `custom_instructions.md` at repo root if present (Section 1; missing is not an error).
 
-## Workflow entry in Claude Code
+## Workflow entry & tool mapping
 
-- Skills live in `.claude/skills/<name>/SKILL.md`. Each is a pointer to its `.github/skills/<name>.md` file. Cursor and VS Code read the same folder, so there is one set of pointers for all three tools.
-- Invoke a workflow by skill name (`/workflow-evolve`, `/workflow-dream`, `/workflow-plan`, `/workflow-implement`, `/workflow-review`, `/workflow-docs-repair`, `/workflow-port-dotnet-rust`, `/workflow-port-dotnet-rust-loop`, …) or by its natural-language trigger from Section 6 above. Short names such as `/review` or `/plan` may belong to built-in Claude Code commands; the `/workflow-*` name always reaches the repository workflow.
-- Before planning, implementation, or review edits, run the Tech Load Protocol (Section 3) by reading the matching `.github/skills/*.md` files with `Read`.
-
-## Tool mapping
-
-- “File-read tool” (Section 3) is `Read`. “Subagent or delegation tool” (Section 4.14) is `Agent`: do not use it for council, advisors, peer review, or Exam.
-- Section 4.11 (Git read-only) applies to every Bash and PowerShell call.
-- Integrated browser (Section 4.8): the desktop app browser pane; in the CLI and the VS Code extension, the Claude in Chrome tools when connected. Without either, say so once and use a headless trace; headed Playwright only when the person asks to watch (`tech-playwright.md`).
-- Follow [Section 4.7](.github/copilot-instructions.md#47-repository) for commands and scripts.
+- Shared pointers live in [`.claude/skills/`](.claude/skills/) (`<name>/SKILL.md` → `.github/skills/`).
+- Invoke workflows by skill name (`/workflow-plan`, `/workflow-review`, … per Section 6) or natural language (`/plan` and `/review` are built-in Claude Code commands; `/workflow-*` always reaches the repo workflow).
+- Run Tech Load (Section 3) using `Read`. Subagents (Section 4.14, `workflow-evolve.md` § Builder) use `Agent`.
+- Apply Section 4.11 (Git read-only) to every Bash/PowerShell call and Section 4.7 to commands/scripts.
+- Integrated browser (Section 4.8): desktop app browser pane, or Claude in Chrome tools in CLI/VS Code when connected; else say so once and use headless traces (`tech-playwright.md`).

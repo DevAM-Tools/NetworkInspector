@@ -18,4 +18,4 @@
   - **Done when:** A frame containing scaled negative torque, a little-endian float and a big-endian double has the expected wire bytes.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [SignalMessageLayer.cs](../../NetworkInspector.FrameBuilder/Layers/Application/SignalMessageLayer.cs) `SignalMessageLayer.WriteHeader`
+  - **Built in:** [SignalMessageLayer.cs](../../NetworkInspector.FrameBuilder/Layers/Application/SignalMessageLayer.cs) `SignalMessageLayer._EncodeLayout`

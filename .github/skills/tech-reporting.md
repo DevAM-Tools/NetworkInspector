@@ -1,81 +1,67 @@
 # Reporting to a Person
 
-Load before writing a blocker, a decision card, a Spec delta, a briefing, a progress note, or a run report. The decide-or-ask rule and the question form: `copilot-instructions.md` Section 4.16.
+Load before writing a blocker, decision card, Spec delta, briefing, progress note, or run report. Decide/ask rule and question form: `copilot-instructions.md` Section 4.16.
 
-Human review capacity limits throughput. Write every human-facing text so a person can judge it in the shortest time without asking back.
+Write every human-facing packet so a person judges it fast without asking back.
 
 ## Reader-first rules
 
-- ❗ Separate readers. Plans and review findings are agent handoffs: detail stays. A person gets a Spec delta, a decision card, or a briefing.
-- Lead with the verdict. Rank by risk. Stop when the reader can decide.
-- Show evidence, not narrative: the command, what was observed, a link.
-- Never restate what a link or the diff already shows. Never copy between artifacts; link.
-- Every item stands alone: the reader may not have seen earlier output.
-- Mark where human attention pays off:
+- ❗ Separate readers: plans and review findings are agent handoffs; show people Spec deltas, decision cards, and briefings.
+- Lead with verdict, rank by risk, show evidence (command, observable, link), stop once decidable. Never restate links/diffs or copy between artifacts. Make every item standalone.
+- Rank human attention as words only — never red/yellow/green symbols (readers read red as failure; use Section 5 legend for status):
 
 | Mark | Meaning | Examples |
 |------|---------|----------|
-| **Judge** | A person must decide whether it is right | Security, public API, data format, migration, limit, dependency, architecture break |
-| **Sample** | Read part of it; tests cover the logic | Non-trivial logic, a new type with behavior |
-| **Routine** | Mechanical; the machine checked it | Renames, usings, wiring, docs that passed the Sync check |
-
-- ❗ A mark rates attention, never success. Write it as the word. Never use red, yellow, or green symbols for it: a reader takes red for a failure. Success and failure use the Section 5 legend only.
+| **Judge** | Person must judge correctness | Security, public API, format, migration, limit, dependency, architecture break |
+| **Sample** | Spot-check; tests cover logic | Non-trivial logic, new type with behavior |
+| **Routine** | Mechanical; machine-verified | Renames, usings, wiring, Sync-checked docs |
 
 | Artifact | Budget |
 |----------|--------|
-| Spec delta | One screen per 10 requirements |
+| Spec delta | 1 screen / 10 requirements |
 | Decision card | 25 lines |
-| Briefing | Head and Concept one screen each; a card of at most 15 lines per Judge or Sample file |
-| Progress note | 7 lines |
-| Run report | Only what is open; `none` otherwise |
+| Briefing | Head & Concept 1 screen each; ≤ 15 lines per Judge/Sample card |
+| Batch head | 1 screen |
+| Progress note | 3 lines (4 with item list) |
+| Run report | Open items only; `none` otherwise |
 
 ## Decision card
 
-The Section 4.16 question form and its four checks, written to `spec/open.md` (or the run report without a spec).
+Saved Section 4.16 question in `spec/open.md` (or run report without spec):
 
 ```markdown
 ### Q-EXPORT-ATOMIC-ADD — Two parallel creates can both succeed
 
 Status: waiting · Blocks: saving exports · Continues: listing exports
-
-**What this is about:** An export name must be unique. The code first checks whether the name exists, then saves.
-**Today:** Two users submit "Report" at the same moment. Both checks pass, both saves run, two rows exist ([`src/Store.cs`](src/Store.cs) `Add`). Checked: `FileExportStore`, `docs/architecture.md` § Store; neither prevents it.
-**Why it matters:** Users see duplicates, and a lookup by name returns only the older one.
-**Question:** May the store do check and save as one atomic step, which changes its interface?
-**Options:** A) Yes — duplicates become impossible · one more interface member and test. B) No — no interface change · duplicates remain possible under load. Or answer in your own words.
-**Recommendation:** A, because B ships a known defect.
+{Section 4.16 fields: What this is about, Today, Why it matters, Question, Options, Recommendation}
 **Answer:**
 **Applied:**
 ```
 
-- ID: `Q-<AREA>-<TOPIC>`, token rules of `tech-spec.md`. Never in code. Show the title and full text to a person; an ID alone means nothing to them.
-- `Status`: `waiting` · `answered` · `applied`. Remove a card from `spec/open.md` when applied; its outcome lives at its home.
-- ❗ `Continues` is required: name what proceeds meanwhile, or `nothing — {why}`.
-- A person answers in chat or in **Answer**. Copy chat answers into **Answer**.
+- ID: `Q-<AREA>-<TOPIC>` (`tech-spec.md` token rules). Show title + full text to a person, never ID alone.
+- `Status`: `waiting` · `answered` · `applied`. Remove from `spec/open.md` once applied (outcome lives at its home).
+- Always fill `Continues` (what proceeds meanwhile, or `nothing — {why}`). Copy chat answers into **Answer**.
 
 ## Blocker
 
-A blocker stops a plan, step, finding, review verdict, loop, or port unit. It carries:
+Stops a plan, step, finding, review verdict, loop, or port unit:
+- **What blocks:** defect, missing fact, or failed check; ID; clickable location.
+- **Evidence:** command + output, file + symbol, or quoted source.
+- **Impact:** what fails, for whom, what ships wrong if ignored.
+- **Scope:** what stops and what continues.
+- **To unblock:** decision, fact, or fix; options + consequences; who acts.
 
-- **What blocks:** the concrete defect, missing fact, or failed check; its ID; a clickable location.
-- **Evidence:** command and output, file and symbol, or quoted source.
-- **Impact:** what fails, for whom, what ships wrong if ignored or worked around.
-- **Scope:** what is blocked and what continues.
-- **To unblock:** the decision, fact, or fix; options with consequences; who acts.
+| Kind | Also state |
+|------|------------|
+| Requirement not met | Requirement link, Done-when, what ran, observed, gap |
+| Conflict | Both sides quoted + location, chosen side + why, what other changes |
+| Failed check | Exact command, key output lines, collision check (Section 4.14) |
 
-| Kind | Also states |
-|------|-------------|
-| Requirement not met | Requirement link and Done-when; what ran; what was observed; the gap |
-| Conflict | Both sides quoted with location; which side the work followed and why; what the other choice would change |
-| Failed check | Exact command; key output lines; whether a concurrent-agent collision was ruled out (Section 4.14) |
-
-❗ Before filing a blocker: reproduce it, read the whole error, and try two different remedies. Repeating one remedy counts once.
-
-A blocker that only names an ID or says “blocked” is incomplete.
+Before filing: reproduce, read full error, try two **different** remedies (repeating one counts once; Section 4.15). An ID or "blocked" alone is incomplete.
 
 ## Spec delta
 
-The Gate A packet. File: `reviews/delta_<slug>.md`. Chat shows the same text. ❗ Where `reqtrace` is available, append the output of `reqtrace report` unedited, under `## Generated report`; never a summary of it.
+Gate A packet (`reviews/delta_<slug>.md`; show same text in chat). ❗ Where `reqtrace` is available, append `reqtrace report` **unedited** under `## Generated report` (never summarize).
 
 ```markdown
 # Spec delta — {input in a few words}
@@ -84,23 +70,22 @@ The Gate A packet. File: `reviews/delta_<slug>.md`. Chat shows the same text. �
 
 | | ID | Obligation | Done when |
 |-|----|------------|-----------|
-| ➕ | REQ-EXPORT-XLSX | The system shall export XLSX. | The operator picks XLSX and opens the file. |
+| ➕ | REQ-EXPORT-XLSX | The system shall export XLSX. | Operator picks XLSX and opens the file. |
 | ♻️ | REQ-EXPORT-FORMATS (replaces REQ-EXPORT-CSV-ONLY) | … | … |
-| ➖ | REQ-EXPORT-LEGACY | Retired: the user dropped legacy. | — |
+| ➖ | REQ-EXPORT-LEGACY | Retired: user dropped legacy. | — |
 
-**Conflicts resolved:** {old ID vs new statement; which side won and why; or `none`}
-**Assumptions:** {default taken; what changes if wrong; or `none`}
-**Tests:** {count per class; only cards a person should look at}
-**Host effects:** {per card that would open a window, change global state, or exceed the resource budget: the effect, options, recommendation (`tech-test.md` § Host safety); or `none`}
-**Public API / agent surface / limits / dependencies:** {snippet or row; or `none`}
-**Architecture:** {`unchanged` and the owning components; or the Overview rows to add or change (component · responsibility · may depend on), a link to the component diagram after the change (`reviews/delta_<slug>_components.svg`, `tech-docs-templates.md` § docs/architecture.md), each choice with its rejected options (`workflow-evolve.md` Stage 2)}
-**Builder:** {the model that builds plan steps, as the tool accepts it, or `none — {reason}`; only while `spec/state.md` has no `Builder` line}
-**Council:** {verdict and link to `councils/council_<slug>-spec.md`; each gap with its action and where it landed: added or fixed ID, card, proposed exclusion}
+**Conflicts resolved:** {old ID vs new; winner + why; or `none`}
+**Assumptions:** {default; what changes if wrong; or `none`}
+**Tests:** {count/class; only cards needing eyes}
+**Host effects:** {per Visible/Global/Heavy card: effect, options, recommendation (`tech-test.md` § Host safety); or `none`}
+**Public API / agent surface / limits / dependencies:** {snippet/row; or `none`}
+**Architecture:** {`unchanged` + owners; or Overview rows, link to `reviews/delta_<slug>_components.svg`, choices + rejected options (`workflow-evolve.md` Stage 2)}
+**Builder:** {tool model string or `none — {reason}`; omit once `spec/state.md` sets `Builder`}
+**Council:** {verdict + link to `councils/council_<slug>-spec.md`; each gap + action + landing}
 **Domain facts added:** {links; or `none`}
-**Needs an answer:** {each card in full; or `none`}
+**Needs an answer:** {full cards; or `none`}
 
 ## Coverage
-
 | Input | Lands in |
 |-------|----------|
 | {one-line item} | REQ-… · TEST-… · domain page · out of scope ({why}) |
@@ -108,46 +93,41 @@ The Gate A packet. File: `reviews/delta_<slug>.md`. Chat shows the same text. �
 
 ## Briefing
 
-The Gate B packet and the record of what shipped. It is the reviewer’s guide: after reading it, a person knows the idea of the change, why each new type exists, how the types work together, and where to look. File: `reviews/briefing_<slug>.md`; single item: `reviews/briefing_<slug>_<item>.md`. English. ❗ Incomplete without **Try this**, **Evidence**, **Attention**, **Concept**, and a card per Judge and Sample file. Rewrite on remediation.
+Gate B packet and shipped record (`reviews/briefing_<slug>.md`; single item: `reviews/briefing_<slug>_<item>.md`; English). Incomplete without **Try this**, **Evidence**, **Attention**, **Concept** (when >1 type changes), and a card per Judge/Sample file. Rewrite on remediation.
 
 `````markdown
 # Briefing — {scope}
 
 **Verdict:** {ready | blocked by …; one sentence}
-**Why:** {what stays wrong without this work}
+**Why:** {what stays broken without this}
 **Out:** {exclusions}
 **Open:** {Not done, Needs you, Problems; or `none`}
-
 **Try this:** {exact command, Playwright spec, or snippet; expected observable}
 
 **Evidence:**
-
 | ID | Observed | How |
 |----|----------|-----|
 | [REQ-EXPORT-CREATE](../spec/requirements/export.md) | One row titled Report | `dotnet test --treenode-filter …` · pass |
 
-**Attention (most important first, at most 5):**
-
-1. **Judge** [`src/Store.cs`](../src/Store.cs) `TryAdd` — are the check and the add one atomic step?
+**Attention (most important first, ≤ 5):**
+1. **Judge** [`src/Store.cs`](../src/Store.cs) `TryAdd` — are check and add one atomic step?
 
 **Public API:** {short snippet or `unchanged`}
-**Architecture:** {`unchanged`; or links to `docs/images/components.svg` and to each changed `docs/architecture.md` section}
+**Architecture:** {`unchanged`; or links to `docs/images/components.svg` + changed `docs/architecture.md` sections}
 **Performance:** {hot-path notes or `not in a hot path`}
-**Docs:** {docs updated with links; Sync check result}
+**Docs:** {updated links + Sync check}
 
 ## Concept
+{3–5 sentences in problem terms: solution idea and why it splits into these types.}
 
-{3–5 sentences in the problem’s terms: the idea of the solution, and why it splits into these types.}
-
-![ExportCommand passes the name to Export.Create, which calls TryAdd on IExportStore](briefing_export_concept.svg)
+![ExportCommand passes name to Export.Create, calling IExportStore.TryAdd](briefing_export_concept.svg)
 Mirrors: [`Export.Create`](../src/Export.cs) · [`FileExportStore`](../src/Store.cs)
 
 | Type | Role | Why it exists | Not to be confused with |
 |------|------|---------------|-------------------------|
-| `IExportStore` | Stores exports under a unique name | Check and add must be one step; callers cannot do that | `ExportIndex`: read-only lookup built from the store |
+| `IExportStore` | Stores exports under unique names | Check + add must be atomic | `ExportIndex`: read-only lookup |
 
 ## Files
-
 | File | Change | Serves | Look |
 |------|--------|--------|------|
 | [`src/Store.cs`](../src/Store.cs) | Adds `TryAdd` | REQ-EXPORT-NO-DUPLICATE | Judge |
@@ -156,83 +136,82 @@ Mirrors: [`Export.Create`](../src/Export.cs) · [`FileExportStore`](../src/Store
 ## Cards
 
 ### [`src/Store.cs`](../src/Store.cs) — Judge
-- **Idea:** {what this file is for, one sentence}
-- **Why needed:** {what fails without it; why it is not part of a neighbor type}
-- **Works with:** {who calls it, what it calls, which data passes}
-- **How it serves:** {per ID: which symbols; what a caller can or cannot do now; which Done-when this file owns}
-- **Look at:** {symbol and the question to answer}
-- **Depends on:** {other files of **Files**, as links, or —}
+- **Idea:** {file purpose, 1 sentence}
+- **Why needed:** {what fails without it; why not merged into neighbor}
+- **Works with:** {callers, callees, data passed}
+- **How it serves:** {per ID: symbols, caller capability, owned Done-when}
+- **Look at:** {symbol + question to judge}
+- **Depends on:** {links to other **Files** rows, or —}
 
 ```csharp
 public bool TryAdd(string name, out ExportId id)
 {
-    lock (_Gate) { … if (_ByName.ContainsKey(name)) return false; … }  // check and add under one lock
+    lock (_Gate) { … if (_ByName.ContainsKey(name)) return false; … } // atomic check + add
 }
 ```
 `````
 
-- ❗ **Concept:** required when the change adds or changes more than one type. One table row per new or changed type. `Role` states the job, never the name reworded. `Why it exists` states what fails without the type or why it is not merged into a neighbor. `Not to be confused with` names each type in the repository with a similar name or role and the difference; `—` when none exists.
-- Diagram: an SVG (`tech-docs-templates.md` § Diagrams; Mermaid only under its exception row) of the types and the data passing between them, at most 10 nodes. Omit it for a single type.
-- List every created, edited, or deleted path, docs included, in **Files**. Deleted: `(deleted)` in Change.
-- ❗ Write a card per Judge and Sample file. Routine files: the **Files** row is enough. Sibling files that serve one idea share one card.
-- Cards are fields, never paragraphs: each field at most 2 sentences. Ban slogans, ID-only reasons, and “as planned”.
-- Snippet: reduced code, the signature and the lines that carry the idea, at most 15 lines, `…` for the rest. Required on Judge cards; on Sample cards when the code says it faster than the fields. A raw diff is not a snippet.
-- ❗ Where `reqtrace` is available, append the output of `reqtrace report` unedited, under `## Generated report`.
-- Reading order of cards: contracts → implementations → cutover → tests → docs.
-- IDs and links are allowed here. Never in product code.
+- **Concept** (required when >1 type is added/changed): 1 row/type (`Role` = job, not name; `Why it exists` = what fails without it; `Not to be confused with` = similar repo types or `—`); SVG diagram ≤ 10 nodes (`tech-docs-templates.md` § Diagrams; omit for 1 type).
+- List every created, edited, or deleted (`(deleted)`) path in **Files**. Write one card per Judge/Sample file (siblings sharing one idea share one card; Routine needs **Files** row only). Order: contracts → implementations → cutover → tests → docs.
+- Keep card fields ≤ 2 sentences each (ban slogans, ID-only reasons, "as planned"). Snippet: reduced signature + core lines ≤ 15 lines (`…` for rest; required on Judge, optional on Sample; never raw diffs).
+- Append `reqtrace report` unedited under `## Generated report` where available.
+
+### Batch head
+
+Gate B packet for multi-slice batches (`reviews/briefing_batch-<first>-<last>.md`); links slice briefings without repeating them:
+
+```markdown
+# Briefing — batch {first slice} … {last slice}
+**Verdict:** {ready | blocked by …; one sentence}
+**Open:** {merged slice Open fields; or `none`}
+**Try this:** {one command + expected observable per slice}
+**Attention (≤ 5 across batch, most important first):**
+1. **Judge** [`src/Store.cs`](../src/Store.cs) `TryAdd` — [card](briefing_reject-duplicates.md#srcstorecs--judge)
+**Architecture:** {`unchanged`; or links}
+**Slices:** [create-and-list](briefing_create-and-list.md) · [reject-duplicates](briefing_reject-duplicates.md)
+
+## Generated report
+{`reqtrace report`, unedited}
+```
 
 ## Progress note
 
-A chat message after each step of a long run: what is done, what is left, when the person is needed. The workflow names the points.
-
-- ❗ Print one at each point the workflow names, as its own message there. Never collect notes for the run report.
-- Print it and continue. Never ask a question in it; never wait for an answer.
-- ❗ Write each line from the state files after updating them (plan Step Overview, `spec/state.md`, requirement entries). Never from memory.
-- Write exactly the five fields of the template, in its order. **Done now**: at most 3 lines. Every other field: one line.
-- **Done now:** state what a person can now see or run, and the check that ran with its result. A stage name, `done`, or `as planned` alone is no outcome.
-- **{Items}:** list every item in scope in order, with its Section 5 status, `✅` included. The workflow names the items.
-- Name an open decision by its title. Never by its ID alone.
-- Link the plan. Never paste a step, a finding, or a test list.
-- At the run's last point, write the run report instead.
+Short chat status after each step of a long run (points named by workflow):
+- Print immediately as its own message at each named point (never batch for run report); print and continue (never ask/wait).
+- ❗ Read every field from updated state files (Step Overview, `spec/state.md`, requirements) — never from memory.
+- Format as 3-line quote block starting with `▶` (add 4th `{Items}` line with Section 5 statuses only at workflow-named points). Omit `{met}/{total}` when no requirements are linked.
+- **Done:** user-visible outcome + command + result (never just stage name / "done" / "as planned"). **left:** counts of non-`✅` items (never time estimates). Name open decisions by title, link plan (never paste steps/findings/test lists). Replace last point with run report.
 
 ```markdown
-**{Workflow} {status} · {current item} · {position} · {met} of {total} requirements Met**
-**Done now:** {what a person can now see or run} — `{command}` · {result}
-**{Items}:** {status} {item} · … — every item in scope, in order
-**Next:** {the next item or stage, in words}
-**Waiting on you:** {each open decision by title, or `nothing now`} · next stop: {the next human stop, and when}
+> ▶ **{Workflow} {status}** · {current item} · {position} · {met}/{total} Met · left: {counts}
+> **Done:** {user-visible outcome} — `{command}` · {result}
+> **Next:** {next item/stage} · **Waiting on you:** {open decision titles or `nothing`} · next stop: {next human stop + when}
+> **{Items}:** {status} {item} · … — only at named points
 ```
 
-`{met} of {total}`: linked requirements with `Met ✅`, of all linked. No linked requirement: omit that part.
-
 Copy the depth, not the content:
-
 ```text
 Wrong: Step 2 done. Continuing with Step 3.
-Wrong: No message between Gate A and Gate B, two hours later.
+Wrong: No message between Gate A and Gate B.
 Right:
-**Evolve 🚧 · reject-duplicates · Step 2 of 3 ✅ · 2 of 5 requirements Met**
-**Done now:** A second export named "Report" is refused with `DuplicateName`
-— `dotnet test --treenode-filter "/*/*/ExportStoreTests/*"` · 14 pass
-**Slices:** ✅ create-and-list · 🚧 reject-duplicates (Step 2 of 3) · ⚠️ rename (Does a rename keep the old name?) · ⬜ import
-**Next:** Step 3 — the CLI prints the refusal; then prove it in the built CLI.
-**Waiting on you:** Does a rename keep the old name? · next stop: Gate B after import (batch of 3 slices)
+> ▶ **Evolve 🚧** · reject-duplicates · Step 2 of 3 ✅ · 2/5 Met · left: 1 step, 2 slices
+> **Done:** Duplicate "Report" refused with `DuplicateName` — `dotnet test --treenode-filter "/*/*/ExportStoreTests/*"` · 14 pass
+> **Next:** Step 3, CLI prints refusal · **Waiting on you:** Does rename keep old name? · next stop: Gate B after import
 ```
 
 ## Run report
 
-❗ Every run of a workflow that edits files ends with one run report as its last chat message, on every exit: complete, partial, blocked, failed, paused, aborted. A parent workflow reports once. In the user’s language. Sections in this order; an empty section says `none`, never omitted:
+End every file-editing workflow with one run report as the last chat message on every exit (complete, partial, blocked, failed, paused, aborted; parent reports once; user language). Keep all 5 sections in order (`none` when empty):
 
-1. **Outcome:** workflow, status (`✅` done · `🚧` partial or paused · `⚠️` stopped by a blocker · `❌` failed), scope, `{done} of {total}` items, artifact paths.
-2. **Not done:** every scoped item not `✅`, with link and reason (not started · stopped at · deferred by the user · skipped because). `none` only when everything in scope is `✅`.
-3. **Needs you:** each open decision in full Section 4.16 form. ❗ A link, an ID, or a one-line summary alone is incomplete.
-4. **Problems:** each blocker, in the form above. One entry per root cause.
-5. **Deviations:** where the result differs from plan or finding: planned vs built, why, approved by whom or `needs approval` (then also under **Needs you**).
+1. **Outcome:** workflow, status (`✅`/`🚧`/`⚠️`/`❌`), scope, `{done} of {total}`, artifact paths.
+2. **Not done:** every non-`✅` scoped item with link + reason (`not started`/`stopped at`/`deferred`/`skipped because`).
+3. **Needs you:** every open decision in full Section 4.16 form. ❗ Links, IDs, or one-line summaries alone are incomplete.
+4. **Problems:** one blocker (§ Blocker) per root cause.
+5. **Deviations:** planned vs built, why, approver or `needs approval` (also under **Needs you**).
 
-❗ Never report done while **Not done** has an entry. Never mention unfinished work only in passing. Link each item (Section 4.6). Never paste Shared Blocks or the briefing.
+❗ Never report done while **Not done** has any entry, and never mention unfinished work only in passing. Link items (Section 4.6); never paste Shared Blocks or briefings.
 
 Copy the depth, not the content:
-
 ```markdown
 **Implement ⚠️ stopped at Step 3** — export: 2 of 5 steps ✅ · Plan [`plans/plans_export.md`](plans/plans_export.md)
 
@@ -241,10 +220,10 @@ Copy the depth, not the content:
 2. ⬜ [Step 4 — Wire UI](plans/plans_export.md#step-4---wire-ui): not started; depends on Step 3.
 
 **Needs you**
-1. **Two parallel creates can both succeed.** {the full card: What this is about, Today, Why it matters, Question, Options, Recommendation}
+1. **Two parallel creates can both succeed.** {full Section 4.16 card}
 
 **Problems**
-1. ❌ Requirement not met: REQ-EXPORT-NO-DUPLICATE, Done-when “a second create returns `DuplicateName`”. Ran `dotnet test --treenode-filter "/*/*/ExportStoreTests/*"`: `CreateTwiceInParallel` → 2 rows. Gap: no atomic add. Collision ruled out: reran alone. Impact: duplicate exports on double-click. Scope: Step 3 blocked; Steps 1–2 stand. To unblock: decision 1.
+1. ❌ Requirement not met: REQ-EXPORT-NO-DUPLICATE ("second create returns `DuplicateName`"). Ran `dotnet test --treenode-filter "/*/*/ExportStoreTests/*"`: `CreateTwiceInParallel` → 2 rows. Gap: non-atomic add. Collision ruled out: reran alone. Impact: duplicates on double-click. Scope: Step 3 blocked; Steps 1–2 stand. To unblock: decision 1.
 
 **Deviations**
 none

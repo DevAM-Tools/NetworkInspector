@@ -19,7 +19,7 @@
 
   <!--
     BitPlanes, PackedWordStore, and DecodedGroupCache are Sources' internal bit-sliced storage primitives. They are
-    link-compiled here (same per-assembly internal copy pattern as SlabAllocator in Sources) so the session's
+    link-compiled here (same per-assembly internal copy pattern as FlexRayLinkTypeFrame in Sources) so the session's
     packet → frame map uses the same tested code without making any of them public. The linked DecodedGroupCache has
     its own per-thread instance in this assembly.
   -->

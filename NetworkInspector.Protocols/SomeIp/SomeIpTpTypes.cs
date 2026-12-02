@@ -47,21 +47,31 @@ internal readonly record struct SomeIpFlow(
     /// <summary>Returns the identity in request direction when pairing a response.</summary>
     internal SomeIpFlow Reverse() => new(Family, Transport, Destination, DestinationPort, Source, SourcePort, Vlan);
 
-    /// <summary>Reads the innermost IP addresses and the ports published by the enclosing transport.</summary>
+    /// <summary>
+    /// Reads the innermost IP addresses and the ports published by the enclosing transport. Parse only: both come from
+    /// per-thread state (<see cref="EnclosingIp.TryGetActive"/>, <see cref="TransportPorts"/>).
+    /// </summary>
+    /// <param name="packet">The packet this thread is parsing.</param>
+    /// <returns>The flow; <see cref="HasEndpoints"/> is <see langword="false"/> when IP layer or ports are unknown.</returns>
     internal static SomeIpFlow From(Packet packet)
     {
         byte family = 0;
         IPv6Address source = default;
         IPv6Address destination = default;
-        if (ActiveIpLayer.IsIpv6 && IPv6Protocol.TryGetCachedAddresses(packet, out source, out destination))
+        if (EnclosingIp.TryGetActive(packet, out EnclosingIpLayer layer))
         {
-            family = 6;
-        }
-        else if (!ActiveIpLayer.IsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src, out IPv4Address dst))
-        {
-            family = 4;
-            source = new IPv6Address(0, src.RawValue);
-            destination = new IPv6Address(0, dst.RawValue);
+            if (layer.IsIpv6)
+            {
+                family = 6;
+                source = layer.Ipv6Source;
+                destination = layer.Ipv6Destination;
+            }
+            else
+            {
+                family = 4;
+                source = new IPv6Address(0, layer.Ipv4Source.RawValue);
+                destination = new IPv6Address(0, layer.Ipv4Destination.RawValue);
+            }
         }
 
         TransportPorts ports = TransportPorts.Current;

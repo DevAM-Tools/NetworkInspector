@@ -431,7 +431,7 @@ to a fully qualified file through a temporary file and a move, so a failed write
 ```json
 {
   "format": "base-app.layout", "formatVersion": 1,
-  "application": { "name": "Sample.Application", "version": "0.23.0" },
+  "application": { "name": "Sample.Application", "version": "0.24.0" },
   "widgets": [
     { "type": "sample.counter", "plugin": null, "share": 1.2, "color": 3, "stateVersion": 2, "state": { "value": 7 } },
     { "type": "sample.clock", "plugin": null, "share": 1 }
@@ -468,8 +468,10 @@ dashboard (`{"undone":true}`); after a later change, a second Undo, or a restart
 `GrowingStore<T>` holds up to 2^48 values: one thread appends (`Append`, `AppendRange`), any number of threads read below
 `Count` (`Read`, the indexer) without a lock and never see a value before it is written. `GrowingStoreRowSource<T>` turns a
 store into the rows of a virtual list: it notices growth once per interval (`Changed` with count and generation) and can
-replace the store (a new generation). `FixedRowHeights` and `MeasuredRowHeights` map a scroll position (`ListPosition`: the
-top row and its offset) to the scroll bar and back; measured heights are exact up to 100,000 rows.
+replace the store (a new generation). Notices never overlap and never go back: within a generation the count only grows,
+and a notice raised while another runs is folded into one notice of the newest state right after it. `FixedRowHeights`
+and `MeasuredRowHeights` map a scroll position (`ListPosition`: the top row and its offset) to the scroll bar and back;
+measured heights are exact up to 100,000 rows.
 
 ```csharp
 GrowingStore<Frame> frames = new();

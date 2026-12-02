@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -12,15 +12,18 @@ namespace NetworkInspector.FrameBuilder;
 /// Byte  0:    Type = 3
 /// Byte  1:    Code (0=Net unreachable, 1=Host unreachable, 3=Port unreachable, …)
 /// Bytes 2-3:  Checksum
-/// Bytes 4-5:  Unused (must be zero) — or Next-Hop MTU for code 4 (fragmentation needed)
-/// Bytes 6-7:  Unused (must be zero)
-/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (supplied via EmitFrame)
+/// Bytes 4-5:  Unused (must be zero)
+/// Bytes 6-7:  Next-Hop MTU for code 4 (fragmentation needed, RFC 1191); zero for the other codes
+/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (the payload passed to Build)
 /// </code>
 /// <para><b>Capabilities:</b> same as <see cref="IcmpV4Layer"/>.</para>
 /// <para><b>Thread safety:</b> immutable value type; safe for concurrent use.</para>
 /// </remarks>
-public readonly struct IcmpV4DestUnreachLayer : IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+public readonly struct IcmpV4DestUnreachLayer :
+    IFixPhaseParticipant, IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, INetworkChild
 {
+    #region Configuration and state
+
     /// <summary>Net unreachable.</summary>
     public const byte CodeNetUnreachable = 0;
     /// <summary>Host unreachable.</summary>
@@ -34,7 +37,12 @@ public readonly struct IcmpV4DestUnreachLayer : IStatelessLayer, IPseudoHeaderIn
     /// <summary>Source route failed.</summary>
     public const byte CodeSourceRouteFailed = 5;
 
+    /// <summary>Generic ICMPv4 layer that holds type 3, the code and the next-hop MTU word and does all writing.</summary>
     private readonly IcmpV4Layer _Inner;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>
     /// Creates an ICMPv4 Destination Unreachable layer with <see cref="CodePortUnreachable"/> code
@@ -65,6 +73,10 @@ public readonly struct IcmpV4DestUnreachLayer : IStatelessLayer, IPseudoHeaderIn
         _Inner = new IcmpV4Layer(3, code, data4, checksum);
     }
 
+    #endregion
+
+    #region Header write and checksum
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -80,11 +92,26 @@ public readonly struct IcmpV4DestUnreachLayer : IStatelessLayer, IPseudoHeaderIn
     }
 
     /// <inheritdoc />
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Icmp;
+    }
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.FixPhasesOf(in _Inner);
+
+    /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
         => _Inner.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx);
+
+    #endregion
 }

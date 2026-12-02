@@ -55,7 +55,8 @@ module slots, run guard) lives in [`NetworkInspector.Testing.TestRun/`](NetworkI
 
 - ❗ Build every test of the default run so the machine stays usable and the run can repeat any number of times while the
   person works. The test does not show a window, take the focus, change the clipboard, play a sound, build or restore a
-  project, start a browser with a window, read or set an environment variable, change a machine setting, or leave a file
+  project, start a browser with a window, read or set an environment variable, change a machine setting, open a host
+  network capture interface, or leave a file
   outside the build output and `artifacts/` after the run. The run guard fails a test that shows a window, takes the foreground, changes the
   clipboard, starts a build, or raises the priority. The other rules have no guard: check them in review.
 - Build a new test without a window first: in the test process, on the headless Avalonia platform
@@ -99,3 +100,23 @@ module slots, run guard) lives in [`NetworkInspector.Testing.TestRun/`](NetworkI
 
 - The line length of this project is 160 characters, not the 130 of the workflow kit. `build_property.csc_max_line_length` in
   `.editorconfig` sets it and CSC001 enforces it. Wrap a line at 160; do not shorten the existing ones to 130.
+
+## Host network privacy
+
+The host machine's network (including `localhost` / loopback traffic and real host adapter lists) is private. Anyone who builds
+or runs `dotnet test` must be able to do so without capturing, persisting, logging, or exposing live host network data. Sync:
+[`TestCodeHygieneTests.cs`](NetworkInspector.BaseApp.Tests/TestRun/TestCodeHygieneTests.cs) · [`README.md`](README.md#build-from-source) ·
+[`docs/domain/live-capture.md`](docs/domain/live-capture.md).
+
+- ❗ Never capture, record, persist, log, or expose real host network traffic or `localhost` (`127.0.0.1` / `::1`) packets
+  during `dotnet build`, `dotnet pack`, `dotnet test` (default or explicit), or any AI agent session.
+- ❗ Never open a real OS capture interface (`Npcap` / `libpcap`) from any test project or agent command, and never add
+  `[Explicit]` or release-gate tests that capture real host or loopback network traffic. Every live-capture test runs strictly
+  in-memory against deterministic `IPcapNative` and `IOsNetworkInterfaceProvider` test doubles (`TryOpenCore`,
+  `TryListInterfacesCore`, `CliIo.InterfaceProbe`); never call `LiveSource.TryOpen`, `LiveSource.TryListInterfaces`,
+  `LiveSource.IsAvailable`, or `LibPcapNative.Instance` from test projects
+  (`TestCodeHygieneTests.TestCodeNeverCapturesRealHostNetworkTraffic` enforces this across all test projects).
+- ❗ Keep all captured traffic strictly local in production code too: never import packet-injection APIs (`pcap_sendpacket`,
+  `pcap_inject`) or outbound network/telemetry clients (`System.Net.Http`, sockets) in `NetworkInspector.Sources.Live`.
+- ❗ Never include real host adapter metadata, MAC/IP addresses, or captured live packet bytes in test outputs, log files,
+  artifacts, or prompts/transcripts shared with agents.

@@ -176,7 +176,7 @@ internal sealed class SourceConfigTests
 
         ArgumentException exception = Assert.Throws<ArgumentException>(() => SourceConfig.Parse("foo:path=bar", registry.Registry));
 
-        await Assert.That(exception.Message).IsEqualTo("Unknown source kind 'foo'. Known kinds: BLF, PCAPNG, PCAP, ASC, Random.");
+        await Assert.That(exception.Message).IsEqualTo("Unknown source kind 'foo'. Known kinds: BLF, PCAPNG, PCAP, ASC, Random, Live.");
     }
 
     [Test]

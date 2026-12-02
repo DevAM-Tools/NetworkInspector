@@ -52,7 +52,7 @@ function request(op, text) {
 }
 
 /** Called by the host through InvokeScript. */
-function answer(id, ok, text) {
+function answer(id, ok, text, oversizedBytes) {
   const entry = waiting.get(id);
   if (!entry) {
     return;
@@ -61,7 +61,7 @@ function answer(id, ok, text) {
   waiting.delete(id);
   clearTimeout(entry.timer);
   if (ok) {
-    entry.resolve(text);
+    entry.resolve(oversizedBytes !== null && oversizedBytes !== undefined ? { oversizedBytes } : text);
   } else {
     entry.reject(new Error("The desktop clipboard refused the request."));
   }

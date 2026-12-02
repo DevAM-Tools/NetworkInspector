@@ -1,36 +1,30 @@
 # Perspective Sweep
 
-Load on `/plan` Stage 2 and `/review`, and from `workflow-council.md`. A sweep is a short multi-view pass by the same agent. No subagent. No file.
+Load on `/plan` Stage 2, `/review`, and from `workflow-council.md`. Short multi-view pass by the same agent (no subagent, no file).
 
 ## Views
 
-Use these names only. Write **Skeptic first**.
+Use these exact names; write **Skeptic first**:
 
 | View | Ask | Do |
-|------|-----|-----|
-| Skeptic | What kills this? | Assume it cannot work. Find the fatal flaw. Dig if it looks solid. Dumbest user or operator error AND worst abuse + STRIDE at trust boundaries. A limit that cripples a capable host or lets abuse through (§4.2). Do not trust tests, docs, or a green path. |
-| Problem-First | Right problem? | Strip the proposed solution. Rebuild the problem. Say when the question is wrong. |
-| Upside | What extra value sits in scope? | Hunt in-scope gain only. No new product, dependency, or scope. |
-| Outsider | Would a first-time user get this? | Drop insider context. Flag jargon, opaque names, missing first-caller steps. Unknown term → treat as unknown. |
-| Builder | What is the first concrete step? | Prove it can ship. Name the first command, plan step, or `Verify`. No first step → say so. |
-
-`/plan` runs all five. `/review` runs **Skeptic and Outsider only**.
+|------|-----|----|
+| Skeptic | What kills this? | Assume failure; find fatal flaws; dumbest caller mistake + worst abuse/STRIDE; limits too tight or too loose (§4.2); distrust tests, docs, green paths |
+| Problem-First | Right problem? | Strip solution; rebuild problem; call out wrong questions |
+| Upside | What extra value sits in scope? | In-scope gains only; no new product, dependency, or scope |
+| Outsider | Would a first-time user get this? | Drop insider context; flag jargon, opaque names, missing first-caller steps |
+| Builder | What is the first concrete step? | Prove shippability; name first command, plan step, or `Verify` |
 
 ## Run
 
-Per view: 2–5 bullets. Cite path and symbol for code facts. An empty row → re-run that view.
-
-Classify each bullet:
+Write 2–5 bullets per view (cite path + symbol for code facts; re-run empty rows). Classify each bullet (`not Decision class` → **Act**):
 
 | Class | Goes to |
 |-------|---------|
-| **Ask** | A Decision-class user fact (Section 4.16) → Grill Me |
-| **Council candidate** | ≥2 valid options, high cost of error → Decision Loop |
-| **Act** | A plan constraint or a review finding |
+| **Ask** | Decision-class user fact (Section 4.16) → Grill Me |
+| **Council candidate** | ≥ 2 valid options, high error cost → Decision Loop |
+| **Act** | Plan constraint or review finding |
 
-A point that is not Decision class is **Act**: decide it.
-
-**Review overlays:** view defect → finding; cite the view in `Context`. Skeptic hunts parts **and** composition; `none` only after both ran. Outsider: `none` only after the hunt ran.
+Review overlays: `workflow-review.md` § Skeptic, § Outsider.
 
 ```markdown
 ## Perspective Sweep
@@ -46,4 +40,4 @@ A point that is not Decision class is **Act**: decide it.
 **Council candidates:** … | none
 ```
 
-Review keeps the Skeptic and Outsider rows only, and no **Ask** or **Council candidates** line.
+`/plan` runs all 5 rows; `/review` keeps **Skeptic and Outsider only** (omit **Ask** and **Council candidates**).

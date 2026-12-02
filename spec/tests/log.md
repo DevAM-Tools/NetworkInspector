@@ -7,7 +7,7 @@ Cards that prove the log file and the diagnostic logging bridge.
 - **Proves:** REQ-LOG-FILE
 - **Class:** concurrency
 - **Layer:** integration
-- **Content:** Run with [NotInParallel]. Two processes on the same settings folder, each with `log.fileSize` at 64 KiB, emit 10,000 distinct messages each through `MessageHub.Emit` and record the longest single call. Every line of every file below `logs/` is a whole line that starts with a UTC time, the files of each process rotate to `.1.log` at 64 KiB, and no emit call took longer than 1 ms. Catches mixed or torn lines between processes, a missing rotation, or an emitter blocked by disk writes.
+- **Content:** Run with [NotInParallel]. Two processes on the same settings folder, each with `log.fileSize` at 64 KiB, emit 10,000 distinct messages each through `MessageHub.Emit` per round, after one warm-up round, in three measured rounds, and record the longest single call per round. Every line of every file below `logs/` is a whole line that starts with a UTC time, the files of each process rotate to `.1.log` at 64 KiB, and in the best measured round no emit call took longer than 1 ms (a disk-blocked emitter is slow in every round; one preemption by other test modules is not). Catches mixed or torn lines between processes, a missing rotation, or an emitter blocked by disk writes.
 - **Out:** dropped lines (TEST-LOG-FILE-DROPPED); at, over, and off per limit (TEST-LOG-LIMIT-FILE-BYTES, TEST-LOG-LIMIT-FILES)
 - **State:** active · **Status:** ✅
 

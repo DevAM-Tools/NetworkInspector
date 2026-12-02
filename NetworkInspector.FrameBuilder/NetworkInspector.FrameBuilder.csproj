@@ -8,12 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="NetworkInspector.FrameBuilder.Tests" />
-    <InternalsVisibleTo Include="NetworkInspector.FrameBuilder.NegativeSnippets" />
-    <InternalsVisibleTo Include="NetworkInspector.Protocols.Tests" />
-  </ItemGroup>
-
-  <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.Values\NetworkInspector.Values.csproj" />
   </ItemGroup>
 </Project>

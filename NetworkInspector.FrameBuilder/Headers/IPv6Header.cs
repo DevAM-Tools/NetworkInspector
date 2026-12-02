@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -15,6 +15,8 @@ namespace NetworkInspector.FrameBuilder.Headers;
 /// </remarks>
 internal readonly struct IPv6Header
 {
+    #region Header fields
+
     /// <summary>Size of the IPv6 header in bytes.</summary>
     internal const int Size = 40;
 
@@ -57,15 +59,26 @@ internal readonly struct IPv6Header
         get; init;
     }
 
+    #endregion
+
+    #region Construction and wire writing
+
     /// <summary>
     /// Constructs the 32-bit Version+TrafficClass+FlowLabel field.
     /// </summary>
     /// <param name="trafficClass">Traffic class (0–255). Default: 0.</param>
     /// <param name="flowLabel">Flow label (0–0xFFFFF). Default: 0.</param>
+    /// <returns>Version 6, the traffic class and the flow label packed into one 32-bit word.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="flowLabel"/> does not fit 20 bits.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static uint MakeVersionClassFlow(byte trafficClass = 0, uint flowLabel = 0)
+    {
+        // The flow label is 20 bits; reject a wider value instead of masking its high bits away.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(flowLabel, 0x000F_FFFFu, nameof(flowLabel));
+
         // Version = 6 (4 bits) | TC (8 bits) | Flow Label (20 bits)
-        => (6u << 28) | ((uint)trafficClass << 20) | (flowLabel & 0x000F_FFFF);
+        return (6u << 28) | ((uint)trafficClass << 20) | flowLabel;
+    }
 
     /// <summary>
     /// Creates an IPv6 header with common defaults.
@@ -95,7 +108,7 @@ internal readonly struct IPv6Header
 
     /// <summary>Writes the 40 header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
     /// <remarks>
-    /// Replaces a generated writer: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
+    /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -119,4 +132,6 @@ internal readonly struct IPv6Header
         bytesWritten = Size;
         return true;
     }
+
+    #endregion
 }

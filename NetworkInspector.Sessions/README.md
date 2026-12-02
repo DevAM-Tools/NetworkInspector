@@ -173,7 +173,7 @@ Typical flow:
 | `ValueCacheRequest` | Name-based request for an ingest or runtime value cache |
 | `IValueCacheListener` / `ValueCacheInfo` | Value-cache notifications and subscription view (`.ValueCaches`) |
 | `FrameSourceInfo` | Public view of a registered frame source (`NetworkInspector.Core.Infos`) |
-| `FrameSourceAddOptions` | Per-source `CacheRandomAccess` opt-in |
+| `FrameSourceAddOptions` | Per-source `CacheRandomAccess`, `EnableDiskSpill`, `SpillDirectory`, and `CacheOptions` |
 | `PacketRef` | A `PacketId` paired with its packet, for gapped filtered reads |
 | `PacketReadMode` | `All` or `Matching` (apply the listener's filter) |
 | `PacketIdLayout` | `Contiguous` or `Gapped` |
@@ -182,8 +182,14 @@ Typical flow:
 
 Unless noted, types are in `NetworkInspector.Sessions`. Stream sources are wrapped in `CachedFrameSource` so their
 frames stay readable after `NextFrame`; random-access sources are wrapped only with
-`FrameSourceAddOptions.CacheRandomAccess`. The wrap holds the inner `Frame` and does not copy payload bytes. The live setting `frames.maxCachedPayload` defaults to 4 GiB per cached source.
-The first frame that would exceed the budget ends the source job with a diagnostic. Earlier frames remain readable.
+`FrameSourceAddOptions.CacheRandomAccess`. By default (`EnableDiskSpill = false`), the wrap holds the inner `Frame`
+without copying payload bytes up to `frames.maxCachedPayload` (4 GiB default), ending the source job on the first
+excess frame while earlier frames remain readable. Set `FrameSourceAddOptions.EnableDiskSpill = true` (optionally with
+`SpillDirectory` and `CacheOptions`) for long-running stream or live sessions: the session binds unset `cache.*` limits
+to the stack's live profile settings (`cache.memoryBudget`, default 256 MiB; `cache.maxSpillSize`, default 64 GiB),
+spills cold blocks sequentially to disk, supports `TryGetPacket`, `ReadPackets`, `ValueCache`, and `TryRestart` across
+spilled frames, and deletes temporary spill files on `Shutdown()`. See
+[Spilling Frame Cache Guide](../docs/guides/spilling-frame-cache.md).
 
 ## Pull-Based Listeners
 

@@ -1,11 +1,11 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
 /// IPv4 network-layer header with options (variable size 20–60 bytes) for the
-/// new <see cref="FrameStack"/> API.  The caller supplies pre-encoded option
+/// <see cref="FrameStack"/> API.  The caller supplies pre-encoded option
 /// bytes; this layer pads them to a 4-byte boundary and adjusts the IHL field.
 /// </summary>
 /// <remarks>
@@ -21,10 +21,12 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// </remarks>
 public readonly struct IPv4LayerWithOptions :
-    IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
-    IProvidesProtocolType, IProvidesNextProtocolValue<EtherTypeKind>,
-    IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader, IFragmentable
+    IFixPhaseParticipant, IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
+    IProvidesProtocolType, ILinkChild, INetworkChild,
+    IAcceptsNetworkChild, IProvidesPseudoHeader, IFragmentable
 {
+    #region Configuration and state
+
     /// <summary>Offset of the Protocol field within the IPv4 header.</summary>
     private const int _ProtocolFieldOffset = 9;
 
@@ -35,6 +37,7 @@ public readonly struct IPv4LayerWithOptions :
     private const int _DstAddrOffset = 16;
 
     /// <summary>Maximum total IPv4 header size (IHL=15).</summary>
+    /// <remarks>FACT: the 4-bit IHL counts 32-bit words, so 15 × 4 = 60 bytes is the largest header (RFC 791 §3.1).</remarks>
     private const int _MaxHeaderSize = 60;
 
     /// <summary>Offset of the Flags+FragmentOffset combined 16-bit field.</summary>
@@ -46,10 +49,19 @@ public readonly struct IPv4LayerWithOptions :
     /// <summary>Mask of the FragmentOffset bits (in 8-octet units).</summary>
     private const ushort _FragmentOffsetMask = 0x1FFF;
 
+    /// <summary>Source address written into the SrcAddr field and published to the transport pseudo-header.</summary>
     private readonly IPv4Address _SrcAddr;
+
+    /// <summary>Destination address written into the DstAddr field and published to the transport pseudo-header.</summary>
     private readonly IPv4Address _DstAddr;
+
+    /// <summary>Time-to-live written verbatim.</summary>
     private readonly byte _Ttl;
+
+    /// <summary>Identification field written verbatim into every frame and fragment of this layer.</summary>
     private readonly ushort _Identification;
+
+    /// <summary>Protocol number pinned by the caller; meaningful only when <see cref="_ProtocolIsExplicit"/> is <c>true</c>.</summary>
     private readonly byte _ExplicitProtocol;
 
     /// <summary><c>true</c> when the caller supplied an explicit Protocol via <see cref="Auto.Explicit"/>.</summary>
@@ -62,11 +74,27 @@ public readonly struct IPv4LayerWithOptions :
     private readonly byte _PaddedOptionsLength;
 
     /// <summary>
+    /// Options written into every fragment after the first: only the options whose copy flag
+    /// (bit 7 of the option type) is set, EOOL-padded to a 4-byte boundary (RFC 791 §3.1).
+    /// Computed once at construction; <see langword="null"/> for <c>default</c>.
+    /// </summary>
+    private readonly byte[]? _NonFirstPaddedOptions;
+
+    /// <summary>
+    /// Length of <see cref="_NonFirstPaddedOptions"/> in bytes (multiple of 4, at most the full padded length).
+    /// </summary>
+    private readonly byte _NonFirstPaddedLength;
+
+    /// <summary>
     /// Stored as <c>!DontFragment</c> ("fragmentation allowed") so
     /// <c>default(IPv4LayerWithOptions)</c> emits DF=1 (safe default).
     /// <c>true</c> means fragmentation is permitted.
     /// </summary>
     public bool CanFragment { get; }
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates an IPv4 layer with options.</summary>
     /// <param name="srcAddr">Source address.</param>
@@ -105,6 +133,11 @@ public readonly struct IPv4LayerWithOptions :
         _DstAddr = dstAddr;
         _Options = options;
         _PaddedOptionsLength = (byte)padded;
+
+        // Perf: the non-first option block is fixed per layer, so it is computed once here instead
+        // of walking the option TLVs for every fragment.
+        _NonFirstPaddedOptions = _ExtractCopiedOptions(options.Span, out int nonFirstLength);
+        _NonFirstPaddedLength = checked((byte)nonFirstLength);
         _Ttl = ttl;
         _Identification = identification;
         _ProtocolIsExplicit = protocol.TryGetExplicit(out byte p);
@@ -112,6 +145,10 @@ public readonly struct IPv4LayerWithOptions :
         // Store "fragmentation allowed" so the struct's default emits DF=1.
         CanFragment = !dontFragment;
     }
+
+    #endregion
+
+    #region Header write and protocol patch
 
     /// <inheritdoc />
     public int HeaderSize
@@ -125,6 +162,27 @@ public readonly struct IPv4LayerWithOptions :
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => EtherTypes.IPv4;
+    }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public ushort EtherType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => EtherTypes.IPv4;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.IPv4;
     }
 
     /// <inheritdoc />
@@ -162,7 +220,17 @@ public readonly struct IPv4LayerWithOptions :
         }
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader | FixPhaseMask.OuterChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -190,10 +258,15 @@ public readonly struct IPv4LayerWithOptions :
                 break;
 
             case FixPhase.OuterChecksum:
-                // Zero the checksum field, then recompute over the entire variable-length header.
+                // Zero the checksum field, then recompute over the variable-length header the frame
+                // carries.  A fragment after the first carries the shorter copied-options header, so
+                // the length comes from the IHL this layer wrote; the clamp keeps the slice inside
+                // this layer's header even for a corrupted IHL.
+                int ihlBytes = (frame[myOffset] & 0x0F) << 2;
+                int checksumLength = Math.Clamp(ihlBytes, IPv4Header.Size, headerSize);
                 frame[myOffset + 10] = 0;
                 frame[myOffset + 11] = 0;
-                ushort checksum = ChecksumUtils.IPv4Header(frame.Slice(myOffset, headerSize));
+                ushort checksum = ChecksumUtils.IPv4Header(frame.Slice(myOffset, checksumLength));
                 BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + 10, 2), checksum);
                 break;
 
@@ -202,19 +275,47 @@ public readonly struct IPv4LayerWithOptions :
         }
     }
 
+    #endregion
+
+    #region Fragmentation
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The first fragment keeps every option; later fragments carry only the options with the
+    /// copy flag set (RFC 791 §3.1), padded to a 4-byte boundary.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public int GetFragmentHeaderSize(bool isFirstFragment)
+        => isFirstFragment
+            ? IPv4Header.Size + _PaddedOptionsLength
+            : IPv4Header.Size + _NonFirstPaddedLength;
+
     /// <inheritdoc />
     /// <remarks>
     /// Patches the IPv4 Flags+FragmentOffset 16-bit field with the per-fragment
     /// MF flag and the FragmentOffset (in 8-octet units), and clears the DF bit
-    /// so the fragmented frame is RFC-conformant.  TotalLength and the header
-    /// checksum are recomputed by the regular <see cref="FixPhase.Length"/> and
-    /// <see cref="FixPhase.OuterChecksum"/> phases that the fragmenting loop
-    /// re-runs over each fragment.
+    /// so the fragmented frame is RFC-conformant.  In a fragment after the first
+    /// (<paramref name="fragmentPayloadOffset"/> above 0) it also rewrites IHL and the
+    /// option block to the copied options only (RFC 791 §3.1); the build engine placed the
+    /// payload slice after that shorter header (<see cref="GetFragmentHeaderSize"/>).
+    /// TotalLength and the header checksum are recomputed by the regular
+    /// <see cref="FixPhase.Length"/> and <see cref="FixPhase.OuterChecksum"/> phases that the
+    /// fragmenting loop re-runs over each fragment; the checksum reads the IHL written here.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments)
     {
         _ = myLength; // Only TotalLength uses it; that field is repatched by FixPhase.Length.
+
+        // Non-first fragment: version 4 plus the shorter IHL, then the copied options.  The bytes
+        // after them already hold the fragment's payload slice.
+        if (fragmentPayloadOffset > 0)
+        {
+            int laterHeaderSize = IPv4Header.Size + _NonFirstPaddedLength;
+            frame[myOffset] = (byte)(0x40 | (laterHeaderSize >> 2));
+            _NonFirstPaddedOptions.AsSpan(0, _NonFirstPaddedLength).CopyTo(frame[(myOffset + IPv4Header.Size)..]);
+        }
+
         ushort fragField = (ushort)((fragmentPayloadOffset >> 3) & _FragmentOffsetMask);
         if (moreFragments)
         {
@@ -224,4 +325,76 @@ public readonly struct IPv4LayerWithOptions :
         // any DF flag that may have been carried over from the cached header is dropped.
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _FlagsFragOffsetOffset, 2), fragField);
     }
+
+    /// <summary>
+    /// Walks the raw option TLVs and keeps the options that RFC 791 §3.1 copies into every
+    /// fragment (copy flag, bit 7 of the type, set: Security 0x82, Loose/Strict Source Route
+    /// 0x83/0x89, Router Alert 0x94), dropping first-fragment-only options (Record Route 0x07,
+    /// Timestamp 0x44).
+    /// </summary>
+    /// <remarks>
+    /// EOOL (0x00) ends the list; NOP (0x01) is dropped because the result is EOOL-padded to a
+    /// 4-byte boundary at its end.  A malformed tail (a type without a length byte, a length
+    /// below 2 or past the end) is copied verbatim, so a test that builds deliberately broken
+    /// options sees the same broken bytes in every fragment.  Allocates the result once per
+    /// layer construction; the per-fragment path only copies it.
+    /// </remarks>
+    /// <param name="rawOptions">Caller-supplied option bytes, at most 40.</param>
+    /// <param name="paddedLength">Length of the returned block (multiple of 4).</param>
+    /// <returns>The copied options padded with EOOL; empty when none is copied.</returns>
+    private static byte[] _ExtractCopiedOptions(ReadOnlySpan<byte> rawOptions, out int paddedLength)
+    {
+        Span<byte> buffer = stackalloc byte[_MaxHeaderSize - IPv4Header.Size];
+        int written = 0;
+        int index = 0;
+        while (index < rawOptions.Length)
+        {
+            byte optionType = rawOptions[index];
+            if (optionType == 0x00)
+            {
+                // EOOL: end of the option list.
+                break;
+            }
+
+            if (optionType == 0x01)
+            {
+                // NOP: alignment only; the compacted block is padded at its end instead.
+                index++;
+                continue;
+            }
+
+            int optionLength = index + 1 < rawOptions.Length
+                ? rawOptions[index + 1]
+                : 0;
+            if (optionLength < 2 || index + optionLength > rawOptions.Length)
+            {
+                // Malformed tail: keep it verbatim (see remarks).  Fits: written + rest <= raw length <= 40.
+                int rest = rawOptions.Length - index;
+                rawOptions.Slice(index, rest).CopyTo(buffer[written..]);
+                written += rest;
+                break;
+            }
+
+            if ((optionType & 0x80) != 0)
+            {
+                rawOptions.Slice(index, optionLength).CopyTo(buffer[written..]);
+                written += optionLength;
+            }
+
+            index += optionLength;
+        }
+
+        paddedLength = (written + 3) & ~3;
+        if (paddedLength == 0)
+        {
+            return [];
+        }
+
+        // The array starts zeroed, so the padding bytes are EOOL.
+        byte[] result = new byte[paddedLength];
+        buffer[..written].CopyTo(result);
+        return result;
+    }
+
+    #endregion
 }

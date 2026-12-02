@@ -78,6 +78,9 @@ internal sealed class AppStop : IDisposable
     /// <summary>The composition once it exists: its log, its messages, and its shutdown step; null while the core composes.</summary>
     private CoreComposition? _Composition;
 
+    /// <summary>The step a verb run is in before <see cref="ShutdownProgress"/> takes over during disposal, or null.</summary>
+    private string? _Activity;
+
     /// <summary>The clock of the log line of a forced end and the timer of the waiting line.</summary>
     private readonly TimeProvider _Time;
 
@@ -125,6 +128,10 @@ internal sealed class AppStop : IDisposable
     /// names its shutdown step and writes its line to the log file.</summary>
     /// <param name="composition">The composition.</param>
     public void Attach(CoreComposition composition) => Volatile.Write(ref _Composition, composition);
+
+    /// <summary>Names the active verb step before composition disposal begins, or clears it with <see langword="null"/>.</summary>
+    /// <param name="step">The step text, or <see langword="null"/>.</param>
+    internal void SetActivity(string? step) => Volatile.Write(ref _Activity, step);
 
     /// <summary>Cancelled when the run should end.</summary>
     public CancellationToken Token => _StopSource.Token;
@@ -232,7 +239,8 @@ internal sealed class AppStop : IDisposable
             return;
         }
 
-        string? step = Volatile.Read(ref _Composition)?.Shutdown.Current;
+        string? step = Volatile.Read(ref _Composition)?.Shutdown.Current
+            ?? Volatile.Read(ref _Activity);
         _WriteLine(step is null
             ? Invariant($"{_DisplayName} is still stopping. Press Ctrl+C again to end it at once.")
             : Invariant($"{_DisplayName} is still stopping while {step}. Press Ctrl+C again to end it at once."));
@@ -258,11 +266,15 @@ internal sealed class AppStop : IDisposable
         _DisarmWaitingLine();
 
         // The step the shutdown is in; before the composition exists the run is still starting, and between the stop and the first
-        // stage it is beginning the shutdown.
+        // stage it is beginning the shutdown (unless a verb run named its active command or startup step).
         CoreComposition? composition = Volatile.Read(ref _Composition);
-        string step = composition is null
-            ? "starting"
-            : composition.Shutdown.Current ?? "beginning the shutdown";
+        string? activeStep = composition?.Shutdown.Current
+            ?? Volatile.Read(ref _Activity);
+        string step = activeStep is not null
+            ? activeStep
+            : composition is null
+                ? "starting"
+                : "beginning the shutdown";
         string line = Invariant($"{_DisplayName} ended at once while {step}.");
         _WriteError(line);
 

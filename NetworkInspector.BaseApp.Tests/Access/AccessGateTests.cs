@@ -10,26 +10,53 @@ public sealed class AccessGateTests
     /// <param name="folder">The folder.</param>
     /// <param name="secret">The text.</param>
     /// <returns>The first file that holds it, or null.</returns>
+    /// <exception cref="IOException">A file stayed locked for 5 s.</exception>
     internal static string? FileHolding(string folder, string secret)
     {
         byte[] utf8 = Encoding.UTF8.GetBytes(secret);
         byte[] utf16 = Encoding.Unicode.GetBytes(secret);
         foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
         {
-            byte[] content;
-            using (FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-            {
-                content = new byte[stream.Length];
-                stream.ReadExactly(content);
-            }
-
-            if (content.AsSpan().IndexOf(utf8) >= 0 || content.AsSpan().IndexOf(utf16) >= 0)
+            byte[]? content = _ReadSettled(file);
+            if (content is not null && (content.AsSpan().IndexOf(utf8) >= 0 || content.AsSpan().IndexOf(utf16) >= 0))
             {
                 return file;
             }
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Reads a file that a running application may be writing: a temporary file of an atomic write is opened exclusively and
+    /// then moved, so a locked file is tried again until it opens or is gone (at most 5 s); a file that is gone is skipped,
+    /// because its content lives on in the file it was moved to, which the scan reads too.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The content, or null when the file is gone.</returns>
+    /// <exception cref="IOException">The file stayed locked for 5 s.</exception>
+    private static byte[]? _ReadSettled(string file)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        SpinWait spinner = default;
+        while (true)
+        {
+            try
+            {
+                using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                byte[] content = new byte[stream.Length];
+                stream.ReadExactly(content);
+                return content;
+            }
+            catch (IOException) when (!File.Exists(file))
+            {
+                return null;
+            }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                spinner.SpinOnce();
+            }
+        }
     }
 
     /// <summary>Sends <c>GET /api/status</c> with an exact <c>Authorization</c> header value, or none.</summary>
@@ -154,5 +181,37 @@ public sealed class StartLinkTests
         await Assert.That(expiredPage).Contains("access.startLinkLifetime");
         await Assert.That((int)offFirst.StatusCode).IsEqualTo(302);
         await Assert.That((int)offSecond.StatusCode).IsNotEqualTo(302);
+    }
+
+    [Test]
+    public async Task LiveSessionReloadingUsedDesktopStartLinkRedirectsHomeWhileFreshClientGets401()
+    {
+        await using InProcessSample sample = await InProcessSample.StartAsync(arguments: ["--set", "access.requireToken=true"]);
+        StartLinks links = sample.App.Services.GetRequiredService<WebRegistrations>().StartLinks!;
+        string key = links.Issue();
+        Uri desktopStart = new(Invariant($"/start?key={key}&host=desktop"), UriKind.Relative);
+
+        // First load consumes the one-time key and issues the ni-session cookie.
+        CookieContainer cookies = new();
+        using HttpClient desktopWindow = new(new HttpClientHandler { AllowAutoRedirect = false, CookieContainer = cookies })
+        {
+            BaseAddress = sample.App.Address,
+        };
+        using HttpResponseMessage first = await desktopWindow.GetAsync(desktopStart);
+
+        // Simulates ShellWindow.OnProcessEnded reloading its initial /start?key=…&host=desktop URL with the live session cookie.
+        using HttpResponseMessage reload = await desktopWindow.GetAsync(desktopStart);
+
+        // A separate client without ni-session must still be rejected with HTTP 401.
+        using HttpClient anonymous = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+        {
+            BaseAddress = sample.App.Address,
+        };
+        using HttpResponseMessage replay = await anonymous.GetAsync(desktopStart);
+
+        await Assert.That((int)first.StatusCode).IsEqualTo(302);
+        await Assert.That((int)reload.StatusCode).IsEqualTo(302);
+        await Assert.That(reload.Headers.Location!.OriginalString).IsEqualTo("/");
+        await Assert.That((int)replay.StatusCode).IsEqualTo(401);
     }
 }

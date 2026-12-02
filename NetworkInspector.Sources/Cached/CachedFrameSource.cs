@@ -1,134 +1,178 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Sources.Cached;
 
 /// <summary>
-/// A decorator that wraps any <see cref="IFrameSource"/> and adds random-access
-/// capability by caching all frames read through <see cref="NextFrame"/>.
-/// Each published slot holds the inner <see cref="Frame"/> value (payload memory is
-/// whatever the inner source published — per-frame arrays, mmap slices, …).
-///
-/// <para>
-/// <b>Capacity:</b> Supports all valid <see cref="FrameId"/> values
-/// (<c>0 … Array.MaxLength - 1</c>). Chunks are allocated lazily on demand.
-/// </para>
-/// <para>
-/// <b>Thread-safety:</b> <see cref="NextFrame"/> is the single cache writer (the source job thread).
-/// Any number of threads may call <see cref="FrameById"/> concurrently, including while
-/// <see cref="NextFrame"/> is still caching. A slot is published with a <see cref="Volatile"/>
-/// valid-flag write after the <see cref="Frame"/> is stored. Do not share this instance’s
-/// writer role across threads.
-/// </para>
-/// <para>
-/// <b>Memory:</b> the cache holds one slot (the <see cref="Frame"/> struct) per frame read plus a one-byte valid flag, and
-/// it retains each published payload. The live frames.maxCachedPayload budget applies independently to each cached source.
-/// The first excess frame stops capture before publication. Previously cached frames remain available for replay.
-/// </para>
+/// A decorator that wraps any <see cref="IFrameSource"/> and adds random-access capability (<see cref="FrameById"/> and
+/// <see cref="FramesById"/>) over frames read through <see cref="NextFrame"/>.
 /// </summary>
+/// <remarks>
+/// <para>
+/// <b>Modes:</b> When constructed without disk spill (default, <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> is
+/// <see langword="false"/>), each slot retains the inner <see cref="Frame"/> directly without copying payload bytes up
+/// to <see cref="CoreLimits.MaxCachedPayload"/> (<c>frames.maxCachedPayload</c>, default 4 GiB). When
+/// <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> is <see langword="true"/>, the source stays purely in RAM up
+/// to <see cref="MemoryBudgetLimit"/> (<c>cache.memoryBudget</c>, default 256 MiB) and lazily spills sealed CRC32C-verified
+/// blocks sequentially to an exclusive temporary file up to <see cref="MaxSpillSizeLimit"/> (<c>cache.maxSpillSize</c>,
+/// default 64 GiB) while keeping hot blocks in a scan-resistant 2Q cache plus per-thread block memo.
+/// </para>
+/// <para>
+/// <b>Thread-safety:</b> <see cref="NextFrame"/> is the single cache writer (the source job thread). Any number of
+/// threads may call <see cref="FrameById"/> and <see cref="FramesById"/> concurrently while <see cref="NextFrame"/> is
+/// ingesting. <see cref="Dispose"/> is idempotent and synchronizes disk spill handle shutdown via <see cref="ReaderGate"/>.
+/// </para>
+/// </remarks>
+/// <seealso cref="CachedFrameSourceOptions"/>
+/// <seealso cref="SourcesLimits.Cache"/>
 public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerantFrameSource
 {
-    #region Constants
+    #region Limits
 
     /// <summary>
-    /// Log₂ of the slots per chunk: 2^14 = 16 384 frames per <c>Frame[]</c> chunk (and per <c>bool[]</c> valid chunk).
-    /// Chunks are allocated lazily as the frame id grows, so the cache never needs one huge contiguous array or a
-    /// copy-on-grow of all frames; the cost is one extra indirection per lookup (<c>ChunkedOuterArray</c>). A fixed
-    /// tuning value, not configurable.
+    /// Maximum resident working-set memory in bytes retained per disk-spilling <see cref="CachedFrameSource"/>
+    /// (key <c>cache.memoryBudget</c>, default 256 MiB, range 1 MiB to 64 GiB, <c>off</c> allowed).
     /// </summary>
-    private const int _ChunkShift = 14;
+    /// <remarks>
+    /// Limit record: 268,435,456 bytes (256 MiB), range 1 MiB to 64 GiB, <c>off</c> allowed · threat: long-running live
+    /// or stream captures wrapped for random access would otherwise grow memory until the process is killed · RESOURCE,
+    /// configurable by every front end (settings file, <c>ni settings set</c>, <c>--set</c>) and through
+    /// <see cref="CachedFrameSourceOptions.MemoryBudget"/> · secure by default: ~1.5 % of the 16 GB reference machine,
+    /// matching <c>pcapng.maxPreloadSize</c>, holding hundreds of thousands of hot frames in RAM while spilling older
+    /// blocks sequentially to disk when <see cref="EnableDiskSpill"/> is <see langword="true"/>. Pure in-memory wrappers
+    /// (<see cref="EnableDiskSpill"/> is <see langword="false"/>) use <see cref="CoreLimits.MaxCachedPayload"/> instead.
+    /// <c>off</c> keeps every block resident in RAM without spilling to disk and can exhaust host memory on unbounded
+    /// streams.
+    /// </remarks>
+    public static LimitDefinition MemoryBudgetLimit { get; } = new(
+        "cache.memoryBudget",
+        LimitUnits.Bytes,
+        defaultValue: 256L << 20,
+        minimum: 1L << 20,
+        maximum: 64L << 30,
+        new LimitTexts(
+            Title: "Frame cache memory budget",
+            Description: "The RAM working set one disk-spilling frame cache keeps before flushing older blocks to disk.",
+            Reason: "A continuous live or stream capture with random access enabled would otherwise fill RAM until the "
+                + "process stops.",
+            Benefit: "Hot packets stay in RAM while older blocks spill to disk automatically without interrupting capture.",
+            SmallerValues: "More disk I/O during re-reads: 16 MiB spills earlier and keeps fewer hot blocks in RAM.",
+            LargerValues: "Fewer disk reads at higher RAM cost: 2 GiB keeps a 2 GiB working set resident per spilling source.",
+            OffEffect: "Blocks stay in RAM without spilling to disk and a long capture can consume all available memory."));
 
     /// <summary>
-    /// Chunk factories as cached static delegates: <see cref="_CacheFrame"/> runs for every cached frame and passes one to
-    /// <c>GetOrAllocateChunk</c>; a lambda that captures the arrays (to read their chunk size) would allocate a closure and a
-    /// delegate on every frame. Both arrays use <see cref="_ChunkShift"/>, so the size is a constant.
+    /// Maximum temporary spill file size in bytes written per disk-spilling <see cref="CachedFrameSource"/>
+    /// (key <c>cache.maxSpillSize</c>, default 64 GiB, range 16 MiB to 16 TiB, <c>off</c> allowed).
     /// </summary>
-    private static readonly Func<Frame[]> _NewFrameChunk = static () => new Frame[1 << _ChunkShift];
-
-    /// <summary>Factory of the valid-flag chunks; see <see cref="_NewFrameChunk"/>.</summary>
-    private static readonly Func<bool[]> _NewValidChunk = static () => new bool[1 << _ChunkShift];
+    /// <remarks>
+    /// Limit record: 68,719,476,736 bytes (64 GiB), range 16 MiB to 16 TiB, <c>off</c> allowed · threat: an unattended
+    /// high-rate live or stream capture spilling to temporary storage could otherwise fill the host disk · RESOURCE,
+    /// configurable by every front end (settings file, <c>ni settings set</c>, <c>--set</c>) and through
+    /// <see cref="CachedFrameSourceOptions.MaxSpillSize"/> · secure by default: 16 times the 4 GiB in-memory cap while
+    /// bounding temporary storage growth. When exceeded, <see cref="IsCacheCapped"/> becomes <see langword="true"/> and
+    /// <see cref="NextFrame"/> throws <see cref="InvalidOperationException"/> with the hit message while all previously
+    /// published frames remain readable. <c>off</c> lets the spill file grow until the underlying volume runs out of space.
+    /// </remarks>
+    public static LimitDefinition MaxSpillSizeLimit { get; } = new(
+        "cache.maxSpillSize",
+        LimitUnits.Bytes,
+        defaultValue: 64L << 30,
+        minimum: 16L << 20,
+        maximum: 16L << 40,
+        new LimitTexts(
+            Title: "Frame cache disk spill ceiling",
+            Description: "The largest temporary spill file one disk-spilling frame cache may write on disk.",
+            Reason: "An unattended live or stream capture spilling to disk could otherwise fill the host volume.",
+            Benefit: "Capture stops cleanly at the configured disk ceiling while all previously captured frames stay "
+                + "readable.",
+            SmallerValues: "Capture stops earlier on disk: 1 GiB caps the temporary spill file at 1 GiB per source.",
+            LargerValues: "Longer unattended captures: 512 GiB allows half a terabyte of spilled packets per source.",
+            OffEffect: "Only free disk space bounds the temporary spill file until writes fail with a disk-full error."));
 
     #endregion
 
-    #region Fields
+    #region Configuration and state
 
-    /// <summary>The wrapped source; its frames are pulled only by <see cref="NextFrame"/> (the single source thread).</summary>
+    /// <summary>The wrapped source; pulled sequentially by <see cref="NextFrame"/>.</summary>
     private readonly IFrameSource _Inner;
+
+    /// <summary>Inner source cast to <see cref="IFrameSourceStatistics"/>, or <see langword="null"/> if unsupported.</summary>
     private readonly IFrameSourceStatistics? _InnerStatistics;
+
+    /// <summary>Fallback returned-frame counter used when <see cref="_Inner"/> does not implement <see cref="IFrameSourceStatistics"/>.</summary>
     private readonly SaturatingVolatileCounter _ReturnedFrames = new();
 
-    /// <summary>Inner source cast to IErrorTolerantFrameSource, or null if not supported.</summary>
+    /// <summary>Inner source cast to <see cref="IErrorTolerantFrameSource"/>, or <see langword="null"/> if unsupported.</summary>
     private readonly IErrorTolerantFrameSource? _InnerErrorTolerant;
 
     /// <summary>
-    /// Inner source cast to <see cref="IRandomAccessFrameSource"/>, or null. Only set when the caller opted in with
-    /// <c>allowRandomAccessInner</c>; <see cref="FrameById"/> falls back to it for ids that are not cached.
+    /// Inner source cast to <see cref="IRandomAccessFrameSource"/> when <see cref="CachedFrameSourceOptions.AllowRandomAccessInner"/>
+    /// was enabled; <see langword="null"/> otherwise.
     /// </summary>
     private readonly IRandomAccessFrameSource? _InnerRandomAccess;
 
-    /// <summary>
-    /// Frame slots by frame id, in lazily allocated chunks. Written only by the source thread (single allocator contract
-    /// of <c>ChunkedOuterArray</c>); read lock-free by any thread.
-    /// </summary>
-    private readonly Core.Collections.ChunkedOuterArray<Frame[]> _FrameChunks;
+    /// <summary>Active storage engine (<see cref="InMemoryCacheBackend"/> or <see cref="TieredSpillBackend"/>).</summary>
+    private readonly ICachedFrameStore _Store;
 
-    /// <summary>
-    /// Publication flags parallel to <see cref="_FrameChunks"/>: slot <c>i</c> is readable only when its flag is set. The
-    /// flag is the release/acquire handshake that makes the non-atomic <see cref="Frame"/> struct write safe to read.
-    /// </summary>
-    private readonly Core.Collections.ChunkedOuterArray<bool[]> _ValidChunks;
+    /// <summary>Registry captured at <see cref="Start"/>; read by concurrent random-access lookups.</summary>
+    private FrameInterfaceRegistry? _Registry;
 
-    /// <summary>Whether <see cref="Start"/> has been called on this wrapper.</summary>
+    /// <summary>Whether <see cref="Start"/> has completed.</summary>
     private volatile bool _Started;
 
     /// <summary>Atomic dispose latch (0 = live, 1 = disposed).</summary>
     private volatile int _Disposed;
 
     /// <summary>
-    /// Set when the next frame exceeds the budget or a chunk allocation fails.
-    /// Inspected via <see cref="IsCacheCapped"/>.
-    /// </summary>
-    private volatile bool _CacheCapped;
-    private FrameInterfaceRegistry? _Registry;
-    private long _PayloadBytes;
-    private Exception? _CacheFailure;
-
-    /// <summary>
-    /// Highest cached frame id (-1 = none). Written by the source thread (single writer, so a plain compare-then-store is
-    /// safe), read by the estimators; <see langword="volatile"/> only so those readers see a recent value.
-    /// </summary>
-    private volatile int _HighestFrameId = -1;
-
-    #endregion
-
-    #region Constructors
-
-    /// <summary>
-    /// Creates a new <see cref="CachedFrameSource"/> wrapping the given source.
+    /// Creates a new pure in-memory <see cref="CachedFrameSource"/> wrapping <paramref name="inner"/>.
     /// The inner source must not already implement <see cref="IRandomAccessFrameSource"/>.
     /// </summary>
-    /// <param name="inner">
-    /// The underlying frame source to wrap. Must not be <see langword="null"/>.
-    /// Must not already implement <see cref="IRandomAccessFrameSource"/>.
-    /// Must not already be a <see cref="CachedFrameSource"/>.
-    /// </param>
+    /// <param name="inner">Source to wrap. Must not be <see langword="null"/>, a <see cref="CachedFrameSource"/>, or random-access.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="inner"/> is a <see cref="CachedFrameSource"/> or random-access.</exception>
     public CachedFrameSource(IFrameSource inner)
-        : this(inner, allowRandomAccessInner: false)
+        : this(inner, options: null)
     {
     }
 
     /// <summary>
-    /// Creates a cache wrapper.
-    /// When <paramref name="allowRandomAccessInner"/> is <see langword="false"/>, an inner
-    /// <see cref="IRandomAccessFrameSource"/> is rejected (same as the single-argument constructor).
-    /// Session opt-in caching of file sources passes <see langword="true"/>.
+    /// Creates a pure in-memory cache wrapper, optionally allowing an inner <see cref="IRandomAccessFrameSource"/>.
     /// </summary>
     /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or a <see cref="CachedFrameSource"/>.</param>
-    /// <param name="allowRandomAccessInner">
-    /// When <see langword="true"/>, wrapping an <see cref="IRandomAccessFrameSource"/> is allowed.
-    /// </param>
+    /// <param name="allowRandomAccessInner">When <see langword="true"/>, wrapping an <see cref="IRandomAccessFrameSource"/> is allowed.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="inner"/> is a <see cref="CachedFrameSource"/>, or an <see cref="IRandomAccessFrameSource"/> when
+    /// <paramref name="allowRandomAccessInner"/> is <see langword="false"/>.
+    /// </exception>
     public CachedFrameSource(IFrameSource inner, bool allowRandomAccessInner)
+        : this(inner, new CachedFrameSourceOptions { AllowRandomAccessInner = allowRandomAccessInner })
+    {
+    }
+
+    /// <summary>
+    /// Creates a <see cref="CachedFrameSource"/> wrapping <paramref name="inner"/> with optional
+    /// <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> tiered caching and disk spill.
+    /// </summary>
+    /// <param name="inner">Source to wrap. Must not be <see langword="null"/> or another <see cref="CachedFrameSource"/>.</param>
+    /// <param name="options">Cache and spill options; <see langword="null"/> uses pure in-memory defaults.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="inner"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="inner"/> is a <see cref="CachedFrameSource"/>, or an <see cref="IRandomAccessFrameSource"/> when
+    /// <see cref="CachedFrameSourceOptions.AllowRandomAccessInner"/> is <see langword="false"/>.
+    /// </exception>
+    public CachedFrameSource(IFrameSource inner, CachedFrameSourceOptions? options)
+        : this(inner, options, spillStorageOverride: null)
+    {
+    }
+
+    /// <summary>Internal constructor allowing unit tests to inject a deterministic <see cref="ISpillStorage"/> test double.</summary>
+    /// <param name="inner">Underlying frame source.</param>
+    /// <param name="options">Optional cache options.</param>
+    /// <param name="spillStorageOverride">Optional spill storage override used only when <c>EnableDiskSpill</c> is true.</param>
+    internal CachedFrameSource(IFrameSource inner, CachedFrameSourceOptions? options, ISpillStorage? spillStorageOverride)
     {
         ArgumentNullException.ThrowIfNull(inner);
+        CachedFrameSourceOptions resolved = options ?? new CachedFrameSourceOptions();
 
         if (inner is CachedFrameSource)
         {
@@ -137,20 +181,24 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
                 nameof(inner));
         }
 
-        if (inner is IRandomAccessFrameSource && !allowRandomAccessInner)
+        if (inner is IRandomAccessFrameSource && !resolved.AllowRandomAccessInner)
         {
             throw new ArgumentException(
-                Invariant($"The source '{inner.UiName}' already supports random access. ") +
-                "Wrapping it in CachedFrameSource is unnecessary — use the source directly.",
+                Invariant($"The source '{inner.UiName}' already supports random access. ")
+                + "Wrapping it in CachedFrameSource is unnecessary — use the source directly.",
                 nameof(inner));
         }
 
         _Inner = inner;
         _InnerStatistics = inner as IFrameSourceStatistics;
         _InnerErrorTolerant = inner as IErrorTolerantFrameSource;
-        _InnerRandomAccess = inner as IRandomAccessFrameSource;
-        _FrameChunks = new(_ChunkShift);
-        _ValidChunks = new(_ChunkShift);
+        _InnerRandomAccess = resolved.AllowRandomAccessInner
+            ? inner as IRandomAccessFrameSource
+            : null;
+        EnableDiskSpill = resolved.EnableDiskSpill;
+        _Store = resolved.EnableDiskSpill
+            ? new TieredSpillBackend(resolved, spillStorageOverride)
+            : new InMemoryCacheBackend();
     }
 
     #endregion
@@ -167,24 +215,40 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
     public int? EstimatedFrameCount => _Inner.EstimatedFrameCount;
 
     /// <inheritdoc/>
-    public bool IsRunning => _Started && !_CacheCapped && _Disposed == 0;
+    public bool IsRunning => _Started && !_Store.IsCapped && _Disposed == 0;
+
+    /// <summary>Whether disk spill mode was enabled on this <see cref="CachedFrameSource"/>.</summary>
+    public bool EnableDiskSpill { get; }
+
+    /// <summary>Whether at least one block has spilled to temporary disk storage (<see langword="false"/> while fitting in RAM).</summary>
+    public bool IsSpillingToDisk => _Store.IsSpillingToDisk;
+
+    /// <summary>Whether capture stopped at the payload/spill budget or due to a storage or allocation failure.</summary>
+    public bool IsCacheCapped => _Store.IsCapped;
+
+    /// <summary>Sum of published <see cref="Frame.Data"/> lengths across all frames read through <see cref="NextFrame"/>.</summary>
+    public long EstimatedPayloadBytes => _Store.TotalPayloadBytes;
+
+    /// <summary>Estimated frame payload and block bytes currently resident in RAM.</summary>
+    public long ResidentPayloadBytes => _Store.ResidentPayloadBytes;
+
+    /// <summary>Total serialized block bytes written to temporary disk storage (<c>0</c> while purely in RAM).</summary>
+    public long SpilledBytes => _Store.SpilledBytes;
 
     /// <summary>
-    /// Whether capture stopped at the payload budget or a chunk allocation failed.
+    /// Allocated index backing in bytes: <see cref="Frame"/> slots plus valid flags in RAM-only mode, or compact
+    /// bit-sliced offsets plus block metadata in disk-spill mode.
     /// </summary>
-    public bool IsCacheCapped => _CacheCapped;
+    public long EstimatedIndexBytes => _Store.EstimatedIndexBytes;
 
-    /// <summary>
-    /// Sum of published <see cref="Frame.Data"/> lengths. Shared backing is counted once per slot,
-    /// not once per unique array. Read in constant time.
-    /// </summary>
-    public long EstimatedPayloadBytes => Volatile.Read(ref _PayloadBytes);
+    /// <summary>Number of shared 2Q block cache hits in disk-spill mode (<c>0</c> in RAM-only mode).</summary>
+    public long CacheHitCount => _Store.CacheHitCount;
 
-    /// <summary>
-    /// Allocated index backing: <see cref="Frame"/> slots at
-    /// <c>Unsafe.SizeOf&lt;Frame&gt;()</c> plus valid flags.
-    /// </summary>
-    public long EstimatedIndexBytes => _EstimateHoldIndexBytes();
+    /// <summary>Number of shared 2Q block cache misses served from disk in disk-spill mode (<c>0</c> in RAM-only mode).</summary>
+    public long CacheMissCount => _Store.CacheMissCount;
+
+    /// <summary>Internal access to the active store for white-box diagnostics in tests.</summary>
+    internal ICachedFrameStore Store => _Store;
 
     #endregion
 
@@ -198,10 +262,12 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         {
             throw new InvalidOperationException("The source has already been started.");
         }
+
         ArgumentNullException.ThrowIfNull(registry);
 
         _Inner.Start(sourceId, registry);
-        _Registry = registry;
+        _Store.Bind(registry);
+        Volatile.Write(ref _Registry, registry);
         _Started = true;
     }
 
@@ -216,18 +282,22 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         cancellationToken.ThrowIfCancellationRequested();
+        _Store.ThrowIfCapped();
 
-        // Pull the next frame from the inner source, then remember it. The frame itself is returned unchanged: the cache
-        // stores the same Frame value (same payload memory), it never copies payload bytes.
-        if (_CacheFailure is not null)
-        {
-            throw new InvalidOperationException(_CacheFailure.Message, _CacheFailure);
-        }
+        // Pull from the inner source outside any spill ReaderGate section so a FrameSkipped subscriber calling Dispose()
+        // never self-deadlocks ReaderGate.Close(). If disposal occurred during the callback, stop cleanly without
+        // mutating or spilling into the disposed store.
         Frame? frame = _Inner.NextFrame(cancellationToken);
 
         if (frame is not null)
         {
-            _CacheFrame(frame.Value);
+            if (_Disposed != 0)
+            {
+                return null;
+            }
+
+            Frame value = frame.Value;
+            _Store.Append(in value);
             if (_InnerStatistics is null)
             {
                 _ReturnedFrames.Increment();
@@ -239,8 +309,8 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Idempotent (interlocked latch). Disposes the inner source; the cached frames stay referenced by this wrapper until it
-    /// is collected, so a concurrent <see cref="FrameById"/> that already passed its disposed check still reads valid data.
+    /// Idempotent (interlocked latch). Closes any active spill storage via <see cref="ReaderGate"/> (deleting temporary
+    /// spill files) and disposes the inner source.
     /// </remarks>
     public void Dispose()
     {
@@ -250,6 +320,7 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         GC.SuppressFinalize(this);
+        _Store.Dispose();
         _Inner.Dispose();
     }
 
@@ -274,21 +345,11 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         ?? false;
 
     /// <inheritdoc/>
-    /// <remarks>
-    /// Forwarded to the inner source. When the inner source is not error tolerant the getter reports
-    /// <see cref="ErrorToleranceMode.Tolerant"/> and the setter is ignored (there is nothing to configure).
-    /// </remarks>
     public ErrorToleranceMode ErrorTolerance
     {
-        get
-        {
-            if (_InnerErrorTolerant is null)
-            {
-                return ErrorToleranceMode.Tolerant;
-            }
-
-            return _InnerErrorTolerant.ErrorTolerance;
-        }
+        get => _InnerErrorTolerant is null
+            ? ErrorToleranceMode.Tolerant
+            : _InnerErrorTolerant.ErrorTolerance;
         set
         {
             if (_InnerErrorTolerant is not null)
@@ -309,6 +370,7 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
                     "The wrapped frame source does not implement IErrorTolerantFrameSource; "
                     + "FrameSkipped subscriptions would never fire.");
             }
+
             _InnerErrorTolerant.FrameSkipped += value;
         }
         remove
@@ -319,6 +381,7 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
                     "The wrapped frame source does not implement IErrorTolerantFrameSource; "
                     + "FrameSkipped subscriptions would never fire.");
             }
+
             _InnerErrorTolerant.FrameSkipped -= value;
         }
     }
@@ -339,22 +402,45 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        // Lock-free lookup in the cache first (safe while NextFrame is still caching); only an uncached id (not read yet,
-        // or after the cache was capped) may fall through to an opted-in random-access inner source.
-        Frame? held = _TryGetHeldFrame(id);
-        if (held is not null)
+        FrameInterfaceRegistry? registry = Volatile.Read(ref _Registry);
+        if (registry is not null)
         {
-            return held;
+            Frame? held = _Store.TryGet(id, registry, cancellationToken);
+            if (held is not null)
+            {
+                return held;
+            }
         }
 
         return _TryInnerFrameById(id, cancellationToken);
     }
 
-    #endregion
+    /// <inheritdoc/>
+    public int FramesById(FrameId first, Span<Frame?> frames, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_Disposed != 0, this);
+        if (frames.IsEmpty)
+        {
+            return 0;
+        }
 
-    #region Private Helpers
+        cancellationToken.ThrowIfCancellationRequested();
+        FrameInterfaceRegistry? registry = Volatile.Read(ref _Registry);
+        if (registry is null)
+        {
+            if (_InnerRandomAccess is not null)
+            {
+                return _InnerRandomAccess.FramesById(first, frames, cancellationToken);
+            }
 
-    /// <summary>Delegates to the inner random-access source when there is one; null otherwise.</summary>
+            frames.Clear();
+            return 0;
+        }
+
+        return _Store.ReadRange(first, frames, registry, _InnerRandomAccess, cancellationToken);
+    }
+
+    /// <summary>Delegates to the opted-in inner random-access source when present; <see langword="null"/> otherwise.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private Frame? _TryInnerFrameById(FrameId id, CancellationToken cancellationToken)
     {
@@ -364,121 +450,6 @@ public sealed class CachedFrameSource : IRandomAccessFrameSource, IErrorTolerant
         }
 
         return _InnerRandomAccess.FrameById(id, cancellationToken);
-    }
-
-    /// <summary>
-    /// Reader side of the publication handshake: returns the cached frame for <paramref name="id"/>, or null when the id
-    /// has not been (fully) published. Safe on any thread, concurrently with the writer in <see cref="_CacheFrame"/>.
-    /// </summary>
-    private Frame? _TryGetHeldFrame(FrameId id)
-    {
-        Core.Collections.ChunkedOuterArray<Frame[]> frames = _FrameChunks;
-        Core.Collections.ChunkedOuterArray<bool[]> valid = _ValidChunks;
-        (int chunkIdx, int slotIdx) = frames.DecomposeIndex(id.Value);
-        Frame[]? chunk = frames.GetChunk(chunkIdx);
-        if (chunk is null)
-        {
-            return null;
-        }
-
-        // Acquire-read the valid flag BEFORE touching the slot: the writer sets it (release) only after the whole Frame
-        // struct is stored, so a true flag guarantees chunk[slotIdx] is complete. Reading the slot first could see a torn
-        // multi-field struct.
-        bool[]? validChunk = valid.GetChunk(chunkIdx);
-        if (validChunk is null || !Volatile.Read(ref validChunk[slotIdx]))
-        {
-            return null;
-        }
-
-        return chunk[slotIdx];
-    }
-
-    /// <summary>
-    /// Writer side of the publication handshake; called only from <see cref="NextFrame"/> on the single source thread.
-    /// Order matters: allocate the chunks, store the frame, update the highest id, and only then set the valid flag
-    /// (release). If an <see cref="OutOfMemoryException"/> interrupts it, the flag was never set, so no reader can see a
-    /// half-cached slot and the cache simply stops growing (<see cref="IsCacheCapped"/>).
-    /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void _CacheFrame(Frame frame)
-    {
-        // A frame without a valid id has no cache slot.
-        if (!frame.Id.IsValid)
-        {
-            return;
-        }
-
-        Core.Collections.ChunkedOuterArray<Frame[]> frames = _FrameChunks;
-        Core.Collections.ChunkedOuterArray<bool[]> valid = _ValidChunks;
-        (int chunkIdx, int slotIdx) = frames.DecomposeIndex(frame.Id.Value);
-        long proposed = _PayloadBytes + frame.Data.Length;
-        LimitValue budget = _Registry!.CachedPayloadLimit.Value; // Start binds the registry before the first frame.
-        if (proposed > budget.Ceiling)
-        {
-            string message = CoreLimits.MaxCachedPayload.HitMessage(Invariant($"Frame cache would retain {proposed} payload bytes"), budget);
-            _CacheFailure = new InvalidOperationException(message);
-            _CacheCapped = true;
-            throw _CacheFailure;
-        }
-
-        try
-        {
-            // Static factories: a capturing lambda here allocated a closure and a delegate for every cached frame, although a
-            // chunk is created only once per 16 384 frames.
-            Frame[] chunk = frames.GetOrAllocateChunk(chunkIdx, _NewFrameChunk);
-            bool[] validChunk = valid.GetOrAllocateChunk(chunkIdx, _NewValidChunk);
-
-            // Plain (non-atomic) store of the Frame struct: it is not visible to readers until the flag below is set.
-            chunk[slotIdx] = frame;
-            int id = frame.Id.Value;
-            if (id > _HighestFrameId)
-            {
-                _HighestFrameId = id;
-            }
-
-            Volatile.Write(ref validChunk[slotIdx], true);
-            Volatile.Write(ref _PayloadBytes, proposed);
-        }
-        catch (OutOfMemoryException error)
-        {
-            _CacheFailure = error;
-            _CacheCapped = true;
-            throw;
-        }
-    }
-
-    /// <summary>
-    /// Sums the size of the allocated chunks (slot array plus flag array) up to the chunk of the highest cached id. Counts
-    /// whole chunks, so a partly filled last chunk is included in full; cost is O(number of chunks).
-    /// </summary>
-    private long _EstimateHoldIndexBytes()
-    {
-        Core.Collections.ChunkedOuterArray<Frame[]> frames = _FrameChunks;
-        Core.Collections.ChunkedOuterArray<bool[]> valid = _ValidChunks;
-        long total = 0;
-        int highest = _HighestFrameId;
-        if (highest < 0)
-        {
-            return 0;
-        }
-
-        (int maxOuter, _) = frames.DecomposeIndex(highest);
-        for (int outer = 0; outer <= maxOuter; outer++)
-        {
-            Frame[]? chunk = frames.GetChunk(outer);
-            if (chunk is not null)
-            {
-                total += (long)chunk.Length * Unsafe.SizeOf<Frame>();
-            }
-
-            bool[]? validChunk = valid.GetChunk(outer);
-            if (validChunk is not null)
-            {
-                total += validChunk.Length;
-            }
-        }
-
-        return total;
     }
 
     #endregion

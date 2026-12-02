@@ -1,17 +1,17 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
-/// UDP transport-layer header (8 bytes) for the new
+/// UDP transport-layer header (8 bytes) for the
 /// <see cref="FrameStack"/> API.
 /// </summary>
 /// <remarks>
 /// <para>Capabilities:</para>
 /// <list type="bullet">
 ///   <item><see cref="IProtocolLayer"/> — transport layer.</item>
-///   <item><see cref="IProvidesProtocolType"/> — value 17 so an outer
+///   <item><see cref="INetworkChild"/> — value 17 so an outer
 ///   IP layer can patch its Protocol field.</item>
 ///   <item><see cref="IRequiresPseudoHeader"/> — needs the IP layer to publish
 ///   its pseudo-header for checksum computation.</item>
@@ -30,15 +30,21 @@ namespace NetworkInspector.FrameBuilder;
 /// by raising an exception.
 /// </para>
 /// </remarks>
-public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>, IRequiresPseudoHeader
+public readonly struct UdpLayer :
+    IFixPhaseParticipant, IStatelessLayer, IInteriorLayer, IProvidesProtocolType, INetworkChild, IRequiresPseudoHeader
 {
+    #region Configuration and state
+
     /// <summary>Offset of the Length field within the UDP header.</summary>
     private const int _LengthOffset = 4;
 
     /// <summary>Offset of the Checksum field within the UDP header.</summary>
     private const int _ChecksumOffset = 6;
 
+    /// <summary>Source port written big-endian into bytes 0–1.</summary>
     private readonly ushort _SrcPort;
+
+    /// <summary>Destination port written big-endian into bytes 2–3.</summary>
     private readonly ushort _DstPort;
 
     /// <summary>Explicit checksum value when caller pinned one; ignored when <see cref="_ChecksumIsExplicit"/> is false.</summary>
@@ -46,6 +52,10 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
 
     /// <summary><c>true</c> when caller supplied a checksum verbatim; <c>false</c> means auto-compute.</summary>
     private readonly bool _ChecksumIsExplicit;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates a UDP layer.</summary>
     /// <param name="srcPort">Source port.</param>
@@ -81,6 +91,10 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
         }
     }
 
+    #endregion
+
+    #region Header write
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -96,6 +110,13 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
     }
 
     /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Udp;
+    }
+
+    /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst)
     {
@@ -103,7 +124,17 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
         _ = hdr.TryWrite(dst, out _);
     }
 
+    #endregion
+
+    #region Post-fix phases and checksum
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.InnerChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -139,6 +170,13 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
                     // Caller pinned the checksum; write verbatim.
                     BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), _ExplicitChecksum);
                 }
+                else if (!ctx.HasPseudoHeader)
+                {
+                    // Invariant: an outer layer published a pseudo-header whose address length
+                    // matches its IP version.  A provider that publishes none reports the broken
+                    // composition instead of letting the checksum routine throw inside MoveNext.
+                    ctx.Status = BuildStatus.InvalidLayerState;
+                }
                 else
                 {
                     _ComputeChecksum(frame, myOffset, myLength, in ctx);
@@ -155,6 +193,10 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
     /// UDP segment.  Requires the network layer to have published its
     /// pseudo-header in <see cref="FixPhase.PublishPseudoHeader"/>.
     /// </summary>
+    /// <param name="frame">Complete frame; the checksum field is zeroed, then overwritten with the result.</param>
+    /// <param name="myOffset">Offset of the UDP header in <paramref name="frame"/>.</param>
+    /// <param name="myLength">Bytes of the UDP datagram (header plus payload).</param>
+    /// <param name="ctx">Context holding the published pseudo-header; the caller checked that one exists.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ComputeChecksum(Span<byte> frame, int myOffset, int myLength, in PostFixContext ctx)
     {
@@ -179,4 +221,6 @@ public readonly struct UdpLayer : IStatelessLayer, IInteriorLayer, IProvidesProt
 
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), checksum);
     }
+
+    #endregion
 }

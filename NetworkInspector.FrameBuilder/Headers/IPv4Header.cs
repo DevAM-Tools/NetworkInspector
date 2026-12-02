@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -15,6 +15,8 @@ namespace NetworkInspector.FrameBuilder.Headers;
 /// </remarks>
 internal readonly struct IPv4Header
 {
+    #region Header fields
+
     /// <summary>Size of the base IPv4 header without options in bytes.</summary>
     internal const int Size = 20;
 
@@ -81,6 +83,10 @@ internal readonly struct IPv4Header
         get; init;
     }
 
+    #endregion
+
+    #region Construction and wire writing
+
     /// <summary>
     /// Creates an IPv4 header with common defaults.
     /// TotalLength and HeaderChecksum are left at 0 and patched by <c>IPv4Layer</c>'s <c>FixPhase.Length</c> / <c>FixPhase.OuterChecksum</c> post-fixes.
@@ -139,7 +145,7 @@ internal readonly struct IPv4Header
 
     /// <summary>Writes the 20 fixed header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
     /// <remarks>
-    /// Replaces a generated writer: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
+    /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -167,4 +173,6 @@ internal readonly struct IPv4Header
         bytesWritten = Size;
         return true;
     }
+
+    #endregion
 }

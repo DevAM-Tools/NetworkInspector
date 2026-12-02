@@ -20,7 +20,9 @@ public sealed class ClipboardJourneyTests : JourneyTest
         await ListJourneys.OpenAsync(Page, sample);
         await PageClipboard.WriteAsync(Page, "secret text");
 
-        // A click() from a timer is not a user action: refused, nothing reaches the server.
+        // A click() from a timer is not a user action: refused, nothing reaches the server. The listener must be attached first,
+        // or the click does nothing and the refusal never shows.
+        await Page.Locator("[data-test=paste][data-paste-ready=true]").WaitForAsync();
         _ = await Page.EvaluateAsync("() => setTimeout(() => document.querySelector('[data-test=paste]').click(), 10)");
         await Assertions.Expect(Page.Locator("[data-test=paste-problem]")).ToHaveTextAsync("The clipboard is read only when you click Paste.");
         string? bytesAfterTimer = await Page.Locator("[data-test=pasted-bytes]").GetAttributeAsync("data-pasted-bytes");
@@ -29,7 +31,7 @@ public sealed class ClipboardJourneyTests : JourneyTest
         string found = await Shells.RunAsync(sample, "commands.search", "{\"text\":\"clipboard\"}");
 
         // The same read from a click on the paste button returns the text.
-        await Page.Locator("[data-test=paste]").ClickAsync();
+        await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
         await Assertions.Expect(Page.Locator("[data-test=pasted-bytes]")).ToHaveAttributeAsync("data-pasted-bytes", "11");
 
         await Assert.That(bytesAfterTimer).IsNull();
@@ -49,7 +51,7 @@ public sealed class ClipboardJourneyTests : JourneyTest
             await ListJourneys.OpenAsync(Page, small);
             atLimit = await _PasteAsync(Page, 1024);
             await PageClipboard.WriteAsync(Page, new string('a', 1025));
-            await Page.Locator("[data-test=paste]").ClickAsync();
+            await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
             await Assertions.Expect(Page.Locator("[data-test=paste-problem]")).ToContainTextAsync("ui.clipboardReadSize");
             aboveLimitProblem = await Page.Locator("[data-test=paste-problem]").TextContentAsync();
             aboveLimitBytes = await Page.Locator("[data-test=pasted-bytes]").GetAttributeAsync("data-pasted-bytes");
@@ -69,7 +71,7 @@ public sealed class ClipboardJourneyTests : JourneyTest
             await ListJourneys.OpenAsync(Page, standard);
             atDefault = await _PasteAsync(Page, 1024 * 1024);
             await PageClipboard.WriteAsync(Page, new string('a', (1024 * 1024) + 1));
-            await Page.Locator("[data-test=paste]").ClickAsync();
+            await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
             await Assertions.Expect(Page.Locator("[data-test=paste-problem]")).ToContainTextAsync("ui.clipboardReadSize");
             aboveDefault = await Page.Locator("[data-test=pasted-bytes]").GetAttributeAsync("data-pasted-bytes");
         }
@@ -110,9 +112,9 @@ public sealed class ClipboardJourneyTests : JourneyTest
             }
             """);
 
-        await Page.Locator("[data-test=paste]").ClickAsync();
+        await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
         _ = await Page.WaitForFunctionAsync("() => window.__release !== null");
-        await Page.Locator("[data-test=paste]").ClickAsync();
+        await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
         int reads = await Page.EvaluateAsync<int>("() => window.__reads");
         _ = await Page.EvaluateAsync("() => window.__release('abc')");
         await Assertions.Expect(Page.Locator("[data-test=pasted-bytes]")).ToHaveAttributeAsync("data-pasted-bytes", "3");
@@ -128,7 +130,7 @@ public sealed class ClipboardJourneyTests : JourneyTest
     private static async Task<string?> _PasteAsync(IPage page, int bytes)
     {
         await PageClipboard.WriteAsync(page, new string('a', bytes));
-        await page.Locator("[data-test=paste]").ClickAsync();
+        await page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
         await Assertions.Expect(page.Locator("[data-test=pasted-bytes]"))
             .ToHaveAttributeAsync("data-pasted-bytes", bytes.ToString(CultureInfo.InvariantCulture), new() { Timeout = 15_000 });
         return await page.Locator("[data-test=pasted-bytes]").GetAttributeAsync("data-pasted-bytes");

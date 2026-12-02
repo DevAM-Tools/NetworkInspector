@@ -11,16 +11,20 @@ namespace NetworkInspector.BaseApp.UiTest.Desktop;
 public sealed class DesktopPageTests : JourneyTest
 {
     /// <summary>The stand-in channel: records each request and answers it like the bridge (a write ok, a read with
-    /// <c>window.__niPasteText</c>).</summary>
+    /// <c>window.__niPasteText ?? ''</c>, optional refusal via <c>window.__niPasteRefuse</c>, or oversized byte length via
+    /// <c>window.__niPasteOversized</c>).</summary>
     private const string _Channel = """
         window.__niSent = [];
         window.__niPasteText = null;
+        window.__niPasteRefuse = false;
+        window.__niPasteOversized = null;
         window.invokeCSharpAction = (message) => {
           const request = JSON.parse(message);
           window.__niSent.push(request);
-          const text = request.op === 'clipboard.read' ? window.__niPasteText : null;
-          const ok = request.op === 'clipboard.write' || text !== null;
-          setTimeout(() => window.niDesktop.answer(request.id, ok, text), 0);
+          const oversized = request.op === 'clipboard.read' ? window.__niPasteOversized : null;
+          const text = request.op === 'clipboard.read' && oversized === null ? (window.__niPasteText ?? '') : null;
+          const ok = request.op === 'clipboard.write' || window.__niPasteRefuse !== true;
+          setTimeout(() => window.niDesktop.answer(request.id, ok, text, oversized), 0);
         };
         """;
 
@@ -105,7 +109,7 @@ public sealed class DesktopPageTests : JourneyTest
         await Lists.ListJourneys.OpenAsync(Page, sample);
         _ = await Page.EvaluateAsync("() => { window.__niPasteText = 'x'.repeat(10000); }");
 
-        await Page.Locator("[data-test=paste]").ClickAsync();
+        await Page.Locator("[data-test=paste][data-paste-ready=true]").ClickAsync();
 
         await Assertions.Expect(Page.Locator("[data-test=pasted-bytes]")).ToHaveAttributeAsync("data-pasted-bytes", "10000");
         int reads = await Page.EvaluateAsync<int>("() => window.__niSent.filter(r => r.op === 'clipboard.read').length");

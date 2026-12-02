@@ -8,6 +8,9 @@ namespace NetworkInspector.CLI.Tests;
 /// <param name="Error">Everything written to the error writer.</param>
 internal sealed record CliResult(int Exit, string Out, string Error)
 {
+    /// <summary>Raw bytes written to <see cref="CliIo.OutStream"/> when binary/stream standard output was captured.</summary>
+    internal byte[] OutBytes { get; init; } = [];
+
     /// <summary>The non-empty lines of the output writer.</summary>
     internal string[] OutLines => _Lines(Out);
 
@@ -83,6 +86,43 @@ internal sealed class CliSandbox : IDisposable
 
         // Relative path arguments resolve against the folder of the test, so no test has to change the process directory.
         return await RunWithoutBaseAsync(withBase, cancellationToken, Root).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs the command line with <c>--settings-path</c> and optional test <see cref="CliIo"/> seams.</summary>
+    /// <param name="args">The arguments.</param>
+    /// <param name="configureIo">Optional modifier setting test seams such as <see cref="CliIo.InterfaceProbe"/> or <see cref="CliIo.BuiltInPlugins"/>.</param>
+    /// <param name="cancellationToken">Cancels the run.</param>
+    /// <returns>What the run printed and returned.</returns>
+    internal async Task<CliResult> RunAsync(string[] args, Func<CliIo, CliIo>? configureIo, CancellationToken cancellationToken = default)
+    {
+        string[] withBase = [.. args, "--settings-path", Base];
+        StringWriter output = new();
+        StringWriter error = new();
+        using MemoryStream defaultOutStream = new();
+        CliIo io = new(TextWriter.Synchronized(output), TextWriter.Synchronized(error))
+        {
+            BaseDirectory = Root,
+            OutStream = defaultOutStream,
+        };
+        if (configureIo is not null)
+        {
+            io = configureIo(io);
+        }
+
+        int exit = await CliEntry.RunAsync(withBase, io, cancellationToken).ConfigureAwait(false);
+        byte[] rawOut = ReferenceEquals(io.OutStream, defaultOutStream) && defaultOutStream.Length > 0
+            ? defaultOutStream.ToArray()
+            : [];
+        string outText = output.ToString();
+        if (outText.Length == 0 && rawOut.Length > 0)
+        {
+            outText = Encoding.UTF8.GetString(rawOut);
+        }
+
+        return new CliResult(exit, outText, error.ToString())
+        {
+            OutBytes = rawOut,
+        };
     }
 
     /// <summary>Runs the command line exactly as given.</summary>

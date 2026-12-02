@@ -13,21 +13,22 @@ tool that reads JSON. It is a packet exporter (`IPacketListener`): packets must 
 
 ## Highlights
 
-- **Three styles:** compact for volume, pretty for people, a flat array for downstream tools.
+- **Four styles:** compact for volume, pretty for people, a flat array for downstream tools, and newline-delimited `Lines` (`NDJSON`) for live streaming pipes and `jq`.
 - **Compact by default.** Repeated field metadata is deduplicated, which keeps large exports small.
 - **SIMD string escaping** on the hot path.
-- **Valid JSON always.** Every style writes one JSON array; an empty export is an empty array.
+- **Valid JSON in every mode.** `Compact`, `Pretty`, and `Array` write one JSON array (`[]` when empty); `Lines` writes one standalone `\n`-terminated JSON object per packet (`0` bytes when empty).
 
 ## Output Styles
 
 | Style | Best For |
 | --- | --- |
-| `JsonExportFormat.Compact` (default) | Smallest output, machine ingestion |
-| `JsonExportFormat.Pretty` | Human inspection and debugging |
-| `JsonExportFormat.Array` | Flat full-key records for downstream tooling |
+| `JsonExportFormat.Compact` (default) | Smallest output, machine ingestion (JSON array) |
+| `JsonExportFormat.Pretty` | Human inspection and debugging (indented JSON array) |
+| `JsonExportFormat.Array` | Flat full-key records in one JSON array |
+| `JsonExportFormat.Lines` | Newline-delimited JSON (`NDJSON`): one standalone single-line JSON object per packet (`\n`-terminated, no `[` / `]` brackets or commas) across all shapes |
 
 The field metadata key `type` / `TY` holds the numeric `FieldType` value in **Compact** and the enum member
-name (for example `"MacAddress"`, `"U64"`) in **Pretty** and **Array**.
+name (for example `"MacAddress"`, `"U64"`) in **Pretty**, **Array**, and **Lines**.
 
 **Frame bytes (opt-in).** The packet keys are `id` / `ID`, `timestamp` / `TS`, `info` / `IN`, and the fields. With
 `ExportContent.FrameBytes = true` (CLI `json:frames=true`) every packet also has the key `frame_bytes`: the frame as standard
@@ -59,8 +60,8 @@ tree-free parse delivers only the fields that are written.
 
 - The packet keys `id`, `timestamp`, and `info` are the same as in the tree styles; `info` is written when the content asks for
   it (`Info`, default on, in every shape and style) and the packet has one.
-- The flat shapes use full key names in every style (`Pretty` indents with two spaces; `Compact` and `Array` write one line per
-  packet): the compact style's short keys and deduplication exist for repeated tree records, which flat records do not have.
+- The flat shapes use full key names in every style (`Pretty` indents with two spaces; `Compact`, `Array`, and `Lines` write one line per
+  packet, with `Lines` omitting outer `[` / `]` brackets and commas): the compact style's short keys and deduplication exist for repeated tree records, which flat records do not have.
 - A field selected with `Occurrences.All` is always an array (also with one value); `First` and `Last` give a scalar. A key is
   omitted when the packet lacks the field.
 - With custom texts on, an occurrence is an object `{"value":…,"custom_representation":"…","custom_text":"…"}` (a text key is
@@ -118,7 +119,7 @@ static void WriteJson(IEnumerable<Packet> packets)
 ## Limits And Thread-Safety Notes
 
 - Not thread-safe; call `OnPacket()` and `OnFinish()` from one thread.
-- The output is one JSON array, not newline-delimited JSON.
+- `Compact`, `Pretty`, and `Array` write one JSON array (`[]` when zero packets were written). `JsonExportFormat.Lines` (`json:style=lines`) writes newline-delimited JSON: one self-contained single-line UTF-8 JSON object followed by `\n` per packet, and `0` bytes (creating no file) when zero packets were written.
 - The tree format skips packets parsed with `FieldTreeMode.Skip`: the packet is counted as skipped and `ItemSkipped` carries
   `ExportErrorKind.SerializationError` and the message `Skip packets cannot be exported (HasFieldTree is false).` (the same kind
   and message as every exporter with a hierarchy shape, and no exception). A flat shape skips a packet that has neither a field
@@ -126,7 +127,7 @@ static void WriteJson(IEnumerable<Packet> packets)
 - A serialization failure skips the packet. Compact JSON writes the next accepted packet with full values. A stream write or flush failure stops the export in either tolerance mode because the target may already contain some bytes. A successful packet write counts even if its subsequent flush fails. A partial stream write can leave an incomplete document.
 - The compact field tree refuses a packet of another protocol stack than its first written packet's (`StackMismatch`, fatal
   whatever the error tolerance; the packets written before stay a valid document). Field ids are dense per stack, so after a
-  session restart the compact document would name the fields of the second stack with the names of the first. Pretty, Array, and
+  session restart the compact document would name the fields of the second stack with the names of the first. Pretty, Array, Lines, and
   the flat shapes write the name of every field and are not affected; a field selection is bound to its stack in every style.
 - The output contains every decoded field, including payload-derived text. Treat it as sensitive.
 

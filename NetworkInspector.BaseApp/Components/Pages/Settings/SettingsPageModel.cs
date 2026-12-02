@@ -183,17 +183,11 @@ internal static class SettingsPageModel
     internal const int AddressDisplayCut = 64;
 
     /// <summary>An address text for a sentence: whole up to <see cref="AddressDisplayCut"/> characters, else its first 64 characters
-    /// and <c>…</c>.</summary>
+    /// and <c>…</c> without splitting a UTF-16 surrogate pair.</summary>
     /// <param name="text">The text from a link (untrusted).</param>
     /// <returns>The text to show.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-    internal static string CutForDisplay(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.Length <= AddressDisplayCut
-            ? text
-            : string.Concat(text.AsSpan(0, AddressDisplayCut), "…");
-    }
+    internal static string CutForDisplay(string text) => TextClip.WithEllipsis(text, AddressDisplayCut);
 
     /// <summary>The scope of a tab text among the scopes that have a tab now.</summary>
     /// <param name="text">The text form of a scope (<c>application</c>, <c>profile</c>, <c>counter:1</c>), compared ordinally.</param>

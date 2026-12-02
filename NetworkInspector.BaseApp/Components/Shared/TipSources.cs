@@ -108,7 +108,7 @@ public sealed class TipSources
     }
 
     /// <summary>Cuts a tooltip text after <see cref="TooltipBound.Characters"/> + 1 characters (the browser shows at most
-    /// <see cref="TooltipBound.Characters"/> and the note); null or empty becomes null.</summary>
+    /// <see cref="TooltipBound.Characters"/> and the note) without splitting a UTF-16 surrogate pair; null or empty becomes null.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The text to send, or null for no tooltip.</returns>
     internal static string? Clip(string? text)
@@ -118,9 +118,7 @@ public sealed class TipSources
             return null;
         }
 
-        return text.Length > TooltipBound.Characters + 1
-            ? text[..(TooltipBound.Characters + 1)]
-            : text;
+        return TextClip.Prefix(text, TooltipBound.Characters + 1);
     }
 
     #endregion

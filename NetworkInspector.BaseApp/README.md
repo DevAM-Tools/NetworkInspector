@@ -122,8 +122,8 @@ the [base app guide](../docs/guides/base-app.md) walks through them.
 
 ## What the base does not do
 
-No single-instance rule (each start is its own process), no tree view, no presets, no widget editor framework, no action
-registry, no languages other than English and German out of the box, and no remote access: the host listens on loopback only.
+No single-instance rule (each start is its own process), no tree view, no presets, no widget editor framework, no languages
+other than English and German out of the box, and no remote access: the host listens on loopback only.
 
 ## Start options
 
@@ -209,7 +209,9 @@ application, and the settings folder, and holds no secret), else it composes a c
 attached call reads the token from standard input with `--token-stdin`; there is no option and no environment variable for it.
 Only the result goes to standard output (indented JSON, or one compact line with `--json`); `{Code}: {message}` goes to standard
 error with exit 1. `--param name=value` follows the parameter schema (numbers and booleans raw, arrays split at commas, objects
-as JSON). See [docs/agents.md](../docs/agents.md).
+as JSON). Command-line verbs obey the same two-stage stop signals ([§ Shutdown](#shutdown)): the first `Ctrl+C` or `SIGTERM`
+cancels an attached request without stopping the running instance or shuts down a standalone core cleanly (exit 0), and a second
+signal during shutdown ends at once (exit 130). See [docs/agents.md](../docs/agents.md).
 
 ## REST
 
@@ -229,7 +231,8 @@ each code: `InvalidParameters` 400, `NotAllowed` and `LicenseNotAccepted` 403, `
 `InvalidState` and `Cancelled` 409, `LimitExceeded` 429, `Failed` 500; a body that is not JSON answers 415, a wrong method
 405 with `Allow`. Every `/api/` answer carries `Cache-Control: no-store` and no `Access-Control-*` header.
 
-Long lists (`messages.list`, `jobs.list`, `commands.log`, `plugins.list`, `license.read`) answer one page: `entries`, a
+Long lists (`messages.list`, `jobs.list`, `commands.log`, `plugins.list`, `license.read`, `files.list`, `instances.list`,
+`actions.list`) answer one page: `entries`, a
 `cursor` when more follow, and a `cut` sentence naming `agent.pageRows` or `agent.pageDataSize` when a bound ended the page.
 Pass `pageSize` (1 to `agent.pageRows`) and the `cursor` of the previous page. A cursor is tamper-proof, valid for one list
 in this process; the message list and the command log are paged by id, so new entries never invalidate a cursor. Every

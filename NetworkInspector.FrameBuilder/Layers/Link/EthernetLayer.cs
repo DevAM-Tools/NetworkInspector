@@ -1,31 +1,36 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
-/// Ethernet II link-layer header (14 bytes) for the new
+/// Ethernet II link-layer header (14 bytes) for the
 /// <see cref="FrameStack"/> API.
 /// </summary>
 /// <remarks>
 /// <para>Capabilities:</para>
 /// <list type="bullet">
 ///   <item><see cref="IRootLayer"/> — root link layer.</item>
-///   <item><see cref="IConsumesNextProtocolValue"/> — patches its EtherType
-///   from the next-inner layer's <see cref="IProvidesProtocolType.ProtocolType"/>.</item>
+///   <item><see cref="IAcceptsLinkChild"/> — patches its EtherType
+///   from the next-inner layer's <see cref="ILinkChild.EtherType"/>.</item>
 ///   <item><see cref="IProvidesMtu"/> — exposes the configured maximum frame
 ///   size (default 1518 bytes = 1500 MAC client data + 14 header + 4 FCS) to
 ///   fragmenting layers beneath it.</item>
 /// </list>
 /// </remarks>
 public readonly struct EthernetLayer :
-    IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
-    IConsumesNextProtocolValue<EtherTypeKind>, IProvidesMtu
+    IFixPhaseParticipant, IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
+    IAcceptsLinkChild, IProvidesMtu
 {
+    #region Configuration and state
+
     /// <summary>Byte offset of the EtherType field within the Ethernet header.</summary>
     private const int _EtherTypeOffset = 12;
 
+    /// <summary>Destination MAC address written into bytes 0..5.</summary>
     private readonly MacAddress _DstMac;
+
+    /// <summary>Source MAC address written into bytes 6..11.</summary>
     private readonly MacAddress _SrcMac;
 
     /// <summary>Explicit EtherType when the user pinned one; meaningful only when <see cref="_EtherTypeIsExplicit"/> is <c>true</c>.</summary>
@@ -52,6 +57,10 @@ public readonly struct EthernetLayer :
     /// </summary>
     public ushort LinkMtu { get; }
 
+    #endregion
+
+    #region Construction
+
     /// <summary>Creates an Ethernet layer.</summary>
     /// <param name="dstMac">Destination MAC.</param>
     /// <param name="srcMac">Source MAC.</param>
@@ -76,11 +85,22 @@ public readonly struct EthernetLayer :
         LinkMtu = maxFrameSize;
     }
 
+    #endregion
+
+    #region Header write and EtherType patch
+
     /// <inheritdoc />
     public int HeaderSize
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => EthernetHeader.Size;
+    }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.EtherType;
     }
 
     /// <inheritdoc />
@@ -94,6 +114,7 @@ public readonly struct EthernetLayer :
             SrcMac = _SrcMac,
             EtherType = _ExplicitEtherType, // 0 = will be patched by PatchNextProtocol
         };
+        // Invariant: dst is exactly HeaderSize (IStatelessLayer contract), so TryWrite cannot fail here.
         _ = hdr.TryWrite(dst, out _);
     }
 
@@ -108,10 +129,22 @@ public readonly struct EthernetLayer :
         }
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
         // Ethernet has no post-fix work in any phase.
     }
+
+    #endregion
 }

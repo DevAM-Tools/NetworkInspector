@@ -28,7 +28,7 @@ internal sealed class CliPluginsListTests
         await Assert.That(text.Exit).IsEqualTo(0);
         await Assert.That(text.OutLines[0]).StartsWith("Pre-scan: 2 candidate files, 2 inspected, 0 from cache, 2 plugin assemblies,");
         string[] builtIns = ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources",
-            "NetworkInspector.RandomSource", "NetworkInspector.Exporters"];
+            "NetworkInspector.RandomSource", "NetworkInspector.LiveSource", "NetworkInspector.Exporters"];
         foreach (string name in builtIns)
         {
             await Assert.That(text.OutLines.Any(line => line.StartsWith(name + "  ", StringComparison.Ordinal)

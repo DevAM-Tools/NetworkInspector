@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Exporters;
 
@@ -97,6 +97,13 @@ public sealed class ExportOutput : IDisposable
     #endregion
 
     #region Stream access
+
+    /// <summary>
+    /// Whether this output writes to an unbuffered streaming target (<see cref="Stdout"/> or an owning
+    /// <see cref="StreamExportTarget"/>) where container/line-buffering exporters flush every written record immediately
+    /// instead of batching across frames.
+    /// </summary>
+    internal bool IsUnbufferedTarget => _Target is StreamExportTarget { OwnsStream: true };
 
     /// <summary>
     /// Returns the entry stream, opening it on the first call, and reports a refused open without an exception. A refusal stays

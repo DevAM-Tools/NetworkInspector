@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Core;
@@ -20,42 +20,31 @@ namespace NetworkInspector.FrameBuilder.Core;
 /// The pseudo-header methods (<see cref="PseudoHeaderIPv4"/>, <see cref="PseudoHeaderIPv6"/>)
 /// use incremental accumulation: the pseudo-header fields are summed directly into a running
 /// accumulator without copying them into a temporary buffer. This avoids stackalloc overhead
-/// and is safe for any segment size (no stack overflow risk for jumbo frames).
+/// and has no stack overflow risk for jumbo frames.
 /// </para>
+/// <para>
+/// Every input length up to <see cref="int.MaxValue"/> bytes yields the exact RFC 1071 result:
+/// the SIMD and scalar loops run over chunks of at most 32 KiB, whose
+/// 32-bit sums cannot overflow, and the chunk sums meet in a 64-bit accumulator that is folded once.
+/// </para>
+/// <para>Thread safety: every member is a pure static function; safe from any thread.</para>
 /// </summary>
 public static class ChecksumUtils
 {
-    #region Public API
+    #region Internet checksums
 
     /// <summary>
     /// Computes the one's-complement checksum (RFC 1071) over the given data.
     /// Handles odd-length data by treating the last byte as a high byte (padded with zero).
     /// Uses Vector256, Vector128, or scalar accumulation depending on hardware support.
     /// </summary>
-    /// <param name="data">The bytes to checksum.</param>
-    /// <returns>The 16-bit one's-complement checksum (already inverted, ready to write).</returns>
+    /// <param name="data">The bytes to checksum; any length, empty included.</param>
+    /// <returns>
+    /// The 16-bit one's-complement checksum (already inverted, ready to write); <c>0xFFFF</c> for empty data.
+    /// </returns>
+    /// <remarks>Cost: O(n), no allocation.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static ushort OnesComplement(ReadOnlySpan<byte> data)
-    {
-        uint sum;
-
-        // Dispatch to the widest available SIMD path. The JIT eliminates the
-        // branches for unsupported ISAs at compile time (IsHardwareAccelerated is a JIT constant).
-        if (Vector256.IsHardwareAccelerated && data.Length >= Vector256<byte>.Count)
-        {
-            sum = _AccumulateVector256(data);
-        }
-        else if (Vector128.IsHardwareAccelerated && data.Length >= Vector128<byte>.Count)
-        {
-            sum = _AccumulateVector128(data);
-        }
-        else
-        {
-            sum = _AccumulateScalar(data);
-        }
-
-        return _Fold32To16(sum);
-    }
+    public static ushort OnesComplement(ReadOnlySpan<byte> data) => _Finalize64(_SumWords64(data));
 
     /// <summary>
     /// Computes the IPv4 header checksum. The header's checksum field must be
@@ -73,14 +62,18 @@ public static class ChecksumUtils
     /// <param name="srcIp">Source IPv4 address (4 bytes).</param>
     /// <param name="dstIp">Destination IPv4 address (4 bytes).</param>
     /// <param name="protocol">IP protocol number (6 for TCP, 17 for UDP).</param>
-    /// <param name="segment">The complete transport segment (header + payload).</param>
+    /// <param name="segment">The complete transport segment (header + payload); at most 65,535 bytes.</param>
     /// <returns>The 16-bit checksum, ready to write to the transport checksum field.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="srcIp"/> or <paramref name="dstIp"/> is shorter than 4 bytes, or
+    /// <paramref name="segment"/> is longer than <see cref="ushort.MaxValue"/> bytes.
+    /// </exception>
     /// <remarks>
     /// External-input boundary: <paramref name="srcIp"/> and <paramref name="dstIp"/>
-    /// must each be at least 4 bytes. Both lengths are validated at entry via
-    /// <see cref="ArgumentOutOfRangeException"/>; callers must not bypass these
-    /// checks. This is the trust boundary for the address spans — do not move the
-    /// validation downstream.
+    /// must each be at least 4 bytes, and <paramref name="segment"/> must fit the 16-bit
+    /// length field of the IPv4 pseudo-header (RFC 768, RFC 9293 §3.1). All three lengths are
+    /// validated at entry via <see cref="ArgumentOutOfRangeException"/>; callers must not bypass
+    /// these checks. This is the trust boundary for the spans — do not move the validation downstream.
     /// </remarks>
     public static ushort PseudoHeaderIPv4(
         ReadOnlySpan<byte> srcIp,
@@ -91,29 +84,34 @@ public static class ChecksumUtils
         ArgumentOutOfRangeException.ThrowIfLessThan(srcIp.Length, 4, nameof(srcIp));
         ArgumentOutOfRangeException.ThrowIfLessThan(dstIp.Length, 4, nameof(dstIp));
 
+        // Security: the pseudo-header length field is 16 bits wide.  A longer segment would be
+        // summed as a length the wire cannot carry, so the checksum would be silently wrong for
+        // every receiver.  Rejected alternative: truncating the length to 16 bits (wrong checksum,
+        // no error).  Residual risk: none; the IPv4 layers already refuse such datagrams at their
+        // Length phase, so this guard only fires for direct callers.
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(segment.Length, ushort.MaxValue, nameof(segment));
+
         // Accumulate the IPv4 pseudo-header fields directly into the running sum.
         // Layout: srcIP(4) + dstIP(4) + zero(1) + proto(1) + segLen(2) = 12 bytes.
         // This avoids stackalloc + CopyTo for the entire segment.
-        uint sum = 0;
+        ulong sum = 0;
 
-        // Source IP: 2 × 16-bit big-endian words
-        sum += (uint)(srcIp[0] << 8 | srcIp[1]);
-        sum += (uint)(srcIp[2] << 8 | srcIp[3]);
-
-        // Destination IP: 2 × 16-bit big-endian words
-        sum += (uint)(dstIp[0] << 8 | dstIp[1]);
-        sum += (uint)(dstIp[2] << 8 | dstIp[3]);
+        // Source and destination IP: 2 × 16-bit big-endian words each.
+        sum += BinaryPrimitives.ReadUInt16BigEndian(srcIp[..2]);
+        sum += BinaryPrimitives.ReadUInt16BigEndian(srcIp.Slice(2, 2));
+        sum += BinaryPrimitives.ReadUInt16BigEndian(dstIp[..2]);
+        sum += BinaryPrimitives.ReadUInt16BigEndian(dstIp.Slice(2, 2));
 
         // Zero byte + protocol: forms one 16-bit word (0x00 | protocol)
         sum += protocol;
 
-        // Segment length as 16-bit big-endian word
+        // Segment length as 16-bit big-endian word (fits: checked above).
         sum += (uint)segment.Length;
 
-        // Add the transport segment checksum (raw partial sum, not yet folded/inverted)
-        sum += _PartialSum(segment);
+        // Add the transport segment sum (raw word sum, not yet folded/inverted).
+        sum += _SumWords64(segment);
 
-        return _Fold32To16(sum);
+        return _Finalize64(sum);
     }
 
     /// <summary>
@@ -143,7 +141,8 @@ public static class ChecksumUtils
 
         // Accumulate the IPv6 pseudo-header fields directly into the running sum.
         // Layout: srcIP(16) + dstIP(16) + upperLayerLen(4) + zeros(3) + nextHdr(1) = 40 bytes.
-        uint sum = 0;
+        // The 64-bit accumulator holds the exact sum for segments up to int.MaxValue bytes.
+        ulong sum = 0;
 
         // Source IPv6 address: 8 × 16-bit big-endian words (manually unrolled so
         // the JIT emits a straight-line accumulation on this per-frame hot path).
@@ -175,23 +174,71 @@ public static class ChecksumUtils
         // Three zero bytes + nextHeader byte form two 16-bit words: 0x0000 and (0x00 | nextHeader)
         sum += nextHeader;
 
-        // Add the transport segment checksum (raw partial sum, not yet folded/inverted)
-        sum += _PartialSum(segment);
+        // Add the transport segment sum (raw word sum, not yet folded/inverted).
+        sum += _SumWords64(segment);
 
-        return _Fold32To16(sum);
+        return _Finalize64(sum);
     }
 
     #endregion
 
-    #region Partial Sum (raw accumulation without fold/invert)
+    #region Chunked word sum (raw accumulation without fold/invert)
 
     /// <summary>
-    /// Computes the raw one's-complement partial sum over the given data.
-    /// Returns the 32-bit running sum without folding or inverting — suitable
-    /// for combining multiple partial sums incrementally.
+    /// Largest slice, in bytes, that one SIMD or scalar accumulation pass may cover.
     /// </summary>
+    /// <remarks>
+    /// Invariant: 32,768 bytes are 16,384 big-endian words, so one chunk sums to at most
+    /// 16,384 × 0xFFFF = 0x3FFF_C000 and no 32-bit lane or chunk total can overflow
+    /// (a Vector256 lane receives at most 2,048 words, a Vector128 lane at most 4,096).
+    /// The value is even, so every chunk boundary is a word boundary and only the very
+    /// last chunk can end in the odd padding byte.  TUNE: not a limit; the
+    /// chunk size never changes the result, only how often the lanes are folded.
+    /// Perf: frames up to 32 KiB take exactly one chunk, so the common path adds one loop test.
+    /// </remarks>
+    private const int _MaxChunkBytes = 32_768;
+
+    /// <summary>
+    /// Sums the 16-bit big-endian words of <paramref name="data"/> into a 64-bit total without
+    /// folding or inverting, so partial sums can be combined incrementally.
+    /// </summary>
+    /// <param name="data">
+    /// Any length up to <see cref="int.MaxValue"/> bytes; an odd last byte is the high byte of a word.
+    /// </param>
+    /// <returns>The exact word sum; at most 2^30 × 0xFFFF, well below 2^47.</returns>
+    /// <remarks>Cost: O(n), no allocation; one extra loop test per 32 KiB chunk.</remarks>
+    private static ulong _SumWords64(ReadOnlySpan<byte> data)
+    {
+        // Process in 32 KiB slices so no 32-bit SIMD lane can ever overflow uint.MaxValue;
+        // the 64-bit total carries the cross-chunk sum without loss.
+        ulong total = 0;
+        while (data.Length > _MaxChunkBytes)
+        {
+            total += _SumWordsChunk(data[.._MaxChunkBytes]);
+            data = data[_MaxChunkBytes..];
+        }
+
+        if (!data.IsEmpty)
+        {
+            total += _SumWordsChunk(data);
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Sums the 16-bit big-endian words of one chunk with the widest available SIMD path.
+    /// </summary>
+    /// <param name="data">
+    /// At most <see cref="_MaxChunkBytes"/> bytes; unchecked because <see cref="_SumWords64"/> guarantees it.
+    /// </param>
+    /// <returns>The exact word sum of the chunk; at most 0x3FFF_C000.</returns>
+    /// <remarks>
+    /// The JIT eliminates the branches for unsupported ISAs at compile time
+    /// (<c>IsHardwareAccelerated</c> is a JIT constant).
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static uint _PartialSum(ReadOnlySpan<byte> data)
+    private static uint _SumWordsChunk(ReadOnlySpan<byte> data)
     {
         if (Vector256.IsHardwareAccelerated && data.Length >= Vector256<byte>.Count)
         {
@@ -208,24 +255,26 @@ public static class ChecksumUtils
 
     #endregion
 
-    #region Fold Helper
+    #region Fold and invert
 
     /// <summary>
-    /// Folds a 32-bit accumulator into a 16-bit one's-complement checksum.
-    /// Repeatedly adds carry bits until the result fits in 16 bits, then inverts.
+    /// Folds a 64-bit word sum into a 16-bit one's-complement value with end-around carry,
+    /// then inverts it into the checksum to write.
     /// </summary>
+    /// <param name="sum">The exact word sum; must be below 2^48 (callers stay below 2^47).</param>
+    /// <returns>The inverted 16-bit checksum.</returns>
+    /// <remarks>
+    /// Invariant: for <paramref name="sum"/> &lt; 2^48 three folds suffice.  The first leaves at
+    /// most 0x1_0000_FFFE, the second at most 0x1_FFFE, the third at most 0xFFFF.  The result
+    /// is the same as folding the exact sum in 32 bits, so every input whose 32-bit sum did not
+    /// overflow keeps its checksum bit for bit.
+    /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static ushort _Fold32To16(uint sum)
+    private static ushort _Finalize64(ulong sum)
     {
-        // Two iterations are sufficient for a 32-bit accumulator:
-        // after the first fold the maximum value is 0x1FFFE, so the
-        // second fold produces at most 0xFFFF + 1 = 0x10000.
-        // A third fold handles that final carry bit.
-        while ((sum >> 16) != 0)
-        {
-            sum = (sum & 0xFFFF) + (sum >> 16);
-        }
-
+        sum = (sum & 0xFFFF_FFFFUL) + (sum >> 32);
+        sum = (sum & 0xFFFFUL) + (sum >> 16);
+        sum = (sum & 0xFFFFUL) + (sum >> 16);
         return (ushort)~sum;
     }
 
@@ -249,11 +298,13 @@ public static class ChecksumUtils
     /// We shuffle each 128-bit half independently with Vector128.Shuffle to ensure each
     /// half's byte-swap references its own bytes, not the other half's.
     /// </remarks>
+    /// <param name="data">One chunk of at least 32 and at most <see cref="_MaxChunkBytes"/> bytes.</param>
+    /// <returns>The exact word sum of <paramref name="data"/>.</returns>
     private static uint _AccumulateVector256(ReadOnlySpan<byte> data)
     {
-        // Accumulator holds 8 × uint lanes.
-        // Maximum iterations before u32 overflow: 2^32 / (0xFFFF × 16) ≈ 4096 iterations.
-        // At 32 bytes/iteration that's ~128 KB — far beyond any frame. Safe without mid-loop folding.
+        // Accumulator holds 8 × uint lanes.  Invariant: data is one chunk of at most
+        // _MaxChunkBytes (32 KiB), so each lane receives at most 2,048 words (≤ 0x07FF_F800)
+        // and the horizontal sum stays ≤ 0x3FFF_C000: no mid-loop folding is needed.
         Vector256<uint> vSum = Vector256<uint>.Zero;
 
         int i = 0;
@@ -305,8 +356,13 @@ public static class ChecksumUtils
     /// Processes 16 bytes per iteration for ~2× throughput over scalar.
     /// Same algorithm as <see cref="_AccumulateVector256"/> at half width.
     /// </summary>
+    /// <param name="data">One chunk of at least 16 and at most <see cref="_MaxChunkBytes"/> bytes.</param>
+    /// <returns>The exact word sum of <paramref name="data"/>.</returns>
     private static uint _AccumulateVector128(ReadOnlySpan<byte> data)
     {
+        // Invariant: data is one chunk of at most _MaxChunkBytes (32 KiB), so each of the
+        // 4 lanes receives at most 4,096 words (≤ 0x0FFF_F000) and the horizontal sum
+        // stays ≤ 0x3FFF_C000.
         Vector128<uint> vSum = Vector128<uint>.Zero;
 
         int i = 0;
@@ -350,6 +406,8 @@ public static class ChecksumUtils
     /// Scalar accumulation of 16-bit big-endian words with 4× unrolling (8 bytes/iteration).
     /// Used as the fallback when no SIMD is available, or for small inputs below the vector threshold.
     /// </summary>
+    /// <param name="data">One chunk of at most <see cref="_MaxChunkBytes"/> bytes.</param>
+    /// <returns>The exact word sum of <paramref name="data"/>.</returns>
     private static uint _AccumulateScalar(ReadOnlySpan<byte> data)
         => _AccumulateScalarTail(data, 0);
 
@@ -357,9 +415,14 @@ public static class ChecksumUtils
     /// Scalar accumulation starting from a given byte offset. Used for both the
     /// full scalar path and as the tail handler after SIMD vector processing.
     /// </summary>
+    /// <param name="data">One chunk of at most <see cref="_MaxChunkBytes"/> bytes.</param>
+    /// <param name="i">First byte to sum; even, and at most <c>data.Length</c>.</param>
+    /// <returns>The exact word sum of <paramref name="data"/> from <paramref name="i"/> on.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint _AccumulateScalarTail(ReadOnlySpan<byte> data, int i)
     {
+        // Invariant: data is one chunk of at most _MaxChunkBytes (16,384 words), so the
+        // 32-bit sum stays ≤ 0x3FFF_C000.
         uint sum = 0;
 
         // Sum 16-bit words. Unroll by processing 4 words (8 bytes) at a time

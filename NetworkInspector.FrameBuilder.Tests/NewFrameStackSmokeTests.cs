@@ -4,21 +4,34 @@
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Smoke tests for the cons-list <see cref="NetworkInspector.FrameBuilder.Frames.FrameStack"/>
+/// Smoke tests for the cons-list <see cref="FB.FrameStack"/>
 /// composition API.  Verifies the canonical Eth/IPv4/UDP path end-to-end
-/// (length, EtherType, IP-Protocol, IPv4 header checksum, UDP length) without
-/// relying on a legacy reference implementation.
+/// (length, EtherType, IP-Protocol, IPv4 header checksum, UDP length) against
+/// field values computed by hand from the wire format.
 /// </summary>
 internal sealed class NewFrameStackSmokeTests
 {
+    #region Shared frame inputs
+
+    /// <summary>Destination MAC address of every frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
+
+    /// <summary>Source MAC address of every frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
     /// <summary>Sample payload used to make every variable-width field non-zero.</summary>
     private static readonly byte[] _Payload = [0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02, 0x03, 0x04];
 
+    #endregion
+
+    #region Auto-patched structural fields
+
+    /// <summary>
+    /// An Ethernet/IPv4/UDP frame with an 8-byte payload has the summed length, EtherType 0x0800, IP protocol 17, the
+    /// patched IPv4 Total Length and UDP Length, and an IPv4 header checksum that verifies to 0.
+    /// </summary>
     [Test]
-    public async Task Eth_IPv4_Udp_HasCorrectStructuralFields()
+    public async Task EthIPv4UdpHasCorrectStructuralFields()
     {
         IPv4Address srcIp = new(0x0A000001);
         IPv4Address dstIp = new(0x0A000002);
@@ -41,7 +54,7 @@ internal sealed class NewFrameStackSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[created.HeaderSize + _Payload.Length];
-        (_, int len, _) = _EmitOnce(in created, _Payload, frame);
+        (_, int len, _) = FrameTestHelpers.EmitOnce(in created, _Payload, frame);
 
         // Total length = 14 (Eth) + 20 (IPv4) + 8 (UDP) + payload.
         await Assert.That(len).IsEqualTo(14 + 20 + 8 + _Payload.Length);
@@ -67,38 +80,15 @@ internal sealed class NewFrameStackSmokeTests
     }
 
     /// <summary>
-    /// Emits a single frame from a <see cref="FB.CreatedStack{TStack,TTrailer,TInterceptor}"/>.
-    /// </summary>
-    /// <remarks>
-    /// Wraps the <see cref="FB.FrameSequence{TStack,TTrailer,TInterceptor}"/> ref struct
-    /// in a synchronous helper so test methods can <c>await</c> their assertions
-    /// without keeping the ref struct alive across the await boundary (CS4007).
-    /// </remarks>
-    private static (bool Emitted, int Length, FB.BuildStatus Status) _EmitOnce<TStack, TTrailer, TInterceptor>(
-        in FB.CreatedStack<TStack, TTrailer, TInterceptor> created,
-        ReadOnlySpan<byte> payload,
-        Span<byte> dst)
-        where TStack : struct, FB.IStackNode, FB.IStatelessStack
-        where TTrailer : struct, FB.ITrailerLayer
-        where TInterceptor : struct, FB.IFrameInterceptor
-    {
-        using FB.FrameSequence<TStack, TTrailer, TInterceptor> seq = created.Build(payload);
-        bool emitted = seq.MoveNext(dst, out int written);
-        return (emitted, written, seq.Status);
-    }
-
-    /// <summary>
     /// IP-in-IP tunnel (RFC 2003): outer IPv4 carries an inner IPv4 datagram
-    /// as protocol 4.  This composition is now permitted by the
-    /// <c>Then(...)</c> overload set because the inner IPv4 is
-    /// <see cref="IPseudoHeaderIndependent"/> and the outer IPv4 is
-    /// <see cref="IInteriorLayer"/>.  The auto-patch facility writes the
-    /// inner IPv4's <see cref="IPv4Layer.ProtocolType"/> (which is the
-    /// EtherType value 0x0800) into the outer IPv4's Protocol field, which
-    /// would be wrong; the test pins the outer Protocol to 4 explicitly.
+    /// as protocol 4.  The <c>Then(...)</c> network overload permits it because
+    /// the inner IPv4 is an <see cref="INetworkChild"/> and the outer IPv4 an
+    /// <see cref="IAcceptsNetworkChild"/>.  This test pins the outer Protocol to
+    /// 4 explicitly; the automatic value is covered by
+    /// <c>ProtocolNamespaceTests.IPv4InIPv4WritesProtocolFour</c>.
     /// </summary>
     [Test]
-    public async Task IPv4_in_IPv4_compiles_with_explicit_protocol_field()
+    public async Task IPv4InIPv4CompilesWithExplicitProtocolField()
     {
         IPv4Address tunnelSrc = new(0x0A000001);
         IPv4Address tunnelDst = new(0x0A000002);
@@ -123,7 +113,7 @@ internal sealed class NewFrameStackSmokeTests
 
         // Inner payload is empty for this minimal smoke test.
         byte[] frame = new byte[created.HeaderSize];
-        (_, int len, _) = _EmitOnce(in created, [], frame);
+        (_, int len, _) = FrameTestHelpers.EmitOnce(in created, [], frame);
 
         // Total length = 14 (Eth) + 20 (outer IPv4) + 20 (inner IPv4).
         await Assert.That(len).IsEqualTo(14 + 20 + 20);
@@ -147,4 +137,6 @@ internal sealed class NewFrameStackSmokeTests
         await Assert.That(ChecksumUtils.IPv4Header(frame.AsSpan(14, 20))).IsEqualTo((ushort)0);
         await Assert.That(ChecksumUtils.IPv4Header(frame.AsSpan(14 + 20, 20))).IsEqualTo((ushort)0);
     }
+
+    #endregion
 }

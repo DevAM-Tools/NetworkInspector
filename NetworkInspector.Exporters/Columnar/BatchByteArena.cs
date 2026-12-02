@@ -32,8 +32,8 @@ internal readonly record struct ArenaMark(int ChunkCount, int Used, long Superse
 /// unrelated periods, and wrong for a batch: it can neither return memory to a pool nor roll back a half-added packet.
 /// Merging both models into one generic core would put reset, rollback, and pool branches (or a policy indirection) on the
 /// measured hot path of field storage for no shared lifetime rule, so the code base keeps exactly one implementation per model:
-/// this type for batch lifetimes, <c>SlabAllocator&lt;T&gt;</c> (with the <c>FrameSlabAllocator</c> policy wrapper in Sources)
-/// for GC regions. A new allocation need must pick one of the two, not add a third.
+/// this type for batch lifetimes, <see cref="NetworkInspector.Core.Fields.SlabAllocator{T}"/> (with the <see cref="FrameSlabAllocator"/>
+/// policy wrapper in Core) for GC regions. A new allocation need must pick one of the two, not add a third.
 /// </para>
 /// <para>
 /// A payload is copied because the packet buffer behind it may be recycled after <c>OnPacket</c> returns, while the batch

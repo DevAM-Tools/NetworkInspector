@@ -301,8 +301,10 @@ public sealed partial class HttpProtocol : IProtocol
     /// </summary>
     private LazyPopulator _Populator = null!;
 
-    /// <summary>Decoded body or limit status shared with the deferred details callback.</summary>
-    /// <summary>Per-packet decoded body state passed through <see cref="LazyContext.Shared"/> when decoding or a body limit ran during Parse.</summary>
+    /// <summary>
+    /// Per-packet decoded body state passed through <see cref="LazyContext.Shared"/> when <see cref="Parse"/> decoded the body
+    /// or hit the decompression limit. Absent for a body that has nothing to show (plain, failed, or refused).
+    /// </summary>
     /// <param name="Decoding">Admitted decoded body bytes and limit flags.</param>
     private sealed record HttpBodyState(BodyDecoding Decoding);
 
@@ -334,7 +336,8 @@ public sealed partial class HttpProtocol : IProtocol
     /// <summary>
     /// Parses an HTTP/1.x message from TCP stream data.
     /// Uses lazy population for the header/body field tree. Eagerly it parses the first line for the summary,
-    /// scans the headers for index groups and dispatch values, and decodes the body. Sub-protocol dispatch
+    /// scans the headers for index groups and dispatch values, and decodes and binds the body on every parse, whatever the
+    /// parse mode, so the effect layer keys of later layers in the same packet do not depend on it. Sub-protocol dispatch
     /// (content-type, JSON/Text fallback and the HTTP Upgrade table) is performed <b>eagerly</b> here with the real
     /// index-carrying <see cref="ParseContext"/> so dispatched sub-protocols record their index groups during
     /// the capture/index phase (the lazy populator no longer dispatches).
@@ -421,7 +424,11 @@ public sealed partial class HttpProtocol : IProtocol
 
         // Scan once for the actual dispatch key and index groups. Descriptive fields are produced on demand.
         int bodyOffset = _SkipPastCrLf(span, firstLineEnd);
-        HttpDispatchScan scan = _ScanHttpHeaders(span, ref bodyOffset, in context);
+        HttpDispatchScan scan = _ScanHeadersCore(span, ref bodyOffset, context.HasIndex);
+        if (context.HasIndex)
+        {
+            _RecordHeaderGroups(in context, in scan);
+        }
         string? baseType = bodyOffset < data.Length && scan.ContentType is not null
             ? _ExtractBaseContentType(scan.ContentType)
             : null;
@@ -443,15 +450,33 @@ public sealed partial class HttpProtocol : IProtocol
             scan.IsChunked = false;
             scan.ContentEncoding = null;
         }
-        ParseError? bodyError = _PrepareBody(in parentField, data, bodyOffset, in scan, in context, out BodyDecoding bodyDecoding);
+
+        // Invariant: the body is decoded, and its decoded bytes are bound to the packet, on every parse of the message,
+        // whatever the parse mode (field tree, skip, index, consumers). Bound buffers number the effect layer keys of every
+        // layer parsed after this message in the same packet (TCP binds the next reassembled PDU behind it), so a bind that
+        // depended on the mode would shift those keys between the first parse and a replay: a later HTTP or WebSocket layer
+        // would then miss its own record or find another layer's. TcpProtocol replays PDUs in recorded order and relies on it.
+        // Perf: an unindexed Skip parse without body dispatch or http.details consumers decodes too, bounded per body by
+        // http.max_decompressed_bytes. Rejected: decoding only when someone wants the body (mode-dependent layer keys).
+        // Security: threat — a single TCP segment carrying many pipelined compressed responses could exceed
+        // http.max_derived_bytes_per_packet if bodies were decoded after Packet.Seal (post-seal cursors cannot bind buffers).
+        // Mitigation — every decoded body is bound here, before seal, under that per-packet total, and the populator never
+        // decodes: it shows only what this parse admitted. Rejected: deferring DerivedBytesLimit to _PopulateHttpFields
+        // (impossible after seal). Residual risk: none beyond the two limits.
+        ProtocolId bodyFallback = _GetBodyFallback(baseType);
+        bool dispatchBody = upgrade
+            || _HasBodyDispatchTarget(baseType, bodyFallback, context.Stack);
+        ParseError? bodyError = _PrepareBody(
+            in parentField, data, bodyOffset, in scan, in context, out BodyDecoding bodyDecoding);
+
         MutField container = parentField.AppendWithCustomText(_ProtocolFieldId, FieldValue.NewBytes(data), summary);
-        if (bodyError is null && !bodyDecoding.Bytes.IsEmpty && (baseType is not null || upgrade))
+        if (bodyError is null && !bodyDecoding.Bytes.IsEmpty && dispatchBody)
         {
             string? upgradeTarget = upgrade
                 ? scan.Upgrade
                 : null;
             ParseResult dispatched = _DispatchHttpBody(
-                in container, bodyDecoding.Bytes, baseType, _GetBodyFallback(baseType), upgradeTarget, in context);
+                in container, bodyDecoding.Bytes, baseType, bodyFallback, upgradeTarget, in context);
             if (dispatched.TryGetError(out ParseError decoderError))
             {
                 // Field observers can call other parsers and replace the thread-local error.
@@ -459,6 +484,8 @@ public sealed partial class HttpProtocol : IProtocol
             }
         }
 
+        // The details show what this parse admitted: a decoded body, or the decompression limit. A body that was not decoded
+        // (plain, failed, or refused by the per-packet total) has nothing to show, so no state is allocated for it.
         if (container.HasFieldConsumers)
         {
             HttpBodyState? body = bodyDecoding.Decoded || bodyDecoding.LimitExceeded
@@ -474,22 +501,21 @@ public sealed partial class HttpProtocol : IProtocol
         return data.Length;
     }
 
-    /// <summary>Scans headers to select a body decoder and record header presence before dispatch or lazy expansion.</summary>
+    /// <summary>
+    /// Scans headers to select a body decoder and collect header presence flags without recording index groups or building fields.
+    /// </summary>
     /// <param name="span">The complete HTTP message.</param>
     /// <param name="offset">First header on entry and first body byte on return.</param>
-    /// <param name="context">The active presence recorder.</param>
-    /// <returns>The header values used by dispatch and decoding.</returns>
-    private HttpDispatchScan _ScanHttpHeaders(ReadOnlySpan<byte> span, ref int offset, in ParseContext context)
+    /// <param name="hasIndex">Whether header-derived presence flags needed only by <see cref="PacketIndex"/> must be evaluated.</param>
+    /// <returns>The header values and stop reason gathered in one pass.</returns>
+    private static HttpDispatchScan _ScanHeadersCore(ReadOnlySpan<byte> span, ref int offset, bool hasIndex = false)
     {
-        // Scan headers for the values that drive dispatch and for the header-derived index groups —
-        // no field tree is built here. An indexed parse collects both in one walk, so the presence
-        // index is complete when the packet is finalized, even while its details remain deferred.
         HttpDispatchScan scan = default;
 
         // A header-only message has neither a decoder to select nor a body to decompress. Without an index
         // the header values are only needed by the details callback. Confirm the end with the same bounded
         // iterator: a body can itself end in a blank line, and a header limit can leave bytes for the body.
-        if (!span.StartsWith("HTTP/"u8) && !context.HasIndex && span.EndsWith("\r\n\r\n"u8))
+        if (!span.StartsWith("HTTP/"u8) && !hasIndex && span.EndsWith("\r\n\r\n"u8))
         {
             int end = offset;
             int lines = 0;
@@ -500,11 +526,12 @@ public sealed partial class HttpProtocol : IProtocol
             if (end == span.Length)
             {
                 offset = end;
+                scan.StopStep = _HeaderStep.End;
                 return scan;
             }
         }
 
-        // This loop must stop at exactly the same header as the loop in _PopulateHttpFields. Both take their steps from
+        // This loop must stop at exactly the same header as the loop in _AppendHttpFields. Both take their steps from
         // _NextHeaderStep, so the limits and the end-of-headers test cannot drift apart (the recorded index groups and the
         // materialized fields would diverge). When a limit stops the walk, offset stays inside the header block and the
         // remaining bytes count as body.
@@ -512,17 +539,21 @@ public sealed partial class HttpProtocol : IProtocol
         _HeaderStep step;
         while ((step = _NextHeaderStep(span, ref offset, headerCount, out ReadOnlySpan<byte> headerLine)) == _HeaderStep.Line)
         {
-            _ScanHeaderLineForDispatch(headerLine, ref scan, context.HasIndex);
+            _ScanHeaderLineForDispatch(headerLine, ref scan, hasIndex);
             headerCount++;
         }
 
-        if (!context.HasIndex)
-        {
-            return scan;
-        }
+        scan.StopStep = step;
+        return scan;
+    }
 
+    /// <summary>Records header-derived presence groups from a completed <see cref="HttpDispatchScan"/>.</summary>
+    /// <param name="context">Active parse context carrying the <see cref="PacketIndex"/>.</param>
+    /// <param name="scan">Header scan result produced by <see cref="_ScanHeadersCore"/>.</param>
+    private void _RecordHeaderGroups(in ParseContext context, in HttpDispatchScan scan)
+    {
         // The populator emits http.error.header_limit exactly when the walk stopped at a limit.
-        if (step is _HeaderStep.TooManyHeaders or _HeaderStep.LineTooLong)
+        if (scan.StopStep is _HeaderStep.TooManyHeaders or _HeaderStep.LineTooLong)
         {
             context.RecordGroupPresence(_HttpErrorGroupId);
         }
@@ -557,21 +588,56 @@ public sealed partial class HttpProtocol : IProtocol
         {
             context.RecordGroupPresence(_HttpUpgradeGroupId);
         }
-        if (scan.Connection is not null)
+        if (scan.HasConnection)
         {
             context.RecordGroupPresence(_HttpConnectionGroupId);
         }
-
-        return scan;
     }
 
     /// <summary>
-    /// Admits each decoded representation once, during parse. Dispatch and display share the admitted bytes. An expansion
-    /// cannot retain a refused allocation later or change the index decision for an already finalized packet.
-    /// The original packet slice remains available through http.payload in every case.
+    /// Returns whether <paramref name="baseType"/> resolves to a built-in fallback dissector or a protocol registered in the
+    /// <c>http.content_type</c> dispatch table.
     /// </summary>
+    /// <param name="baseType">Normalized media type without parameters, or <see langword="null"/>.</param>
+    /// <param name="fallback">Pre-resolved built-in fallback protocol id (JSON or Text).</param>
+    /// <param name="stack">Owning protocol stack, or <see langword="null"/> when none is attached.</param>
+    /// <returns><see langword="true"/> when at least one sub-protocol is registered for the body.</returns>
+    private bool _HasBodyDispatchTarget(string? baseType, ProtocolId fallback, Stack? stack)
+    {
+        if (baseType is null)
+        {
+            return false;
+        }
+
+        if (fallback.IsValid)
+        {
+            return true;
+        }
+
+        return stack is not null
+            && _ContentTypeTableId.IsValid
+            && !stack.GetProtocolsFromStringProtocolTable(_ContentTypeTableId, baseType).IsEmpty;
+    }
+
+    /// <summary>
+    /// Decodes an HTTP body during every parse and binds the decoded bytes to the packet under
+    /// <c>http.max_derived_bytes_per_packet</c>, independent of the parse mode, so the buffer list (and with it the effect
+    /// layer keys of later layers) is the same on a first parse and on every replay.
+    /// </summary>
+    /// <param name="parent">Parent cursor whose packet receives bound decoded buffers.</param>
+    /// <param name="data">Complete HTTP message bytes.</param>
+    /// <param name="offset">Start offset of the HTTP body inside <paramref name="data"/>.</param>
+    /// <param name="scan">Header values gathered by <see cref="_ScanHeadersCore"/>.</param>
+    /// <param name="context">Parse context for index group recording.</param>
+    /// <param name="decoding">Resulting body slice and decode flags.</param>
+    /// <returns>A limit parse error when binding fails; <see langword="null"/> otherwise.</returns>
     private ParseError? _PrepareBody(
-        in MutField parent, ReadOnlyMemory<byte> data, int offset, in HttpDispatchScan scan, in ParseContext context, out BodyDecoding decoding)
+        in MutField parent,
+        ReadOnlyMemory<byte> data,
+        int offset,
+        in HttpDispatchScan scan,
+        in ParseContext context,
+        out BodyDecoding decoding)
     {
         decoding = default;
         if (offset >= data.Length)
@@ -590,17 +656,17 @@ public sealed partial class HttpProtocol : IProtocol
             return null;
         }
 
-        // A decoded empty body has a display field and no bytes to dispatch. Other representations must be bound
-        // to preserve effect-layer keys and keep total retained data within the packet's derived-byte budget.
+        // A decoded empty body has a display field and no bytes to dispatch. Every non-empty decoded representation is bound,
+        // in every parse mode, so the effect layer keys of later layers do not depend on the mode (see Parse) and the total
+        // retained data stays within the packet's derived-byte budget.
         if (!decoding.Bytes.IsEmpty
             && !DerivedBytesLimit.TryBind(in parent, decoding.Bytes, _MaxDerivedBytesPerPacket, out _, out DerivedBytesFailure failure))
         {
-            decoding = new BodyDecoding(default, false, decoding.LimitExceeded);
-            return ParseError.Custom(
-                ProtocolName,
-                failure == DerivedBytesFailure.TotalExceeded
-                    ? DerivedBytesLimit.Text("Decoded HTTP bodies", _MaxDerivedBytesPerPacket, "http.max_derived_bytes_per_packet")
-                    : _BoundBufferLimitMessage);
+            decoding = new BodyDecoding(default, false, decoding.LimitExceeded, Refused: true);
+            string errorMessage = failure == DerivedBytesFailure.TotalExceeded
+                ? DerivedBytesLimit.Text("Decoded HTTP bodies", _MaxDerivedBytesPerPacket, "http.max_derived_bytes_per_packet")
+                : _BoundBufferLimitMessage;
+            return ParseError.Custom(ProtocolName, errorMessage);
         }
         context.RecordGroupPresence(_HttpPayloadDecodedGroupId);
         return null;
@@ -728,16 +794,18 @@ public sealed partial class HttpProtocol : IProtocol
                 scan.IsChunked |= Http1MessageDetector.HasToken(value, "chunked"u8);
                 break;
             case "Content-Encoding":
-                scan.ContentEncoding = Encoding.ASCII.GetString(value);
+                scan.ContentEncoding = _ReadContentEncoding(value);
                 break;
             case "Sec-WebSocket-Extensions":
                 scan.WebSocketExtensions = Encoding.ASCII.GetString(value);
                 break;
             case "Upgrade":
-                scan.Upgrade = System.Text.Ascii.EqualsIgnoreCase(value, "websocket"u8) ? "websocket" : Encoding.ASCII.GetString(value);
+                scan.Upgrade = Ascii.EqualsIgnoreCase(value, "websocket"u8)
+                    ? "websocket"
+                    : Encoding.ASCII.GetString(value);
                 break;
             case "Connection":
-                scan.Connection = Encoding.ASCII.GetString(value);
+                scan.HasConnection = true;
                 scan.ConnectionUpgrade |= Http1MessageDetector.HasToken(value, "upgrade"u8);
                 break;
         }
@@ -759,20 +827,34 @@ public sealed partial class HttpProtocol : IProtocol
     };
 
     /// <summary>Reuses the exact spelling of common media types. Parameters and other spellings remain visible as sent.</summary>
+    /// <param name="value">Trimmed <c>Content-Type</c> header value bytes.</param>
+    /// <returns>Shared literal for common media types, or a newly decoded ASCII string.</returns>
     private static string _ReadContentType(ReadOnlySpan<byte> value) => value.Length switch
     {
         9 when value.SequenceEqual("text/html"u8) => "text/html",
         10 when value.SequenceEqual("text/plain"u8) => "text/plain",
         16 when value.SequenceEqual("application/json"u8) => "application/json",
-        _ => Encoding.ASCII.GetString(value)
+        24 when value.SequenceEqual("application/octet-stream"u8) => "application/octet-stream",
+        _ => Encoding.ASCII.GetString(value),
+    };
+
+    /// <summary>Reuses canonical literals for standard content codings so unindexed scans allocate no string.</summary>
+    /// <param name="value">Trimmed <c>Content-Encoding</c> header value bytes.</param>
+    /// <returns>Shared literal for <c>br</c>, <c>gzip</c>, or <c>deflate</c>, or a newly decoded ASCII string.</returns>
+    private static string _ReadContentEncoding(ReadOnlySpan<byte> value) => value.Length switch
+    {
+        2 when Ascii.EqualsIgnoreCase(value, "br"u8) => "br",
+        4 when Ascii.EqualsIgnoreCase(value, "gzip"u8) => "gzip",
+        7 when Ascii.EqualsIgnoreCase(value, "deflate"u8) => "deflate",
+        _ => Encoding.ASCII.GetString(value),
     };
 
     /// <summary>
-    /// Mutable scratch holding the header-derived values gathered during the eager dispatch scan.
-    /// Carries both the values that drive sub-protocol dispatch (content type, transfer/content
+    /// Mutable scratch holding the header-derived values gathered during the header scan.
+    /// Carries both the values that drive sub-protocol dispatch and decoding (content type, transfer/content
     /// encoding, upgrade, connection) and the presence flags used to record header-derived index
-    /// groups, so the eager scan decides both in a single header walk.
-    /// A mutable struct passed by <see langword="ref"/>: it lives on the stack of <c>_ScanHttpHeaders</c>, so the scan
+    /// groups, so the scan decides both in a single header walk.
+    /// A mutable struct passed by <see langword="ref"/>: it lives on the stack of <see cref="_ScanHeadersCore"/>, so the scan
     /// allocates no scratch object; it must never be copied while it is being filled.
     /// </summary>
     private struct HttpDispatchScan
@@ -800,30 +882,44 @@ public sealed partial class HttpProtocol : IProtocol
 
         /// <summary>Value of the last <c>Upgrade</c> header, the key of the upgrade dispatch table; <see langword="null"/> when none was seen.</summary>
         public string? Upgrade;
+
+        /// <summary>Value of the last <c>Sec-WebSocket-Extensions</c> header; <see langword="null"/> when none was seen.</summary>
         public string? WebSocketExtensions;
 
-        /// <summary>
-        /// Value of the last <c>Connection</c> header; an upgrade needs it to contain <c>Upgrade</c>; <see langword="null"/> when
-        /// none was seen.
-        /// </summary>
-        public string? Connection;
+        /// <summary>Whether at least one <c>Connection</c> header was seen.</summary>
+        public bool HasConnection;
+
+        /// <summary>Whether a <c>Connection</c> header carried the <c>upgrade</c> token.</summary>
         public bool ConnectionUpgrade;
+
+        /// <summary>Step that ended the header walk (<see cref="_HeaderStep.End"/> or a header limit/unterminated stop).</summary>
+        public _HeaderStep StopStep;
     }
 
-    /// <summary>Builds details from the original message and any body already decoded during Parse.</summary>
+    /// <summary>Builds details from the original message and the body state <see cref="Parse"/> admitted; it never decodes.</summary>
+    /// <param name="context">Lazy expansion context holding the container, raw HTTP message bytes, and optional shared body state.</param>
+    /// <returns>Zero on success, or a parse error when the input does not hold HTTP message bytes.</returns>
     private ParseResult _PopulateHttpFields(in LazyContext context)
     {
         if (!context.Input.Data.TryGetAsBytes(out ReadOnlyMemory<byte> data))
         {
             return ParseError.InvalidData(ProtocolName, "HTTP details require message bytes");
         }
+
+        // Invariant: Parse decodes every body (see Parse), so an absent state means "nothing to show", never "not decoded yet".
         BodyDecoding decoding = context.Shared is HttpBodyState state
             ? state.Decoding
             : default;
         return _PopulateHttpFields(context.Container, data, decoding);
     }
 
-    /// <summary>Emits HTTP description fields without dispatching or allocating another decoded body.</summary>
+    /// <summary>Emits HTTP description fields with the body state <see cref="Parse"/> admitted.</summary>
+    /// <param name="container">Destination <c>http.details</c> container.</param>
+    /// <param name="httpData">Complete HTTP message bytes.</param>
+    /// <param name="decoding">
+    /// Decoded body state from <see cref="Parse"/>, or <see langword="default"/> when the body has nothing to show.
+    /// </param>
+    /// <returns>Zero on success, or an insufficient-data error when no first line exists.</returns>
     private ParseResult _PopulateHttpFields(in MutField container, ReadOnlyMemory<byte> httpData, BodyDecoding decoding)
     {
         int firstLineEnd = _FindLineEnd(httpData.Span);
@@ -836,6 +932,7 @@ public sealed partial class HttpProtocol : IProtocol
         string? method = isResponse
             ? null
             : _ReadMethod(firstLine);
+
         _AppendHttpFields(in container, httpData, decoding, firstLineEnd, isResponse, method);
         return 0;
     }
@@ -1493,8 +1590,15 @@ public sealed partial class HttpProtocol : IProtocol
         return _HeaderStep.Line;
     }
 
-    /// <summary>Final body bytes, whether a representation was decoded, and whether inflation reached its configured bound.</summary>
-    private readonly record struct BodyDecoding(ReadOnlyMemory<byte> Bytes, bool Decoded, bool LimitExceeded);
+    /// <summary>
+    /// Final body bytes, whether a representation was decoded, whether inflation reached <c>http.max_decompressed_bytes</c>,
+    /// and whether binding was refused by the packet's derived-byte budget.
+    /// </summary>
+    /// <param name="Bytes">Decoded or raw body bytes.</param>
+    /// <param name="Decoded">Whether dechunking or decompression produced a decoded body.</param>
+    /// <param name="LimitExceeded">Whether decompression stopped at <c>http.max_decompressed_bytes</c>.</param>
+    /// <param name="Refused">Whether packet buffer binding refused the decoded bytes.</param>
+    private readonly record struct BodyDecoding(ReadOnlyMemory<byte> Bytes, bool Decoded, bool LimitExceeded, bool Refused = false);
 
     /// <summary>Removes the transfer coding first, then the content coding. A failed inflation preserves successful dechunking.</summary>
     private BodyDecoding _DecodeBody(ReadOnlyMemory<byte> body, bool chunked, string? encoding)

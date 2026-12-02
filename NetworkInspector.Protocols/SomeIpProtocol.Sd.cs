@@ -355,17 +355,20 @@ public sealed partial class SomeIpProtocol
     /// <summary>Classifies the enclosing IP destination when one is available.</summary>
     private static bool? _SdDestinationIsMulticast(Packet packet)
     {
-        if (ActiveIpLayer.IsIpv6 && IPv6Protocol.TryGetCachedAddresses(packet, out _, out IPv6Address destination6))
+        // Parse only: the enclosing layer comes from per-thread state (EnclosingIp, the rule every transport uses).
+        if (!EnclosingIp.TryGetActive(packet, out EnclosingIpLayer layer))
         {
-            return destination6.IsMulticast;
+            return null;
         }
 
-        if (!ActiveIpLayer.IsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out _, out IPv4Address destination4) && !destination4.IsBroadcast)
+        if (layer.IsIpv6)
         {
-            return destination4.IsMulticast;
+            return layer.Ipv6Destination.IsMulticast;
         }
 
-        return null;
+        return layer.Ipv4Destination.IsBroadcast
+            ? null
+            : layer.Ipv4Destination.IsMulticast;
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
@@ -22,23 +22,46 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(TcpConnectionTsharkTests))]
 internal sealed class TcpConnectionTsharkTests
 {
+    #region Conversation fixture
+
+    /// <summary>Locally administered MAC of the client endpoint.</summary>
     private static readonly MacAddress _ClientMac = MacAddress.FromBytes([0x02, 0, 0, 0, 0, 0x01]);
+
+    /// <summary>Locally administered MAC of the server endpoint.</summary>
     private static readonly MacAddress _ServerMac = MacAddress.FromBytes([0x02, 0, 0, 0, 0, 0x02]);
+
+    /// <summary>Client IPv4 address 10.0.0.1.</summary>
     private static readonly IPv4Address _ClientIp = new(0x0A000001);   // 10.0.0.1
+
+    /// <summary>Server IPv4 address 10.0.0.2.</summary>
     private static readonly IPv4Address _ServerIp = new(0x0A000002);   // 10.0.0.2
 
+    /// <summary>Client ephemeral TCP port.</summary>
     private const ushort _ClientPort = 49152;
+
+    /// <summary>Server TCP port (HTTP).</summary>
     private const ushort _ServerPort = 80;
+
+    /// <summary>Client initial sequence number; the SYN carries it, the first data byte is ISN + 1.</summary>
     private const uint _ClientIsn = 1000;
+
+    /// <summary>Server initial sequence number; the SYN+ACK carries it, the first data byte is ISN + 1.</summary>
     private const uint _ServerIsn = 9000;
 
+    /// <summary>HTTP/1.1 GET request the client writes; never mutated.</summary>
     private static readonly byte[] _HttpRequest =
         "GET /index.html HTTP/1.1\r\nHost: example.test\r\n\r\n"u8.ToArray();
 
+    /// <summary>HTTP/1.1 200 response with a 13-byte body the server writes; never mutated.</summary>
     private static readonly byte[] _HttpResponse =
         "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 13\r\n\r\nHello, world!"u8.ToArray();
 
-    /// <summary>Builds the full conversation deterministically and returns the wire frames.</summary>
+    /// <summary>
+    /// Builds the full conversation deterministically (handshake, request, response, FIN close) and returns the
+    /// wire frames in emission order.
+    /// </summary>
+    /// <param name="mss">Maximum segment size; <c>null</c> uses 1460, a small value splits each message into several segments.</param>
+    /// <returns>One Ethernet/IPv4/TCP frame per emitted segment.</returns>
     private static List<byte[]> _BuildConversation(ushort? mss = null)
     {
         EthernetLayer ethC = new(_ServerMac, _ClientMac);
@@ -69,10 +92,16 @@ internal sealed class TcpConnectionTsharkTests
         return frames;
     }
 
+    #endregion
+
     #region Per-segment field validation
 
+    /// <summary>
+    /// The analyzer decodes the nine segments of the conversation with exactly the flags, raw SEQ/ACK numbers and
+    /// ports the FrameBuilder wrote (SYN, SYN+ACK, ACK, two PSH+ACK data segments, four-segment FIN close).
+    /// </summary>
     [Test]
-    public async Task Tshark_PerSegment_Flags_Seq_Ack_Match_FrameBuilder()
+    public async Task TsharkPerSegmentFlagsSeqAckMatchFrameBuilder()
     {
         TsharkVerifier.RequireAvailable();
         List<byte[]> frames = _BuildConversation();
@@ -128,8 +157,9 @@ internal sealed class TcpConnectionTsharkTests
 
     #region Checksum validation
 
+    /// <summary>The analyzer verifies the TCP checksum (pseudo-header included) of every frame as good.</summary>
     [Test]
-    public async Task Tshark_TcpChecksum_Status_Is_Good_For_Every_Frame()
+    public async Task TsharkTcpChecksumStatusIsGoodForEveryFrame()
     {
         TsharkVerifier.RequireAvailable();
         List<byte[]> frames = _BuildConversation();
@@ -151,8 +181,9 @@ internal sealed class TcpConnectionTsharkTests
         }
     }
 
+    /// <summary>The analyzer verifies the IPv4 header checksum of every frame as good.</summary>
     [Test]
-    public async Task Tshark_Ip_Checksum_Status_Is_Good_For_Every_Frame()
+    public async Task TsharkIpChecksumStatusIsGoodForEveryFrame()
     {
         TsharkVerifier.RequireAvailable();
         List<byte[]> frames = _BuildConversation();
@@ -175,8 +206,9 @@ internal sealed class TcpConnectionTsharkTests
 
     #region Conversation tracking
 
+    /// <summary>The analyzer assigns both directions of every frame to one TCP conversation (stream id 0).</summary>
     [Test]
-    public async Task Tshark_All_Frames_Belong_To_Single_Tcp_Stream()
+    public async Task TsharkAllFramesBelongToSingleTcpStream()
     {
         TsharkVerifier.RequireAvailable();
         List<byte[]> frames = _BuildConversation();
@@ -198,8 +230,12 @@ internal sealed class TcpConnectionTsharkTests
 
     #region Stream reassembly (HTTP)
 
+    /// <summary>
+    /// With MSS 16 the request spans several segments; the analyzer reassembles them into one GET of
+    /// <c>/index.html</c> for host <c>example.test</c>.
+    /// </summary>
     [Test]
-    public async Task Tshark_HttpRequest_Method_And_Host_Are_Reassembled()
+    public async Task TsharkHttpRequestMethodAndHostAreReassembled()
     {
         TsharkVerifier.RequireAvailable();
         // Force MSS = 16 so the HTTP request spans multiple TCP segments,
@@ -222,8 +258,12 @@ internal sealed class TcpConnectionTsharkTests
         await Assert.That(parts[2]).IsEqualTo("/index.html");
     }
 
+    /// <summary>
+    /// With MSS 16 the response spans several segments; the analyzer reassembles them into status 200 with
+    /// content length 13.
+    /// </summary>
     [Test]
-    public async Task Tshark_HttpResponse_Status_And_Body_Are_Reassembled()
+    public async Task TsharkHttpResponseStatusAndBodyAreReassembled()
     {
         TsharkVerifier.RequireAvailable();
         List<byte[]> frames = _BuildConversation(mss: 16);

@@ -1,42 +1,33 @@
 # Rust Test Rules
 
-Load when Rust tests are in scope (`#[cfg(test)]`, `tests/`). Content and case design: `tech-test.md`. Language: `tech-rust.md`.
+Load when Rust tests (`#[cfg(test)]`, `tests/`) are in scope. Case design: `tech-test.md`. Language: `tech-rust.md`.
 
 ## Layout
 
-- Unit tests: `#[cfg(test)]` next to the code under test.
-- Integration tests: `tests/`.
-- Names: `tech-test.md` (`unit_scenario_expected`).
+Put unit tests in `#[cfg(test)]` beside code, integration tests in `tests/`, named `unit_scenario_expected` (`tech-test.md`).
 
 ## Commands
 
-When the full crate suite is not required, pass a test filter (`tech-test.md`).
+Filter when a full crate run is not required (`tech-test.md` § Runs):
 
 ```bash
-# Exact match needs the full module path:
+# Exact match (full module path)
 cargo test --release parser::tests::parse_empty_input_returns_none -- --exact
-# Substring match (may run several tests):
+# Substring match
 cargo test --release parse_empty_input
 cargo test --release
 ```
 
-❗ A filtered run that prints `running 0 tests` for every target is a failed `Verify`, even though cargo exits 0. Fix the filter; do not report green.
-
-`cargo fmt` / `clippy`: `tech-rust.md`. Debug and collision: `tech-test.md`.
+❗ Treat a filtered run printing `running 0 tests` across all targets as a failed `Verify` even though Cargo exits `0`. Fix the filter; never report green.
 
 ## Authoring
 
-Mechanics only. What to cover, speed, doubles, AAA: `tech-test.md`.
-
-- Assert `Err` explicitly. Do not `unwrap` on error-path tests.
-
+Assert `Err` explicitly (never `unwrap` on error paths); cover `Ok`, `Err`, `?`, and every documented panic:
 ```rust
 assert!(matches!(pair(Path::new("")), Err(PairError::Empty)));
 ```
 
-- Cover Rust exits `Ok`, `Err`, `?`, and documented panic — each still needs a test per `tech-test.md`.
-
 ## Host tests
 
-- ❗ Mark an approved Visible, Global, or Heavy test (`tech-test.md` § Host safety) `#[ignore = "host: {effect}"]`. A person runs it with `cargo test --release {name} -- --ignored`.
-- Expect `cargo test` to run one thread per core. Put tests that start processes into one integration-test target and cap it: `cargo test --release --test {target} -- --test-threads={half the logical cores}` (`tech-test.md` § Resource budget). Name that command in the target’s module doc.
+- Mark approved Visible/Global/Heavy tests (`tech-test.md` § Host safety) `#[ignore = "host: {effect}"]` (run via `cargo test --release {name} -- --ignored`).
+- Group process-starting tests in one integration target and cap concurrency (`cargo test --release --test {target} -- --test-threads={cores/2}`, `tech-test.md` § Resource budget); document that command in the target module doc.

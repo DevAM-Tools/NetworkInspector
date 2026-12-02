@@ -209,22 +209,78 @@ internal sealed class RedissectIdentityTests
         await Task.WhenAll(readerTasks);
     }
 
+    /// <summary>
+    /// A UDP re-parse whose first parse recorded no stream effect for the layer shows the stream as unknown and keeps the
+    /// layer and its payload: no <c>udp.stream</c>, the named <c>udp.error.stream_unknown</c>, DNS above it decoded, and no
+    /// packet error. Packet 0 was first parsed as TCP, and packet 1 moved the UDP watermark past it, so the UDP parse of
+    /// packet 0 is a replay without a record.
+    /// </summary>
     [Test]
-    public async Task Udp_ReparseWithoutRecordedEffect_ReportsMissingStream()
+    public async Task UdpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload()
     {
         using Stack stack = _BuildStack();
-        // The first parse of packet 0 carries TCP, so no UDP layer records a stream effect for it; packet 1 carries
-        // UDP and moves the UDP watermark past packet 0, so a later UDP parse of packet 0 is a replay.
         byte[] tcpFrame = _BuildTcpFrame(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), 40000, 80, 1, 0, TcpFlags.Syn);
+        byte[] dnsQuery = _BuildDnsTcpPdu(0x1234)[2..];
         _ = _ParseExpected(stack, _CreateFrame(stack, tcpFrame, 0), 0);
         _ = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(srcPort: 12345, dstPort: 9), 1), 1);
 
-        Packet reparse = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(srcPort: 12345, dstPort: 9), 0), 0);
+        Packet reparse = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(12345, 53, dnsQuery), 0), 0);
 
-        bool found = reparse.TryGetFieldValue(stack.GetFieldId("packet.error")!.Value, out FieldValue error, materialize: true);
-        _ = error.Data.TryGetAsString(out string message);
-        await Assert.That(found).IsTrue();
-        await Assert.That(message).Contains("No recorded UDP stream for this layer");
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "udp.stream").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertStringFieldContains(stack, reparse, "udp.error.stream_unknown", "Stream index unknown")
+            .ConfigureAwait(false);
+        await ProtocolTestHelper.AssertProtocolPresent(stack, reparse, "dns").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "packet.error").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The TCP counterpart of <see cref="UdpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload"/>: the
+    /// same unknown-stream field instead of a guessed <c>tcp.stream</c> 0, no analysis fields (there is no connection state),
+    /// and the payload still reaches DNS through the stateless port dispatch.
+    /// </summary>
+    [Test]
+    public async Task TcpReparseWithoutRecordedEffectShowsTheStreamAsUnknownAndKeepsThePayload()
+    {
+        using Stack stack = _BuildStack();
+        IPv4Address client = new(0x0A000001);
+        IPv4Address server = new(0x0A000002);
+        byte[] dnsSegment = _BuildTcpFrame(client, server, 40000, 53, 1, 1, TcpFlags.Psh | TcpFlags.Ack, _BuildDnsTcpPdu(0x1234));
+        _ = _ParseExpected(stack, _CreateFrame(stack, _BuildUdpFrame(srcPort: 12345, dstPort: 9), 0), 0);
+        _ = _ParseExpected(stack, _CreateFrame(stack, _BuildTcpFrame(client, server, 40001, 80, 1, 0, TcpFlags.Syn), 1), 1);
+
+        Packet reparse = _ParseExpected(stack, _CreateFrame(stack, dnsSegment, 0), 0);
+
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "tcp.stream").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertStringFieldContains(stack, reparse, "tcp.error.stream_unknown", "Stream index unknown")
+            .ConfigureAwait(false);
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "tcp.analysis.connection_state").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertProtocolPresent(stack, reparse, "dns").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, reparse, "packet.error").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// TCP and UDP without an enclosing IP layer show the same thing: the named <c>{proto}.error.no_ip</c> and no stream
+    /// index, never a guessed stream 0. The transport is parsed as the first protocol of a frame cut behind IPv4.
+    /// </summary>
+    /// <param name="transport">The transport protocol name: <c>tcp</c> or <c>udp</c>.</param>
+    [Test]
+    [Arguments("tcp")]
+    [Arguments("udp")]
+    public async Task TransportWithoutIpLayerShowsNoStreamIndexButTheNamedError(string transport)
+    {
+        using Stack stack = _BuildStack();
+        byte[] full = transport == "tcp"
+            ? _BuildTcpFrame(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002), 40000, 80, 1, 0, TcpFlags.Syn)
+            : _BuildUdpFrame(srcPort: 12345, dstPort: 9);
+        const int EthernetAndIpv4HeaderLength = 14 + 20;
+        byte[] transportOnly = full[EthernetAndIpv4HeaderLength..];
+
+        Packet packet = _ParseExpected(stack, _CreateFrame(stack, transportOnly, 0), 0, stack.GetProtocolId(transport));
+
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, transport + ".stream").ConfigureAwait(false);
+        await ProtocolTestHelper.AssertStringFieldContains(stack, packet, transport + ".error.no_ip", "No enclosing IPv4/IPv6 layer")
+            .ConfigureAwait(false);
+        await ProtocolTestHelper.AssertFieldNotPresent(stack, packet, transport + ".error.stream_unknown").ConfigureAwait(false);
     }
 
     [Test]
@@ -404,13 +460,17 @@ internal sealed class RedissectIdentityTests
             .EmitFrame(payload ?? []);
     }
 
-    private static byte[] _BuildUdpFrame(ushort srcPort = 12345, ushort dstPort = 53)
+    /// <summary>Builds an Ethernet + IPv4 + UDP frame.</summary>
+    /// <param name="srcPort">UDP source port.</param>
+    /// <param name="dstPort">UDP destination port.</param>
+    /// <param name="payload">The datagram payload; eight fixed bytes when <see langword="null"/>.</param>
+    private static byte[] _BuildUdpFrame(ushort srcPort = 12345, ushort dstPort = 53, byte[]? payload = null)
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xAC100164), new IPv4Address(0xAC100101));
         UdpLayer udp = new(srcPort, dstPort);
-        byte[] payload = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
-        return FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(payload);
+        byte[] bytes = payload ?? [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
+        return FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(bytes);
     }
 
     private static Stack _BuildStack()

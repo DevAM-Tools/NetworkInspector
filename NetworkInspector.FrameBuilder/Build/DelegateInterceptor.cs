@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -28,8 +28,10 @@ public readonly unsafe struct DelegateInterceptor : IFrameInterceptor
     private readonly delegate*<Span<byte>, void> _OnFrame;
 
     /// <summary>Creates an interceptor with the given function pointers (either may be <c>null</c>).</summary>
+    /// <param name="onHeader">Static method called with each header slice after the layer wrote it; <c>null</c> skips the hook.</param>
+    /// <param name="onFrame">Static method called with the finished frame; <c>null</c> skips the hook.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal DelegateInterceptor(
+    public DelegateInterceptor(
         delegate*<Span<byte>, void> onHeader,
         delegate*<Span<byte>, void> onFrame)
     {

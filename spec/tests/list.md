@@ -98,8 +98,9 @@ Cards that prove the virtual list, its row sources, and the growing store, from 
 - **Content:** One writer thread appends 100,000,000 values to a `GrowingStore<int>`, row i holding `i % 2,147,483,629 + 1`
     (never 0), while eight reader threads read random slices of 1 to 10,000 rows below the `Count` they just read; the
     test carries the slow marker and runs with `[NotInParallel]`. Every value read equals the written one, no read
-    returns a default 0, and the writer's time with eight readers stays within 1.5 times its time alone (best of three
-    rounds, each measuring alone and with readers right after each other, so both halves see the same load of the machine). Catches unpublished rows seen by readers, a wrong chunk or directory index across the 1,526 chunks, and a
+    returns a default 0, and the writer's time with eight readers stays within 1.5 times its time alone (best of up to five
+    rounds, ending at the first round within the bound, each measuring alone and with readers right after each other, so
+    both halves see the same load of the machine). Catches unpublished rows seen by readers, a wrong chunk or directory index across the 1,526 chunks, and a
     lock or wait that lets readers block the writer.
 - **Out:** indexes at 2^32 and above need 4 GiB of rows: code test of the chunk and directory index split in Step 15;
     torn rows of a multi-word type (TEST-LIST-STORE-TORN).

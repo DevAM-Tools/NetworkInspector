@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 using FailingStream = NetworkInspector.Exporters.Tests.Helpers.TestStreams.FailingStream;
 
@@ -573,7 +573,7 @@ internal sealed class TextExporterTests
     /// <param name="level">The undefined detail level.</param>
     /// <returns>A task that completes when the assertions have passed.</returns>
     [Test]
-    [Arguments((TextDetailLevel)3)]
+    [Arguments((TextDetailLevel)4)]
     [Arguments((TextDetailLevel)7)]
     [Arguments((TextDetailLevel)255)]
     public async Task AnUndefinedDetailLevelIsRefused(TextDetailLevel level)
@@ -590,6 +590,7 @@ internal sealed class TextExporterTests
     [Arguments(TextDetailLevel.Summary)]
     [Arguments(TextDetailLevel.Standard)]
     [Arguments(TextDetailLevel.Full)]
+    [Arguments(TextDetailLevel.Line)]
     public async Task EveryDefinedDetailLevelIsAccepted(TextDetailLevel level)
     {
         using MemoryStream ms = new();

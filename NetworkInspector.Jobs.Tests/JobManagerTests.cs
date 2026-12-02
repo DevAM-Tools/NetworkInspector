@@ -566,13 +566,27 @@ internal sealed class JobManagerTests
     [Test]
     public async Task TheFirstCancelReasonWins()
     {
+        // The work ignores its token until both cancels are in. A work that ended on the first cancel would let the second
+        // cancel read AlreadyEnded whenever the job finished first, which depends on thread timing under load.
         await using JobManager jobs = new(TimeProvider.System, _EndedKept().Limit);
-        using HeldJob held = await HeldJob.StartAsync(jobs);
+        using ManualResetEventSlim bothCancelsIn = new();
+        TaskCompletionSource running = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!jobs.TryStartBlocking(new JobRequest("Held", "Waits for the test", "test.held", "Tests", null), context =>
+            {
+                _ = running.TrySetResult();
+                _ = bothCancelsIn.Wait(TimeSpan.FromSeconds(10));
+                context.Cancellation.ThrowIfCancellationRequested();
+            }, out JobHandle? job, out JobFailure? failure))
+        {
+            throw new InvalidOperationException(failure.Value.Message);
+        }
 
-        bool first = jobs.TryCancel(held.Handle.Id, JobEndReason.Superseded, out _);
-        bool second = jobs.TryCancel(held.Handle.Id, JobEndReason.Cancelled, out _);
-        await held.Handle.Completion;
-        JobSnapshot snapshot = held.Handle.Read();
+        await running.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        bool first = jobs.TryCancel(job.Id, JobEndReason.Superseded, out _);
+        bool second = jobs.TryCancel(job.Id, JobEndReason.Cancelled, out _);
+        bothCancelsIn.Set();
+        await job.Completion;
+        JobSnapshot snapshot = job.Read();
 
         await Assert.That(first).IsTrue();
         await Assert.That(second).IsTrue();

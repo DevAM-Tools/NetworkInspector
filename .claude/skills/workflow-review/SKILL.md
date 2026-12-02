@@ -1,7 +1,6 @@
 ---
 name: workflow-review
-description: Skeptical auditor review. Answer ready-for-public-release for the scope. Summary is a findings table plus a hunt-results table. Ignore prior reviews unless named. Load skills from the Section 3 table. Locked finding How. Default runs tests; static on explicit reduced scope. Use on /review.
-argument-hint: Describe files/features/PR to review
+description: Skeptical auditor review with public-release verdict, hunts, and locked Problem/Fix findings (full by default; static opt-in). Use on /review.
 ---
 
 Execute `/review` workflow.

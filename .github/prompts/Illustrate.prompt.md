@@ -1,12 +1,12 @@
 ---
 name: illustrate
-description: Build a didactic HTML (or SVG-only) illustration that makes a person understand one thing. Teaching design and storyboard first; every motion shows a real state change of the subject, driven by real logic and real values; the learner can change the input. Use on /illustrate. Ask before vendoring libraries.
+description: Build a didactic offline HTML or SVG illustration driven by real logic and user input. Use on /illustrate.
 argument-hint: Name the item of interest (plan, requirements, API, concept)
 agent: agent
 ---
 
 Execute `/illustrate` workflow.
 
-- Read `../copilot-instructions.md` unless it is already in context.
-- Read `../skills/workflow-illustrate.md`.
+- Read [`copilot-instructions.md`](../copilot-instructions.md) unless it is already in context.
+- Read [`workflow-illustrate.md`](../skills/workflow-illustrate.md).
 - Apply rules exactly; do not restate them here.

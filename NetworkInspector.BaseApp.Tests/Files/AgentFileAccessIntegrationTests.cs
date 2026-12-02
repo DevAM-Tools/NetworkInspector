@@ -93,6 +93,10 @@ public sealed class AgentFileAccessIntegrationTests
         (int saveStatus, JsonDocument save) = await sample.PostCommandAsync("ui.popup.answer",
             JsonSerializer.Serialize(new { id, button = "Choose", values = new { paths = new[] { Path.Combine(allowed, "new.json") } } }));
 
+        // journal.replay through a link leaving the allowed folder must be refused before reading or counting lines.
+        (int replayStatus, JsonDocument replay) = await sample.PostCommandAsync("journal.replay",
+            JsonSerializer.Serialize(new { path = Path.Combine(link, "secret.jsonl") }));
+
         await Assert.That(subStatus).IsEqualTo(200);
         foreach ((int status, string code, string message) in refusals)
         {
@@ -103,6 +107,9 @@ public sealed class AgentFileAccessIntegrationTests
 
         await Assert.That(saveStatus).IsEqualTo(403);
         await Assert.That(save.RootElement.GetProperty("error").GetProperty("message").GetString()).EndsWith("is outside the folders of access.agentWriteFolders.");
+        await Assert.That(replayStatus).IsEqualTo(403);
+        await Assert.That(replay.RootElement.GetProperty("error").GetProperty("code").GetString()).IsEqualTo("NotAllowed");
+        await Assert.That(replay.RootElement.GetProperty("error").GetProperty("message").GetString()).EndsWith("is outside the folders of access.agentReadFolders.");
     }
 
     /// <summary>The parameters of <c>sample.import</c>.</summary>

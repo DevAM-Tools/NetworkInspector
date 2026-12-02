@@ -526,16 +526,18 @@ public sealed class Session : ISession, ISessionReader
 
     /// <summary>
     /// Wraps stream sources (and RA sources when <see cref="FrameSourceAddOptions.CacheRandomAccess"/>)
-    /// in <see cref="CachedFrameSource"/>. Does not wrap an existing cache.
+    /// in <see cref="CachedFrameSource"/>, optionally enabling tiered disk spill bound to the session stack's live
+    /// profile limits. Does not wrap an existing cache.
     /// </summary>
     /// <remarks>
     /// Why: the session keeps no parsed packets, so every later read (TryGetPacket, ReadPackets, Restart) re-parses the
     /// captured frame and needs random access to it. A pure stream source cannot be re-read, so the wrapper retains
-    /// its frames (references to the frame bytes, not copies). A random-access source can be re-read by itself, so by
-    /// default it is not wrapped and costs no retained frames; the wrapper is opt-in through
+    /// its frames (zero-copy references in RAM-only mode, or 2Q-cached blocks spilling to disk when
+    /// <see cref="FrameSourceAddOptions.EnableDiskSpill"/> is enabled). A random-access source can be re-read by itself,
+    /// so by default it is not wrapped and costs no retained frames; the wrapper is opt-in through
     /// <see cref="FrameSourceAddOptions.CacheRandomAccess"/>.
     /// </remarks>
-    private static IFrameSource _BindSource(IFrameSource source, FrameSourceAddOptions addOptions)
+    private IFrameSource _BindSource(IFrameSource source, FrameSourceAddOptions addOptions)
     {
         // An existing cache already provides random access; wrapping it again is rejected by CachedFrameSource.
         if (source is CachedFrameSource)
@@ -549,7 +551,19 @@ public sealed class Session : ISession, ISessionReader
             return source;
         }
 
-        return new CachedFrameSource(source, allowRandomAccessInner: isRandomAccess);
+        if (addOptions.CacheOptions is null && !addOptions.EnableDiskSpill && addOptions.SpillDirectory is null)
+        {
+            return new CachedFrameSource(source, allowRandomAccessInner: isRandomAccess);
+        }
+
+        ReadOnlySettingsManagerView settings = _Stack.Settings;
+        CachedFrameSourceOptions resolvedOptions = CachedFrameSourceOptions.BindForSession(
+            addOptions.CacheOptions,
+            allowRandomAccessInner: isRandomAccess,
+            enableDiskSpill: addOptions.EnableDiskSpill,
+            spillDirectory: addOptions.SpillDirectory,
+            liveLimits: definition => settings.GetLiveLimit(definition.Key));
+        return new CachedFrameSource(source, resolvedOptions);
     }
 
     /// <summary>

@@ -351,7 +351,7 @@ internal sealed class CliExportFormatTests
 
         await Assert.That(result.Exit).IsEqualTo(1);
         await Assert.That(result.ErrorMessages).IsEquivalentTo(
-            ["Error: Unknown source kind 'SampleGen'. Known kinds: BLF, PCAPNG, PCAP, ASC, Random."], CollectionOrdering.Matching);
+            ["Error: Unknown source kind 'SampleGen'. Known kinds: BLF, PCAPNG, PCAP, ASC, Random, Live."], CollectionOrdering.Matching);
     }
 
     #endregion
@@ -494,10 +494,10 @@ internal sealed class CliExportFormatTests
     }
 
     [Test]
-    public async Task AnExportCancelledAfterTheFirstPacketDeletesTheOpenOutput()
+    public async Task AnExportStoppedAfterTheFirstPacketFinalizesAndKeepsTheOpenOutput()
     {
         using CliSandbox sandbox = new();
-        string output = sandbox.Combine("cancelled.json");
+        string output = sandbox.Combine("stopped.json");
         using CancellationTokenSource cts = new();
         CancelAfterFirstPacketListener listener = new(output, cts);
         FrameInterfaceRegistry registry = new();
@@ -510,13 +510,15 @@ internal sealed class CliExportFormatTests
         List<IFrameSource> sources = [source];
         int packetId = 0;
 
-        // The listener cancels from inside the first packet, after it wrote the output: the output is open at that moment.
+        // First stop signal cancels input reading after packet 1 and calls OnFinish so the 1-packet output is finalized and kept.
         int count = ExportCommand.RunExportLoop(sources, _ => listener, new SplitOutputManager(output, maxSize: 0, maxCount: 0), stack,
             filter: null, maxPackets: 0, progressInterval: 0, tolerant: false, TextWriter.Null, ref packetId, cts.Token, out int outputsWritten, out _);
 
         await Assert.That(listener.WasOpenWhenCancelled).IsTrue();
-        await Assert.That(outputsWritten).IsEqualTo(0);
-        await Assert.That(File.Exists(output)).IsFalse();
+        await Assert.That(listener.Finished).IsTrue();
+        await Assert.That(outputsWritten).IsEqualTo(1);
+        await Assert.That(File.Exists(output)).IsTrue();
+        await Assert.That(File.ReadAllText(output)).IsEqualTo("partial-finished");
         await Assert.That(count).IsEqualTo(1);
     }
 
@@ -534,7 +536,7 @@ internal sealed class CliExportFormatTests
         await Assert.That(File.Exists(output)).IsFalse();
     }
 
-    // Writes its output with the first packet, then cancels the run: the output is open and unfinished when the loop notices.
+    // Writes its output with the first packet, then triggers graceful input stop: the loop stops reading and calls OnFinish.
     private sealed class CancelAfterFirstPacketListener(string path, CancellationTokenSource cancel) : IPacketListener, IDisposable
     {
         public string UiName => "cancel after first packet";
@@ -542,6 +544,8 @@ internal sealed class CliExportFormatTests
         public string? Description => null;
 
         public bool WasOpenWhenCancelled { get; private set; }
+
+        public bool Finished { get; private set; }
 
         public bool OnPacket(Packet packet)
         {
@@ -551,7 +555,11 @@ internal sealed class CliExportFormatTests
             return true;
         }
 
-        public void OnFinish() => throw new InvalidOperationException("A cancelled export must not be finished.");
+        public void OnFinish()
+        {
+            Finished = true;
+            File.AppendAllText(path, "-finished");
+        }
 
         public void Dispose()
         {

@@ -3,8 +3,9 @@
 namespace NetworkInspector.BaseApp.Core;
 
 /// <summary>
-/// The composed core of one application run: identity, settings folder, messages, log file, texts, and the parts later steps
-/// add. Created by <see cref="CoreBuilder.BuildAsync"/>; disposed once at exit, which is the one home of the shutdown order.
+/// The composed core of one application run: identity, settings, profiles, messages, log file, texts, licenses, plugins,
+/// commands, actions, jobs, and UI state. Created by <see cref="CoreBuilder.BuildAsync"/>; disposed once at exit, which is the
+/// one home of the shutdown order.
 /// </summary>
 /// <remarks>Thread safety: the members are read-only after the build and may be read from any thread; <see cref="DisposeAsync"/>
 /// runs once (later calls return at once).
@@ -36,7 +37,7 @@ public sealed class CoreComposition : IAsyncDisposable
     /// <param name="parts">The parts, complete.</param>
     internal CoreComposition(CoreParts parts) => _Parts = parts;
 
-    /// <summary>The parts, for the internal members of later steps and for tests.</summary>
+    /// <summary>The parts, for internal core collaborators and tests.</summary>
     internal CoreParts Parts => _Parts;
 
     #endregion

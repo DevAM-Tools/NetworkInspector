@@ -6,11 +6,12 @@ namespace NetworkInspector.Exporters.Json;
 /// JSON packet exporter. Writes parsed packets as a JSON array to a file or stream.
 /// <para>
 /// Implements <see cref="IPacketListener"/> for integration with the parsing pipeline.
-/// Supports three output formats:
+/// Supports four output formats:
 /// <list type="bullet">
-///   <item><see cref="JsonExportFormat.Compact"/> — short keys, same-as-previous deduplication</item>
-///   <item><see cref="JsonExportFormat.Pretty"/> — full keys, 2-space indented</item>
-///   <item><see cref="JsonExportFormat.Array"/> — full keys, flat (no indent)</item>
+///   <item><see cref="JsonExportFormat.Compact"/> — short keys, same-as-previous deduplication in a JSON array</item>
+///   <item><see cref="JsonExportFormat.Pretty"/> — full keys, 2-space indented in a JSON array</item>
+///   <item><see cref="JsonExportFormat.Array"/> — full keys, flat (no indent) in a JSON array</item>
+///   <item><see cref="JsonExportFormat.Lines"/> — full keys, one standalone JSON object per line without array brackets</item>
 /// </list>
 /// Lazy initialization defers file creation until the first packet.
 /// Skipped packets are counted in <see cref="IExporterStatistics.SkippedCount"/>.
@@ -266,19 +267,22 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         }
 
         // _Started is already set, so a failed opening is never retried: a half-written document cannot be repaired.
-        try
+        if (_Format != JsonExportFormat.Lines)
         {
-            // Opening bracket write may throw on a broken stream — surface as an
-            // export error rather than escaping to the caller.
-            _WriteDirect(_ArrayOpen);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            ExportErrorKind kind = ex is IOException
-                ? ExportErrorKind.IoError
-                : ExportErrorKind.SerializationError;
-            _ReportStartFailure(kind, Invariant($"JSON header write failed: {ex.Message}"));
-            return false;
+            try
+            {
+                // Opening bracket write may throw on a broken stream — surface as an
+                // export error rather than escaping to the caller.
+                _WriteDirect(_ArrayOpen);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                ExportErrorKind kind = ex is IOException
+                    ? ExportErrorKind.IoError
+                    : ExportErrorKind.SerializationError;
+                _ReportStartFailure(kind, Invariant($"JSON header write failed: {ex.Message}"));
+                return false;
+            }
         }
 
         return true;
@@ -333,6 +337,13 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
     /// </summary>
     private void _FinalizeFile()
     {
+        if (_Format == JsonExportFormat.Lines)
+        {
+            _ClosingBracketWritten = true;
+            _FlushStream();
+            return;
+        }
+
         if (!_Started && _Output is not null)
         {
             _Start();
@@ -476,7 +487,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         // Comma + blank line separator between packets. It is written in front of a packet (not after it) and only when a
         // packet was already written: PacketCount counts written packets only, so a skipped packet leaves neither a
         // dangling comma nor a missing one, and the closing bracket needs no special handling for the last element.
-        if (PacketCount > 0)
+        if (PacketCount > 0 && _Format != JsonExportFormat.Lines)
         {
             _Buffer.Write(_PacketSeparator);
         }
@@ -485,6 +496,10 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
         try
         {
             _SerializePacket(packet);
+            if (_Format == JsonExportFormat.Lines)
+            {
+                _Buffer.WriteByte((byte)'\n');
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -649,7 +664,7 @@ public sealed class JsonExporter : IPacketListener, IErrorTolerantExporter, IPar
                     _Content.FrameBytes,
                     _Content.Buffers);
                 break;
-            case JsonExportFormat.Array:
+            case JsonExportFormat.Array or JsonExportFormat.Lines:
                 ArrayWriter.WritePacket(
                     packet,
                     ref _Buffer,

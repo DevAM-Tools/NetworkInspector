@@ -11,13 +11,14 @@ public static class Program
     public const string Title = "Base application limits";
 
     /// <summary>Renders the base catalog and writes it, UTF-8 without a byte order mark.</summary>
-    /// <param name="args">One argument: the output file.</param>
-    /// <returns>0 written, 2 usage problem.</returns>
+    /// <param name="args">One non-blank argument: the output file.</param>
+    /// <returns>0 written, 1 write failed, 2 usage problem.</returns>
     public static int Main(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
         Console.OutputEncoding = Encoding.UTF8;
-        if (args.Length != 1)
+        Console.InputEncoding = Encoding.UTF8;
+        if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
         {
             Console.Error.WriteLine("Usage: NetworkInspector.BaseApp.LimitRegisterTool <output file>");
             return 2;
@@ -25,7 +26,15 @@ public static class Program
 
         // BaseAppLimits.All already lists the plugin and job limits; the register writes each key once.
         string text = LimitRegister.Render(Title, BaseAppLimits.All);
-        File.WriteAllText(args[0], text, new UTF8Encoding(false));
-        return 0;
+        try
+        {
+            File.WriteAllText(args[0], text, new UTF8Encoding(false));
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            Console.Error.WriteLine(Invariant($"Cannot write {args[0]}: {exception.Message}"));
+            return 1;
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.Exporters.Text;
 
@@ -35,4 +35,12 @@ public enum TextDetailLevel : byte
     /// All values are still subject to the configured maximum text length.
     /// </summary>
     Full = 2,
+
+    /// <summary>
+    /// Compact single-line packet summary (<c>&lt;packetNumber&gt;  [&lt;timestamp&gt;]  &lt;frameLength&gt; B  &lt;info&gt;</c>)
+    /// without building or walking the protocol field tree. Control characters in the packet summary are escaped and bounded by
+    /// the configured maximum text length; optional <see cref="ExportContent.FrameBytes"/> and
+    /// <see cref="ExportContent.Buffers"/> hex blocks follow when enabled, with no blank separator line between packets.
+    /// </summary>
+    Line = 3,
 }

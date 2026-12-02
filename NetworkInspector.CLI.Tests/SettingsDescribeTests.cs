@@ -124,7 +124,9 @@ internal sealed class SettingsDescribeTests
             .Concat(NetworkInspector.Exporters.ExporterLimits.All)
             .Concat(NetworkInspector.Sources.SourcesLimits.Asc)
             .Concat(NetworkInspector.Sources.SourcesLimits.Blf)
+            .Concat(NetworkInspector.Sources.SourcesLimits.Cache)
             .Concat(NetworkInspector.Sources.SourcesLimits.Pcapng)
+            .Concat(NetworkInspector.Sources.Live.LiveLimits.All)
             .Select(static definition => definition.Key)
             .Concat(["http.maxStreamPduSize", "http.maxStreamBufferSize", "http2.maxStreamBufferSize", "http2.maxPendingHeaderBlock",
                 "tls.maxStreamPduSize", "tls.maxStreamBufferSize", "someip.tcp_max_message_size", "someip.maxLearnedEndpoints",

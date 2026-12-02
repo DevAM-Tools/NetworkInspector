@@ -4,8 +4,8 @@
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Smoke tests for the M2 stateless layers added to the new
-/// <see cref="NetworkInspector.FrameBuilder.Frames.FrameStack"/> API:
+/// Smoke tests for stateless layers of the
+/// <see cref="FB.FrameStack"/> API:
 /// <c>VlanLayer</c>, <c>IPv6Layer</c>, <c>TcpLayer</c>, <c>ArpLayer</c>,
 /// <c>IcmpV4EchoLayer</c>, <c>IcmpV6EchoLayer</c>, <c>IPv4LayerWithOptions</c>,
 /// <c>TcpLayerWithOptions</c>.
@@ -13,29 +13,45 @@ namespace NetworkInspector.FrameBuilder.Tests;
 /// <remarks>
 /// Each test exercises one layer end-to-end and verifies the structural
 /// post-fix output (length fields, EtherType / Protocol patches, header
-/// checksums) so a regression in the per-layer logic is detected without
-/// depending on a reference implementation.
+/// checksums) against values computed by hand from the wire format.
 /// </remarks>
 internal sealed class NewLayerSmokeTests
 {
+    #region Shared frame inputs
+
+    /// <summary>Destination MAC address of every frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
+
+    /// <summary>Source MAC address of every frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
 
+    /// <summary>Source IPv4 address (10.0.0.1) of the IPv4 frames.</summary>
     private static readonly IPv4Address _SrcIp4 = new(0x0A000001);
+
+    /// <summary>Destination IPv4 address (10.0.0.2) of the IPv4 frames.</summary>
     private static readonly IPv4Address _DstIp4 = new(0x0A000002);
 
-    // fe80::1 / fe80::2
+    /// <summary>Link-local source IPv6 address (fe80::1) of the IPv6 frames.</summary>
     private static readonly IPv6Address _SrcIp6 = IPv6Address.FromBytes(
         [0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x01]);
+
+    /// <summary>Link-local destination IPv6 address (fe80::2) of the IPv6 frames.</summary>
     private static readonly IPv6Address _DstIp6 = IPv6Address.FromBytes(
         [0xFE, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x02]);
 
+    /// <summary>Four-byte payload carried by every frame.</summary>
     private static readonly byte[] _Payload = [0xDE, 0xAD, 0xBE, 0xEF];
+
+    #endregion
 
     #region VlanLayer
 
+    /// <summary>
+    /// One 802.1Q tag between Ethernet and IPv4 patches the Ethernet EtherType to the TPID 0x8100 and the tag's inner
+    /// EtherType to 0x0800, and writes the VLAN ID and priority into the TCI.
+    /// </summary>
     [Test]
-    public async Task Vlan_PatchesEtherTypeAsTpid_AndInnerEtherType()
+    public async Task VlanPatchesEtherTypeAsTpidAndInnerEtherType()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.VlanLayer vlan = new(vlanId: 100, pcp: 3);
@@ -57,7 +73,7 @@ internal sealed class NewLayerSmokeTests
 
         const int ExpectedTotal = 14 + 4 + 20 + 8 + 4; // payload = 4
         byte[] frame = new byte[ExpectedTotal];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
 
         await Assert.That(written).IsEqualTo(ExpectedTotal);
 
@@ -75,8 +91,12 @@ internal sealed class NewLayerSmokeTests
         await Assert.That(innerEtherType).IsEqualTo((ushort)EtherTypes.IPv4);
     }
 
+    /// <summary>
+    /// An 802.1ad S-tag over an 802.1Q C-tag chains the EtherTypes: Ethernet carries 0x88A8, the outer tag 0x8100, the
+    /// inner tag 0x0800.
+    /// </summary>
     [Test]
-    public async Task Vlan_QinQ_StacksTwoTags()
+    public async Task VlanQinQStacksTwoTags()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.VlanLayer outerTag = new(vlanId: 200, isQinQ: true);
@@ -100,7 +120,7 @@ internal sealed class NewLayerSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[14 + 4 + 4 + 20 + 8 + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // Eth.EtherType = QinQ (outer tag's TPID).
@@ -120,8 +140,12 @@ internal sealed class NewLayerSmokeTests
 
     #region IPv6Layer
 
+    /// <summary>
+    /// Ethernet/IPv6/UDP patches EtherType 0x86DD, IPv6 Payload Length 12 (UDP header plus payload), Next Header 17,
+    /// and a non-zero UDP checksum over the IPv6 pseudo-header.
+    /// </summary>
     [Test]
-    public async Task IPv6_PatchesPayloadLength_NextHeader_AndUdpChecksum()
+    public async Task IPv6PatchesPayloadLengthNextHeaderAndUdpChecksum()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv6Layer ip6 = new(_SrcIp6, _DstIp6);
@@ -140,7 +164,7 @@ internal sealed class NewLayerSmokeTests
 
         const int ExpectedTotal = 14 + 40 + 8 + 4; // payload = 4
         byte[] frame = new byte[ExpectedTotal];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
 
         await Assert.That(written).IsEqualTo(ExpectedTotal);
 
@@ -164,8 +188,12 @@ internal sealed class NewLayerSmokeTests
 
     #region TcpLayer
 
+    /// <summary>
+    /// TCP over IPv4 patches IP protocol 6, keeps the supplied sequence number, writes Data Offset 5 and a non-zero
+    /// checksum over the IPv4 pseudo-header and segment.
+    /// </summary>
     [Test]
-    public async Task Tcp_OverIPv4_PatchesProtocol_AndChecksum()
+    public async Task TcpOverIPv4PatchesProtocolAndChecksum()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -183,7 +211,7 @@ internal sealed class NewLayerSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[14 + 20 + 20 + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // IP.Protocol = TCP (6).
@@ -206,8 +234,12 @@ internal sealed class NewLayerSmokeTests
 
     #region ArpLayer
 
+    /// <summary>
+    /// An ARP request over Ethernet patches EtherType 0x0806 and writes opcode 1, hardware length 6 and protocol
+    /// length 4.
+    /// </summary>
     [Test]
-    public async Task Arp_PatchesEtherType_AndWritesOpcode()
+    public async Task ArpPatchesEtherTypeAndWritesOpcode()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.ArpLayer arp = new(
@@ -227,7 +259,7 @@ internal sealed class NewLayerSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[14 + 28];
-        int written = _EmitOnce(in stack, ReadOnlySpan<byte>.Empty, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, ReadOnlySpan<byte>.Empty, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // Eth.EtherType = ARP (0x0806).
@@ -247,8 +279,12 @@ internal sealed class NewLayerSmokeTests
 
     #region IcmpV4EchoLayer
 
+    /// <summary>
+    /// An ICMPv4 echo request over IPv4 patches IP protocol 1, writes type 8, and its checksum verifies to 0 over the
+    /// message.
+    /// </summary>
     [Test]
-    public async Task IcmpV4Echo_PatchesProtocol_AndComputesChecksum()
+    public async Task IcmpV4EchoPatchesProtocolAndComputesChecksum()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -266,7 +302,7 @@ internal sealed class NewLayerSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[14 + 20 + 8 + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // IP.Protocol = ICMP (1).
@@ -284,8 +320,12 @@ internal sealed class NewLayerSmokeTests
 
     #region IcmpV6EchoLayer
 
+    /// <summary>
+    /// An ICMPv6 echo request over IPv6 patches Next Header 58, writes type 128 and a non-zero checksum over the IPv6
+    /// pseudo-header and message.
+    /// </summary>
     [Test]
-    public async Task IcmpV6Echo_PatchesNextHeader_AndComputesChecksumWithPseudoHeader()
+    public async Task IcmpV6EchoPatchesNextHeaderAndComputesChecksumWithPseudoHeader()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv6Layer ip6 = new(_SrcIp6, _DstIp6);
@@ -303,7 +343,7 @@ internal sealed class NewLayerSmokeTests
                 .CreateWithFixedValues();
 
         byte[] frame = new byte[14 + 40 + 8 + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // IPv6.NextHeader = ICMPv6 (58).
@@ -321,8 +361,12 @@ internal sealed class NewLayerSmokeTests
 
     #region IPv4LayerWithOptions
 
+    /// <summary>
+    /// IPv4 with a 4-byte Router Alert option writes IHL 6 (24 bytes), a Total Length that includes the option, a
+    /// header checksum that verifies to 0, and the option bytes unchanged after the fixed header.
+    /// </summary>
     [Test]
-    public async Task IPv4WithOptions_PadsToFourBytes_AndAdjustsIhl()
+    public async Task IPv4WithOptionsPadsToFourBytesAndAdjustsIhl()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
 
@@ -344,7 +388,7 @@ internal sealed class NewLayerSmokeTests
 
         const int IpHeader = 24; // 20 + 4 options
         byte[] frame = new byte[14 + IpHeader + 8 + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // VersionIhl: low nibble = IHL in 32-bit words = 6 (24 bytes).
@@ -366,8 +410,12 @@ internal sealed class NewLayerSmokeTests
 
     #region TcpLayerWithOptions
 
+    /// <summary>
+    /// TCP with a 4-byte MSS option (1460) patches IP protocol 6, writes Data Offset 6 (24 bytes), and keeps the option
+    /// bytes unchanged after the fixed header.
+    /// </summary>
     [Test]
-    public async Task TcpWithOptions_AdjustsDataOffset_AndPreservesOptions()
+    public async Task TcpWithOptionsAdjustsDataOffsetAndPreservesOptions()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -394,7 +442,7 @@ internal sealed class NewLayerSmokeTests
 
         const int TcpHeader = 24; // 20 + 4 options
         byte[] frame = new byte[14 + 20 + TcpHeader + _Payload.Length];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
         await Assert.That(written).IsEqualTo(frame.Length);
 
         // IP.Protocol = TCP (6).
@@ -413,24 +461,6 @@ internal sealed class NewLayerSmokeTests
         // TCP checksum non-zero.
         ushort tcpChecksum = BinaryPrimitives.ReadUInt16BigEndian(frame.AsSpan(14 + 20 + 16, 2));
         await Assert.That(tcpChecksum).IsNotEqualTo((ushort)0);
-    }
-
-    #endregion
-
-    #region Helpers
-
-    /// <summary>Sync helper that emits a single frame and returns its byte length.</summary>
-    private static int _EmitOnce<TStack, TTrailer, TInterceptor>(
-        in FB.CreatedStack<TStack, TTrailer, TInterceptor> created,
-        ReadOnlySpan<byte> payload,
-        Span<byte> dst)
-        where TStack : struct, FB.IStackNode, FB.IStatelessStack
-        where TTrailer : struct, FB.ITrailerLayer
-        where TInterceptor : struct, FB.IFrameInterceptor
-    {
-        using FB.FrameSequence<TStack, TTrailer, TInterceptor> seq = created.Build(payload);
-        seq.MoveNext(dst, out int written);
-        return written;
     }
 
     #endregion

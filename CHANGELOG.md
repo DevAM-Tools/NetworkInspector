@@ -7,10 +7,108 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased]
+## [0.24.0] — Live capture, a frame cache that spills to disk, streaming `ni` output, and a FrameBuilder that refuses invalid frames
+
+Delta since 0.23.0. Version is `0.24.0` in `Directory.Build.props`.
+
+**Live capture from local interfaces.** `ni interfaces list` shows the local capture adapters, and the source kind `live:`
+captures from one of them or from all of them (`live:interface=any`) through Npcap on Windows and libpcap on Linux and macOS.
+`NetworkInspector.Sources.Live` offers the same as `LiveSource` to C# callers. Builds and tests never open a real capture
+interface.
+
+**`ni` streams to standard output and stops cleanly.** `ni export` without `-o` prints one line per packet, `-o -` streams
+any stream format (`json:style=lines` for NDJSON, PCAPNG on `ni convert`), and the first Ctrl+C publishes what was written
+instead of deleting it.
+
+**A frame cache that spills to disk.** `EnableDiskSpill` keeps a stream or live capture in RAM up to `cache.memoryBudget` and
+then spills checked blocks to a private temporary file up to `cache.maxSpillSize`, with random access kept.
+
+**FrameBuilder refuses invalid frames.** Stacks the protocols do not allow no longer compile, and values a field cannot hold
+throw instead of being cut. Fields in Core are final when appended, and lazy callbacks take `in LazyContext`.
+
+```sh
+ni interfaces list
+ni export live:interface=any
+ni export live:interface=any,duration=30s -o - -f "json:style=lines"
+ni convert live:interface=any,count=100 -o - > capture.pcapng
+```
+
+### Highlights
+
+| Area | What you get | Start here |
+| --- | --- | --- |
+| Live capture | `live:` source, `ni interfaces list`, `LiveSource`, four `live.*` limits | [Live capture guide](docs/guides/live-capture.md) |
+| Command line | Standard output (`-o -`), `text:level=line`, `json:style=lines`, two-stage Ctrl+C, exit code `130` | [CLI README](NetworkInspector.CLI/README.md) |
+| Frame cache | RAM-first disk spill with CRC32C blocks, 2Q cache, and batch range reads | [Spilling frame cache guide](docs/guides/spilling-frame-cache.md) |
+| FrameBuilder | Compile-time protocol namespaces, checked values, correct edge-case frames | [FrameBuilder README](NetworkInspector.FrameBuilder/README.md) |
+| Core fields | Final values on append, `in LazyContext` callbacks, one writer per packet | [Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md#93-how-data-flows-to-the-populator) |
+
+### Added
+
+- **Standard output for `ni convert` and `ni export`.** `ni export` without `-o`, or with `-o -`, streams packets to
+  standard output and flushes after every record; the default format there is the new `text:level=line` (one summary line
+  per packet, no field tree). `json:style=lines` writes newline-delimited JSON (one object per packet, zero bytes when
+  nothing matches), and PBF defaults to `writeMode=sync,batchPackets=1` on standard output. `ni convert -o -` streams PCAPNG
+  by default; BLF and ASC flush per frame. `--overwrite`, `--split-size`, `--split-count`, Parquet, and DuckDB are refused
+  with `-o -` (exit code `1`); a closed pipe prints one error line and exits `3`. Diagnostics stay on standard error.
+- **Two-stage Ctrl+C for `ni`.** The first Ctrl+C or SIGTERM prints `Stopping...`, stops reading at the next frame boundary,
+  finalizes and publishes every open output with at least one record, and exits `0`. After one second without an end, stderr
+  names the step it waits on (`Still stopping while <step>. Press Ctrl+C again to end at once.`). A second Ctrl+C ends at
+  once with exit code `130` and never publishes an unfinished staging file over an existing target.
+- **Two-stage stop for BaseApp verb runs.** An application's command-line verbs (`<app> <verb> …`, standalone or
+  `--attach`) run under `AppStop`: the first Ctrl+C or SIGTERM shuts down in order and exits `0` without stopping an attached
+  server, stderr names the step after one second, and a second signal ends at once with exit code `130`.
+- **`ni interfaces list [--json]`.** Lists local capture adapters with shell-safe selectors (Windows GUIDs without braces),
+  state, and addresses; several `live:` inputs are polled without blocking so a silent adapter never stalls the others.
+- **Live network interface capture (`NetworkInspector.Sources.Live`, `NetworkInspector.LiveSource`, and `ni interfaces list`).**
+  Discover local capture adapters and record bounded or kernel BPF-filtered live traffic on Windows (`Npcap`), Linux,
+  and macOS (`libpcap`) from the CLI (`ni interfaces list [--json]`, `ni convert live:interface=...`,
+  `ni export live:interface=...`) and from C# (`LiveSource.IsAvailable`, `LiveSource.TryListInterfaces`,
+  `LiveSource.TryOpen`, `LiveSourceOptions`, `LiveInterfaceInfo`, `LiveCaptureError`). Native libraries load strictly
+  from trusted OS system directories, packets copy once into 64 KiB `FrameSlabAllocator` slabs (`NetworkInspector.Core`)
+  with O(1) kernel ring-buffer tail-drop counters (`KernelDroppedFrameCount`, `InterfaceDroppedFrameCount`), packets
+  cut at the snapshot length are delivered and counted in `TruncatedFrameCount` (the first cut raises `FrameSkipped` with
+  the `live.snapLength` hit sentence), `ni` warns on stderr after a run that dropped or cut packets, and four
+  profile limits (`live.snapLength`, `live.kernelBufferSize`, `live.maxFilterLength`, `live.maxInterfaces`) bound kernel
+  and discovery resources. See [Live capture guide](docs/guides/live-capture.md).
+- **Tiered RAM-first disk spill and batch range reads in `CachedFrameSource` and `Session`.** Pass
+  `CachedFrameSourceOptions` with `EnableDiskSpill = true` (or `FrameSourceAddOptions.EnableDiskSpill = true` on
+  `Session.TryAddFrameSource`) so forward-only stream and live sources stay purely in RAM up to `cache.memoryBudget`
+  (`256 MiB` default) with zero disk files, then spill cold 64 KiB Castagnoli CRC32C-verified blocks sequentially to an
+  exclusive `FileShare.None` / Unix `0600` / `DeleteOnClose` temporary file up to `cache.maxSpillSize` (`64 GiB`
+  default, `SourcesLimits.Cache`). Random access (`FrameById` and `FramesById`) uses a `< 2 B/frame`
+  `PackedLongSequence` offset index, coalesces contiguous uncached spill blocks (up to `1 MiB`) into sequential
+  positional reads, combines a KiB-weighed scan-resistant `TwoQueueCache` (with jumbo bypass) and a lock-free
+  per-thread block memo, and supports `Session.TryRestart` across spilled captures while keeping default RAM-only
+  `CachedFrameSource` behavior unchanged. See [Spilling frame cache guide](docs/guides/spilling-frame-cache.md).
+- **Public `FrameSlabAllocator` in `NetworkInspector.Core`.** Promoted `FrameSlabAllocator` from an internal
+  `NetworkInspector.Sources` helper to `NetworkInspector.Core` (`MinSlabSize` `1 KiB` to `MaxSlabSize` `16 MiB` with
+  quarter-slab jumbo bypass) so file, stream, live, and custom `IFrameSource` implementations share one zero-per-frame
+  allocation slab policy.
+- **Surrogate-safe `TextClip` helper (`NetworkInspector.BaseApp.Core.Texts.TextClip`) and design-language concept reference.**
+  Added `TextClip.WithEllipsis` and `TextClip.Prefix` for UTF-16 surrogate-safe display and tooltip truncation across
+  `BaseApp.Core` and `BaseApp`, and documented tokens, the muted `DataPalette`, pointer-driven density, and recurring UI
+  patterns in [Concepts § Design language](docs/concepts.md#design-language).
 
 ### Changed
 
+- **FrameBuilder rejects invalid stacks at compile time and invalid values at construction (breaking).** Stacks the
+  protocols do not allow (ICMPv4 directly under Ethernet, ARP or a VLAN tag under IPv4, ICMPv6 over IPv4) no longer
+  compile: the generic `<TKind>` next-protocol interfaces, `EtherTypeKind`, and `IpNextProtocolKind` are replaced by
+  `ProtocolNamespace` capabilities (`ILinkChild`, `INetworkChild`, `IAcceptsLinkChild`, `IAcceptsNetworkChild`,
+  `IRequiresIPv6Carrier`), and `IStackNode` members changed. Values a wire field cannot hold now throw with the parameter
+  named instead of being shortened, masked, or wrapped: CAN, CAN FD, CAN XL, LIN, FlexRay data and fields, SLL/SLL2
+  addresses, VLAN, SNAP OUI, PDU transport ids and lengths, IPv6 routing data that does not fill whole 8-octet units,
+  signal values that are NaN, infinite, or outside their width, mux selectors, DNS names and TXT strings (non-ASCII
+  included), TLS, HTTP/2, WebSocket control frames, and DHCP options. `TcpConnection` accepts an MSS of 1..65,515 at
+  `Open` and per call. `Session.HeaderSize`, `TrailerSize`, and `MaxFrameSize` throw after `Dispose`; a stale copy of a
+  frame sequence throws on `MoveNext`. DHCPv4 Pad and End options are single octets.
+- **FrameBuilder public API additions.** `MuxGroupSpec(ulong, ImmutableArray<SignalSpec>)`, public
+  `MuxGroupSpec.Signals` init, `SignalSpec.ValueNames`, `DnsLayer.DnsType`, the `DelegateInterceptor` constructor,
+  parameterless constructors on ICMP echo, router solicitation and advertisement, and SLL/SLL2 layers, 26
+  `Write…(IBufferWriter<byte>, …)` twins of the application builders, `TcpOptionsBuilder.PaddedLength` and
+  `CopyPaddedTo`, and `WebSocketFrameOptions.AllowMalformedControlFrame`. The assembly no longer grants
+  `InternalsVisibleTo`.
 - **Fields are final when appended (breaking).** `MutField.SetValue`, `SetCustomText`, `AppendCustomText`, and
   `ClearCustomText` are removed; supply the final value and optional display text at append (`Append`,
   `AppendWithCustomText`, `Prepend*`, `InsertAfter*`).
@@ -19,6 +117,116 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (plus optional `context.Shared`) in both `FieldTreeMode.Build` and `FieldTreeMode.Skip`. After `Seal`, callbacks
   append only under their claimed container or descendants created during that claim; `Prepend*` and `InsertAfter*`
   are parse-time only. See [Protocol guide](NetworkInspector.Protocols/PROTOCOL_GUIDE.md#93-how-data-flows-to-the-populator).
+- **A checksum the capture cut short is `[Unverified]` for every transport.** When the enclosing IPv4 or IPv6 header
+  declares more bytes than were captured, `tcp.checksum.status` is now 2 (unverified) and `udp.checksum.status` is
+  `[Unverified]`, as ICMP and ICMPv6 already reported; before, TCP and UDP reported the cut message as bad.
+- **`someip.tp.segments` and `someip.timing` carry no value (breaking for exports).** Both containers showed an internal
+  record key as an unsigned value; the key now goes only to their lazy callback. Their children are unchanged.
+- **HTTP decodes and binds every body on every parse.** A chunked or compressed body without a decoder for its content type
+  is now decoded on an ingest parse too (Skip, with or without an index, no `http.details` consumer), not only when the
+  details are opened. It costs the decoding on ingest (bounded by `http.max_decompressed_bytes`) and counts against
+  `http.max_derived_bytes_per_packet` in every mode; in exchange, opening a packet binds the same buffers as its ingest did.
+
+### Fixed
+
+- **Opening a packet finds the records of every layer behind a decoded HTTP body.** HTTP bound a decoded body only when
+  the details were wanted, so a later message of the same TCP segment sat at a different buffer index on ingest than on
+  opening; protocols that key their records on that position (HTTP upgrade, WebSocket, HTTP/2, TLS) could miss their record
+  or read another layer's. Every protocol now binds the same buffers in every parse mode.
+- **TCP and UDP show the stream the same way, and never a guessed `tcp.stream` 0.** A layer without a known stream shows
+  one named field instead of an index: `{tcp,udp}.error.stream_limit` (table full), `{tcp,udp}.error.no_ip` (no enclosing
+  IP layer), or the new `{tcp,udp}.error.stream_unknown` (a re-parse whose first parse recorded no stream for the layer).
+  Before, TCP showed `tcp.stream` 0 with default analysis fields in the last two cases, and a UDP re-parse without a record
+  failed the layer with `packet.error`, which hid DNS, SOME/IP and everything above it.
+- **TCP and ICMPv6 checksum status no longer depends on when the details are opened.** The verdict is decided while the
+  packet is parsed and handed to the lazy callback through `LazyContext.Shared`; the callback no longer reads per-thread IP
+  state or the `ip.src`/`ipv6.src` fields of another layer. TCP, UDP, ICMP, ICMPv6 and SOME/IP find the enclosing IP layer by
+  one rule: the innermost IP layer being parsed, also when a non-IP protocol sits between it and the transport.
+- **An untracked TCP layer inside TCP no longer lends the outer connection to its application protocols.** HTTP, HTTP/2,
+  TLS and WebSocket above it see "no stream" instead of mixing their per-connection state (for example HPACK tables) into
+  the outer connection's.
+- **FrameBuilder writes correct frames in edge cases.** `new()` and `default` of option and layer structs give the
+  documented defaults (ICMP echo request type 8, MSS 1460, WebSocket FIN, CAN FD/XL flags; PDU transport defaults fail
+  the build instead of writing an empty header). Stateful TCP sequence numbers count inner-layer bytes. IPv6 routing
+  headers have the RFC 8200 layout and checksum against the final destination. Tunnel fragmentation patches only the
+  inner IP header, SOME/IP-TP over automatic IPv4 identification gives each datagram its own ID, and IPv4 options
+  without the copy flag are left out of later fragments. Internet checksums are exact above 128 KiB, scratch sizing and
+  length sums cannot overflow, CAN FD padding is always zero, `TcpConnection` restores sequence and window state when a
+  sink throws, is safe against re-entrant writes, and allocates nothing per segment after warm-up.
+- **`journal.replay` enforces agent file-access rules and bounds error paths.** With `access.restrictAgentFiles` enabled,
+  `journal.replay` from `Rest`, `Mcp`, `Cli`, or `Replay` now checks `access.agentReadFolders` (including symlink and
+  junction resolution) before opening or counting lines and fails closed with `NotAllowed`. Paths over 4,096 characters
+  fail with `InvalidParameters`, and unreadable-file `NotFound` messages clip both the path and OS exception message.
+- **Desktop WebView crash recovery stays authenticated under `access.requireToken`.** `AccessGateMiddleware` now redirects
+  clients that already hold a live `ni-session` cookie straight to `/` on `GET /start`, preventing `ShellWindow.OnProcessEnded`
+  from locking out a token-protected desktop window with HTTP 401 on renderer restarts while keeping one-time start links
+  single-use for unauthenticated clients.
+- **Desktop clipboard bridge handles empty clipboards, platform faults, and `ui.clipboardReadSize` pre-checks.**
+  `DesktopBridge` (`NetworkInspector.BaseApp.Desktop`), `desktop-host.js`, and `PasteButton.razor.js` now map an empty or
+  non-text clipboard to `""` (`ClipboardEmpty` instead of a browser-refusal error), answer non-fatal clipboard and
+  closing-WebView exceptions immediately without hanging for 10 seconds, and pre-check the live `ui.clipboardReadSize`
+  ceiling before serializing clipboard text into WebView script memory.
+- **Display and tooltip clippers no longer split UTF-16 surrogate pairs.** `TipSources.Clip`, `PluginsPage.LineText`,
+  `SettingsPageModel.CutForDisplay`, `PageRegistry.CutForDisplay`, `WebMessages.Clip`, `AgentFileAccess.ClipPath`, and
+  `StrictParameters.Clip` delegate to `TextClip` so non-BMP characters at cut boundaries never break JSON or Blazor JS
+  interop UTF-8 encoding.
+- **Lower per-segment allocations in `AgentFileAccess.Resolve`.** Replaced per-call `char[]` / `string.Split` arrays and
+  unconditional `DirectoryInfo` / `FileInfo` instantiation with span slicing (`SearchValues<char>`) and a
+  `FileAttributes.ReparsePoint` fast path while keeping full symlink/junction resolution.
+- **`ui.fileListEntries` limit documentation and `NetworkInspector.BaseApp.LimitRegisterTool` CLI hygiene.** Updated
+  `BaseAppLimits.UiFileListEntries` and regenerated [docs/limits/base-app.md](docs/limits/base-app.md) to reflect
+  whole-folder refusal (`LimitExceeded`), and updated `LimitRegisterTool` to set UTF-8 console input/output, exit `2` on
+  blank output paths, and report file-write failures cleanly on stderr with exit `1`.
+- **Windows test run guard and BaseApp docs/spec consistency.** `RunGuard` now ignores zero-area and DWM-cloaked helper
+  `HWND`s (such as headless Edge helper windows) while still catching real visible windows; `CommandsPageTests` waits for
+  async cancellation logging before reading `/commands`; retired conflicting `REQ-PROFILE-MENU` in favor of
+  `REQ-PROFILE-APP-MENU`; trimmed oversized `Built in` lists; and fixed stale counts, XML doc comments, and `GlobalUsings`
+  ordering across BaseApp packages and docs.
+- **HTTP bodies stay within `http.max_derived_bytes_per_packet` when details are expanded later.** A body refused during
+  parsing stays refused when its details are expanded after the packet is sealed, so several pipelined compressed responses in
+  one segment cannot pass the limit one body at a time.
+- **ICMP and ICMPv6 details expanded in Skip mode see the enclosing IP header.** Lazy populators receive
+  `EnclosingIpFacts` (whether the IP header cut the message, and the IPv6 hop limit) through `LazyContext.Shared`, interned so
+  no object is allocated per packet.
+- **`NetworkInspector.Licensing.Build` accepts license texts when the folder is spelled in another letter case.** On
+  Windows, `NILIC003 … the license text leaves its permitted folder` no longer fires when MSBuild passes the project folder
+  as `e:\…` (for example from a Git Bash working directory) while the file system reports `E:\…`; the containment check
+  of the open file compares Windows paths case-insensitively.
+- **Row source notices never go back.** Under load, two overlapping growth ticks of `GrowingStoreRowSource<T>` could raise
+  their `Changed` notices in reverse order, so a list saw the row count fall within one generation, and a tick of a new
+  store could arrive before its replace notice. Notices are now raised one at a time; one raised while another runs is
+  folded into one notice of the newest state right after it.
+- **Paste buttons mark when a click reads the clipboard.** `PasteButton` sets `data-paste-ready="true"` once its click
+  listener is attached, so UI tests and agents driving the page wait for it instead of clicking a button that does
+  nothing yet.
+
+### Upgrade notes
+
+| Before (0.23) | Now |
+| --- | --- |
+| `FrameStack.Start(eth).Then(icmpV4)`, ARP or VLAN inside IPv4, ICMPv6 over IPv4 compiled | they do not compile; build the stack the protocol defines (for example Ethernet → IPv4 → ICMPv4) |
+| A custom layer implemented a generic `<TKind>` next-protocol interface with `EtherTypeKind` or `IpNextProtocolKind` | implement the `ProtocolNamespace` capabilities (`ILinkChild`, `INetworkChild`, `IAcceptsLinkChild`, `IAcceptsNetworkChild`, `IRequiresIPv6Carrier`) |
+| `new SocketCanLayer(0x123, new byte[9])` wrote 8 data bytes; other layers and builders masked or cut values | throws `ArgumentOutOfRangeException` or `ArgumentException` naming the parameter; pass a value the field holds |
+| A copy of a frame sequence kept working after its sibling ended | pass the sequence by `ref`; a stale copy throws on `MoveNext` |
+| `Session.HeaderSize`, `TrailerSize`, `MaxFrameSize` after `Dispose` | throw `ObjectDisposedException` |
+| `MutField.SetValue`, `SetCustomText`, `AppendCustomText`, `ClearCustomText` | supply the value and display text at append (`Append`, `AppendWithCustomText`, `Prepend*`, `InsertAfter*`) |
+| A `LazyPopulator` read its own state | `ParseResult Populate(in LazyContext context)`; append via `context.Container`, read `context.Input` and `context.Shared` |
+| `ni export … ` without `-o` failed with a usage error | streams `text:level=line` to standard output; pass `-o <path>` for a file |
+| A single Ctrl+C deleted the output that was still open | it publishes every open output with at least one record and exits `0`; a second Ctrl+C exits `130` and publishes nothing new |
+| `FrameSlabAllocator` was internal to `NetworkInspector.Sources` | it is public in `NetworkInspector.Core` |
+| A filter on `tcp.checksum.status == 0` or `udp.checksum.status == "[Bad]"` also matched segments the capture cut short | those read unverified (`2` / `"[Unverified]"`); filter on the unverified value to find them |
+| An export or filter read `someip.tp.segments` or `someip.timing` as a number | the containers have no value; read `someip.tp.segment` and `someip.timing.request_in` / `.delay` |
+| `tcp.stream == 0` matched TCP without an IP layer or a re-parse without a recorded stream | `tcp.stream` is absent there; filter on `tcp.error.no_ip` or `tcp.error.stream_unknown` to find them |
+| A UDP re-parse without a recorded stream reported `packet.error` and stopped | the layer and its payload stay; `udp.error.stream_unknown` replaces `udp.stream` |
+
+### Dependencies
+
+No new NuGet packages. Live capture needs a capture library on the machine at run time: Npcap on Windows
+(`System32\Npcap\wpcap.dll`), libpcap on Linux (`libpcap.so.1` or `libpcap.so.0.8`) and macOS (system `libpcap.A.dylib`).
+Without it, `LiveSource.IsAvailable` and `ni interfaces list` report an install hint, and every other feature works as
+before.
+
+---
 
 ## [0.23.0] — Base application packages for local tools, generic plugins with licenses, and limits as settings everywhere
 

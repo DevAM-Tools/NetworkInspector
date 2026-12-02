@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Headers;
 
@@ -39,13 +39,36 @@ internal readonly struct VlanTag
     /// <param name="pcp">Priority Code Point (0–7).</param>
     /// <param name="dei">Drop Eligible Indicator (0–1).</param>
     /// <returns>The 16-bit TCI value.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="vlanId"/> &gt; 4095, <paramref name="pcp"/> &gt; 7, or <paramref name="dei"/> &gt; 1.
+    /// </exception>
+    /// <remarks>Sync: <see cref="VlanLayer"/> constructors (same ranges, checked at construction).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static ushort MakeTci(ushort vlanId, byte pcp = 0, byte dei = 0)
-        => (ushort)((pcp << 13) | (dei << 12) | (vlanId & 0x0FFF));
+    {
+        // Each field must fit its bits: a wider dei would spill into pcp, and a wider pcp or vlanId
+        // would lose its high bits on the wire.
+        ValidateTciFields(vlanId, pcp, dei);
+        return (ushort)((pcp << 13) | (dei << 12) | vlanId);
+    }
+
+    /// <summary>Rejects TCI field values that do not fit their bit widths (VID 12, PCP 3, DEI 1).</summary>
+    /// <param name="vlanId">VLAN identifier; valid 0–4095.</param>
+    /// <param name="pcp">Priority Code Point; valid 0–7.</param>
+    /// <param name="dei">Drop Eligible Indicator; valid 0–1.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// A value exceeds its field; the parameter name is the field.
+    /// </exception>
+    internal static void ValidateTciFields(ushort vlanId, byte pcp, byte dei)
+    {
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(vlanId, (ushort)0x0FFF, nameof(vlanId));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(pcp, (byte)7, nameof(pcp));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(dei, (byte)1, nameof(dei));
+    }
 
     /// <summary>Writes the 4 tag bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
     /// <remarks>
-    /// Replaces a generated writer: one length check, then fixed-offset big-endian stores on an exact-size slice, so the JIT
+    /// Perf: one length check, then fixed-offset big-endian stores on an exact-size slice, so the JIT
     /// drops the per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

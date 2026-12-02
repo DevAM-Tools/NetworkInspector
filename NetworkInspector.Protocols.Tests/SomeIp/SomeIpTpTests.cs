@@ -149,6 +149,24 @@ internal sealed class SomeIpTpTests
         await PacketFieldComparer.AssertFieldIdentical(s.Stack, p2, s.Reparse(two, 0));
     }
 
+    /// <summary>
+    /// Verifies that the segment list container carries no value: the key its populator uses to find the effect is internal
+    /// and never reaches a filter or an export.
+    /// </summary>
+    [Test]
+    public async Task TheSegmentListContainerShowsNoInternalKey()
+    {
+        using SomeIpTestStack s = SomeIpTestStack.Create();
+        (byte[] one, byte[] two, byte[] three) = _ThreeSegments();
+        _ = s.Parse(one);
+        _ = s.Parse(two);
+        Packet delivering = s.Parse(three);
+
+        await Assert.That(s.Count(delivering, "someip.tp.segments")).IsEqualTo(1);
+        await Assert.That(s.U64s(delivering, "someip.tp.segments")).IsEmpty();
+        await Assert.That(s.U64s(delivering, "someip.tp.segment")).IsEquivalentTo(_Items(0UL, 1UL, 2UL));
+    }
+
     [Test]
     public async Task TheStatisticsOfTheDeliveringSegmentCountTheSegmentsAndTheLength()
     {

@@ -12,7 +12,8 @@ internal sealed class CliPluginsSameSystemTests
     /// <summary>The plugins the list must show loaded with the license <c>MIT</c>, in no particular order.</summary>
     private static readonly string[] _Expected =
     [
-        "NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource", "NetworkInspector.Exporters",
+        "NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource",
+        "NetworkInspector.LiveSource", "NetworkInspector.Exporters",
         "Sample.Protocol",
     ];
 

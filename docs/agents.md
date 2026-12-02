@@ -45,9 +45,12 @@ call, also one labelled `cli`, so only the window and a command line without a r
 
 A command-line verb attaches to the running instance of the same settings folder when exactly one runs (it finds it through a
 record below the default settings folder, which holds no secret), else it runs standalone; `--attach` and `--standalone` force
-the mode. Exit codes: 0 done, 1 the command failed, 2 usage problem. Only the result goes to standard output (`--json` for one
-compact object). A started application (window, `--no-ui`, `--mcp-stdio`) exits 0 after its orderly shutdown and 130 when a
-second stop signal (Ctrl+C, SIGTERM) ended it at once; prefer `app.exit` with `confirm=true` to end it in order.
+the mode. Exit codes: 0 done (also after a single `Ctrl+C` / `SIGTERM` stop signal: in attached mode the client request is
+cancelled while the attached server stays running; in standalone mode the standalone core shuts down cleanly), 1 the command
+failed, 2 usage problem, 130 interrupted at once by a second stop signal during shutdown. Only the result goes to standard
+output (`--json` for one compact object). A started application (window, `--no-ui`, `--mcp-stdio`) likewise exits 0 after its
+orderly shutdown and 130 when a second stop signal (`Ctrl+C`, `SIGTERM`) ended it at once; prefer `app.exit` with `confirm=true`
+to end a server in order.
 
 ## Tools
 

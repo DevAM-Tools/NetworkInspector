@@ -101,33 +101,86 @@ internal sealed class LoopCleanupTests
     }
 
     [Test]
-    public async Task ACancelledExportDeletesTheOpenOutput()
+    public async Task AStoppedExportFinalizesTheOpenOutputWhileForcedAbortDeletesIt()
     {
         using CliSandbox sandbox = new();
         Directory.CreateDirectory(sandbox.Root);
-        string path = sandbox.Combine("out.json");
+        string stoppedPath = sandbox.Combine("stopped.json");
         (Stack stack, FrameInterfaceRegistry registry) = _Stack();
         using (stack)
         using (CancellationTokenSource cts = new())
         using (ScriptedSource source = _Source(registry, 3, cts, throwInstead: false))
         {
-            // A source that honors the token throws when it is cancelled; the loop still discards the open output first.
             int counter = 0;
-            bool cancelled = false;
-            try
-            {
-                ExportCommand.RunExportLoop([source], p => JsonExporter.CreateBuilder().ToFile(p).Build(),
-                    new SplitOutputManager(path, 0, 0), stack, null, 0, 0, false, TextWriter.Null, ref counter, cts.Token, out _, out _);
-            }
-            catch (OperationCanceledException)
-            {
-                cancelled = true;
-            }
+            int written = ExportCommand.RunExportLoop(
+                [new CancellingNextSource(source, cts.Token)],
+                p => JsonExporter.CreateBuilder().ToFile(p).Build(),
+                new SplitOutputManager(stoppedPath, 0, 0),
+                stack,
+                null,
+                0,
+                0,
+                false,
+                TextWriter.Null,
+                ref counter,
+                cts.Token,
+                out int outputsWritten,
+                out _);
 
-            await Assert.That(cancelled).IsTrue();
+            await Assert.That(written).IsEqualTo(3);
+            await Assert.That(outputsWritten).IsEqualTo(1);
         }
 
-        await Assert.That(File.Exists(path)).IsFalse();
+        await Assert.That(File.Exists(stoppedPath)).IsTrue();
+        using (JsonDocument doc = JsonDocument.Parse(await File.ReadAllTextAsync(stoppedPath)))
+        {
+            await Assert.That(doc.RootElement.GetArrayLength()).IsEqualTo(3);
+        }
+
+        // Forced second-signal abort (CliStop.AbortToken) throws OperationCanceledException and deletes the unfinished file.
+        string abortedPath = sandbox.Combine("aborted.json");
+        (Stack stack2, FrameInterfaceRegistry registry2) = _Stack();
+        using (stack2)
+        using (CliStop stop = CliStop.Create(new CliIo(TextWriter.Null, TextWriter.Null), CancellationToken.None))
+        {
+            stop.ForcedEnd = static _ => { };
+            RandomFrameSource raw = new(count: 20, seed: 3, mode: RandomFrameMode.UdpIPv4);
+            raw.Start(registry2.RegisterSource(raw), registry2);
+            using (raw)
+            {
+                int counter = 0;
+                int delivered = 0;
+                await Assert.That(() => ExportCommand.RunExportLoop(
+                        [new CallbackFrameSource(raw, () =>
+                        {
+                            delivered++;
+                            if (delivered == 3)
+                            {
+                                stop.Signal();
+                                stop.Signal();
+                            }
+                        })],
+                        p => JsonExporter.CreateBuilder().ToFile(p).Build(),
+                        new SplitOutputManager(abortedPath, 0, 0),
+                        stack2,
+                        null,
+                        0,
+                        0,
+                        false,
+                        TextWriter.Null,
+                        null,
+                        ref counter,
+                        stop.InputStopToken,
+                        out _,
+                        out _,
+                        publication: null,
+                        stdoutTarget: null,
+                        stop: stop))
+                    .Throws<OperationCanceledException>();
+            }
+        }
+
+        await Assert.That(File.Exists(abortedPath)).IsFalse();
     }
 
     [Test]
@@ -177,23 +230,98 @@ internal sealed class LoopCleanupTests
     #region Convert loop
 
     [Test]
-    public async Task ACancelledConversionDeletesTheOpenOutput()
+    public async Task AStoppedConversionFinalizesTheOpenOutputWhileForcedAbortDeletesIt()
     {
         using CliSandbox sandbox = new();
         Directory.CreateDirectory(sandbox.Root);
-        string path = sandbox.Combine("out.pcapng");
+        string stoppedPath = sandbox.Combine("stopped.pcapng");
         (Stack stack, FrameInterfaceRegistry registry) = _Stack();
         using (stack)
         using (CancellationTokenSource cts = new())
         using (ScriptedSource source = _Source(registry, 3, cts, throwInstead: false))
         {
-            await Assert.That(() => ConvertCommand.RunConvertLoop([new CancellingNextSource(source, cts.Token)],
+            long written = ConvertCommand.RunConvertLoop(
+                [new CancellingNextSource(source, cts.Token)],
                 p => NetworkInspector.Exporters.Pcapng.PcapngExporter.CreateBuilder().ToFile(p).Build(),
-                new SplitOutputManager(path, 0, 0), null, null, 0, 0, false, TextWriter.Null, cts.Token, out _, out _))
-                .Throws<OperationCanceledException>();
+                new SplitOutputManager(stoppedPath, 0, 0),
+                null,
+                null,
+                0,
+                0,
+                false,
+                TextWriter.Null,
+                cts.Token,
+                out int filesWritten,
+                out _);
+
+            await Assert.That(written).IsEqualTo(3L);
+            await Assert.That(filesWritten).IsEqualTo(1);
         }
 
-        await Assert.That(File.Exists(path)).IsFalse();
+        await Assert.That(File.Exists(stoppedPath)).IsTrue();
+
+        string abortedPath = sandbox.Combine("aborted.pcapng");
+        (_, FrameInterfaceRegistry registry2) = _Stack();
+        using (CliStop stop = CliStop.Create(new CliIo(TextWriter.Null, TextWriter.Null), CancellationToken.None))
+        {
+            stop.ForcedEnd = static _ => { };
+            RandomFrameSource raw = new(count: 20, seed: 3, mode: RandomFrameMode.UdpIPv4);
+            raw.Start(registry2.RegisterSource(raw), registry2);
+            using (raw)
+            {
+                int delivered = 0;
+                await Assert.That(() => ConvertCommand.RunConvertLoop(
+                        [new CallbackFrameSource(raw, () =>
+                        {
+                            delivered++;
+                            if (delivered == 3)
+                            {
+                                stop.Signal();
+                                stop.Signal();
+                            }
+                        })],
+                        p => NetworkInspector.Exporters.Pcapng.PcapngExporter.CreateBuilder().ToFile(p).Build(),
+                        new SplitOutputManager(abortedPath, 0, 0),
+                        null,
+                        null,
+                        0,
+                        0,
+                        false,
+                        TextWriter.Null,
+                        null,
+                        stop.InputStopToken,
+                        out _,
+                        out _,
+                        publication: null,
+                        stdoutTarget: null,
+                        stop: stop))
+                    .Throws<OperationCanceledException>();
+            }
+        }
+
+        await Assert.That(File.Exists(abortedPath)).IsFalse();
+    }
+
+    /// <summary>Forwards frames and runs <paramref name="beforeRead"/> before each <see cref="NextFrame"/>.</summary>
+    private sealed class CallbackFrameSource(IFrameSource inner, Action beforeRead) : IFrameSource
+    {
+        public string UiName => inner.UiName;
+
+        public string? Description => inner.Description;
+
+        public int? EstimatedFrameCount => inner.EstimatedFrameCount;
+
+        public bool IsRunning => inner.IsRunning;
+
+        public void Start(FrameSourceId sourceId, FrameInterfaceRegistry registry) => inner.Start(sourceId, registry);
+
+        public Frame? NextFrame(CancellationToken cancellationToken = default)
+        {
+            beforeRead();
+            return inner.NextFrame(cancellationToken);
+        }
+
+        public void Dispose() => inner.Dispose();
     }
 
     /// <summary>Makes <c>NextFrame</c> observe the token the way real file sources do: a cancelled token throws.</summary>

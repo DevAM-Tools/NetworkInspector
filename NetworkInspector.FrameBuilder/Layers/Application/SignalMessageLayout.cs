@@ -21,6 +21,8 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public sealed class SignalMessageLayout
 {
+    #region Message definition
+
     /// <summary>Exclusive end byte of the furthest static signal.</summary>
     private readonly int _StaticBytes;
 
@@ -33,7 +35,10 @@ public sealed class SignalMessageLayout
     /// <summary>Human-readable message UI name for the container field.</summary>
     public string UiName { get; init; } = string.Empty;
 
-    /// <summary>Optional legacy tag; not serialized to parser JSON.</summary>
+    /// <summary>
+    /// Optional PDU identifier of the message (0 when unset). The encoder ignores it and the parser JSON does not carry
+    /// it; the test bridge writes it as the message identifier of the dissector profile.
+    /// </summary>
     public uint PduId
     {
         get; init;
@@ -94,14 +99,42 @@ public sealed class SignalMessageLayout
     /// </summary>
     public ImmutableArray<DispatchBinding> DispatchBindings { get; init; } = [];
 
+    #endregion
+
+    #region Geometry validation
+
     /// <summary>Checks the finished layout against its declared length, after all init properties have been assigned.</summary>
     /// <returns>The payload prefix that can contain signal bits. The remaining bytes are padding.</returns>
+    /// <exception cref="ArgumentException">
+    /// The selector has an invalid start bit, width or byte order, or the signals need more than <see cref="ByteLength"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">A <see cref="MuxGroupSpec.MuxValue"/> exceeds the selector width.</exception>
+    /// <remarks>
+    /// The mux group check runs here and not in the <see cref="MuxGroups"/> initializer: an object initializer may assign
+    /// <see cref="Mux"/> after <see cref="MuxGroups"/>, so only the finished layout knows the selector width.
+    /// </remarks>
     internal int GetRequiredBytes()
     {
         int required = Math.Max(_StaticBytes, _GroupBytes);
         if (Mux is MuxSpec mux)
         {
             required = Math.Max(required, _EndByte(mux.Name, mux.StartBit, mux.BitLength, mux.Endian));
+
+            // A group value wider than the selector can never appear on the wire: the writer would mask it and emit
+            // another group's selector next to this group's signals. _EndByte has checked the width is 1 to 64.
+            ulong maxMux = mux.BitLength == 64
+                ? ulong.MaxValue
+                : (1UL << mux.BitLength) - 1UL;
+            foreach (MuxGroupSpec group in MuxGroups.AsSpan())
+            {
+                if (group.MuxValue > maxMux)
+                {
+                    throw new ArgumentOutOfRangeException(
+                        nameof(MuxGroups),
+                        group.MuxValue,
+                        Invariant($"MuxValue {group.MuxValue} exceeds {mux.BitLength}-bit multiplexor maximum {maxMux}."));
+                }
+            }
         }
 
         if (ByteLength < required)
@@ -118,6 +151,9 @@ public sealed class SignalMessageLayout
     /// <param name="width">Field width in bits.</param>
     /// <param name="endian">Wire byte order.</param>
     /// <returns>Number of payload bytes needed to include the last bit.</returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="startBit"/> is negative, <paramref name="width"/> is outside 1 to 64, or <paramref name="endian"/> is undefined.
+    /// </exception>
     private static int _EndByte(string name, int startBit, int width, SignalEndian endian)
     {
         if (startBit < 0 || width is < 1 or > 64 || endian is not (SignalEndian.Big or SignalEndian.Little))
@@ -133,6 +169,9 @@ public sealed class SignalMessageLayout
     /// <summary>Validates encodings and computes the largest extent once per signal collection.</summary>
     /// <param name="signals">Static signals or signals in one mux group.</param>
     /// <returns>Required byte count, or zero for an empty collection.</returns>
+    /// <exception cref="ArgumentException">
+    /// A signal has an unknown value encoding, a float signal is not 32 or 64 bits wide, or its geometry is invalid.
+    /// </exception>
     private static int _RequiredSignalBytes(ReadOnlySpan<SignalSpec> signals)
     {
         int required = 0;
@@ -153,7 +192,11 @@ public sealed class SignalMessageLayout
 
         return required;
     }
+
+    #endregion
 }
+
+#region Signal, selector and dispatch specs
 
 /// <summary>
 /// Definition of a single signal within a <see cref="SignalMessageLayout"/>:
@@ -168,9 +211,13 @@ public sealed class SignalMessageLayout
 /// <param name="StartBit">Bit position of the signal start (MSB for big-endian, LSB for little-endian).</param>
 /// <param name="BitLength">Number of bits to encode (1-64).</param>
 /// <param name="Endian">Byte / bit order the signal uses on the wire.</param>
-/// <param name="Factor">Linear scaling factor: physical = value * factor + offset.</param>
-/// <param name="Offset">Linear scaling offset: physical = value * factor + offset.</param>
+/// <param name="Factor">
+/// Linear scaling factor: physical = value * factor + offset. Finite; zero marks a constant signal whose only physical
+/// value is <paramref name="Offset"/>.
+/// </param>
+/// <param name="Offset">Linear scaling offset: physical = value * factor + offset. Finite.</param>
 /// <param name="Unit">Physical unit string (e.g. <c>"rpm"</c>, <c>"°C"</c>); pass-through to parser/UAT.</param>
+/// <exception cref="ArgumentOutOfRangeException"><paramref name="Factor"/> or <paramref name="Offset"/> is NaN or infinite.</exception>
 public readonly record struct SignalSpec(
     string Name,
     string UiName,
@@ -181,7 +228,46 @@ public readonly record struct SignalSpec(
     double Offset,
     string Unit)
 {
-    #region Properties
+    #region Scaling
+
+    /// <summary>Linear scaling factor: physical = value * factor + offset; zero marks a constant signal.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is NaN or infinite.</exception>
+    /// <remarks>
+    /// The initializer checks the constructor argument and the <see langword="init"/> accessor checks a
+    /// <see langword="with"/> expression, so no spec holds a factor whose inverse scaling yields NaN or an infinity.
+    /// </remarks>
+    public double Factor
+    {
+        get;
+        init => field = _RequireFinite(value, nameof(Factor));
+    } = _RequireFinite(Factor, nameof(Factor));
+
+    /// <summary>Linear scaling offset: physical = value * factor + offset.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is NaN or infinite.</exception>
+    public double Offset
+    {
+        get;
+        init => field = _RequireFinite(value, nameof(Offset));
+    } = _RequireFinite(Offset, nameof(Offset));
+
+    /// <summary>Returns <paramref name="value"/> when it is finite.</summary>
+    /// <param name="value">Scaling factor or offset.</param>
+    /// <param name="paramName">Name of the scaling member, reported in the exception.</param>
+    /// <returns><paramref name="value"/> unchanged.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is NaN or infinite.</exception>
+    private static double _RequireFinite(double value, string paramName)
+    {
+        if (!double.IsFinite(value))
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, Invariant($"Signal {paramName} must be finite."));
+        }
+
+        return value;
+    }
+
+    #endregion
+
+    #region Value interpretation
 
     /// <summary>
     /// How the bits carry the value: unsigned (the default of a new spec), two's complement signed, or IEEE 754 float
@@ -194,7 +280,7 @@ public readonly record struct SignalSpec(
     /// Optional map raw bit pattern → display name (e.g. <c>0 → "Off"</c>; a signed −1 at 8 bits is <c>0xFF</c>);
     /// passed through to the parser config and the tshark UAT.
     /// </summary>
-    internal ImmutableDictionary<ulong, string>? ValueNames { get; init; }
+    public ImmutableDictionary<ulong, string>? ValueNames { get; init; }
 
     #endregion
 }
@@ -222,10 +308,33 @@ public readonly record struct MuxSpec(
 /// <param name="MuxValue">Selector value that activates this group.</param>
 public readonly record struct MuxGroupSpec(ulong MuxValue)
 {
-    #region Properties
+    #region Construction and signals
 
-    /// <summary>Signals contained in this group.</summary>
-    internal ImmutableArray<SignalSpec> Signals { get; init; }
+    /// <summary>Creates a group that renders <paramref name="signals"/> while the selector equals <paramref name="muxValue"/>.</summary>
+    /// <param name="muxValue">Selector value that activates this group.</param>
+    /// <param name="signals">Signals of the group; empty for a group without signals.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="signals"/> is a default (uninitialized) array.</exception>
+    /// <remarks>
+    /// The layout validates each signal when the group is assigned to <see cref="SignalMessageLayout.MuxGroups"/>,
+    /// so this constructor checks only that the array exists.
+    /// </remarks>
+    public MuxGroupSpec(ulong muxValue, ImmutableArray<SignalSpec> signals)
+        : this(muxValue)
+    {
+        // A default ImmutableArray is the null of this type: reject it here instead of failing later in a layout.
+        if (signals.IsDefault)
+        {
+            throw new ArgumentNullException(nameof(signals));
+        }
+
+        Signals = signals;
+    }
+
+    /// <summary>
+    /// Signals contained in this group; empty when a constructor ran without signals. Only <c>default(MuxGroupSpec)</c>
+    /// holds a default array, which the layout treats as empty.
+    /// </summary>
+    public ImmutableArray<SignalSpec> Signals { get; init; } = [];
 
     #endregion
 }
@@ -241,6 +350,10 @@ public readonly record struct MuxGroupSpec(ulong MuxValue)
 /// <param name="Table">Dispatch-table name (e.g. <c>"can.id"</c>, <c>"pdu_transport.id"</c>, <c>"udp.port"</c>).</param>
 /// <param name="Key">Key value at which this PDU is registered.</param>
 public readonly record struct DispatchBinding(string Table, ulong Key);
+
+#endregion
+
+#region Value encodings and byte orders
 
 /// <summary>
 /// How a <see cref="SignalSpec"/> carries its value in its bits; the counterpart of the parser's JSON <c>value_type</c>.
@@ -269,3 +382,5 @@ public enum SignalEndian : byte
     /// <summary>Intel order; <c>start_bit</c> is the LSB position.</summary>
     Little = 1,
 }
+
+#endregion

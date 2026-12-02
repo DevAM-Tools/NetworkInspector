@@ -1,82 +1,76 @@
 # Dream Workflow
 
-Load on `/dream`, or from `workflow-evolve.md` Stage 5. Also load now: `tech-spec.md`, `tech-reqtrace.md`, `tech-reporting.md`, `tech-docs.md`. Apply `copilot-instructions.md`.
+Load on `/dream` or from `workflow-evolve.md` Stage 5. Load now: `tech-spec.md`, `tech-reqtrace.md`, `tech-reporting.md`, `tech-docs.md`. Apply `copilot-instructions.md`.
 
-**Purpose:** Consolidate and repair the repository’s knowledge: domain, requirements, test content, the trace between them and the code, docs. Work piles up by addition; this pass folds it back into one consistent state.
+**Purpose:** Consolidate and repair repository knowledge — domain pages, requirements, test content, trace links, and docs — into one consistent state.
 
-Edits knowledge only. ❗ Never change production code or tests here; a needed change becomes a finding.
+Edit knowledge only. ❗ Never change production code or tests here; turn needed code changes into review findings.
 
 ## Modes
 
 | Mode | Scope | When |
 |------|-------|------|
-| `touched` | The areas and domain topics of the last slice | End of each `/evolve` slice |
-| `full` | All areas, one at a time | On request; `/evolve` proposes it after 10 slices or 20 inbox lines |
+| `touched` | Areas and domain topics of last slice | End of each `/evolve` slice |
+| `full` | All areas, one at a time | On request; `/evolve` proposes after 10 slices or 20 inbox lines |
 
-`full` on a context window ≤ 200k tokens: one area per session. Record the position in `spec/state.md`.
+In `touched` right after a Ready Closing Review of the same slice — when nothing changed since except `reviews/` and `spec/state.md` — reuse that review's Docs hunt for Stage 5 items 2–3 and cite the review file in the run report. Run Stages 1–4, Stage 5 item 1, and Stage 6 in full.
+
+In `full` on a ≤ 200k-token context window, process one area per session and record position in `spec/state.md`.
 
 ## Authority
 
-Decide alone only when one holds and nothing contradicts it:
+Decide alone only when nothing contradicts it and one holds:
+- Meaning stays unchanged (merge duplicate, fix typo, move to home, add index row).
+- Code and a passing test both prove the fact and no requirement conflicts.
+- Stale trace link has one clear new target by search.
 
-- The meaning stays the same: a duplicate merged, a typo fixed, an entry moved to its home, an index row added.
-- Code and a passing test both show the fact and no requirement states otherwise.
-- A trace link is stale and a search finds its single new target.
-
-Always a card (`tech-reporting.md`):
-
-- A requirement’s obligation would change.
+Always write a card (`tech-reporting.md`) when:
+- A requirement's obligation would change.
 - Two active requirements conflict.
-- Requirement, test, and code disagree in any combination.
+- Requirement, test, and code disagree.
 - Two domain sources disagree.
-- A requirement’s code is gone.
+- A requirement's code is gone.
 
-Retire a duplicate requirement with `Replaced by`. Never rename an ID. Never delete an entry that holds a fact until the fact has a home.
+Retire duplicate requirements with `Replaced by`. Never rename an ID. Never delete an entry holding a fact until moved to its home.
 
 ## Stages
 
-Per area. Re-read each file before changing it (`tech-spec.md` § Editing shared knowledge).
+Run per area; re-read each file before editing (`tech-spec.md` § Editing shared knowledge).
 
 ### 1 Check
-
-Run `reqtrace check` (call form: `tech-reqtrace.md` § Call form), then by search the integrity checks of `tech-spec.md` it does not cover. Book each Error, each open gap of the area, and each miss. `full` with .NET tests: run `check --results` after the test run of stage 5.
+Run `reqtrace check`, then search remaining `tech-spec.md` integrity checks. Book every Error, open area gap, and miss. In `full` with .NET tests, run `check --results` after Stage 5 tests.
 
 ### 2 Domain
-
-1. Sort `inbox.md`: place each line on its page, or start a page. Empty the inbox line by line.
-2. Merge entries that say the same. Keep the sources.
-3. Conflicts → card. Keep both, marked, until answered.
-4. Remove what is no longer true and what is not domain knowledge: move it to its home.
-5. Split a page over ~200 lines by subject. Refresh `index.md`.
-6. Compare glossary terms with code names; a mismatch is a finding or a glossary fix.
+1. Empty `inbox.md` line by line into existing or new pages.
+2. Merge duplicate entries; keep all sources.
+3. Card conflicts; keep both marked until answered.
+4. Remove obsolete facts; move non-domain facts to their home.
+5. Split pages over ~200 lines by subject; refresh `index.md`.
+6. Match glossary terms against code names; fix glossary or file a finding.
 
 ### 3 Requirements
-
-1. Read the area as one contract. Grep its key terms across other areas; read those entries.
-2. Conflicts and overlaps → retire a duplicate, or card. Before retiring or merging an entry: `reqtrace show <ID>`; move each card it lists to the entry that stays. Before merging UI entries: `workflow-requirements.md` § What gets an ID (look details vs presentation rules that change use).
-3. Done-when that is an adjective or needs source knowledge: tighten it when the claim stays; else card.
-4. Move leftover proposed entries to a card.
+1. Read the area as one contract; grep key terms across other areas and read hits.
+2. Retire duplicates or card conflicts. Before retiring/merging: run `reqtrace show <ID>` and move listed cards to the surviving entry. For UI entries, check `workflow-requirements.md` § What gets an ID (look details vs use-changing presentation rules).
+3. Tighten adjective/source-dependent Done-whens if meaning holds; else card.
+4. Move leftover `proposed` entries to a card.
 
 ### 4 Test content
-
-1. Walk `tech-test.md` classes per requirement. A missing class: add a `proposed` card, or `Out` with a reason.
-2. Merge duplicate cards. A card without `Content` is a gap.
-3. Repair markers: a card whose test lost its marker gets it back on the test that proves it. No such test → `Status ⬜` and a finding.
+1. Read `tech-test.md` now; walk applicable classes per requirement and add a `proposed` card or `Out` with reason for missing classes.
+2. Merge duplicate cards; flag empty `Content` as a gap.
+3. For a lost marker on an existing proving test, file a finding to restore the marker (keep `Status ⬜` until restored and verified); if no test proves the card, set `Status ⬜` and file a finding.
 
 ### 5 Code and docs
-
-1. Repair `Built in` the same way.
-2. Run the Sync check (`tech-docs.md`) on docs that name the area. Fix doc-side drift under § Authority. A large drift → recommend `/docs-repair`; do not start it.
-3. Each component that holds the area's code has its Overview row, its section, and its component-diagram edges in `docs/architecture.md`, and the flow diagram that `tech-docs-templates.md` § docs/architecture.md requires. A missing one is doc-side drift: add it. A new area no doc names is checked here too.
-4. `full`: run the full test suite. Reset `Met` to `❌` for a failing requirement and write a finding.
+1. Repair `Built in` links the same way.
+2. Run Sync check (`tech-docs.md`) on area docs; fix doc-side drift under § Authority. Large drift → recommend `/docs-repair` (do not start it).
+3. Read `tech-docs-templates.md` § docs/architecture.md now; verify each area component has its Overview row, section, component-diagram edges, and required flow diagram; add missing doc-side items (including new unnamed areas).
+4. In `full`, run the full test suite; reset failing requirements to `Met ❌` and file a finding.
 
 ### 6 Close
-
-- Run `reqtrace check` → zero Errors, except C3 on a card whose requirement this dream reworded: list it under **Not done** for the next review's **Meaning** hunt; the writer never confirms its own change.
-- Never run `accept`: no person approved the dream's changes. The next approval records them.
-- Code-side problems become findings in `reviews/review_dream-<slug>_<n>.md` (Shared Block of `workflow-review-templates.md`). `/implement` executes them.
-- Fill `Last dream` in `spec/state.md` from `git rev-parse --short HEAD`.
+- Run `reqtrace check` → 0 Errors, except C3 on cards whose requirement this dream reworded (list under **Not done** for next review's **Meaning** hunt; the writer never confirms its own change).
+- Never run `accept` (no user approval here).
+- Read `workflow-review-templates.md` now when filing code-side fixes in `reviews/review_dream-<slug>_<n>.md` for `/implement`.
+- Update `Last dream` in `spec/state.md` from `git rev-parse --short HEAD`.
 
 ## Completion
 
-Chat: the run report (`tech-reporting.md`). **Outcome** names counts per stage: fixed, merged, retired, cards, findings. Do not recap fixed items.
+Output the run report (`tech-reporting.md`) in chat. **Outcome** states counts per stage: fixed, merged, retired, cards, findings; never recap fixed items.

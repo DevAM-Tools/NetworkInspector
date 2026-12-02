@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -27,6 +27,8 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public struct SessionState
 {
+    #region Counters of the auto layers
+
     /// <summary>Next IP Identification value to write for an auto-IPID IPv4 layer.</summary>
     public ushort IPv4NextId
     {
@@ -41,8 +43,9 @@ public struct SessionState
 
     /// <summary>
     /// Next TCP sequence number to write for an auto-sequence TCP layer.
-    /// Advanced by <c>payload.Length</c> after each frame; for SYN / FIN frames
-    /// the layer increments by 1 itself.
+    /// Advanced after each frame by the bytes that follow the TCP header on the wire
+    /// (inner layer headers plus payload, <see cref="CurrentInnerBytes"/>); for SYN / FIN
+    /// frames the layer increments by 1 itself.
     /// </summary>
     public uint TcpNextSeq
     {
@@ -94,10 +97,15 @@ public struct SessionState
         get; set;
     }
 
+    #endregion
+
+    #region Lengths of the frame being written
+
     /// <summary>
-    /// Payload length of the frame currently being written.  Set by
-    /// <see cref="StatefulFrameSequence{TStack,TTrailer,TInterceptor}.MoveNext"/>
-    /// before walking the layers so that <see cref="TcpLayerWithAutoSequence"/>
+    /// Payload length of the frame currently being written.  Set at the start of every packet build that
+    /// <see cref="StatefulFrameSequence{TStack,TTrailer,TInterceptor}.MoveNext"/> runs,
+    /// before walking the layers; the walk adds the header sizes to it
+    /// (<see cref="CurrentDataLength"/>) so that <see cref="TcpLayerWithAutoSequence"/>
     /// can advance its sequence by the right amount in <c>WriteHeader</c>.
     /// </summary>
     public int CurrentPayloadLength
@@ -105,14 +113,35 @@ public struct SessionState
         get; set;
     }
 
-    // ------------------------------------------------------------------
-    // TcpStreamLayer slots — written by TcpConnection BEFORE every
-    // NextPacket call, read by TcpStreamLayer.WriteHeader.  All values
-    // (flags, window, urgent, ack) vary per emitted segment; only the
-    // src/dst port pair is baked into the layer struct itself.  SEQ is
-    // self-managed (initial value seeded by InitializeState, advanced
-    // per frame by payload + (SYN|FIN ? 1 : 0)).
-    // ------------------------------------------------------------------
+    /// <summary>
+    /// Bytes from the start of the frame through the end of the payload (all layer headers plus
+    /// <see cref="CurrentPayloadLength"/>, no trailer) of the frame currently being written.  Set by
+    /// the session write walk before the first header is written; the walk derives
+    /// <see cref="CurrentInnerBytes"/> from it per layer.
+    /// </summary>
+    internal int CurrentDataLength
+    {
+        get; set;
+    }
+
+    /// <summary>
+    /// Bytes that follow the header of the layer whose <c>WriteHeader</c> runs now: the headers
+    /// of every inner layer plus the payload.  Set by <see cref="Stack{THead,TTail}"/> directly
+    /// before each stateful header write, so a TCP layer advances its sequence by every byte it
+    /// carries, including inner application headers such as a TLS record (RFC 9293 §3.4).
+    /// </summary>
+    internal int CurrentInnerBytes
+    {
+        get; set;
+    }
+
+    #endregion
+
+    #region TcpStream slots
+
+    // TcpConnection writes these slots before every NextPacket call; TcpStreamLayer.WriteHeader reads them.  All
+    // values (flags, window, urgent, ack) vary per emitted segment; only the src/dst port pair is baked into the
+    // layer struct itself.
 
     /// <summary>Next sequence number for the upcoming TcpStreamLayer frame.</summary>
     public uint TcpStreamNextSeq
@@ -149,5 +178,7 @@ public struct SessionState
     {
         get; set;
     }
+
+    #endregion
 }
 

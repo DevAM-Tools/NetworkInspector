@@ -1,0 +1,11 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+// Positive control: a valid Ethernet / IPv4 / UDP / SOME/IP stack in the same wrapper and with the same
+// references as the negative snippets. It must compile with zero errors, so a negative test can never pass
+// because a reference, a namespace, or the wrapper itself is broken.
+_ = FrameStack
+    .Start(new EthernetLayer(_Dst, _Src))
+    .Then(new IPv4Layer(_SrcIp, _DstIp))
+    .Then(new UdpLayer(30490, 30490))
+    .Then(new SomeIpLayer(serviceId: 1, methodId: 1))
+    .CreateWithFixedValues();

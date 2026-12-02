@@ -96,6 +96,7 @@ internal sealed class PluginTimeLimitTests
     }
 
     [Test, Property("Card", "TEST-PLUGIN-LIMIT-START")]
+    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s start past the limit.
     public async Task AHungStartFailsAtTheStartLimitAndTheOthersStart()
     {
         using LoaderHarness harness = new("limit-start");
@@ -120,7 +121,8 @@ internal sealed class PluginTimeLimitTests
             await Assert.That(hung.State).IsEqualTo(PluginState.Failed);
             await Assert.That(Expect.NotNull(hung.Reason)).Contains("plugins.startTimeout");
             await Assert.That(started.Plugins.Single(static record => record.Identity.Name == "Time.After").State).IsEqualTo(PluginState.Loaded);
-            await Assert.That(elapsed).IsBetween(TimeSpan.FromMilliseconds(1_000), TimeSpan.FromMilliseconds(2_500));
+            // The limit's timer may fire up to one clock tick before the stopwatch reaches 1 s: 50 ms of slack below.
+            await Assert.That(elapsed).IsBetween(TimeSpan.FromMilliseconds(950), TimeSpan.FromMilliseconds(2_500));
 
             // Off: a start of 1.5 s is awaited.
             using LoaderHarness offHarness = new("limit-start-off");
@@ -137,6 +139,7 @@ internal sealed class PluginTimeLimitTests
     }
 
     [Test, Property("Card", "TEST-PLUGIN-LIMIT-STOP")]
+    [NotInParallel] // Measures elapsed time: tests beside it would stretch the measured time and the 0.5 s stop past the limit.
     public async Task AHungStopIsLeftAtTheStopLimitAndTheOthersStillStop()
     {
         using LoaderHarness harness = new("limit-stop");
@@ -162,7 +165,8 @@ internal sealed class PluginTimeLimitTests
             await Assert.That(contexts.LogOf("Stop.Fast").Any(static entry => entry.Level == "Error")).IsFalse();
             await Assert.That(contexts.LogOf("Stop.Fast").Select(static entry => entry.Text)).Contains("stop Stop.Fast");
             await Assert.That(contexts.LogOf("Stop.Before").Select(static entry => entry.Text)).Contains("stop Stop.Before");
-            await Assert.That(elapsed).IsBetween(TimeSpan.FromMilliseconds(1_000), TimeSpan.FromMilliseconds(2_500));
+            // The limit's timer may fire up to one clock tick before the stopwatch reaches 1 s: 50 ms of slack below.
+            await Assert.That(elapsed).IsBetween(TimeSpan.FromMilliseconds(950), TimeSpan.FromMilliseconds(2_500));
 
             // Off: a stop of 1.5 s is awaited.
             using LoaderHarness offHarness = new("limit-stop-off");

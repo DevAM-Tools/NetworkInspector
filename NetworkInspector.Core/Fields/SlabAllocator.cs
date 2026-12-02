@@ -18,17 +18,12 @@ namespace NetworkInspector.Core.Fields;
 /// generation-0 object and does not force a full collection when it dies.
 /// </para>
 /// <para>
-/// <b>Shared source:</b> this file is link-compiled into <c>NetworkInspector.Sources</c> (for frame slabs of the sequential
-/// readers) as well as built in Core. Each assembly compiles its own internal copy, so the type stays internal in both and
-/// must not depend on other Core types.
-/// </para>
-/// <para>
 /// <b>Lifetime model — GC regions, not an arena.</b> Unlike an arena (where all allocations share a single
 /// lifetime and are freed together via <c>Reset()</c>), this allocator has no collective
 /// deallocation. Each consumer independently references its slice of the backing array.
 /// The slab stays alive as long as <em>any</em> consumer still holds a reference to the
 /// backing array — the GC manages individual lifetimes, not the allocator. This is the model for field-body chunks
-/// (one slab per parse thread) and, through <c>FrameSlabAllocator</c> in Sources, for frame buffers that a
+/// (one slab per parse thread) and, through <see cref="FrameSlabAllocator"/>, for frame buffers that a
 /// session may keep indefinitely. The opposite model (one owner, reset and rollback, pooled chunks) is
 /// <c>BatchByteArena</c> in <c>NetworkInspector.Exporters</c>; the two are deliberately separate implementations because their
 /// release rules exclude each other, and this type's allocation path is measured hot code that must not carry arena branches.
@@ -56,7 +51,7 @@ namespace NetworkInspector.Core.Fields;
 /// </summary>
 /// <typeparam name="T">The element type stored in the slab.
 /// The backing array is zero-initialized (<c>default(T)</c>) unless the slab is created with the uninitialized policy.</typeparam>
-internal sealed class SlabAllocator<T>
+public sealed class SlabAllocator<T>
 {
     /// <summary>The shared backing array from which all allocations are carved.</summary>
     private readonly T[] _Buffer;
@@ -68,7 +63,7 @@ internal sealed class SlabAllocator<T>
     /// <param name="capacity">Total number of <typeparamref name="T"/> slots in the backing array.
     /// Choose a capacity that keeps the array below the 85 KB LOH threshold for value types.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is negative.</exception>
-    internal SlabAllocator(int capacity)
+    public SlabAllocator(int capacity)
         : this(capacity, uninitialized: false)
     {
     }
@@ -87,7 +82,7 @@ internal sealed class SlabAllocator<T>
     /// the contract of the frame byte slabs. The field storage slabs are created through the zeroing
     /// constructor (<c>SlabAllocation.Allocate</c>), so their unwritten slots read as <c>default</c>.
     /// </remarks>
-    internal SlabAllocator(int capacity, bool uninitialized)
+    public SlabAllocator(int capacity, bool uninitialized)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
         _Buffer = uninitialized
@@ -113,7 +108,7 @@ internal sealed class SlabAllocator<T>
     /// <returns><see langword="true"/> if the region was reserved; <see langword="false"/> if the slab has too little space left.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative (a caller bug, not an expected failure).</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal bool TryAllocate(int count, out T[] buffer, out int offset)
+    public bool TryAllocate(int count, out T[] buffer, out int offset)
     {
         if (count < 0)
         {

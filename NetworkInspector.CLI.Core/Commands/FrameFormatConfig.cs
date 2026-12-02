@@ -143,5 +143,20 @@ internal sealed class FrameFormatConfig
         FormatSpec.TryCreate(Registration, OptionTexts, fullPath, IsDirectoryOutput, stack, storedLimit, onIgnoredStoredValue, out listener, out error,
             cancellationToken);
 
+    /// <summary>Creates a stream frame listener targeting standard output (<paramref name="target"/>).</summary>
+    /// <param name="target">The standard-output stream target.</param>
+    /// <param name="stack">The stack of the session.</param>
+    /// <param name="storedLimit">Returns the stored value of a limit key, or <see langword="null"/>.</param>
+    /// <param name="onIgnoredStoredValue">Receives each stored limit that was refused and replaced by the definition default.</param>
+    /// <param name="listener">The listener; <see langword="null"/> on failure.</param>
+    /// <param name="error">Why no listener was created; <see langword="null"/> on success.</param>
+    /// <param name="cancellationToken">Cancels the exporter on forced stop.</param>
+    /// <returns><see langword="true"/> when <paramref name="listener"/> is set.</returns>
+    internal bool TryCreateToStdout(CliStdoutTarget target, IStack stack, Func<string, LimitValue?> storedLimit,
+        Action<PluginError> onIgnoredStoredValue, [NotNullWhen(true)] out IFrameListener? listener,
+        [NotNullWhen(false)] out PluginError? error, CancellationToken cancellationToken) =>
+        FormatSpec.TryCreateToStdout(Registration, OptionTexts, target, stack, storedLimit, onIgnoredStoredValue, out listener,
+            out error, cancellationToken);
+
     #endregion
 }

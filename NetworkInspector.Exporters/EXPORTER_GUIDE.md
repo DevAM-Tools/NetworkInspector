@@ -812,7 +812,7 @@ and not add a third implementation.
 | Allocator | Lifetime model | Released by | Rollback | Used for |
 |-----------|----------------|-------------|----------|----------|
 | `SlabAllocator<T>` (Core) | **GC regions**: many independent owners share a slab; it dies with its last user | the garbage collector | no | field bodies, lazy populator tables (one per parse thread) |
-| `FrameSlabAllocator` (Sources) | GC regions (a policy wrapper on `SlabAllocator<byte>`: rollover, bypass for big frames) | the garbage collector | no | frame payloads that sessions keep indefinitely |
+| `FrameSlabAllocator` (Core) | GC regions (a policy wrapper on `SlabAllocator<byte>`: rollover, bypass for big frames) | the garbage collector | no | frame payloads that sessions keep indefinitely |
 | `BatchByteArena` (Exporters) | **Batch arena**: one owner, everything dies together at `Reset` | return to `ArrayPool<byte>` | `Mark` / `TruncateTo` | frame bytes, additional buffers, and `Bytes` values of one export batch |
 
 **Why they are not merged:** a GC-region slab can neither return memory to a pool nor roll back a half-added packet, and an arena

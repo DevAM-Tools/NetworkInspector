@@ -224,6 +224,14 @@ Cards that prove how an application on the base starts, runs, ends, and keeps it
 - **Content:** The second stop signal arrives while the shutdown writes the UI state and while it writes a settings file, each through a store that the test holds in the middle of the write. After the forced end each file holds its complete old or its complete new content, and the next start reads both without a Warning and without a `.damaged` copy. Catches a forced end that leaves half a file.
 - **State:** active · **Status:** ✅
 
+### TEST-APP-VERB-STOP-SIGNAL
+
+- **Proves:** REQ-APP-VERB-STOP-SIGNAL
+- **Class:** happy
+- **Layer:** integration
+- **Content:** Run `sample run` in three in-process modes through `BaseApp.RunAsync` with `ManualTimers` and `AppStop.Signal`: (1) standalone mode executing a command that waits for cancellation plus registered closing work — one stop signal writes `Sample Application is stopping.` to standard error, runs closing work and saves whole settings without a waiting line, and exits `0`; (2) attached mode against a running `InProcessSample` executing a waiting command — one stop signal on the verb's `AppStop` writes `Sample Application is stopping.` to the verb's standard error and exits `0` while the attached server stays running and answers `app.status`; (3) standalone mode where a command or closing step ignores cancellation — advancing the clock one second after the first signal writes `Sample Application is still stopping while {step}. Press Ctrl+C again to end it at once.` to standard error, and a second signal ends the verb run within one second with exit code `130` naming the interrupted step on standard error. Catches verb runs that lack `AppStop`, print `Cancelled:` errors with exit `1` on first `Ctrl+C`, stop an attached server, or hang on a second `Ctrl+C`.
+- **State:** active · **Status:** ✅
+
 ### TEST-APP-CLOSING-WORK
 
 - **Proves:** REQ-APP-CLOSING-WORK

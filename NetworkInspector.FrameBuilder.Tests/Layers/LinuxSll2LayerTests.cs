@@ -4,15 +4,17 @@ namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
 /// <summary>
 /// Tests for <see cref="LinuxSll2Layer"/> — verifies that the 20-byte SLL2 header is written
-/// correctly for all address-length variants (0, 6, 8, &gt;8), that the interface index is
+/// correctly for all address-length variants (0, 6, 8; &gt;8 is rejected), that an explicit hardware
+/// address length is written verbatim within its one-byte range, that the interface index is
 /// serialized at the correct offset, and that EtherType patching respects the auto vs. explicit flag.
 /// </summary>
 internal sealed class LinuxSll2LayerTests
 {
     #region HeaderSize
 
+    /// <summary>A default SLL2 layer reports the fixed 20-byte header size.</summary>
     [Test]
-    public async Task HeaderSize_IsAlways20()
+    public async Task HeaderSizeIsAlways20()
     {
         LinuxSll2Layer layer = new();
 
@@ -21,10 +23,11 @@ internal sealed class LinuxSll2LayerTests
 
     #endregion
 
-    #region srcAddress length clamping and zero-padding
+    #region srcAddress length range and zero-padding
 
+    /// <summary>An empty source address writes HaLen 0 at byte 11 and eight zero address bytes at 12–19.</summary>
     [Test]
-    public async Task WriteHeader_EmptyAddress_HaLenIsZeroAndAddressBytesAreAllZero()
+    public async Task WriteHeaderEmptyAddressHaLenIsZeroAndAddressBytesAreAllZero()
     {
         // A zero-length address span must produce HaLen=0 at byte 11 and zero all 8 address bytes.
         LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty);
@@ -37,8 +40,9 @@ internal sealed class LinuxSll2LayerTests
             .Because("all address slots must be zero-padded when srcAddress is empty");
     }
 
+    /// <summary>A 6-byte MAC writes HaLen 6, the address at bytes 12–17 and zero padding at 18–19.</summary>
     [Test]
-    public async Task WriteHeader_SixByteAddress_HaLenIsSixAndFirstSixBytesMatch()
+    public async Task WriteHeaderSixByteAddressHaLenIsSixAndFirstSixBytesMatch()
     {
         // Standard Ethernet MAC (6 bytes) — HaLen=6, bytes 12–17 carry the address,
         // bytes 18–19 must remain zero.
@@ -59,8 +63,9 @@ internal sealed class LinuxSll2LayerTests
         await Assert.That(buf[19]).IsEqualTo((byte)0).Because("unused address slot must be zero");
     }
 
+    /// <summary>An 8-byte address writes HaLen 8 and fills all eight address bytes verbatim.</summary>
     [Test]
-    public async Task WriteHeader_EightByteAddress_AllEightBytesWritten()
+    public async Task WriteHeaderEightByteAddressAllEightBytesWritten()
     {
         // An 8-byte address fills all available address slots; HaLen=8.
         byte[] addr = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
@@ -74,30 +79,72 @@ internal sealed class LinuxSll2LayerTests
             .Because("all 8 address bytes must be copied verbatim");
     }
 
+    /// <summary>A 9-byte address throws <see cref="ArgumentOutOfRangeException"/> naming <c>srcAddress</c> instead of truncating.</summary>
     [Test]
-    public async Task WriteHeader_NineByteAddress_ClampedToEightBytes()
+    public async Task ConstructorNineByteAddressThrowsNamingSrcAddress()
     {
-        // Addresses longer than 8 bytes must be silently truncated; HaLen is clamped to 8.
+        // sll2_addr holds 8 bytes; a longer address is rejected instead of truncated.
         byte[] addr = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09];
-        LinuxSll2Layer layer = new(srcAddress: addr);
+
+        ArgumentOutOfRangeException? error = await Assert.That(() => new LinuxSll2Layer(srcAddress: addr))
+            .Throws<ArgumentOutOfRangeException>();
+
+        await Assert.That(error?.ParamName).IsEqualTo("srcAddress");
+    }
+
+    #endregion
+
+    #region Hardware address length override
+
+    /// <summary>A hardware address length of 20 (IP over InfiniBand) is written as HaLen while the 8 stored bytes stay verbatim.</summary>
+    [Test]
+    public async Task WriteHeaderHardwareAddressLengthWritesHaLenVerbatimWithEightStoredBytes()
+    {
+        // IP over InfiniBand: halen 20, sll2_addr carries the first 8 of the 20 address bytes.
+        byte[] addr = [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08];
+        LinuxSll2Layer layer = new(srcAddress: addr, hardwareAddressLength: 20);
         byte[] buf = new byte[20];
 
         layer.WriteHeader(buf.AsSpan());
 
-        await Assert.That(buf[11]).IsEqualTo((byte)8).Because("HaLen is capped at 8");
-        await Assert.That(buf.Skip(12).Take(8).SequenceEqual(addr.Take(8))).IsTrue()
-            .Because("only the first 8 address bytes are written");
+        await Assert.That(buf[11]).IsEqualTo((byte)20);
+        await Assert.That(buf.Skip(12).Take(8).SequenceEqual(addr)).IsTrue();
+    }
+
+    /// <summary>A hardware address length of 255, the one-byte maximum, is written as HaLen 255.</summary>
+    [Test]
+    public async Task WriteHeaderHardwareAddressLength255IsTheLargestAccepted()
+    {
+        // sll2_halen is one byte: 255 is written, 256 is rejected.
+        LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty, hardwareAddressLength: 255);
+        byte[] buf = new byte[20];
+
+        layer.WriteHeader(buf.AsSpan());
+
+        await Assert.That(buf[11]).IsEqualTo((byte)255);
+    }
+
+    /// <summary>A hardware address length of 256 throws <see cref="ArgumentOutOfRangeException"/> naming <c>hardwareAddressLength</c>.</summary>
+    [Test]
+    public async Task ConstructorHardwareAddressLength256ThrowsNamingHardwareAddressLength()
+    {
+        ArgumentOutOfRangeException? error = await Assert.That(
+            () => new LinuxSll2Layer(srcAddress: ReadOnlySpan<byte>.Empty, hardwareAddressLength: 256))
+            .Throws<ArgumentOutOfRangeException>();
+
+        await Assert.That(error?.ParamName).IsEqualTo("hardwareAddressLength");
     }
 
     #endregion
 
     #region Interface index serialization
 
+    /// <summary>Interface index 42 is written big-endian into bytes 4–7.</summary>
     [Test]
-    public async Task WriteHeader_IfIndex_WrittenBigEndianAtOffset4()
+    public async Task WriteHeaderIfIndexWrittenBigEndianAtOffset4()
     {
         // Interface index occupies bytes 4–7 in big-endian order.
-        LinuxSll2Layer layer = new(ifIndex: 42);
+        LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty, ifIndex: 42);
         byte[] buf = new byte[20];
 
         layer.WriteHeader(buf.AsSpan());
@@ -106,11 +153,12 @@ internal sealed class LinuxSll2LayerTests
         await Assert.That(ifIndex).IsEqualTo(42u);
     }
 
+    /// <summary>Interface index <see cref="uint.MaxValue"/> reads back unchanged from bytes 4–7.</summary>
     [Test]
-    public async Task WriteHeader_IfIndexMaxValue_SerializedCorrectly()
+    public async Task WriteHeaderIfIndexMaxValueSerializedCorrectly()
     {
         // Verify big-endian encoding at the boundary of uint.MaxValue.
-        LinuxSll2Layer layer = new(ifIndex: uint.MaxValue);
+        LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty, ifIndex: uint.MaxValue);
         byte[] buf = new byte[20];
 
         layer.WriteHeader(buf.AsSpan());
@@ -123,11 +171,12 @@ internal sealed class LinuxSll2LayerTests
 
     #region EtherType — explicit vs auto
 
+    /// <summary>A pinned EtherType 0x0800 is written into bytes 0–1 by <c>WriteHeader</c>.</summary>
     [Test]
-    public async Task WriteHeader_ExplicitEtherType_WrittenAtOffset0()
+    public async Task WriteHeaderExplicitEtherTypeWrittenAtOffset0()
     {
         // SLL2 places EtherType at bytes 0–1; an explicit value must appear there after WriteHeader.
-        LinuxSll2Layer layer = new(etherType: FB.Auto.Explicit((ushort)0x0800));
+        LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty, etherType: FB.Auto.Explicit((ushort)0x0800));
         byte[] buf = new byte[20];
 
         layer.WriteHeader(buf.AsSpan());
@@ -136,8 +185,9 @@ internal sealed class LinuxSll2LayerTests
         await Assert.That(etherType).IsEqualTo((ushort)0x0800);
     }
 
+    /// <summary>With an auto EtherType, <c>PatchNextProtocol</c> writes the inner value 0x86DD into bytes 0–1.</summary>
     [Test]
-    public async Task PatchNextProtocol_AutoEtherType_WritesValueAtOffset0()
+    public async Task PatchNextProtocolAutoEtherTypeWritesValueAtOffset0()
     {
         // When EtherType is auto, PatchNextProtocol must write the supplied value at frame[myOffset+0].
         LinuxSll2Layer layer = new(); // default: auto EtherType
@@ -149,11 +199,12 @@ internal sealed class LinuxSll2LayerTests
         await Assert.That(patched).IsEqualTo((ushort)0x86DD);
     }
 
+    /// <summary>With a pinned EtherType 0x0800, <c>PatchNextProtocol</c> leaves bytes 0–1 unchanged.</summary>
     [Test]
-    public async Task PatchNextProtocol_ExplicitEtherType_DoesNotOverwrite()
+    public async Task PatchNextProtocolExplicitEtherTypeDoesNotOverwrite()
     {
         // An explicit EtherType must not be overwritten by PatchNextProtocol.
-        LinuxSll2Layer layer = new(etherType: FB.Auto.Explicit((ushort)0x0800));
+        LinuxSll2Layer layer = new(srcAddress: ReadOnlySpan<byte>.Empty, etherType: FB.Auto.Explicit((ushort)0x0800));
         byte[] frame = new byte[32];
 
         layer.WriteHeader(frame.AsSpan());

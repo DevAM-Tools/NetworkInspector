@@ -16,9 +16,9 @@ namespace NetworkInspector.Protocols;
 /// ├── tcp.ack_raw: 0xabcdef01          [absolute ack number]
 /// ├── tcp.hdr_len: 32
 /// ├── tcp.flags: 0x018 [PSH, ACK]      [12 bits: the AE flag and three reserved bits above the classic eight]
-/// │   ├── tcp.flags.cwr / ece / urg / ack / push / reset / syn / fin
-/// │   ├── tcp.flags.ae: false
-/// │   └── tcp.flags.res: 0
+/// ├── tcp.flags.cwr / ece / urg / ack / push / reset / syn / fin   [siblings of tcp.flags, not children]
+/// ├── tcp.flags.ae: false
+/// ├── tcp.flags.res: 0
 /// ├── tcp.window_size_value: 502
 /// ├── tcp.checksum: 0xabcd
 /// ├── tcp.checksum.status: 1           [optional: 0 bad, 1 good, 2 unverified]
@@ -28,7 +28,7 @@ namespace NetworkInspector.Protocols;
 /// │       / acc_ecn / experimental / unknown ...
 /// ├── tcp.len: 1460                    [payload length]
 /// └── tcp.payload: (1460 bytes)        [optional]
-/// tcp.stream: 0                            [eager; absent when the stream table is full]
+/// tcp.stream: 0                            [eager; only when tracked, otherwise tcp.error.stream_limit / no_ip / stream_unknown]
 /// tcp.time_relative: 0.023                 [eager, optional]
 /// tcp.time_delta: 0.001                    [eager, optional]
 /// tcp.window_size: 64256                   [eager, scaled by the sender's window scale when it is known]
@@ -457,6 +457,10 @@ public sealed partial class TcpProtocol : IProtocol
     [StringField("tcp.error.stream_limit", "Stream table full", IndexGroup = "tcp.error")]
     private FieldId _StreamLimitFieldId;
 
+    // A re-parse found no effect recorded for this layer, so its stream index is unknown (TransportStreamState.NotRecorded).
+    [StringField("tcp.error.stream_unknown", "Stream index unknown", IndexGroup = "tcp.error")]
+    private FieldId _StreamUnknownFieldId;
+
     // Stream admission, detector output and close-delimited framing can each lose buffered bytes. The owner captures
     // the responsible setting, direction and stream on the triggering segment and preserves its text for replay.
     [StringField("tcp.error.reassembly_limit", "Reassembly limit reached", IndexGroup = "tcp.error")]
@@ -469,10 +473,17 @@ public sealed partial class TcpProtocol : IProtocol
 
     #endregion
 
-    #region Stream index (always present, eagerly appended)
+    #region Stream index (eagerly appended when the connection is tracked)
 
+    /// <summary>Conversation index of the TCP connection; present only when the layer is tracked (see <see cref="TransportStream"/>).</summary>
     [U64Field("tcp.stream", "Stream index", IndexGroup = _TcpIndexGroup)]
     private FieldId _StreamFieldId;
+
+    /// <summary>
+    /// The shared rule that shows the stream identity (<c>tcp.stream</c> or one of the three stream error fields), the same
+    /// one UDP uses. Built in <see cref="_OnStartCustom"/>, after field registration.
+    /// </summary>
+    private TransportStreamFields _StreamFields = null!;
 
     #endregion
 
@@ -694,32 +705,11 @@ public sealed partial class TcpProtocol : IProtocol
     #endregion
 
     #region Cross-Protocol References
-    // Resolved during OnStart via stack.GetFieldId() for reading IP addresses
-    // from the field tree via sibling navigation (not flat-array scan). This is only the fallback: the normal path reads the
-    // per-thread address caches of the IP protocols (see _TryCreateConnectionKey), which also work when no field tree is built.
-
-    /// <summary>FieldId of the IPv4 container field ("ip"), used to identify the IP
-    /// container when walking backwards through siblings.</summary>
-    private FieldId _IpContainerFieldId;
-
-    /// <summary>FieldId of the IPv6 container field ("ipv6"), used to identify the IPv6
-    /// container when walking backwards through siblings.</summary>
-    private FieldId _Ipv6ContainerFieldId;
-
-    private FieldId _IpSrcFieldId;
-    private FieldId _IpDstFieldId;
-    private FieldId _Ipv6SrcFieldId;
-    private FieldId _Ipv6DstFieldId;
-
-    /// <summary>ProtocolId of the IPv4 protocol ("ip"), resolved at startup.
-    /// Used to select the correct per-protocol thread-local address cache when
-    /// <see cref="IProtocol.Parse"/> is dispatched from an enclosing IPv4 layer.</summary>
-    private ProtocolId _Ipv4ProtocolId;
-
-    /// <summary>ProtocolId of the IPv6 protocol ("ipv6"), resolved at startup.
-    /// Used to select the correct per-protocol thread-local address cache when
-    /// <see cref="IProtocol.Parse"/> is dispatched from an enclosing IPv6 layer.</summary>
-    private ProtocolId _Ipv6ProtocolId;
+    /// <summary>
+    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP layer
+    /// (stream key, checksum pseudo header) is read through <see cref="EnclosingIp"/> during Parse only.
+    /// </summary>
+    private IpTreeFieldIds _IpTreeIds;
 
     // Populator delegate created once in OnStart: a method-group conversion per packet would allocate a delegate each time.
     private LazyPopulator _Populator = null!;
@@ -745,14 +735,7 @@ public sealed partial class TcpProtocol : IProtocol
 
     partial void _OnStartCustom(Stack stack)
     {
-        _IpContainerFieldId = stack.GetFieldId("ip") ?? FieldId.Invalid;
-        _Ipv6ContainerFieldId = stack.GetFieldId("ipv6") ?? FieldId.Invalid;
-        _IpSrcFieldId = stack.GetFieldId("ip.src") ?? FieldId.Invalid;
-        _IpDstFieldId = stack.GetFieldId("ip.dst") ?? FieldId.Invalid;
-        _Ipv6SrcFieldId = stack.GetFieldId("ipv6.src") ?? FieldId.Invalid;
-        _Ipv6DstFieldId = stack.GetFieldId("ipv6.dst") ?? FieldId.Invalid;
-        _Ipv4ProtocolId = stack.GetProtocolId("ip") ?? ProtocolId.Invalid;
-        _Ipv6ProtocolId = stack.GetProtocolId("ipv6") ?? ProtocolId.Invalid;
+        _IpTreeIds = IpTreeFieldIds.Resolve(stack);
         _HeuristicTableId = stack.GetHeuristicProtocolTableId(HeuristicTableName) ?? HeuristicProtocolTableId.Invalid;
 
         // Per-stack state, built once here and never per packet: the populator delegate, the sparse port-dispatch cache
@@ -761,6 +744,14 @@ public sealed partial class TcpProtocol : IProtocol
         _CompletenessPopulator = _PopulateCompleteness;
         _PortSparseCache = stack.BuildU64SparseIdCache(_PortTableId);
         _ReassemblyEngine = new TcpReassemblyEngine(stack);
+        _StreamFields = new TransportStreamFields(
+            _StreamFieldId,
+            _TcpGroupId,
+            _StreamLimitFieldId,
+            "TCP stream table is full (tcp.max_tracked_streams): no stream index, analysis or reassembly for this connection",
+            _NoIpLayerFieldId,
+            _StreamUnknownFieldId,
+            _TcpErrorGroupId);
 
         // Bundle the option field IDs so TcpOptionsParser receives one readonly struct instead of dozens of parameters.
         _OptionsFieldIds = new TcpOptionsFieldIds
@@ -871,26 +862,21 @@ public sealed partial class TcpProtocol : IProtocol
 
         // Optional verification. Field order matters: tcp.checksum.status directly follows tcp.checksum (the index group is
         // recorded in _ParseBody under the same _VerifyChecksum condition, so the setting must not change between the two).
+        // Invariant: the verdict comes only from Shared. Parse decided it (_DecideChecksum), because only Parse may read the
+        // enclosing IP layer; this callback can run after Seal, on another thread, while the thread parses another packet.
+        // No verdict means Parse built no container that a reader could open, which this callback then cannot meet either;
+        // it reads as unverified rather than guessing.
         if (_VerifyChecksum)
         {
-            bool? valid = _ValidateChecksum(in container, tcpData.Span);
-            ulong status;
-            string statusText;
-            switch (valid)
+            TransportChecksum verdict = context.Shared is EnclosingIpFacts facts
+                ? facts.Checksum
+                : TransportChecksum.Unverified;
+            (ulong status, string statusText) = verdict switch
             {
-                case true:
-                    status = _ChecksumGood;
-                    statusText = "[Good]";
-                    break;
-                case false:
-                    status = _ChecksumBad;
-                    statusText = "[Bad]";
-                    break;
-                default:
-                    status = _ChecksumUnverified;
-                    statusText = "[Unverified]";
-                    break;
-            }
+                TransportChecksum.Good => (_ChecksumGood, "[Good]"),
+                TransportChecksum.Bad => (_ChecksumBad, "[Bad]"),
+                _ => (_ChecksumUnverified, "[Unverified]"),
+            };
 
             container.AppendWithCustomText(_ChecksumStatusFieldId, FieldValue.NewU64(status), statusText);
         }
@@ -958,74 +944,82 @@ public sealed partial class TcpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Validates the TCP checksum (RFC 793: ones' complement sum over the pseudo-header and the whole segment, which is zero for
-    /// a valid segment). The IP addresses come from the field tree first (the nearest enclosing IP layer), and only when there is
-    /// no tree (skip mode) or it holds no IP layer from the per-thread address caches of the IP protocols.
-    /// Returns <see langword="true"/> if valid, <see langword="false"/> if invalid,
-    /// or <see langword="null"/> if no IP layer was found.
+    /// Decides the TCP checksum verdict during Parse (RFC 9293 section 3.1: the ones' complement sum over the pseudo header
+    /// and the whole segment is zero for a valid segment) and packs it for the populator.
     /// </summary>
-    /// <param name="container">The TCP container.</param>
-    /// <param name="tcpData">The whole TCP segment (header and payload).</param>
-    private bool? _ValidateChecksum(in MutField container, ReadOnlySpan<byte> tcpData)
+    /// <param name="parentField">The field TCP was dispatched on; the enclosing IP layer is found from it.</param>
+    /// <param name="segment">The whole TCP segment (header and payload) as captured.</param>
+    /// <returns>
+    /// The interned facts that carry the verdict: <see cref="TransportChecksum.Unverified"/> without an enclosing IP layer or
+    /// when the enclosing header declares more bytes than were captured (the sum would cover a part of the segment only).
+    /// </returns>
+    /// <remarks>
+    /// Parse only: reads the enclosing IP layer through <see cref="EnclosingIp"/> (Sync: UDP <c>_DecideChecksum</c>, ICMPv6
+    /// <c>_DecideChecksum</c>: the same lookup and the same cut rule). Cost: one pass over the segment; no allocation.
+    /// </remarks>
+    private EnclosingIpFacts _DecideChecksum(in MutField parentField, ReadOnlySpan<byte> segment)
     {
         const byte TcpProtocolNumber = 6;
-        // The IPv6 pseudo-header carries a 32-bit upper-layer length (jumbograms, reassembled payloads); IPv4 payloads
-        // never exceed 16 bits.
-        int tcpLength = tcpData.Length;
-        Packet packet = container.Packet;
-
-        // Find the enclosing IP addresses. In an IPv4/IPv6 tunnel the packet holds an outer and an inner IP layer, and the
-        // pseudo-header must use the one that directly encloses TCP. The field tree answers that: walking back through the
-        // previous siblings meets the innermost IP container first.
-        (IPv4Address Src, IPv4Address Dst)? ipv4 = null;
-        (IPv6Address Src, IPv6Address Dst)? ipv6 = null;
-        bool found = container.HasFieldTree
-            && IpAddressExtractor.TryFindPreviousIpAddresses(
-                in container,
-                _IpContainerFieldId, _Ipv6ContainerFieldId,
-                _IpSrcFieldId, _IpDstFieldId, _Ipv6SrcFieldId, _Ipv6DstFieldId,
-                out ipv4,
-                out ipv6);
-
-        if (!found)
-        {
-            // A Skip populator runs on the parser thread. Use the nearest active IP scope for a tunnel;
-            // the lazy Build path above determines the enclosing addresses from the packet's permanent tree.
-            ipv4 = null;
-            ipv6 = null;
-            if (!ActiveIpLayer.IsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
-            {
-                ipv4 = (src4, dst4);
-            }
-            else if (IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
-            {
-                ipv6 = (src6, dst6);
-            }
-            else
-            {
-                return null;
-            }
-        }
-
-        // Pseudo-header sum (IPv4: src, dst, protocol, 16-bit length; IPv6: 128-bit addresses, 32-bit length, next header),
-        // then fold in the segment. A correct segment sums to 0 (the transmitted checksum cancels the rest).
-        ulong pseudoSum;
-        if (ipv4.HasValue)
-        {
-            pseudoSum = InternetChecksum.ComputeIPv4PseudoHeaderSum(
-                ipv4.Value.Src.RawValue, ipv4.Value.Dst.RawValue, TcpProtocolNumber, (ushort)tcpLength);
-        }
-        else
-        {
-            IPv6Address s6 = ipv6!.Value.Src;
-            IPv6Address d6 = ipv6!.Value.Dst;
-            pseudoSum = InternetChecksum.ComputeIPv6PseudoHeaderSum(
-                s6.High, s6.Low, d6.High, d6.Low, TcpProtocolNumber, (uint)tcpLength);
-        }
-
-        ushort result = InternetChecksum.ComputeWithPseudoHeader(tcpData, pseudoSum);
-        return result == 0;
+        bool found = EnclosingIp.TryGet(in parentField, in _IpTreeIds, out EnclosingIpLayer layer);
+        TransportChecksum verdict = !found || layer.IsCut(segment.Length)
+            ? TransportChecksum.Unverified
+            : EnclosingIp.Verify(in layer, segment, TcpProtocolNumber, (uint)segment.Length);
+        return EnclosingIpFacts.From(found, in layer, segment.Length, verdict);
     }
+
+    /// <summary>Appends the lazy <c>tcp</c> container with the short registration (the container value is the input).</summary>
+    /// <param name="parentField">The field TCP was dispatched on.</param>
+    /// <param name="containerValue">The whole segment, the populator's input.</param>
+    /// <param name="srcPort">Source port for the title.</param>
+    /// <param name="dstPort">Destination port for the title.</param>
+    /// <param name="payloadLen">Payload bytes; the title shows ", Len: " only when positive.</param>
+    /// <param name="flagsText">The flag letters for the title.</param>
+    /// <returns>The container cursor.</returns>
+    private MutField _AppendContainer(
+        in MutField parentField, FieldValue containerValue, ushort srcPort, ushort dstPort, int payloadLen, string flagsText)
+        => payloadLen > 0
+            ? parentField.AppendLazyWithCustomText(
+                _ProtocolFieldId, containerValue,
+                "Transmission Control Protocol, Src Port: ", srcPort,
+                ", Dst Port: ", dstPort, ", Len: ", payloadLen,
+                " [", flagsText, "]", _Populator)
+            : parentField.AppendLazyWithCustomText(
+                _ProtocolFieldId, containerValue,
+                "Transmission Control Protocol, Src Port: ", srcPort,
+                ", Dst Port: ", dstPort,
+                " [", flagsText, "]", _Populator);
+
+    /// <summary>
+    /// Appends the lazy <c>tcp</c> container and hands <paramref name="checksumFacts"/> to the populator through
+    /// <see cref="LazyContext.Shared"/>.
+    /// </summary>
+    /// <param name="parentField">The field TCP was dispatched on.</param>
+    /// <param name="containerValue">The whole segment, also the populator's input.</param>
+    /// <param name="srcPort">Source port for the title.</param>
+    /// <param name="dstPort">Destination port for the title.</param>
+    /// <param name="payloadLen">Payload bytes; the title shows ", Len: " only when positive.</param>
+    /// <param name="flagsText">The flag letters for the title.</param>
+    /// <param name="checksumFacts">The interned checksum verdict from <see cref="_DecideChecksum"/>.</param>
+    /// <returns>The container cursor.</returns>
+    private MutField _AppendContainer(
+        in MutField parentField,
+        in FieldValue containerValue,
+        ushort srcPort,
+        ushort dstPort,
+        int payloadLen,
+        string flagsText,
+        EnclosingIpFacts checksumFacts)
+        => payloadLen > 0
+            ? parentField.AppendLazyWithCustomText(
+                _ProtocolFieldId, containerValue,
+                "Transmission Control Protocol, Src Port: ", srcPort,
+                ", Dst Port: ", dstPort, ", Len: ", payloadLen,
+                " [", flagsText, "]", _Populator, in containerValue, checksumFacts)
+            : parentField.AppendLazyWithCustomText(
+                _ProtocolFieldId, containerValue,
+                "Transmission Control Protocol, Src Port: ", srcPort,
+                ", Dst Port: ", dstPort,
+                " [", flagsText, "]", _Populator, in containerValue, checksumFacts);
 
     #endregion
 
@@ -1161,19 +1155,19 @@ public sealed partial class TcpProtocol : IProtocol
                 headerLen, static s => string.Create(CultureInfo.InvariantCulture, $"{s} bytes")));
         }
 
-        // The title line differs only in the ", Len: " part; two call sites keep the format arguments typed (no boxing, no
+        // Checksum verdict for the populator, decided here because only Parse may read the enclosing IP layer. Decided only
+        // when a reader can open the container (a tree, or a Skip consumer that expands it inline); otherwise the populator
+        // never runs and the sum would be wasted work. Perf: the short registration below stores only the callback, the
+        // explicit one adds a row to the packet's input table, so the explicit form is used only when a verdict exists.
+        EnclosingIpFacts? checksumFacts = _VerifyChecksum && parentField.WantsFieldContents(_ProtocolFieldId)
+            ? _DecideChecksum(in parentField, span)
+            : null;
+
+        // The title line differs only in the ", Len: " part; the call sites keep the format arguments typed (no boxing, no
         // intermediate string) and the title is only formatted if the packet wants custom text.
-        MutField tcpContainer = payloadLen > 0
-            ? parentField.AppendLazyWithCustomText(
-                _ProtocolFieldId, containerValue,
-                "Transmission Control Protocol, Src Port: ", srcPort,
-                ", Dst Port: ", dstPort, ", Len: ", payloadLen,
-                " [", flagsText, "]", _Populator)
-            : parentField.AppendLazyWithCustomText(
-                _ProtocolFieldId, containerValue,
-                "Transmission Control Protocol, Src Port: ", srcPort,
-                ", Dst Port: ", dstPort,
-                " [", flagsText, "]", _Populator);
+        MutField tcpContainer = checksumFacts is null
+            ? _AppendContainer(in parentField, containerValue, srcPort, dstPort, payloadLen, flagsText)
+            : _AppendContainer(in parentField, in containerValue, srcPort, dstPort, payloadLen, flagsText, checksumFacts);
 
         // Eagerly append ports and the displayed sequence numbers. Ports are needed by checksum validation and stream tracking
         // without materialising the lazy group. Relative seq/ack values come from the analysis, which only exists during
@@ -1219,26 +1213,11 @@ public sealed partial class TcpProtocol : IProtocol
         // is still dispatched (stateless, by port or by content): the limit protects memory, and an HTTP request line or a TLS
         // hello needs no connection state, so the application layer of an untracked connection stays visible
         // (a limit must not cripple the host). The effect carries StreamLimitReached, so a replay reproduces this outcome even
-        // if the table has room later, instead of asking the tracker again.
-        if (analysis.StreamLimitReached)
-        {
-            parentField.Append(_StreamLimitFieldId, FieldValue.NewString(
-                "TCP stream table is full (tcp.max_tracked_streams): no stream index, analysis or reassembly for this connection"));
-            context.RecordGroupPresence(_TcpErrorGroupId);
-        }
-        else
-        {
-            // Eagerly append tcp.stream as sibling of the lazy TCP container
-            parentField.Append(_StreamFieldId, FieldValue.NewU64(analysis.StreamIndex));
-        }
-
-        // Report error when no enclosing IP layer was found (no stream tracking possible)
-        if (analysis.NoIpLayer)
-        {
-            parentField.Append(_NoIpLayerFieldId,
-                FieldValue.NewString("No enclosing IPv4/IPv6 layer found for stream tracking"));
-            context.RecordGroupPresence(_TcpErrorGroupId);
-        }
+        // if the table has room later, instead of asking the tracker again. No IP layer and a replay without a recorded effect
+        // are the other untracked states. The shared rule (TransportStreamFields, the same as UDP) shows tcp.stream for a
+        // tracked layer only and one named error field otherwise, as a sibling of the lazy TCP container.
+        TransportStream stream = analysis.Stream;
+        _StreamFields.Append(in parentField, in context, stream);
 
         // Eagerly append stream timing fields. NaN is the "not measured" sentinel of TcpAnalysisResult (also for replays).
         if (!double.IsNaN(analysis.TimeRelative))
@@ -1261,9 +1240,9 @@ public sealed partial class TcpProtocol : IProtocol
         }
 
         // Eagerly append analysis and completeness fields. The analysis container always carries at least
-        // tcp.analysis.connection_state, so the group is recorded whenever the connection was tracked. A full stream table and
-        // a missing IP layer are the untracked cases: they have no connection state to describe.
-        if (!analysis.NoIpLayer && !analysis.StreamLimitReached)
+        // tcp.analysis.connection_state, so the group is recorded whenever the connection was tracked. The untracked states
+        // (full stream table, no IP layer, replay without a recorded effect) have no connection state to describe.
+        if (stream.IsTracked)
         {
             context.RecordGroupPresence(_TcpAnalysisGroupId);
             _AppendAnalysisFields(in parentField, in analysis, in context);
@@ -1302,8 +1281,8 @@ public sealed partial class TcpProtocol : IProtocol
 
     /// <summary>
     /// Resolves TCP analysis from the live tracker (first parse) or from the recorded effect (replay).
-    /// A replay without a recorded effect degrades to <see cref="TcpAnalysisResult.Empty"/> rather
-    /// than touching the tracker from a reader thread.
+    /// A replay without a recorded effect degrades to <see cref="TcpAnalysisResult.NotRecorded"/> (stream unknown, no
+    /// analysis) rather than touching the tracker from a reader thread.
     /// </summary>
     private TcpAnalysisResult _ResolveAnalysis(
         in MutField parentField,
@@ -1319,7 +1298,7 @@ public sealed partial class TcpProtocol : IProtocol
             TcpLayerEffect? recorded = _FindRecordedEffect(parentField.Packet.Id, layerKey);
             if (recorded is null)
             {
-                return TcpAnalysisResult.Empty;
+                return TcpAnalysisResult.NotRecorded;
             }
 
             return _AnalysisFromEffect(recorded.Value.Analysis);
@@ -1376,25 +1355,22 @@ public sealed partial class TcpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Builds a <see cref="TcpConnectionKey"/> from IP addresses. Reads from the
-    /// per-protocol thread-local caches first (fast path), falling back to
-    /// previous-sibling tree navigation for edge cases.
+    /// Builds a <see cref="TcpConnectionKey"/> from the enclosing IP layer (<see cref="EnclosingIp"/>: the innermost active
+    /// IP parse, or the field tree as fallback). Parse only.
     /// </summary>
+    /// <param name="parentField">The field TCP was dispatched on.</param>
+    /// <param name="srcPort">Source port of the segment.</param>
+    /// <param name="dstPort">Destination port of the segment.</param>
+    /// <param name="key">The connection key when found.</param>
+    /// <param name="srcAddr">The source address as IPv6 (IPv4 mapped as <c>::ffff:a.b.c.d</c>) when found.</param>
+    /// <returns><see langword="true"/> when an enclosing IP layer was found.</returns>
     private bool _TryCreateConnectionKey(
         in MutField parentField,
         ushort srcPort, ushort dstPort,
         out TcpConnectionKey key,
-        out UInt128 srcAddr, in ParseContext context)
+        out UInt128 srcAddr)
     {
         Packet packet = parentField.Packet;
-
-        // CallerProtocolId selects which cache to check first. In tunnel scenarios
-        // (e.g., IPv6-over-IPv4 / 6in4), both caches may hold valid entries for the same
-        // PacketId — the outer IPv4 layer and inner IPv6 layer each cache their own addresses.
-        // Without the guard, checking IPv4 first returns the outer tunnel endpoints,
-        // producing a wrong connection key and corrupting the stream index.
-        bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
-        bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
 
         // Optional key extensions (settings tcp.stream_key_last_vlan / tcp.stream_key_frame). Both default to 0 so streams
         // are not split unless the setting is on; the discard is deliberate (no VLAN tag simply leaves the key part at 0).
@@ -1410,59 +1386,28 @@ public sealed partial class TcpProtocol : IProtocol
             frameIdentity = _ReadFrameIdentity(parentField.Packet);
         }
 
-        // Fast path: read from per-protocol thread-local caches (no field-tree walk, works in skip mode where no tree exists).
+        // The enclosing IP layer, by the one rule every transport uses (EnclosingIp). Without one there is no stream.
+        if (!EnclosingIp.TryGet(in parentField, in _IpTreeIds, out EnclosingIpLayer layer))
+        {
+            key = default;
+            srcAddr = default;
+            return false;
+        }
+
         // IPv4 addresses are stored as IPv4-mapped IPv6 (::ffff:a.b.c.d: upper 64 bits zero, bits 47..32 of the lower half
         // set) so one UInt128 address type serves both IP versions in the key and in the direction check.
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
+        if (!layer.IsIpv6)
         {
-            key = TcpConnectionKey.FromIPv4(src4.RawValue, dst4.RawValue, srcPort, dstPort, lastVlan, frameIdentity);
-            srcAddr = new UInt128(0, 0x0000_FFFF_0000_0000UL | src4.RawValue);
-            return true;
-        }
-        if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address cachedSrc6, out IPv6Address cachedDst6))
-        {
-            srcAddr = new UInt128(cachedSrc6.High, cachedSrc6.Low);
-            key = new TcpConnectionKey(srcAddr, new UInt128(cachedDst6.High, cachedDst6.Low), srcPort, dstPort, lastVlan, frameIdentity);
-            return true;
-        }
-
-        // Fallback (no cache entry matches this packet id or the caller guard excluded it): walk previous siblings to find
-        // typed IP addresses. Needs a field tree, so it returns false in skip mode.
-        // materialize: false — IP containers are already eager at parse time, so no lazy group is expanded for the lookup.
-        if (!parentField.HasFieldTree
-            || !parentField.TryGetLastChild(out MutField prev, materialize: false))
-        {
-            key = default;
-            srcAddr = default;
-            return false;
-        }
-
-        if (!IpAddressExtractor.TryFindPreviousIpAddresses(in prev,
-            _IpContainerFieldId, _Ipv6ContainerFieldId,
-            _IpSrcFieldId, _IpDstFieldId, _Ipv6SrcFieldId, _Ipv6DstFieldId,
-            out (IPv4Address Src, IPv4Address Dst)? ipv4,
-            out (IPv6Address Src, IPv6Address Dst)? ipv6))
-        {
-            key = default;
-            srcAddr = default;
-            return false;
-        }
-
-        if (ipv4.HasValue)
-        {
-            uint srcIp = ipv4.Value.Src.RawValue;
-            uint dstIp = ipv4.Value.Dst.RawValue;
-            key = TcpConnectionKey.FromIPv4(srcIp, dstIp, srcPort, dstPort, lastVlan, frameIdentity);
+            uint srcIp = layer.Ipv4Source.RawValue;
+            key = TcpConnectionKey.FromIPv4(
+                srcIp, layer.Ipv4Destination.RawValue, srcPort, dstPort, lastVlan, frameIdentity);
             srcAddr = new UInt128(0, 0x0000_FFFF_0000_0000UL | srcIp);
             return true;
         }
 
-        // ipv6 is guaranteed non-null when TryFindPreviousIpAddresses returns true
-        IPv6Address src6 = ipv6!.Value.Src;
-        IPv6Address dst6 = ipv6!.Value.Dst;
-        srcAddr = new UInt128(src6.High, src6.Low);
-        UInt128 dstAddr128 = new(dst6.High, dst6.Low);
-        key = new TcpConnectionKey(srcAddr, dstAddr128, srcPort, dstPort, lastVlan, frameIdentity);
+        srcAddr = new UInt128(layer.Ipv6Source.High, layer.Ipv6Source.Low);
+        UInt128 dstAddr = new(layer.Ipv6Destination.High, layer.Ipv6Destination.Low);
+        key = new TcpConnectionKey(srcAddr, dstAddr, srcPort, dstPort, lastVlan, frameIdentity);
         return true;
     }
 

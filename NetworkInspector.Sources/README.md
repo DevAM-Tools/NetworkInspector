@@ -126,11 +126,13 @@ while (source.NextFrame() is { } frame)
 | --- | --- |
 | File with random access by frame id | `PcapngSource`, `BlfSource`, `AscSource` |
 | Forward-only stream (network, pipe, archive entry) | `PcapngStreamSource`, `BlfStreamSource`, `AscStreamSource` |
+| Live capture from a local network interface (`Npcap` / `libpcap`) | `LiveSource` ([`NetworkInspector.Sources.Live`](../NetworkInspector.Sources.Live/README.md)) |
 | Synthetic test traffic | `RandomFrameSource` (`NetworkInspector.Sources.Random`) |
-| Random access over a stream source | `CachedFrameSource` (`NetworkInspector.Sources.Cached`) |
+| Random access over a stream or live source (RAM or disk spill) | `CachedFrameSource` (`NetworkInspector.Sources.Cached`, [guide](../docs/guides/spilling-frame-cache.md)) |
 
-Namespaces: `NetworkInspector.Sources.Pcapng`, `.Blf`, `.Asc`, `.Random`, `.Cached`. All file sources also offer
-`FromData(...)` for captures already in memory. There is no live capture from network interfaces.
+Namespaces in this package: `NetworkInspector.Sources.Pcapng`, `.Blf`, `.Asc`, `.Random`, `.Cached`. All file sources
+also offer `FromData(...)` for captures already in memory. Live interface capture ships in the companion package
+[`NetworkInspector.Sources.Live`](../NetworkInspector.Sources.Live/README.md) so file readers stay pure managed code.
 
 ## Common Tasks
 
@@ -142,9 +144,9 @@ every id the scan has indexed and `null` for ids not reached yet. From a preload
 slice; from a memory-mapped file it copies the frame into its own array.
 
 Read a range of consecutive ids in one call with `FramesById`: `frames[i]` receives the frame of id `first + i`, and
-the range is as long as the buffer. A range lets the source read forward: `PcapngSource` and `BlfSource` walk their
-index and file in order and request the bytes of the next frames early; every other source falls back to one
-`FrameById` per id.
+the range is as long as the buffer. A range lets the source read forward: `PcapngSource`, `BlfSource`, and
+`CachedFrameSource` walk their index and chunks/blocks in order (reusing each chunk or 64 KiB spill block across all
+frames it spans); other sources fall back to one `FrameById` per id.
 
 ```csharp
 IRandomAccessFrameSource source = PcapngSource.Open("capture.pcapng");
@@ -290,6 +292,54 @@ Measured on 50 000 PCAPNG frames with 64 KiB slabs (`NetworkInspector.Profiling`
 | stream, frames dropped | 6.3 M/s | 7.55 M/s |
 | stream, frames held | 2.55 M/s | 3.45 M/s |
 
+### Spill Stream Or Live Captures To Disk
+
+Pass `CachedFrameSourceOptions` with `EnableDiskSpill = true` to `CachedFrameSource` when a forward-only stream may
+exceed available RAM. While retained bytes stay at or below `MemoryBudget` (limit `cache.memoryBudget`, default
+`256 MiB`), `CachedFrameSource` stays purely in memory and creates zero files on disk. Once exceeded, cold 64 KiB
+CRC32C-verified blocks spill sequentially to an exclusive `0600` / `DeleteOnClose` temporary file up to `MaxSpillSize`
+(limit `cache.maxSpillSize`, default `64 GiB`) while hot blocks remain in a scan-resistant 2Q cache and per-thread memo.
+
+| Option (`CachedFrameSourceOptions`) | Default | Meaning |
+| --- | --- | --- |
+| `EnableDiskSpill` | `false` | `false`: zero-copy RAM-only store (`frames.maxCachedPayload`). `true`: tiered RAM + disk spill (`cache.*`). |
+| `MemoryBudget` | `256 MiB` (`cache.memoryBudget`) | RAM working set retained before cold blocks spill to disk (`1 MiB`–`64 GiB`, or `LimitValue.Off`). |
+| `MaxSpillSize` | `64 GiB` (`cache.maxSpillSize`) | Maximum temporary spill file size on disk (`16 MiB`–`16 TiB`, or `LimitValue.Off`). |
+| `SpillBlockSize` | `64 KiB` (`65_536`) | Target block size (`16 KiB`–`4 MiB`); jumbo frames use dedicated single-frame blocks. |
+| `SpillDirectory` | `null` (`<Temp>/NetworkInspector.Spill`) | Optional validated directory where the spill file is lazily opened on first spill. |
+| `AllowRandomAccessInner` | `false` | Permits wrapping an inner `IRandomAccessFrameSource`. |
+| `LiveLimits` | unbound | Binds unset `cache.*` limits to live holders from a `SettingsManager`. |
+
+<!-- Sync: NetworkInspector.Sources.Tests/Cached/CacheGuideSamplesTests.cs (ReadmeSpillQuickstartSample) -->
+```csharp
+using NetworkInspector.Core;
+using NetworkInspector.Limits;
+using NetworkInspector.Sources.Cached;
+using NetworkInspector.Sources.Pcapng;
+
+CachedFrameSourceOptions options = new()
+{
+    EnableDiskSpill = true,
+    MemoryBudget = LimitValue.Of(256L << 20),
+    MaxSpillSize = LimitValue.Of(64L << 30),
+};
+
+using CachedFrameSource cached = new(PcapngStreamSource.FromStream(stream), options);
+FrameInterfaceRegistry registry = new();
+cached.Start(registry.RegisterSource(cached), registry);
+
+while (cached.NextFrame() is { } frame)
+{
+    // Older blocks spill sequentially once MemoryBudget is exceeded.
+}
+
+Frame?[] batch = new Frame?[64];
+int count = cached.FramesById(0, batch);
+```
+
+See [Spilling Frame Cache Guide](../docs/guides/spilling-frame-cache.md) for `Session` wiring, sizing guidance, and
+troubleshooting, and [Sources Cache Limits Register](../docs/limits/sources-cache.md) for the complete limit audit.
+
 ## Format Notes
 
 - **PCAP / PCAPNG:** frames expose the captured bytes (`Frame.Length` / `Frame.Data`); the on-wire original length
@@ -318,9 +368,12 @@ Measured on 50 000 PCAPNG frames with 64 KiB slabs (`NetworkInspector.Profiling`
 - Each thread that reads by id keeps a 40-byte record of its read section, a BLF source keeps the last container a
   thread read by id (unless `CacheBudget` is 0) until that thread reads another container, and a disk-backed ASC source
   keeps a 64 KiB read-ahead window per thread (at most four sources per thread) until another source claims its slot.
-- `CachedFrameSource` keeps the inner `Frame` and does not copy payload bytes; if the inner mapping is released,
-  its frames' `Data` is no longer valid. It rejects a random-access inner source unless
-  `allowRandomAccessInner: true` is passed.
+- `CachedFrameSource` in default RAM-only mode (`EnableDiskSpill = false`) keeps the inner `Frame` without copying
+  payload bytes (bounded by `frames.maxCachedPayload`); if the inner mapping is released, its frames' `Data` is no
+  longer valid. With `EnableDiskSpill = true`, frames are copied into 64 KiB blocks bounded by `cache.memoryBudget`
+  (RAM working set) and `cache.maxSpillSize` (disk ceiling), spilled lazily to an exclusive `0600` / `DeleteOnClose`
+  file synchronized via `ReaderGate` on `Dispose()`. Both modes reject a random-access inner source unless
+  `AllowRandomAccessInner = true` (`allowRandomAccessInner: true`) is set.
 - For very large captures open the file with `PreloadBudget = null` (memory-mapped PCAPNG and BLF, disk-backed ASC):
   the index then needs well under 2 B per frame; stream sources keep no index at all.
 - **File locking.** `PcapngSource.Open`, `BlfSource.Open`, and `AscSource.Open` keep the file open with
@@ -356,6 +409,7 @@ Measured on 50 000 PCAPNG frames with 64 KiB slabs (`NetworkInspector.Profiling`
 ## Learn More
 
 - [Source guide](SOURCE_GUIDE.md): backends, lazy scan, frame slabs, error tolerance, threading, volatile fields
+- [Sources.Live](../NetworkInspector.Sources.Live/README.md): cross-platform live interface capture (`Npcap` / `libpcap`)
 - [Exporters](../NetworkInspector.Exporters/README.md) · [Sessions](../NetworkInspector.Sessions/README.md) ·
   [Core](../NetworkInspector.Core/README.md) · [Root overview](../README.md)
 - [GitHub repository](https://github.com/DevAM-Tools/NetworkInspector) ·

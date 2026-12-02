@@ -393,17 +393,17 @@ public static class BaseAppLimits
             LargerValues: "At 512 MiB one paste can read 512 MiB into memory.",
             OffEffect: "A paste reads the clipboard whole, and a huge text can use all memory."));
 
-    /// <summary>The most entries one folder listing of the file browser returns.</summary>
+    /// <summary>The most entries one folder listing of the file browser reads.</summary>
     /// <remarks>Threat: a folder with millions of entries is listed whole. Value: 10,000, 100 to 10,000,000, off allowed.
-    /// Configurable by the end user. Secure by default: memory and time. A hit lists the first entries and says the list is
-    /// incomplete.</remarks>
+    /// Configurable by the end user. Secure by default: memory and time. A hit refuses the listing with <c>LimitExceeded</c> and the
+    /// hit sentence; nothing is cut.</remarks>
     public static LimitDefinition UiFileListEntries { get; } = new("ui.fileListEntries", LimitUnits.Count, 10_000, 100, 10_000_000,
         new LimitTexts(
             Title: "Entries per folder listing",
-            Description: "The most entries one folder listing shows; the listing says when it is incomplete.",
+            Description: "The most entries one folder listing reads; a larger folder is refused.",
             Reason: "A folder with millions of entries would take long to list and fill the memory with names.",
-            Benefit: "Folder listings stay fast, and a huge folder is shown in part with a clear note.",
-            SmallerValues: "At 100 a folder of 500 files shows its first 100 entries.",
+            Benefit: "Folder listings stay fast, and a huge folder is refused before it fills memory.",
+            SmallerValues: "At 100 a folder of 500 files is refused.",
             LargerValues: "At 5,000,000 one listing can hold 5,000,000 names in memory.",
             OffEffect: "Every entry is listed, and a huge folder can stall the listing and use much memory."));
 

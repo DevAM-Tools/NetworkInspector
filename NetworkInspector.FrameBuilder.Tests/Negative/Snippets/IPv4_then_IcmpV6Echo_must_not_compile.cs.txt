@@ -1,0 +1,9 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+// ICMPv6 checksums cover the IPv6 pseudo-header (RFC 4443 section 2.3):
+// IcmpV6EchoLayer is IRequiresIPv6Carrier, and IPv4Layer publishes only an IPv4
+// pseudo-header (it is not IProvidesIPv6PseudoHeader).  No `Then(...)` overload applies.
+var bad = FrameStack
+    .Start(new EthernetLayer(_Dst, _Src))
+    .Then(new IPv4Layer(_SrcIp, _DstIp))
+    .Then(new IcmpV6EchoLayer());

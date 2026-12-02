@@ -11,6 +11,9 @@ namespace NetworkInspector.FrameBuilder;
 /// Thread safety: immutable value type; safe to use from any thread once
 /// initialized.
 /// </remarks>
-/// <param name="PduId">PDU identifier; truncated to <see cref="PduTransportConfigFb.IdFieldSize"/> bytes (big-endian).</param>
+/// <param name="PduId">
+/// PDU identifier, written big-endian into <see cref="PduTransportConfigFb.IdFieldSize"/> bytes;
+/// <see cref="PduTransportMultiLayer.Create"/> rejects an id that does not fit that width.
+/// </param>
 /// <param name="Payload">Payload bytes for this slot; written verbatim after the slot header.</param>
 public readonly record struct PduTransportSlot(uint PduId, ReadOnlyMemory<byte> Payload);

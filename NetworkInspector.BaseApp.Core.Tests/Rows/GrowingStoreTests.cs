@@ -55,19 +55,22 @@ public sealed class GrowingStoreTests
     #region Cards
 
     [Test, Property("Card", "TEST-LIST-STORE")]
-    [Category("Slow")] // Slow by design: 100 million appends, six times.
+    [Category("Slow")] // Slow by design: 100 million appends, twice per round, one to five rounds.
     [NotInParallel] // Measures the writer's time against itself; other tests would disturb the ratio.
     public async Task HundredMillionRowsWithEightReaders()
     {
         const long rows = 100_000_000;
 
         // Each round measures the writer alone and then with readers, right after each other, so both see the same load of the
-        // machine (other test projects run beside this one); the best round's ratio is the result. A lock or wait that lets readers
-        // block the writer slows every round, so it still fails.
+        // machine (other test projects run beside this one); the best round's ratio is the result. The load of the default run
+        // comes and goes, so up to five rounds run and the first round within the bound ends the loop (a calm machine needs one
+        // round). A lock or wait that lets readers block the writer slows every round, so it still fails.
+        const double maxRatio = 1.5;
+        const int maxRounds = 5;
         double bestRatio = double.MaxValue;
         long wrong = 0;
         long reads = 0;
-        for (int round = 0; round < 3; round++)
+        for (int round = 0; round < maxRounds && bestRatio > maxRatio; round++)
         {
             GC.Collect();
             TimeSpan alone = _WriteAlone(rows);
@@ -109,7 +112,7 @@ public sealed class GrowingStoreTests
 
         await Assert.That(wrong).IsEqualTo(0);
         await Assert.That(reads).IsGreaterThan(0);
-        await Assert.That(bestRatio).IsLessThanOrEqualTo(1.5);
+        await Assert.That(bestRatio).IsLessThanOrEqualTo(maxRatio);
     }
 
     /// <summary>The writer's time for <paramref name="rows"/> appends to a fresh store without readers; the store is garbage afterwards.</summary>

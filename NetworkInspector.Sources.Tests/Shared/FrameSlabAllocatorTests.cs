@@ -135,6 +135,8 @@ internal sealed class FrameSlabAllocatorTests
         await Assert.That(fromArray.Length).IsEqualTo(32);
         await Assert.That(fromSlab.Span.ContainsAnyExcept((byte)0)).IsFalse();
         await Assert.That(fromArray.Span.ContainsAnyExcept((byte)0)).IsFalse();
+        await Assert.That(() => FrameSlabAllocator.RentZeroed(slabs, -1)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => FrameSlabAllocator.RentZeroed(null, -1)).Throws<ArgumentOutOfRangeException>();
     }
 
     [Test]

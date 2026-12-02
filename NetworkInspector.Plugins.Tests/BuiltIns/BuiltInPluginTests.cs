@@ -51,7 +51,8 @@ internal sealed class BuiltInPluginTests
         ScannedPlugin[] rows = [.. Expect.NotNull(harness.LastScan).Plugins];
         await Assert.That(rows.Select(static row => _NameAndUiName(Expect.NotNull(row.Identity))).ToArray()).IsEquivalentTo(
             ["NetworkInspector.StandardProtocols|Standard protocols", "NetworkInspector.FileSources|File sources",
-                "NetworkInspector.RandomSource|Random source", "NetworkInspector.Exporters|Exporters"], CollectionOrdering.Matching);
+                "NetworkInspector.RandomSource|Random source", "NetworkInspector.LiveSource|Live source",
+                "NetworkInspector.Exporters|Exporters"], CollectionOrdering.Matching);
         foreach (ScannedPlugin row in rows)
         {
             await Assert.That(Expect.NotNull(row.Identity).Version).IsEqualTo(_ExpectedVersion());
@@ -69,7 +70,8 @@ internal sealed class BuiltInPluginTests
         IReadOnlyList<Type> types = NetworkInspectorBuiltIns.Types;
 
         await Assert.That(types.Select(static type => Expect.NotNull(type.GetCustomAttribute<PluginEntryAttribute>()).Name).ToArray()).IsEquivalentTo(
-            ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource", "NetworkInspector.Exporters"],
+            ["NetworkInspector.StandardProtocols", "NetworkInspector.FileSources", "NetworkInspector.RandomSource",
+                "NetworkInspector.LiveSource", "NetworkInspector.Exporters"],
             CollectionOrdering.Matching);
         foreach (Type type in types)
         {
@@ -89,7 +91,7 @@ internal sealed class BuiltInPluginTests
 
         PluginLoadReport report = await harness.LoadAsync([], NetworkInspectorBuiltIns.Types);
 
-        await Assert.That(report.Plugins.Count).IsEqualTo(4);
+        await Assert.That(report.Plugins.Count).IsEqualTo(5);
         foreach (PluginRecord record in report.Plugins)
         {
             string kinds = string.Join(",", record.Identity.Kinds);
@@ -113,13 +115,22 @@ internal sealed class BuiltInPluginTests
         await Assert.That(_Names(protocols, NetworkInspectorContributionKinds.Setting)).Contains("signal_message.config_file");
 
         // The file sources, the random source, and the exporters each register exactly their own kinds.
-        await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.FileSources"), NetworkInspectorContributionKinds.Source))
+        PluginRecord fileSources = report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.FileSources");
+        await Assert.That(_Names(fileSources, NetworkInspectorContributionKinds.Source))
             .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC"], CollectionOrdering.Matching);
+        string[] fileSourceSettings = _Names(fileSources, NetworkInspectorContributionKinds.Setting);
+        await Assert.That(fileSourceSettings).Contains("cache.memoryBudget");
+        await Assert.That(fileSourceSettings).Contains("cache.maxSpillSize");
         await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.RandomSource"), NetworkInspectorContributionKinds.Source))
             .IsEquivalentTo(["Random"], CollectionOrdering.Matching);
+        PluginRecord liveSource = report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.LiveSource");
+        await Assert.That(_Names(liveSource, NetworkInspectorContributionKinds.Source))
+            .IsEquivalentTo(["Live"], CollectionOrdering.Matching);
+        await Assert.That(_Names(liveSource, NetworkInspectorContributionKinds.Setting).Order().ToArray())
+            .IsEquivalentTo(["live.kernelBufferSize", "live.maxFilterLength", "live.maxInterfaces", "live.snapLength"], CollectionOrdering.Matching);
         await Assert.That(_Names(report.Plugins.Single(static r => r.Identity.Name == "NetworkInspector.Exporters"), NetworkInspectorContributionKinds.Exporter))
             .IsEquivalentTo(["BLF", "PCAPNG", "ASC", "CSV", "JSON", "Text", "PBF", "Parquet", "DuckDB"], CollectionOrdering.Matching);
-        await Assert.That(harness.Registry.Sources.Count).IsEqualTo(5);
+        await Assert.That(harness.Registry.Sources.Count).IsEqualTo(6);
         await Assert.That(harness.Registry.FrameExporters.Count).IsEqualTo(3);
         await Assert.That(harness.Registry.PacketExporters.Count).IsEqualTo(6);
     }
@@ -135,9 +146,9 @@ internal sealed class BuiltInPluginTests
         PluginLoadReport report = await harness.LoadAsync([pluginFolder], NetworkInspectorBuiltIns.Types);
 
         // The built-ins come first; the copies found in the folder lose against them by name.
-        await Assert.That(report.Plugins.Count(static r => r.State == PluginState.Loaded && r.Identity.BuiltIn)).IsEqualTo(4);
+        await Assert.That(report.Plugins.Count(static r => r.State == PluginState.Loaded && r.Identity.BuiltIn)).IsEqualTo(5);
         await Assert.That(report.Plugins.Where(static r => !r.Identity.BuiltIn).All(static r => r.State != PluginState.Loaded)).IsTrue();
-        await Assert.That(harness.Registry.Sources.Count).IsEqualTo(5);
+        await Assert.That(harness.Registry.Sources.Count).IsEqualTo(6);
     }
 
     #endregion

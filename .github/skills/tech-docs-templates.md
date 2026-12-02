@@ -1,249 +1,197 @@
 # Documentation Templates
 
-Load with `tech-docs.md` when creating or restructuring a project doc, before drawing a diagram, and on `/docs-repair`. Rules (doc set, reading tiers, Sync check) live in `tech-docs.md`; this file only gives the shapes.
+Load with `tech-docs.md` when creating/restructuring project docs, before drawing diagrams, and on `/docs-repair`. Rules live in `tech-docs.md`; this file defines shapes.
 
-Copy the depth, not the content. Every section is required unless marked optional. A section that does not apply says why in one line; never `n/a` alone. Links follow Section 4.6 (clickable, relative). Diagrams: § Diagrams at the end of this file.
+Copy the depth, not the content. Include all sections unless marked optional; explain omitted sections in one line (never bare `n/a`). Use clickable relative links (Section 4.6).
 
 ## README.md
 
 ```markdown
 # {Name}
 
-{One paragraph: what it is, who it is for, what problem it removes.}
+{One paragraph: what it is, audience, problem removed.}
 
 ## Quickstart
-
-{Prerequisites with minimum versions. Install command. Smallest run. Expected output.}
+{Min versions, install command, smallest run, expected output.}
 
 ## Usage
-
-{Main commands or API entry points; option table or link to the reference.}
+{Main commands or API entries; option table or reference link.}
 
 ## Build and test
-
-{Exact commands from the tech skill, Release configuration.}
+{Exact Release commands per tech skill.}
 
 ## Documentation
-
 [Architecture](docs/architecture.md) · [Concepts](docs/concepts.md) · [Domain](docs/domain/index.md) · [Spec](spec/index.md) · [Agents](docs/agents.md) · [Decisions](docs/decisions/) · [Changelog](CHANGELOG.md)
-{List only the docs that exist.}
+{List existing docs only.}
 
 ## License
 ```
 
 ## docs/architecture.md
 
-The Overview is tier 1: every agent reads it before it acts. Keep it on one screen.
+Keep Tier-1 Overview on one screen.
 
 ````markdown
 # Architecture — {system}
 
 ## Overview
 
-{Two or three sentences: what the system does, for whom, where it runs.}
+{2–3 sentences: what it does, audience, runtime.}
 
 | Component | Folder · entry | Responsibility | May depend on |
 |-----------|----------------|----------------|---------------|
-| [Cli](#cli) | [`src/Cli/`](../src/Cli/) · `Program.Main` | Parses arguments; picks the command | Import |
-| [Import](#import) | [`src/Import/`](../src/Import/) · `ImportCommand` | Reads invoice files; stores the valid ones | Validation |
+| [Cli](#cli) | [`src/Cli/`](../src/Cli/) · `Program.Main` | Parses args; dispatches command | Import |
+| [Import](#import) | [`src/Import/`](../src/Import/) · `ImportCommand` | Reads invoices; stores valid rows | Validation |
 | [Validation](#validation) | [`src/Validation/`](../src/Validation/) · `InvoiceValidator` | Checks invoice rules | — (no I/O) |
 
-A dependency not listed in **May depend on** is a defect or needs a decision record.
+Unlisted dependencies are defects or need a decision record.
 
 ![Components and who may depend on whom](images/components.svg)
 Mirrors: the **May depend on** column above.
 
-{Optional: context diagram as SVG — users, neighbor systems, trust levels.}
+{Optional: context SVG — users, external systems, trust levels.}
 
 ## Cli
-
-{Responsibility in two sentences. Key types, one line each.}
-
-{Flow diagram here when the flow has more than 3 steps or crosses a component: `images/cli-flow.svg` of the steps below.}
+{Responsibility in 2 sentences; key types 1 line each.}
+{Flow SVG `images/cli-flow.svg` when Flow >3 steps or crosses components.}
 
 **Flow:**
-1. `Program.Main` parses options with `CliParser.Parse`.
-2. {Next step: symbol, what crosses to which component.}
+1. `Program.Main` parses options via `CliParser.Parse`.
+2. {Symbol + what crosses to which component.}
 
 **Invariants:**
-- {Rule other code relies on.} Enforced by `{symbol}`.
+- {Rule.} Enforced by `{symbol}`.
 
-**Easy to miss:** {when you change X, also change Y and Z; why the compiler does not catch it. Or `none`.}
+**Easy to miss:** {changing X requires updating Y/Z; why compiler misses it. Or `none`.}
 
 ## Cross-cutting
-
 | Concern | Approach | Enforced in |
 |---------|----------|-------------|
-| Errors | {result types at boundaries; exceptions only for bugs} | {link} |
+| Errors | {result types at boundaries; exceptions for bugs} | {link} |
 | Configuration and limits | {Section 4.2 rows or link} | |
-| Security boundaries | {STRIDE summary per boundary} | |
-| Concurrency | {threading model; shared state; primitive} | |
+| Security boundaries | {STRIDE summary} | |
+| Concurrency | {threading model, shared state, primitive} | |
 | Performance | {hot paths and budgets} | |
 ````
 
-Required diagrams:
+Required architecture diagrams (always SVG, never Mermaid):
 
 | Diagram | Required when | File · shows |
 |---------|---------------|--------------|
-| Component, below the Overview table | The Overview has 2 or more rows | `docs/images/components.svg` · one box per row; one arrow per **May depend on** entry, no other arrow |
-| Flow, in a component section | Its **Flow** has more than 3 steps or crosses a component | `docs/images/<component>-flow.svg` · the **Flow** steps, labeled with the symbols they name |
+| Component (under Overview) | ≥ 2 Overview rows | `docs/images/components.svg` · 1 box/row; exact **May depend on** arrows |
+| Flow (in component section) | **Flow** > 3 steps or crosses a component | `docs/images/<component>-flow.svg` · Flow steps labeled with symbols |
 
-- ❗ Draw architecture diagrams as SVG (§ Diagrams), never Mermaid: Mermaid picks its own layout and grows wide and tall with crossing edges.
-- Lay out the component diagram in rows by dependency depth: components nothing depends on at the top, components without dependencies at the bottom. Arrows point down; no arrow crosses a box.
-- ❗ The component diagram and the **May depend on** column state one fact in two forms. Change both in the same edit.
-- A component is one Overview row: a project, crate, package, or top-level folder with one responsibility. Never a single type.
+- Arrange component boxes in rows by dependency depth (top: no dependents; bottom: no dependencies); arrows point down without crossing boxes.
+- Update `docs/images/components.svg` and **May depend on** together in the same edit (`tech-docs.md` § Diagrams).
+- Make each Overview row a component (project, crate, package, top-level folder) — never a single type.
 
 ```text
-Wrong: Overview rows Cli → Import → Validation; components.svg also draws an arrow Cli → Validation.
-Right: components.svg draws exactly the arrows Cli → Import and Import → Validation, in three rows.
+Wrong: Overview Cli → Import → Validation; components.svg also draws Cli → Validation.
+Right: components.svg draws only Cli → Import and Import → Validation across three rows.
 ```
 
 ## docs/concepts.md
 
-Created with the first concept. Read by heading, never in full.
+Create on first concept; read by heading.
 
 ```markdown
 # Concepts — {system}
-
-How the solution works inside, across components. Structure: [architecture](architecture.md). Problem terms: [domain](domain/index.md).
+Internal cross-component mechanics. Structure: [architecture](architecture.md). Terms: [domain](domain/index.md).
 
 ## {Concept}
-
-**Idea:** {two to four sentences: the model, algorithm, or format, and why it fits the problem.}
+**Idea:** {2–4 sentences: model/algorithm/format and why it fits.}
 **Where:** [{component}](architecture.md#{component}) · `{entry symbol}`
-**Rules:** {what must hold; what breaks the concept}
-**Rejected:** {the simpler idea and why it fails, or a link to the decision record}
+**Rules:** {invariants; what breaks it}
+**Rejected:** {simpler idea and why it fails, or ADR link}
 ```
 
 ## docs/domain/{topic}.md
 
-Created with the first domain fact. Layout, index, inbox, and capture rules: `tech-spec.md` § Domain knowledge. Read by heading.
+Create on first domain fact (`tech-spec.md` § Domain knowledge); read by heading.
 
 ```markdown
 # Domain — {topic}
-
-The problem world: true even if the code were rewritten.
+Problem-world facts true even if rewritten.
 
 ## Glossary
-
 | Term | Meaning | In code | Avoid |
 |------|---------|---------|-------|
-| Credit note | An invoice with a negative total that cancels an earlier one | `CreditNote` | “refund” (means a payment) |
+| Credit note | Negative-total invoice canceling an earlier one | `CreditNote` | "refund" (payment) |
 
 ## Rules
-
 ### {Rule name}
-
-{The rule in one or two sentences.} **Source:** {user answer, requirement, spec link § section}. **Enforced in:** `{symbol}`.
+{1–2 sentences.} **Source:** {user answer / requirement / spec link}. **Enforced in:** `{symbol}`.
 
 ## External facts
-
 | Fact | Source |
 |------|--------|
-| A currency code has three uppercase letters | [ISO 4217](https://…) § codes |
+| Currency codes are 3 uppercase letters | [ISO 4217](https://…) § codes |
 ```
 
 ## docs/decisions/{slug}.md
 
-A decision record: one decision, why it was made, what was rejected. It keeps the next agent from undoing a choice it does not understand. Some teams call it an ADR (architecture decision record).
+One decision per file (ADR); no dates in body (git tracks them); superseded records stay and link successor.
 
 ```markdown
 # Decision — {decision in a few words}
-
 **Status:** proposed | accepted | superseded by [{slug}]({slug}.md)
-
-**Context:** {forces, constraints, evidence; links}
-
+**Context:** {forces, constraints, evidence, links}
 **Decision:** {one paragraph}
-
 **Rejected:** {option} — {why} · {option} — {why}
-
-**Consequences:** {what gets easier; what gets harder; what to watch}
-
+**Consequences:** {gains, trade-offs, what to watch}
 **Enforced in:** `{symbol}` in [{path}](../../{path})
 ```
-
-No dates in the body; git records them. A superseded record keeps its text and names its successor.
 
 ## docs/guides/{slug}.md
 
 ```markdown
 # Guide — {task}
-
-**For:** {group} · **Prerequisites:** {tools, access, state}
+**For:** {audience} · **Prerequisites:** {tools, access, state}
 
 ## Steps
-
 1. `{command}` → {expected observable}
 
 ## Verify
-
-{Command and the observable that proves success.}
+{Command + observable proving success.}
 
 ## Troubleshoot
-
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 ```
 
 ## Diagrams
 
-Draw SVG by default. Mermaid picks its own layout and grows wide and tall; a hand-written SVG stays compact and lets position, grouping, and color carry meaning. ASCII art: never (`tech-docs.md` § Diagrams).
+Draw SVG by default: Mermaid picks its own layout and sprawls with crossing edges, while hand-written SVG stays compact and uses position, grouping, and color deliberately.
 
 | Content | Form |
 |---------|------|
-| Any diagram | SVG file |
-| Any diagram in `docs/architecture.md`, and its draft in a Spec delta | SVG file, never Mermaid (§ docs/architecture.md) |
-| A straight chain or a simple tree: ≤ 6 nodes, one direction, no crossing edge; position, grouping, and color carry nothing | Mermaid `TD` inline allowed; never `LR` |
+| Default diagram | SVG file |
+| `docs/architecture.md` and Spec delta drafts | SVG file only (never Mermaid) |
+| Straight chain or simple tree (≤ 6 nodes, 1 direction, no crossing edges, layout/color carry nothing) | Inline Mermaid `flowchart TD` allowed (never `LR`) |
 
-- The Mermaid row is an exception, never a shortcut: a state machine, a cycle, a branch that joins again, layers, a timeline, or a comparison is an SVG.
-- Plans and reviews: § In plans and reviews below. Briefings: `tech-reporting.md` § Briefing. Illustrations: `workflow-illustrate.md`.
-
-```text
-Wrong: an 18-node Mermaid of the layer stack with crossing edges.
-Wrong: a 7-state Mermaid state machine; Mermaid places the back edges and they cross.
-Right: docs/images/layers.svg with three bands; docs/images/export-states.svg with the states in one column.
-Right: Mermaid TD for the four-step chain Read → Parse → Validate → Store.
-```
-
-**In plans and reviews:** a picture (SVG by default) serves the person who approves a plan or a finding. Most steps and findings need none.
-
-- Draw one only when its point is a relation the code spreads over several places: structure (components, layers, ownership, who may call whom), data flow across 3 or more parties or a trust boundary, a state machine or lifecycle with 3 or more states, an order in time (race, interleaving, TOCTOU, lock order), a memory or buffer layout, or a Before/After of one of these.
-- Use a code snippet when the point lives in one or two places: a signature, a check, a condition, a call, a value. A picture that restates a snippet is noise: cut it.
-- Draw at most one picture per plan step or finding, and at most 3 per plan or review file, unless the person asks for more. Spend them first on the Target Solution, an architecture change, and Error findings on races or data flow.
-- ❗ The text stays complete without the picture. An agent builds from `How`, Before/After, and Problem/Fix, never from a picture. A fact only the picture states is missing from the text.
-- Label every node and arrow with a symbol from the code or the Target Solution. The caption names what the picture mirrors (§ SVG).
-- Form: an SVG file; Mermaid only under the exception row of the table above. Animate the SVG when motion carries the point: a value crossing a boundary, two threads interleaving (§ Animation).
+Treat Mermaid as a strict exception, never a shortcut: state machines, cycles, rejoining branches, layers, timelines, and comparisons are always SVG. Briefings: `tech-reporting.md`; illustrations: `workflow-illustrate.md`.
 
 ```text
-Wrong: E1 "Export accepts a duplicate name" gets an SVG with a box Export.Create and an arrow to Store.Add.
-       The Problem/Fix snippet already says it.
-Right: E4 "Two parallel creates both pass Contains" gets an animated two-lane timeline: A Contains → false,
-       B Contains → false, A Add, B Add, two rows. The code reads as sequential; the picture shows the interleaving.
-Right: a plan that moves validation from Cli into Import gets one Before/After component SVG in its Target Solution.
-       Its steps get none.
+Wrong: 18-node Mermaid layer stack with crossing edges; 7-state Mermaid state machine with back-edges.
+Right: docs/images/layers.svg (3 bands); docs/images/export-states.svg (1 column); Mermaid TD for 4-step chain Read → Parse → Validate → Store.
 ```
 
-**Mermaid** (exception row only): write a fenced `mermaid` block with `flowchart TD`. Label nodes with names from the code or the domain glossary.
+**In plans and reviews:** most steps/findings need no diagram. Draw one (≤ 1 per step/finding, ≤ 3 per file unless asked; prioritize Target Solution, architecture edits, race/flow Errors) only for multi-place relations: structure/ownership/deps, data flow across ≥ 3 parties or trust boundary, ≥ 3-state lifecycle, timing/race/TOCTOU/lock order, memory/buffer layout, or Before/After of these. Use code snippets for 1–2-place points (cut diagrams restating snippets). Label nodes/arrows with code/Target Solution symbols; animate only when motion carries the point.
+- ❗ Keep text complete without the picture: executing agents build from `How`, Before/After, and Problem/Fix, never from images.
 
-**SVG:**
+```text
+Wrong: E1 "Export accepts duplicate name" gets an SVG of Export.Create → Store.Add (snippet already shows it).
+Right: E4 race gets an animated 2-lane timeline showing A/B interleaved Contains → false, Add, Add.
+Right: Plan moving validation from Cli to Import gets one Before/After component SVG in Target Solution; none in steps.
+```
 
-- Store it as `docs/images/<slug>.svg`. Embed it relative to the doc: `![{what it shows, one sentence}](images/<slug>.svg)`. On the next line, write a caption that names the code it mirrors or its data source: `Mirrors: [`ImportCommand`](../src/Import/ImportCommand.cs).`
-- Write it by hand. Never add a generator, a script, or a package for it (Section 4.7).
-- Set `viewBox` with width ≤ 800; no fixed `width` or `height`. Add `<title>` and `<desc>` (the text equivalent). Write text as `<text>` of ≥ 14 units. Add the copyright comment per `tech-solution.md` (`<!-- {COPYRIGHT} -->` without that skill).
-- ❗ Treat an SVG as active content. Never `<script>`, `<foreignObject>`, an event attribute, an external `href`, `@import`, or an embedded raster.
-- Define colors as CSS variables in an inline `<style>` with a `prefers-color-scheme: dark` override. Never let color carry meaning alone: add a label or a pattern.
-- Take chart values from real data (a measurement, a file, a table) and repeat them in the caption or a table below. Never invent a number or round it to fit.
-- Use a raster image (PNG) only for a screenshot, with alt text and width ≤ 1200 px.
-- Outside `docs/`: store a plan’s SVG as `plans/plans_<slug>_<name>.svg`, a review’s as `reviews/review_<slug>_<name>.svg`, a Spec delta's component diagram as `reviews/delta_<slug>_components.svg`, a briefing’s SVG next to it as `reviews/briefing_<slug>_<name>.svg`, an illustration as `illustrations/<slug>.svg` (`workflow-illustrate.md`).
-
-**Animation:**
-
-- Animate only when the motion shows a state change, an order, or a flow. Never as decoration.
-- Use CSS `@keyframes` inside the SVG. Never script or SMIL: `prefers-reduced-motion` cannot stop SMIL.
-- Put the final state in the base style and the start in `from`. Under `prefers-reduced-motion: reduce`, set `animation: none`: the still shows the complete message.
-- Keep one cycle ≤ 10 s. Move one element at a time. Never flash more than 3 times per second.
-- Tell the sequence in `<desc>`, so the animation adds nothing a reader cannot get from the text.
+**SVG rules:**
+- Save in `docs/images/<slug>.svg` (outside `docs/`: `plans/plans_<slug>_<name>.svg`, `reviews/review_<slug>_<name>.svg`, `reviews/delta_<slug>_components.svg`, `reviews/briefing_<slug>_<name>.svg`, `illustrations/<slug>.svg`). Embed relative: `![{one-sentence alt}](images/<slug>.svg)` followed by `Mirrors: [`ImportCommand`](../src/Import/ImportCommand.cs).`
+- Write by hand; never add a generator/script/package (Section 4.7).
+- Use `viewBox` width ≤ 800, no fixed `width`/`height`, `<title>` + `<desc>`, `<text>` ≥ 14 units, copyright comment (`<!-- {COPYRIGHT} -->`).
+- ❗ Treat SVG as active content: forbid `<script>`, `<foreignObject>`, event attributes, external `href`, `@import`, and embedded rasters.
+- Define colors via CSS variables in `<style>` with `prefers-color-scheme: dark`; never encode meaning by color alone. Use real unrounded data repeated in caption/table. Use PNG only for screenshots (alt text, ≤ 1200 px).
+- **Animation:** animate only state changes, order, or flow via inline CSS `@keyframes` (never script/SMIL). Put final state in base style, start in `from`, disable under `prefers-reduced-motion: reduce`, cycle ≤ 10 s, 1 element at a time, ≤ 3 flashes/s, describe sequence in `<desc>`.
 
 Copy the depth, not the content:
 
@@ -251,7 +199,7 @@ Copy the depth, not the content:
 <!-- {COPYRIGHT} -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 120" role="img">
   <title>Import flow</title>
-  <desc>The CLI hands invoice files to Import, which calls Validation. Validation does no I/O.</desc>
+  <desc>Cli hands invoices to Import, which calls Validation (no I/O).</desc>
   <style>
     :root { --box: #e8eefc; --line: #2b4a9a; --text: #101828; }
     @media (prefers-color-scheme: dark) { :root { --box: #1d2740; --line: #8fb0ff; --text: #e6ebf5; } }
@@ -268,8 +216,7 @@ Copy the depth, not the content:
 </svg>
 ```
 
-Animation: add `<circle class="packet" cx="70" cy="60" r="6"/>` after the nodes, and this fragment to the `<style>` block. The packet travels from Cli to Import and rests there.
-
+Animation add-on (`<circle class="packet" cx="70" cy="60" r="6"/>` + CSS):
 ```css
 .packet { transform: translateX(170px); animation: send 4s ease-in-out infinite; }
 @keyframes send { from { transform: translateX(0); } }

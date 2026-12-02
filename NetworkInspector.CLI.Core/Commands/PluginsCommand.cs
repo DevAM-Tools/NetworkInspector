@@ -84,28 +84,40 @@ internal static class PluginsCommand
             throw new ArgumentException(Invariant($"Unknown option '{args[i]}' for 'plugins list'."));
         }
 
-        // Open the session (settings, plugin load, plugin start) and print the report it holds. The report is read before the
-        // session is disposed, which stops the plugins again.
-        (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(settings.Build(), io, cancellationToken)
-            .ConfigureAwait(false);
-        if (session is null)
+        // Open the session (settings, plugin load, plugin start) under two-stage stop handling and print the report it holds.
+        CliSettingsOptions builtSettings = settings.Build();
+        return await CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
-            return openExit;
-        }
-
-        await using (session.ConfigureAwait(false))
-        {
-            if (json)
+            stop.SetStep("starting plugins");
+            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(builtSettings, io, stop.InputStopToken)
+                .ConfigureAwait(false);
+            if (session is null)
             {
-                io.Out.WriteLine(_ToJson(session.Report));
+                return openExit;
             }
-            else
-            {
-                _WriteText(session.Report, io.Out);
-            }
-        }
 
-        return (int)ExitCode.Success;
+            await using (session.ConfigureAwait(false))
+            {
+                stop.SetStep("listing plugins");
+                try
+                {
+                    if (json)
+                    {
+                        io.Out.WriteLine(_ToJson(session.Report));
+                    }
+                    else
+                    {
+                        _WriteText(session.Report, io.Out);
+                    }
+                }
+                finally
+                {
+                    stop.SetStep("stopping plugins");
+                }
+            }
+
+            return (int)ExitCode.Success;
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>

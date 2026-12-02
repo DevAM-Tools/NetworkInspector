@@ -152,36 +152,45 @@ internal static class SettingsCommand
         // Plugins are loaded on purpose: their settings only exist (with type, range, and description) while the plugin is
         // loaded. A stored value of a plugin that is not loaded is still reachable as an orphan.
         SettingsArguments arguments = new(command, positional, scope, group, json, limits, format, built);
-        (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(arguments.Options, io, cancellationToken)
-            .ConfigureAwait(false);
-        if (session is null)
+        return await CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
-            return openExit;
-        }
+            stop.SetStep("starting plugins");
+            (CliPluginSession? session, int openExit) = await CliPluginSession.OpenAsync(arguments.Options, io, stop.InputStopToken)
+                .ConfigureAwait(false);
+            if (session is null)
+            {
+                return openExit;
+            }
 
-        await using (session.ConfigureAwait(false))
-        {
-            // Only the write paths can fail with a persistence error (locked folder, I/O); it is a runtime failure (3), not a
-            // usage error. All other failures were refused by the lookup and the Core codec before anything was written.
-            try
+            await using (session.ConfigureAwait(false))
             {
-                return arguments.Command switch
+                stop.SetStep("updating settings");
+                // Only the write paths can fail with a persistence error (locked folder, I/O); it is a runtime failure (3), not a
+                // usage error. All other failures were refused by the lookup and the Core codec before anything was written.
+                try
                 {
-                    "LIST" => _List(session, arguments, io),
-                    "GET" => _Get(session, arguments, io),
-                    "SET" => _Set(session, arguments, io),
-                    "DESCRIBE" => arguments.Limits
-                        ? SettingsDescribe.RunLimits(session, arguments.Scope, arguments.Group, arguments.Format, io)
-                        : SettingsDescribe.RunOne(session, arguments.Positional[0], arguments.Scope, arguments.Group, arguments.Format, io),
-                    _ => _Reset(session, arguments, io),
-                };
+                    return arguments.Command switch
+                    {
+                        "LIST" => _List(session, arguments, io),
+                        "GET" => _Get(session, arguments, io),
+                        "SET" => _Set(session, arguments, io),
+                        "DESCRIBE" => arguments.Limits
+                            ? SettingsDescribe.RunLimits(session, arguments.Scope, arguments.Group, arguments.Format, io)
+                            : SettingsDescribe.RunOne(session, arguments.Positional[0], arguments.Scope, arguments.Group, arguments.Format, io),
+                        _ => _Reset(session, arguments, io),
+                    };
+                }
+                catch (PersistenceSettingsException ex)
+                {
+                    io.Error.WriteLine("Error: " + ex.Message);
+                    return (int)ExitCode.RuntimeError;
+                }
+                finally
+                {
+                    stop.SetStep("stopping plugins");
+                }
             }
-            catch (PersistenceSettingsException ex)
-            {
-                io.Error.WriteLine("Error: " + ex.Message);
-                return (int)ExitCode.RuntimeError;
-            }
-        }
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Parses <c>application</c>, <c>profile</c>, or (for list) <c>all</c>, ignoring case.</summary>

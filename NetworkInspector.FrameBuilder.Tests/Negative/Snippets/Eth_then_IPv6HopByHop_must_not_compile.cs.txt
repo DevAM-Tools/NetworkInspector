@@ -1,0 +1,7 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+// An IPv6 extension header lives under an IP protocol field: IPv6HopByHopLayer is an
+// INetworkChild only, and the outer EthernetLayer is an IAcceptsLinkChild.
+var bad = FrameStack
+    .Start(new EthernetLayer(_Dst, _Src))
+    .Then(new IPv6HopByHopLayer());

@@ -1,12 +1,14 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
 /// Terminating node of every cons-list.  All recursive operations bottom out here.
 /// </summary>
-public readonly struct StackEnd : IStackNode, IStatelessStack
+public readonly struct StackEnd : IStackNode, IStatelessStack, IFixPhaseParticipant
 {
+    #region Stack shape (empty)
+
     /// <inheritdoc />
     public int Depth
     {
@@ -35,6 +37,15 @@ public readonly struct StackEnd : IStackNode, IStatelessStack
         get => false;
     }
 
+    #endregion
+
+    #region Write walk and post-fix (no-ops)
+
+    /// <summary>Returns no phase: the end of the cons-list holds no layer (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns><see cref="FixPhaseMask.None"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.None;
+
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public int WriteHeaders<TInterceptor>(
@@ -53,7 +64,8 @@ public readonly struct StackEnd : IStackNode, IStatelessStack
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void PatchHeadAsOuterFromInner(scoped Span<byte> frame, int myHeadOffset, ushort innerProtocol)
+    public void PatchHeadAsOuterFromInner<TChild>(scoped Span<byte> frame, int myHeadOffset, in TChild child)
+        where TChild : struct
     {
     }
 
@@ -74,18 +86,25 @@ public readonly struct StackEnd : IStackNode, IStatelessStack
     {
     }
 
+    #endregion
+
+    #region Fragmentation (nothing to find or patch)
+
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetFragmentableInfo(
         scoped ReadOnlySpan<int> offsets,
         out int headerOffset, out int headerEndOffset,
-        out bool canFragment, out FragmentationKind kind, out int alignment)
+        out bool canFragment, out FragmentationKind kind, out int alignment,
+        out int depth, out int laterHeaderEndOffset)
     {
         headerOffset = 0;
         headerEndOffset = 0;
         canFragment = false;
         kind = FragmentationKind.NetworkLayer;
         alignment = 8;
+        depth = 0;
+        laterHeaderEndOffset = 0;
         return false;
     }
 
@@ -94,7 +113,15 @@ public readonly struct StackEnd : IStackNode, IStatelessStack
     public void PatchFragmentable(
         scoped Span<byte> frame, scoped ReadOnlySpan<int> offsets,
         int frameDataLength, int fragmentPayloadOffset,
-        bool moreFragments, FragmentationKind activeKind)
+        bool moreFragments, int targetDepth)
+    {
+    }
+
+    /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteOuterHeaders(
+        scoped Span<byte> frame, scoped ReadOnlySpan<int> offsets,
+        scoped ref SessionState state, int targetDepth)
     {
     }
 
@@ -105,4 +132,6 @@ public readonly struct StackEnd : IStackNode, IStatelessStack
         int frameLength, scoped ref PostFixContext ctx, int maxHeaderEndOffset)
     {
     }
+
+    #endregion
 }

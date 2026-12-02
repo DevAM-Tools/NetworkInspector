@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -23,15 +23,29 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// </remarks>
 public readonly struct IPv6FragmentExtensionLayerWithAutoId :
-    IStatefulLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer, IProvidesProtocolType,
-    IProvidesNextProtocolValue<IpNextProtocolKind>, IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader,
+    IFixPhaseParticipant, IStatefulLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer, IProvidesProtocolType,
+    INetworkChild, IAcceptsNetworkChild, IProvidesIPv6PseudoHeader,
     IFragmentable
 {
+    #region Wire layout
+
+    /// <summary>Offset of the 8-bit Next Header field from the start of the Fragment header (RFC 8200 §4.5).</summary>
     private const int _NextHeaderOffset = 0;
+
+    /// <summary>Offset of the 16-bit Fragment Offset (13 bits) + Res (2 bits) + M flag word (RFC 8200 §4.5).</summary>
     private const int _FragmentOffsetAndFlagsOffset = 2;
+
+    /// <summary>Mask of the M (More Fragments) flag, the lowest bit of the fragment word.</summary>
     private const ushort _MoreFragmentsMask = 0x0001;
 
+    #endregion
+
+    #region Configuration and construction
+
+    /// <summary>Pinned Next Header value; <c>0</c> means the write walk patches it from the inner layer.</summary>
     private readonly byte _ExplicitNextHeader;
+
+    /// <summary>Identification value the session counter starts from (<see cref="InitializeState"/>).</summary>
     private readonly uint _SeedIdentification;
 
     /// <summary>Creates a stateful auto-id IPv6 Fragment extension header layer.</summary>
@@ -50,6 +64,10 @@ public readonly struct IPv6FragmentExtensionLayerWithAutoId :
         _ExplicitNextHeader = nextHeader.TryGetExplicit(out byte nh) ? nh : (byte)0;
     }
 
+    #endregion
+
+    #region Layer contract
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -65,11 +83,29 @@ public readonly struct IPv6FragmentExtensionLayerWithAutoId :
     }
 
     /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ExtensionProtocol;
+    }
+
+    /// <inheritdoc />
     public byte ExtensionProtocol
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.IPv6Fragment;
     }
+
+    #endregion
+
+    #region Identification counter and header write
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -110,7 +146,17 @@ public readonly struct IPv6FragmentExtensionLayerWithAutoId :
         }
     }
 
+    #endregion
+
+    #region Post-fix and fragmentation
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.PublishPseudoHeader;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -154,4 +200,6 @@ public readonly struct IPv6FragmentExtensionLayerWithAutoId :
         }
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _FragmentOffsetAndFlagsOffset, 2), word);
     }
+
+    #endregion
 }

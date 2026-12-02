@@ -15,7 +15,7 @@ internal sealed class BaseStylesheet
         ETag = StyleAssets.ETagOf(text);
     }
 
-    /// <summary>File names in the order they are concatenated; later steps append their file here.</summary>
+    /// <summary>File names in the order they are concatenated into the base layer.</summary>
     internal static ImmutableArray<string> Order { get; } = ["foundation.css", "shell.css", "overlays.css", "pages.css", "popups.css", "forms.css", "lists.css", "settings.css", "listpages.css",
         "dashboard.css"];
 

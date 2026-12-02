@@ -1,12 +1,10 @@
 # Source Generator Rules
 
-Load when generator code or `IIncrementalGenerator` is in scope. Extends Sections 4.1–4.6 in `copilot-instructions.md`.
+Load when generator code or `IIncrementalGenerator` is in scope (extends Sections 4.1–4.6).
 
 ## Architecture
 
-- Build new generators as `IIncrementalGenerator`.
-- Do not use `ISourceGenerator` or walk `Compilation.SyntaxTrees` unless a comment records why incremental is impossible.
-- Keep pipelines deterministic and side-effect free.
+- Implement new generators with `IIncrementalGenerator`; avoid `ISourceGenerator` or walking `Compilation.SyntaxTrees` unless commented why incremental is impossible. Keep pipelines deterministic and side-effect free.
 
 ```csharp
 // Wrong: context.Compilation.SyntaxTrees in ISourceGenerator.Execute
@@ -15,28 +13,19 @@ Load when generator code or `IIncrementalGenerator` is in scope. Extends Section
 
 ## Target framework
 
-- Generators target `netstandard2.0` (`tech-solution.md`); `tech-csharp.md` applies with this carve-out: APIs newer than `netstandard2.0` are unavailable in the generator project — no `FrozenDictionary`, `SearchValues`, `Vector128` / `Vector256`, `ArgumentNullException.ThrowIfNull` and the other guard helpers, `System.Threading.Lock`, or `required` members without polyfills. Use the `netstandard2.0` equivalents (`Dictionary` built once, explicit `if (x is null) throw new ArgumentNullException(nameof(x));`, `lock` on a private `object`).
-- Generated code targets the **consumer’s** framework and may use its APIs only when the generator checks the consumer’s language version or available types first.
+- Target `netstandard2.0` (`tech-solution.md`). Carve-out to `tech-csharp.md`: unavailable APIs (`FrozenDictionary`, `SearchValues`, `Vector128`/`Vector256`, `ArgumentNullException.ThrowIfNull`, `System.Threading.Lock`, `required`, `InvariantStringHelper`) use `netstandard2.0` equivalents (`Dictionary` built once, `if (x is null) throw new ArgumentNullException(nameof(x));`, `lock` on private `object`, `FormattableString.Invariant`).
+- Target the **consumer's** framework in generated code only after checking consumer language version or available types.
 
-## Generated Code
+## Generated Code & Symbols
 
-- Emit code that compiles with zero warnings under the consumer’s build settings.
-- Fix the generator when generated code warns. Do not suppress in the consumer to hide generator output.
-- Apply the same quality rules as handwritten code (Section 4).
+- Emit code following Section 4 that compiles with zero warnings under consumer build settings; fix the generator instead of suppressing in the consumer.
+- Use `nameof(...)` and `typeof(...)` instead of hard-coded symbol strings; use a literal only when required by the API and comment why.
 
-## Symbols
+## Verification & Commands
 
-- Use `nameof(...)` and `typeof(...)`. Do not hard-code symbol strings.
-- Use a fixed literal only when the API requires it; document why `nameof`/`typeof` cannot apply.
-
-## Verification
-
-- Test functional output and incremental recomputation scope per `tech-test.md` + `tech-tunit.md`.
-- Rebuild the consumer project in Release and confirm generated files stay warning-free.
-
-## Commands
+- Test functional output and incremental recomputation scope (`tech-test.md` + `tech-tunit.md`); rebuild consumer in Release warning-free.
 
 ```bash
 dotnet build path/Generator.csproj -c Release
-dotnet test path/Generator.Tests.csproj -c Release
+dotnet test --project path/Generator.Tests.csproj -c Release
 ```

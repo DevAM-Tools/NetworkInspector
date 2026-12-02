@@ -103,7 +103,7 @@ internal sealed class EthernetTsharkTests
         }
 
         // Full type-plumbing required to add the FCS trailer; mirrors the pattern
-        // used in TrailerAndInterceptorSmokeTests.EthernetFcs_AppendsValidCrc32.
+        // used in TrailerAndInterceptorSmokeTests.EthernetFcsAppendsValidCrc32.
         CreatedStack<
             StatelessStack<UdpLayer,
                 StatelessStack<IPv4Layer,

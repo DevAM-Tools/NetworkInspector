@@ -411,17 +411,17 @@ internal sealed class BuiltInSourceTests
         SourceRegistration[] registrations =
         [
             BlfSourceRegistration.Create(), PcapngSourceRegistration.Create(), PcapSourceRegistration.Create(),
-            AscSourceRegistration.Create(), RandomSourceRegistration.Create(),
+            AscSourceRegistration.Create(), RandomSourceRegistration.Create(), LiveSourceRegistration.Create(),
         ];
-        string[] extensions = [".blf", ".pcapng", ".pcap", ".asc", ""];
+        string[] extensions = [".blf", ".pcapng", ".pcap", ".asc", "", ""];
 
         await Assert.That(registrations.Select(static r => r.Kind).ToArray())
-            .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC", "Random"], CollectionOrdering.Matching);
+            .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC", "Random", "Live"], CollectionOrdering.Matching);
         for (int i = 0; i < registrations.Length; i++)
         {
             SourceRegistration registration = registrations[i];
             await Assert.That(string.Join(",", registration.FileExtensions)).IsEqualTo(extensions[i]);
-            await Assert.That(registration.AllowsMultipleFiles).IsEqualTo(registration.Kind != "Random");
+            await Assert.That(registration.AllowsMultipleFiles).IsEqualTo(registration.Kind is not ("Random" or "Live"));
             await Assert.That(registration.UiName).IsNotEmpty();
             await Assert.That(registration.Description).IsNotEmpty();
 
@@ -493,7 +493,7 @@ internal sealed class BuiltInSourceTests
         PluginRegistry registry = harness.Registry;
 
         await Assert.That(registry.Sources.Select(static source => source.Kind).ToArray())
-            .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC", "Random", "SampleGen"], CollectionOrdering.Matching);
+            .IsEquivalentTo(["BLF", "PCAPNG", "PCAP", "ASC", "Random", "Live", "SampleGen"], CollectionOrdering.Matching);
 
         // The plugin source is created and read exactly like a built-in one, and a standard stack with the sample
         // contribution decodes its frames.

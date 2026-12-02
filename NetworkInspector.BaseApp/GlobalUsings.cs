@@ -26,12 +26,11 @@ global using System.Security.Cryptography;
 global using System.Security.Principal;
 global using System.Text;
 global using System.Text.Json;
-global using System.Text.Json.Serialization;
 global using System.Text.Json.Nodes;
 global using System.Text.Json.Schema;
+global using System.Text.Json.Serialization;
 global using System.Threading;
 global using System.Threading.Tasks;
-global using static InvariantStringHelper.InvariantText;
 #endregion
 
 #region Microsoft
@@ -41,7 +40,6 @@ global using Microsoft.AspNetCore.Components.Rendering;
 global using Microsoft.AspNetCore.Components.Server;
 global using Microsoft.AspNetCore.Components.Server.Circuits;
 global using Microsoft.AspNetCore.Components.Web;
-
 global using Microsoft.AspNetCore.Connections;
 global using Microsoft.AspNetCore.Connections.Features;
 global using Microsoft.AspNetCore.Hosting;
@@ -58,7 +56,8 @@ global using Microsoft.Extensions.Primitives;
 global using Microsoft.JSInterop;
 #endregion
 
-#region ModelContextProtocol
+#region Third-party
+global using static InvariantStringHelper.InvariantText;
 global using ModelContextProtocol;
 global using ModelContextProtocol.AspNetCore;
 global using ModelContextProtocol.Protocol;
@@ -92,20 +91,20 @@ global using NetworkInspector.BaseApp.Access;
 global using NetworkInspector.BaseApp.Agents;
 global using NetworkInspector.BaseApp.Agents.Mcp;
 global using NetworkInspector.BaseApp.Agents.Rest;
+global using NetworkInspector.BaseApp.Clipboard;
 global using NetworkInspector.BaseApp.Components;
-global using NetworkInspector.BaseApp.Components.Shared;
 global using NetworkInspector.BaseApp.Components.Pages;
-global using NetworkInspector.BaseApp.Components.Pages.Settings;
 global using NetworkInspector.BaseApp.Components.Pages.Lists;
-global using NetworkInspector.BaseApp.Components.Shell;
+global using NetworkInspector.BaseApp.Components.Pages.Settings;
 global using NetworkInspector.BaseApp.Components.Popups;
+global using NetworkInspector.BaseApp.Components.Shared;
+global using NetworkInspector.BaseApp.Components.Shell;
+global using NetworkInspector.BaseApp.Dashboard;
 global using NetworkInspector.BaseApp.Hosting;
+global using NetworkInspector.BaseApp.Lists;
 global using NetworkInspector.BaseApp.Logging;
 global using NetworkInspector.BaseApp.Styling;
-global using NetworkInspector.BaseApp.Lists;
-global using NetworkInspector.BaseApp.Clipboard;
 global using NetworkInspector.BaseApp.Widgets;
-global using NetworkInspector.BaseApp.Dashboard;
 
 // The declared tool of a top row wins over ModelContextProtocol.Protocol.Tool (both namespaces are imported); the MCP code names
 // its tool type in full.

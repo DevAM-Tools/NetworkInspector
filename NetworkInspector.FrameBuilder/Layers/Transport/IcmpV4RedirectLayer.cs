@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -14,11 +14,12 @@ namespace NetworkInspector.FrameBuilder;
 ///                   2=Redirect for TOS and network, 3=Redirect for TOS and host)
 /// Bytes 2-3:  Checksum
 /// Bytes 4-7:  Gateway Internet Address (IPv4)
-/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (via EmitFrame)
+/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (the payload passed to Build)
 /// </code>
 /// <para><b>Thread safety:</b> immutable value type; safe for concurrent use.</para>
 /// </remarks>
-public readonly struct IcmpV4RedirectLayer : IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+public readonly struct IcmpV4RedirectLayer :
+    IFixPhaseParticipant, IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, INetworkChild
 {
     /// <summary>Redirect for the network.</summary>
     public const byte CodeRedirectForNetwork = 0;
@@ -32,6 +33,7 @@ public readonly struct IcmpV4RedirectLayer : IStatelessLayer, IPseudoHeaderIndep
     /// <summary>Redirect for the TOS and host.</summary>
     public const byte CodeRedirectForTosHost = 3;
 
+    /// <summary>Generic ICMPv4 layer that holds type 5, the code and the gateway address word and does all writing.</summary>
     private readonly IcmpV4Layer _Inner;
 
     /// <summary>Creates an ICMPv4 Redirect layer.</summary>
@@ -63,10 +65,23 @@ public readonly struct IcmpV4RedirectLayer : IStatelessLayer, IPseudoHeaderIndep
     }
 
     /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Icmp;
+    }
+
+    /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
 
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.FixPhasesOf(in _Inner);
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
         => _Inner.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx);

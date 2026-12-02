@@ -2,6 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.BaseApp.Core\NetworkInspector.BaseApp.Core.csproj" />
+    <ProjectReference Include="..\NetworkInspector.BaseApp.LimitRegisterTool\NetworkInspector.BaseApp.LimitRegisterTool.csproj" />
     <!-- The test kind is an application assembly; the test plugins are registered as built-ins or copied for the path scan. -->
     <ProjectReference Include="..\NetworkInspector.BaseApp.Core.Tests.TestKind\NetworkInspector.BaseApp.Core.Tests.TestKind.csproj" />
     <ProjectReference Include="..\NetworkInspector.BaseApp.Core.Tests.TestPlugins\NetworkInspector.BaseApp.Core.Tests.TestPlugins.csproj" />

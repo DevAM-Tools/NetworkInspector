@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -20,8 +20,9 @@ namespace NetworkInspector.FrameBuilder;
 /// per-session state is carried in a pooled <see cref="Internals"/> object.
 /// <see cref="Open"/> rents an <see cref="Internals"/> from the pool (or
 /// allocates one) and wraps it in a fresh <see cref="Session{TStack,TTrailer,TInterceptor}"/>
-/// handle.  <see cref="Dispose"/> increments the <see cref="Internals"/> version counter
-/// and returns the internals to the pool, while the lightweight handle is
+/// handle.  <see cref="Dispose"/> increments the <see cref="Internals"/> version counter,
+/// clears the stack values, trailer, interceptor and state (so the pool never keeps a
+/// caller's memory alive) and returns the internals to the pool, while the lightweight handle is
 /// left for the GC.  The pool is bounded by <see cref="PoolCapacity"/>; once
 /// full, <see cref="Dispose"/> drops the internals for the GC instead.
 /// </para>
@@ -45,13 +46,18 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     where TTrailer : struct, ITrailerLayer
     where TInterceptor : struct, IFrameInterceptor
 {
-    /// <summary>Maximum number of pooled internals instances kept alive per concrete generic instantiation.</summary>
-    public const int PoolCapacity = 8;
+    #region Pooled internals
 
-    // -----------------------------------------------------------------
-    // Pooled mutable state — the object that travels through the pool.
-    // The Session handle is never pooled; only Internals is.
-    // -----------------------------------------------------------------
+    // The object that travels through the pool carries every mutable field of a session.  The Session handle
+    // itself is never pooled; only Internals is.
+
+    /// <summary>Maximum number of pooled internals instances kept alive per concrete generic instantiation.</summary>
+    /// <remarks>
+    /// TUNE: eight idle internals cover the sessions a test or a generator typically keeps open at once per stack
+    /// shape, so a reopened session reuses one without allocating; a ninth concurrent session still works and only
+    /// allocates.  Changes no result, only how often <see cref="Open"/> allocates; the linear pool scan stays short.
+    /// </remarks>
+    public const int PoolCapacity = 8;
 
     /// <summary>
     /// Holds all mutable per-session fields.  Pooled to avoid allocation on
@@ -66,9 +72,22 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         /// </summary>
         internal static readonly Internals?[] Pool = new Internals?[PoolCapacity];
 
+        /// <summary>Cons-list values of the open session; <c>default</c> while pooled.</summary>
         internal TStack Values;
+
+        /// <summary>Trailer of the open session; <c>default</c> while pooled.</summary>
         internal TTrailer Trailer;
+
+        /// <summary>Interceptor of the open session; <c>default</c> while pooled.</summary>
         internal TInterceptor Interceptor;
+
+        /// <summary>
+        /// Layout of <see cref="Values"/> precomputed by the created stack; <c>default</c> (read per packet
+        /// instead) while pooled or when the created stack could not precompute it.
+        /// </summary>
+        internal StackLayoutDescriptor Layout;
+
+        /// <summary>Per-flow counters of the open session; <c>default</c> while pooled.</summary>
         internal SessionState State;
 
         /// <summary>
@@ -77,20 +96,31 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         /// The outer Session handle captures this value in <see cref="_OpenVersion"/>
         /// at construction time; a mismatch means the handle is stale.
         /// </summary>
+        /// <remarks>
+        /// Thread safety: written only through <see cref="Interlocked.Increment(ref uint)"/> and read
+        /// through <see cref="Volatile.Read(ref readonly uint)"/>, because the pool hands the
+        /// internals between threads.
+        /// </remarks>
         internal uint Version;
     }
 
-    // -----------------------------------------------------------------
-    // Handle fields — set once at construction, never mutated.
-    // -----------------------------------------------------------------
+    #endregion
 
+    #region Handle lifecycle and stale-handle detection
+
+    // The handle fields _I and _OpenVersion are set once at construction; only _Disposed changes, in Dispose.
+
+    /// <summary>The pooled mutable state this handle leased at open time.</summary>
     private readonly Internals _I;
 
     /// <summary>Version of <see cref="_I"/> captured when this handle was created.</summary>
     private readonly uint _OpenVersion;
 
+    /// <summary><c>true</c> after <see cref="Dispose"/> of this handle; makes it idempotent.</summary>
     private bool _Disposed;
 
+    /// <summary>Wraps leased <paramref name="internals"/> in a new handle and captures their current version.</summary>
+    /// <param name="internals">Internals rented from the pool or newly allocated; already reset for this session.</param>
     private Session(Internals internals)
     {
         _I = internals;
@@ -98,11 +128,17 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Opens a session — internal use only; called via <see cref="StatefulCreatedStack{TStack,TTrailer,TInterceptor}.OpenSession"/>.</summary>
+    /// <param name="values">Layer values of the session; never changed while it is open.</param>
+    /// <param name="trailer">Trailer.</param>
+    /// <param name="interceptor">Interceptor.</param>
+    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it per packet.</param>
+    /// <returns>The new session handle.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Session<TStack, TTrailer, TInterceptor> Open(
         in TStack values,
         in TTrailer trailer,
-        in TInterceptor interceptor)
+        in TInterceptor interceptor,
+        in StackLayoutDescriptor layout)
     {
         Internals internals = _TryRentFromPool() ?? new Internals();
         // Reset any state carried over from a pooled instance BEFORE copying the
@@ -112,10 +148,14 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         internals.Values = values;
         internals.Trailer = trailer;
         internals.Interceptor = interceptor;
+        internals.Layout = layout;
         internals.Values.InitializeStatefulState(ref internals.State);
         return new Session<TStack, TTrailer, TInterceptor>(internals);
     }
 
+    /// <summary>Takes one idle internals instance out of the pool of this generic instantiation.</summary>
+    /// <returns>A pooled instance the caller now owns exclusively; <c>null</c> when every slot is empty.</returns>
+    /// <remarks>Thread safety: lock-free; concurrent renters never receive the same instance.</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Internals? _TryRentFromPool()
     {
@@ -143,37 +183,84 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     /// or if the underlying internals object has since been re-rented by another caller
     /// (stale-handle detection via version mismatch).
     /// </summary>
+    /// <remarks>
+    /// The version is read with <see cref="Volatile.Read(ref readonly uint)"/>: <see cref="Dispose"/> of
+    /// another handle of the same pooled internals may advance it on another thread, and a
+    /// plain read could keep using a stale register copy.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">The session has been disposed or the handle is stale.</exception>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private void _ThrowIfDisposed()
     {
-        if (_Disposed || _I.Version != _OpenVersion)
+        if (_Disposed || Volatile.Read(ref _I.Version) != _OpenVersion)
         {
             _ThrowDisposed();
         }
     }
 
+    /// <summary>Throws the <see cref="ObjectDisposedException"/> of <see cref="_ThrowIfDisposed"/>.</summary>
+    /// <exception cref="ObjectDisposedException">Always.</exception>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private void _ThrowDisposed() =>
         throw new ObjectDisposedException(GetType().Name);
 
+    #endregion
 
+    #region Stack geometry
 
     /// <summary>
-    /// Sum of every layer's header size in bytes.  Use this to size destination
-    /// buffers: <c>HeaderSize + payloadLength</c> is the exact wire-frame size
-    /// for unfragmented traffic.
+    /// Sum of every layer's header size in bytes, without the trailer.  An unfragmented
+    /// frame is exactly <c>HeaderSize + payloadLength + </c><see cref="TrailerSize"/> bytes long;
+    /// size the destination buffer of a single-frame build with that sum.
     /// </summary>
-    public int HeaderSize => _I.Values.TotalHeaderSize;
+    /// <exception cref="ObjectDisposedException">
+    /// The session has been disposed or the handle is stale; the pooled internals may
+    /// already describe another session's stack.
+    /// </exception>
+    public int HeaderSize
+    {
+        get
+        {
+            _ThrowIfDisposed();
+            return _I.Values.TotalHeaderSize;
+        }
+    }
 
     /// <summary>Trailer size in bytes (0 when <typeparamref name="TTrailer"/> is <see cref="NoTrailer"/>).</summary>
-    public int TrailerSize => _I.Trailer.TrailerSize;
+    /// <exception cref="ObjectDisposedException">The session has been disposed or the handle is stale.</exception>
+    public int TrailerSize
+    {
+        get
+        {
+            _ThrowIfDisposed();
+            return _I.Trailer.TrailerSize;
+        }
+    }
 
     /// <summary>
-    /// Smallest MTU asserted along the cons-list, in bytes; <see cref="int.MaxValue"/>
-    /// when no layer asserts an MTU.  Frames larger than this value will be
-    /// fragmented by <see cref="NextPacket(System.ReadOnlySpan{byte})"/>.
+    /// Smallest MTU asserted along the cons-list, in bytes, trailer included; <see cref="int.MaxValue"/>
+    /// when no layer asserts an MTU.  A packet whose frame would exceed it is split into fragments by
+    /// <see cref="NextPacket(System.ReadOnlySpan{byte})"/> when the stack holds a fragmentable layer that allows it,
+    /// and fails with <see cref="BuildStatus.FragmentationRequired"/> otherwise.
     /// </summary>
-    public int MaxFrameSize => _I.Values.MaxFrameLength;
+    /// <remarks>
+    /// Never allocate a buffer of this size directly: it is <see cref="int.MaxValue"/> for a stack without an MTU.
+    /// Size a fragment buffer with it only when it is finite; size a single-frame buffer as
+    /// <see cref="HeaderSize"/> + payload length + <see cref="TrailerSize"/>.
+    /// </remarks>
+    /// <exception cref="ObjectDisposedException">The session has been disposed or the handle is stale.</exception>
+    public int MaxFrameSize
+    {
+        get
+        {
+            _ThrowIfDisposed();
+            return _I.Values.MaxFrameLength;
+        }
+    }
+
+    #endregion
+
+    #region Packet builds
 
     /// <summary>
     /// Begins a build for the next packet in this session.  The returned
@@ -192,7 +279,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     {
         _ThrowIfDisposed();
         return new StatefulFrameSequence<TStack, TTrailer, TInterceptor>(
-            _I.Values, _I.Trailer, _I.Interceptor, ref _I.State, in _I.Version, payload);
+            _I.Values, _I.Trailer, _I.Interceptor, ref _I.State, in _I.Version, _I.Layout, payload);
     }
 
     /// <summary>
@@ -209,13 +296,16 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         _I.State.TcpAck = ack;
     }
 
-    // ------------------------------------------------------------------
-    // TcpStreamLayer accessors used by TcpConnection.  These intentionally
-    // bypass the TcpAck/TcpNextSeq slots owned by TcpLayerWithAutoSequence
-    // — TcpStreamLayer uses its own dedicated slot set (TcpStream*).
-    // ------------------------------------------------------------------
+    #endregion
+
+    #region TcpStream slot access
+
+    // TcpConnection drives TcpStreamLayer through these accessors.  They intentionally bypass the TcpAck/TcpNextSeq
+    // slots owned by TcpLayerWithAutoSequence: TcpStreamLayer uses its own dedicated slot set (TcpStream*).  Every
+    // accessor throws ObjectDisposedException when the session has been disposed or the handle is stale.
 
     /// <summary>Reads the current TcpStream NextSeq slot without advancing it.</summary>
+    /// <returns>The sequence number the next TcpStream segment carries.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal uint PeekTcpStreamNextSeq()
     {
@@ -224,6 +314,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Reads the current TcpStream Ack slot.</summary>
+    /// <returns>The acknowledgement number the next TcpStream segment carries.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal uint PeekTcpStreamAck()
     {
@@ -232,6 +323,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Replaces the TcpStream NextSeq slot. Used when a SYN was emitted outside the session.</summary>
+    /// <param name="seq">Sequence number the next TcpStream segment carries.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void SetTcpStreamNextSeq(uint seq)
     {
@@ -240,6 +332,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Replaces the TcpStream Ack slot with <paramref name="ack"/>.</summary>
+    /// <param name="ack">Acknowledgement number the next TcpStream segment carries.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void SetTcpStreamAck(uint ack)
     {
@@ -248,6 +341,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Adds <paramref name="delta"/> to the TcpStream Ack slot (wrap-around per uint).</summary>
+    /// <param name="delta">Sequence space the peer consumed, in bytes (SYN and FIN count as one).</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void AdvanceTcpStreamAck(uint delta)
     {
@@ -259,6 +353,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Replaces the TcpStream Window slot with <paramref name="window"/>.</summary>
+    /// <param name="window">TCP window the next TcpStream segment advertises.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void SetTcpStreamWindow(ushort window)
     {
@@ -267,6 +362,7 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
     }
 
     /// <summary>Reads the current TcpStream Window slot.</summary>
+    /// <returns>The TCP window the next TcpStream segment advertises.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal ushort PeekTcpStreamWindow()
     {
@@ -274,7 +370,30 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         return _I.State.TcpStreamWindow;
     }
 
+    /// <summary>Reads the TcpStream Flags slot staged for (or left by) the last frame.</summary>
+    /// <exception cref="ObjectDisposedException">The session has been disposed or the handle is stale.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal byte PeekTcpStreamFlags()
+    {
+        _ThrowIfDisposed();
+        return _I.State.TcpStreamFlags;
+    }
+
+    /// <summary>Reads the TcpStream Urgent-pointer slot staged for (or left by) the last frame.</summary>
+    /// <exception cref="ObjectDisposedException">The session has been disposed or the handle is stale.</exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ushort PeekTcpStreamUrgent()
+    {
+        _ThrowIfDisposed();
+        return _I.State.TcpStreamUrgent;
+    }
+
     /// <summary>Stages all per-frame TcpStream slots in one shot before a NextPacket call.</summary>
+    /// <param name="seq">Sequence number of the segment.</param>
+    /// <param name="ack">Acknowledgement number of the segment.</param>
+    /// <param name="flags">TCP flag byte of the segment.</param>
+    /// <param name="window">Advertised window of the segment.</param>
+    /// <param name="urgent">Urgent pointer of the segment.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void PrepareTcpStreamFrame(uint seq, uint ack, byte flags, ushort window, ushort urgent)
     {
@@ -285,6 +404,10 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         _I.State.TcpStreamWindow = window;
         _I.State.TcpStreamUrgent = urgent;
     }
+
+    #endregion
+
+    #region Disposal and pool return
 
     /// <summary>
     /// Returns the underlying internals to the pool (or drops them when the pool is full)
@@ -302,8 +425,20 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
 
         // Increment the version so any stale references held by former callers
         // will detect the mismatch in _ThrowIfDisposed and receive ObjectDisposedException
-        // even if the internals are re-rented by a new caller.
-        _I.Version++;
+        // even if the internals are re-rented by a new caller.  Interlocked: the readers
+        // (_ThrowIfDisposed, SessionSequenceState.IsSessionLive) use Volatile.Read and may
+        // run on another thread once the internals travel through the pool.
+        Interlocked.Increment(ref _I.Version);
+
+        // Perf: clear the caller's stack values, trailer, interceptor and state before
+        // publishing to the static pool, so a pooled Internals never keeps a caller's
+        // payload memory or an interceptor's captured objects alive for the process
+        // lifetime.  Open overwrites all five on the next rent.
+        _I.Values = default;
+        _I.Trailer = default;
+        _I.Interceptor = default;
+        _I.State = default;
+        _I.Layout = default;
 
         // Try to return internals to pool.  Find an empty slot; if none, drop.
         for (int i = 0; i < PoolCapacity; i++)
@@ -316,4 +451,6 @@ public sealed class Session<TStack, TTrailer, TInterceptor> : IDisposable
         }
         // Pool full → fall through; the GC will collect the internals object.
     }
+
+    #endregion
 }

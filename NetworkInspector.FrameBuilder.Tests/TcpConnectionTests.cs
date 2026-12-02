@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Tests for the C2 stage of the TCP-stream API: the bidirectional
+/// Tests for the bidirectional
 /// <see cref="TcpConnection{TOld,TTail}"/> façade composed of two
 /// <see cref="TcpStreamLayer"/>-driven sessions, the
 /// <see cref="FrameSink"/>-based on-the-fly emission, and the optional
@@ -18,16 +18,30 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(TcpConnectionTests))]
 internal sealed class TcpConnectionTests
 {
-    #region Constants & helpers
+    #region Connection fixture and wire readers
 
+    /// <summary>Ethernet II header size in bytes.</summary>
     private const int _EthHeaderSize = 14;
+
+    /// <summary>IPv4 header size in bytes without options.</summary>
     private const int _IPv4HeaderSize = 20;
+
+    /// <summary>TCP header size in bytes without options; segments of this connection carry no options after the SYNs.</summary>
     private const int _TcpHeaderSize = 20;
+
+    /// <summary>Offset of the TCP header in an Ethernet/IPv4 frame without IPv4 options.</summary>
     private const int _TcpHeaderOffset = _EthHeaderSize + _IPv4HeaderSize;
 
+    /// <summary>Locally administered MAC of the client endpoint.</summary>
     private static readonly MacAddress _ClientMac = MacAddress.FromBytes([0x02, 0, 0, 0, 0, 0x01]);
+
+    /// <summary>Locally administered MAC of the server endpoint.</summary>
     private static readonly MacAddress _ServerMac = MacAddress.FromBytes([0x02, 0, 0, 0, 0, 0x02]);
+
+    /// <summary>Client IPv4 address 10.0.0.1.</summary>
     private static readonly IPv4Address _ClientIp = new(0x0A000001);
+
+    /// <summary>Server IPv4 address 10.0.0.2.</summary>
     private static readonly IPv4Address _ServerIp = new(0x0A000002);
 
     /// <summary>Build the client→server carrier (client MAC/IP as source).</summary>
@@ -50,21 +64,39 @@ internal sealed class TcpConnectionTests
     private static ushort _ReadTcpSrcPort(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_TcpHeaderOffset, 2));
 
+    /// <summary>Reads the TCP sequence number of a frame whose TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame.</param>
+    /// <returns>The big-endian sequence number.</returns>
     private static uint _ReadTcpSeq(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_TcpHeaderOffset + 4, 4));
 
+    /// <summary>Reads the TCP acknowledgment number of a frame whose TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame.</param>
+    /// <returns>The big-endian acknowledgment number.</returns>
     private static uint _ReadTcpAck(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_TcpHeaderOffset + 8, 4));
 
+    /// <summary>Reads the TCP flags byte (CWR … FIN) of a frame whose TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame.</param>
+    /// <returns>Byte 13 of the TCP header; compare with <see cref="TcpFlags"/> constants.</returns>
     private static byte _ReadTcpFlags(ReadOnlySpan<byte> frame)
         => frame[_TcpHeaderOffset + 13];
 
+    /// <summary>Reads the TCP window of a frame whose TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame.</param>
+    /// <returns>The big-endian window field, unscaled.</returns>
     private static ushort _ReadTcpWindow(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_TcpHeaderOffset + 14, 2));
 
+    /// <summary>Reads the TCP checksum of a frame whose TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame.</param>
+    /// <returns>The big-endian checksum field as written.</returns>
     private static ushort _ReadTcpChecksum(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_TcpHeaderOffset + 16, 2));
 
+    /// <summary>Returns the TCP payload of a frame whose 20-byte TCP header is at offset 34.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame without TCP options.</param>
+    /// <returns>Every byte after the TCP header; empty for a bare control segment.</returns>
     private static ReadOnlySpan<byte> _TcpPayload(ReadOnlySpan<byte> frame)
         => frame[(_TcpHeaderOffset + _TcpHeaderSize)..];
 
@@ -76,6 +108,9 @@ internal sealed class TcpConnectionTests
         return (sink, frames);
     }
 
+    /// <summary>Opens a connection between the client (port 49152) and server (port 80) carriers.</summary>
+    /// <param name="options">Connection options; <c>null</c> uses ISNs 1000/9000, MSS 1460 and window 65535.</param>
+    /// <returns>A new connection the caller disposes.</returns>
     private static TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> _OpenDefault(
         TcpConnectionOptions? options = null)
         => TcpConnection.Open(
@@ -87,10 +122,42 @@ internal sealed class TcpConnectionTests
 
     #endregion
 
+    #region Default options
+
+    /// <summary>
+    /// Opens a connection with <paramref name="options"/> and returns its MSS, the SYN and SYN-ACK sequence
+    /// numbers and the SYN window.
+    /// </summary>
+    /// <param name="options">Options passed to <see cref="TcpConnection.Open{TOld,TTail}"/> verbatim.</param>
+    /// <returns>The effective MSS, client ISN, server ISN and advertised window.</returns>
+    private static (ushort Mss, uint ClientIsn, uint ServerIsn, ushort Window) _HandshakeWith(
+        TcpConnectionOptions? options)
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
+            _BuildClientCarrier(), _BuildServerCarrier(), clientPort: 49152, serverPort: 80, options: options);
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        conn.EmitHandshake(sink);
+        return (conn.Mss, _ReadTcpSeq(frames[0]), _ReadTcpSeq(frames[1]), _ReadTcpWindow(frames[0]));
+    }
+
+    /// <summary>Omitted, null and default options all open with the documented defaults instead of throwing.</summary>
+    [Test]
+    public async Task OpenWithNullOrDefaultOptionsUsesDocumentedDefaults()
+    {
+        (ushort Mss, uint ClientIsn, uint ServerIsn, ushort Window) expected = (1460, 1000u, 9000u, 65535);
+
+        await Assert.That(_HandshakeWith(null)).IsEqualTo(expected);
+        await Assert.That(_HandshakeWith(default(TcpConnectionOptions))).IsEqualTo(expected);
+        await Assert.That(_HandshakeWith(new TcpConnectionOptions())).IsEqualTo(expected);
+    }
+
+    #endregion
+
     #region Handshake
 
+    /// <summary>The handshake emits exactly three frames flagged SYN, SYN+ACK and ACK.</summary>
     [Test]
-    public async Task EmitHandshake_Produces_3_Frames_With_Correct_Flags()
+    public async Task EmitHandshakeProduces3FramesWithCorrectFlags()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -103,8 +170,12 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpFlags(frames[2])).IsEqualTo<byte>(TcpFlags.Ack);
     }
 
+    /// <summary>
+    /// With ISNs 1000/9000 the handshake carries SEQ/ACK 1000/0, 9000/1001 and 1001/9001: each SYN consumes one
+    /// sequence number.
+    /// </summary>
     [Test]
-    public async Task EmitHandshake_SeqAndAck_Match_RFC793()
+    public async Task EmitHandshakeSeqAndAckMatchRFC793()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
             new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000));
@@ -123,8 +194,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpAck(frames[2])).IsEqualTo(9001u);
     }
 
+    /// <summary>A second handshake on the same connection throws <see cref="InvalidOperationException"/>.</summary>
     [Test]
-    public async Task EmitHandshake_Twice_Throws()
+    public async Task EmitHandshakeTwiceThrows()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         FrameSink sink = _ => { };
@@ -132,8 +204,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(() => conn.EmitHandshake(sink)).Throws<InvalidOperationException>();
     }
 
+    /// <summary>Client-sent frames carry source port 49152 and server-sent frames source port 80.</summary>
     [Test]
-    public async Task Source_Ports_Reflect_Direction()
+    public async Task SourcePortsReflectDirection()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -148,8 +221,9 @@ internal sealed class TcpConnectionTests
 
     #region Stream writes
 
+    /// <summary>A 5-byte client write after the handshake emits one PSH+ACK segment with SEQ 1001, ACK 9001 and those bytes.</summary>
     [Test]
-    public async Task WriteFromClient_Small_Payload_Produces_Single_PshAck_Segment()
+    public async Task WriteFromClientSmallPayloadProducesSinglePshAckSegment()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -166,8 +240,12 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpAck(frames[0])).IsEqualTo(9001u);
     }
 
+    /// <summary>
+    /// A 250-byte write with MSS 100 emits segments of 100, 100 and 50 bytes at SEQ 1001, 1101 and 1201; only the
+    /// last carries PSH, and the payloads reassemble to the original bytes.
+    /// </summary>
     [Test]
-    public async Task WriteFromClient_Larger_Than_Mss_Splits_Into_Multiple_Segments()
+    public async Task WriteFromClientLargerThanMssSplitsIntoMultipleSegments()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
             new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, Mss: 100));
@@ -202,8 +280,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(reassembled.AsSpan().SequenceEqual(payload)).IsTrue();
     }
 
+    /// <summary>An empty write with <c>push: true</c> emits one PSH+ACK segment without payload.</summary>
     [Test]
-    public async Task WriteFromClient_Empty_With_Push_Emits_Single_PshAck()
+    public async Task WriteFromClientEmptyWithPushEmitsSinglePshAck()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -217,8 +296,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(_TcpPayload(frames[0]).Length).IsEqualTo(0);
     }
 
+    /// <summary>An empty write with <c>push: false</c> emits no segment.</summary>
     [Test]
-    public async Task WriteFromClient_Empty_Without_Push_Emits_Nothing()
+    public async Task WriteFromClientEmptyWithoutPushEmitsNothing()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -230,8 +310,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(frames.Count).IsEqualTo(0);
     }
 
+    /// <summary>After a 5-byte client write, the server's next segment acknowledges 1006 (1001 + 5).</summary>
     [Test]
-    public async Task Bidirectional_Writes_Update_Each_Other_Ack()
+    public async Task BidirectionalWritesUpdateEachOtherAck()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -245,13 +326,14 @@ internal sealed class TcpConnectionTests
         // Client segment SEQ=1001, ACK=9001
         await Assert.That(_ReadTcpSeq(frames[0])).IsEqualTo(1001u);
         await Assert.That(_ReadTcpAck(frames[0])).IsEqualTo(9001u);
-        // Server segment SEQ=9001, ACK should now be 1006 (1001 + 5 client bytes)
+        // Server segment SEQ=9001, ACK=1006 (1001 + 5 client bytes)
         await Assert.That(_ReadTcpSeq(frames[1])).IsEqualTo(9001u);
         await Assert.That(_ReadTcpAck(frames[1])).IsEqualTo(1006u);
     }
 
+    /// <summary>A per-call MSS of 25 splits a 60-byte write into 25, 25 and 10 bytes despite the connection MSS 1460.</summary>
     [Test]
-    public async Task Per_Call_Mss_Override_Forces_Smaller_Segments()
+    public async Task PerCallMssOverrideForcesSmallerSegments()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -271,8 +353,12 @@ internal sealed class TcpConnectionTests
 
     #region IStreamProducer overload
 
+    /// <summary>Stream producer that writes a 2-byte big-endian length prefix followed by the payload.</summary>
+    /// <param name="payload">Body bytes; at most 65,535 bytes so the prefix holds the length.</param>
     private readonly struct LengthPrefixedProducer(byte[] payload) : IStreamProducer
     {
+        /// <summary>Writes the length prefix, then the payload, into <paramref name="writer"/>.</summary>
+        /// <param name="writer">Destination; advanced by 2 + payload length bytes.</param>
         public void WriteStream(IBufferWriter<byte> writer)
         {
             Span<byte> hdr = writer.GetSpan(2);
@@ -284,8 +370,12 @@ internal sealed class TcpConnectionTests
         }
     }
 
+    /// <summary>
+    /// A producer write of 152 bytes (2-byte prefix + 150 body) with MSS 100 emits segments of 100 and 52 bytes that
+    /// reassemble to the prefix and the body.
+    /// </summary>
     [Test]
-    public async Task WriteFromClient_StreamProducer_Wraps_Bytes_In_Tcp_Segments()
+    public async Task WriteFromClientStreamProducerWrapsBytesInTcpSegments()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
             new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, Mss: 100));
@@ -312,12 +402,95 @@ internal sealed class TcpConnectionTests
         await Assert.That(reassembled.AsSpan(2).SequenceEqual(body)).IsTrue();
     }
 
+    /// <summary>
+    /// A sink that answers the first client segment with a server producer write (reentrant, same thread, same
+    /// connection) and copies its own frame only after that inner write returned: both messages arrive intact. The
+    /// outer write keeps its producer buffer and its frame staging while the inner write runs on its own buffers.
+    /// </summary>
+    [Test]
+    public async Task ReentrantProducerWriteFromSinkKeepsBothMessagesIntact()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
+            new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000, Mss: 100));
+        byte[] clientBody = new byte[250];
+        byte[] serverBody = new byte[180];
+        for (int i = 0; i < clientBody.Length; i++)
+        {
+            clientBody[i] = (byte)(i + 1);
+        }
+
+        for (int i = 0; i < serverBody.Length; i++)
+        {
+            serverBody[i] = (byte)(0xFF - i);
+        }
+
+        LengthPrefixedProducer clientProducer = new(clientBody);
+        LengthPrefixedProducer serverProducer = new(serverBody);
+        List<byte[]> clientFrames = [];
+        List<byte[]> serverFrames = [];
+        bool answered = false;
+        FrameSink sink = null!; // Invariant: assigned on the next line before any call; the lambda refers to itself.
+        sink = frame =>
+        {
+            bool fromClient = _ReadTcpSrcPort(frame) == conn.ClientPort;
+            if (fromClient && !answered)
+            {
+                answered = true;
+                conn.WriteFromServer(serverProducer, sink);
+            }
+
+            (fromClient ? clientFrames : serverFrames).Add(frame.ToArray());
+        };
+
+        conn.WriteFromClient(clientProducer, sink);
+
+        byte[] clientStream = [.. clientFrames.SelectMany(static f => _TcpPayload(f).ToArray())];
+        byte[] serverStream = [.. serverFrames.SelectMany(static f => _TcpPayload(f).ToArray())];
+        await Assert.That(clientFrames.Count).IsEqualTo(3);
+        await Assert.That(serverFrames.Count).IsEqualTo(2);
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(clientStream)).IsEqualTo((ushort)clientBody.Length);
+        await Assert.That(clientStream.AsSpan(2).SequenceEqual(clientBody)).IsTrue();
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(serverStream)).IsEqualTo((ushort)serverBody.Length);
+        await Assert.That(serverStream.AsSpan(2).SequenceEqual(serverBody)).IsTrue();
+        await Assert.That(_ReadTcpSeq(clientFrames[1])).IsEqualTo(1100u);
+    }
+
+    /// <summary>
+    /// After a reentrant write, the next producer write on the thread reuses a kept buffer and still emits the right
+    /// bytes: the buffer an inner write created and returned first does not leak bytes into the next message.
+    /// </summary>
+    [Test]
+    public async Task ProducerWriteAfterReentrantWriteEmitsOnlyItsOwnMessage()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
+        LengthPrefixedProducer longMessage = new(new byte[400]);
+        LengthPrefixedProducer shortMessage = new([7, 8]);
+        bool answered = false;
+        FrameSink noop = static _ => { };
+        FrameSink sink = frame =>
+        {
+            if (!answered)
+            {
+                answered = true;
+                conn.WriteFromServer(longMessage, noop);
+            }
+        };
+        conn.WriteFromClient(shortMessage, sink);
+        (FrameSink collect, List<byte[]> frames) = _NewFrameCollector();
+
+        conn.WriteFromClient(shortMessage, collect);
+
+        await Assert.That(frames.Count).IsEqualTo(1);
+        await Assert.That(_TcpPayload(frames[0]).ToArray()).IsEquivalentTo(new byte[] { 0, 2, 7, 8 });
+    }
+
     #endregion
 
-    #region Mutator
+    #region Segment mutator
 
+    /// <summary>A new connection has no global mutator, and its segments keep the default flags (SYN, PSH+ACK).</summary>
     [Test]
-    public async Task Mutator_Null_Default_Is_NoOp_And_Preserves_Default_Flags()
+    public async Task MutatorNullDefaultIsNoOpAndPreservesDefaultFlags()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         await Assert.That(conn.OnSegment).IsNull();
@@ -330,8 +503,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpFlags(frames[3])).IsEqualTo<byte>(TcpFlags.PshAck);
     }
 
+    /// <summary>A per-call mutator that ORs in CWR puts the CWR flag on the emitted segment.</summary>
     [Test]
-    public async Task Per_Call_Mutator_Sets_Ecn_Cwr_Flag()
+    public async Task PerCallMutatorSetsEcnCwrFlag()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -345,8 +519,12 @@ internal sealed class TcpConnectionTests
         await Assert.That((_ReadTcpFlags(frames[0]) & TcpFlags.Cwr) != 0).IsTrue();
     }
 
+    /// <summary>
+    /// The global mutator runs once per segment (8 for handshake, one data write and FIN close) and receives the
+    /// segment's direction and lifecycle phase.
+    /// </summary>
     [Test]
-    public async Task Global_Mutator_Sees_Every_Segment_With_Correct_Direction_And_Phase()
+    public async Task GlobalMutatorSeesEverySegmentWithCorrectDirectionAndPhase()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -370,8 +548,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(log[4].Dir).IsEqualTo(TcpDirection.ClientToServer);
     }
 
+    /// <summary>A mutator that sets the sequence number to 5000 makes the emitted segment carry SEQ 5000.</summary>
     [Test]
-    public async Task Mutator_Override_Sequence_Reflects_In_Wire_And_Ack_Bookkeeping()
+    public async Task MutatorOverrideSequenceReflectsInWireAndAckBookkeeping()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -388,12 +567,11 @@ internal sealed class TcpConnectionTests
     /// <summary>
     /// Verifies that when a mutator adds the FIN flag to a data-carrying segment
     /// the connection auto-advances the peer's expected ACK by
-    /// <c>payload.Length + 1</c> (payload bytes + the FIN sequence-number credit).
-    /// Without the F6 fix this would only advance by payload.Length, leaving the
-    /// peer ACK one behind.
+    /// <c>payload.Length + 1</c> (payload bytes + the FIN sequence-number credit),
+    /// so the peer's next ACK is not one behind.
     /// </summary>
     [Test]
-    public async Task Mutator_FinOnDataSegment_AdvancesPeerAck_ByPayloadPlusOne()
+    public async Task MutatorFinOnDataSegmentAdvancesPeerAckByPayloadPlusOne()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
             new TcpConnectionOptions(ClientIsn: 0, ServerIsn: 0, Mss: 1460, WindowSize: 65535));
@@ -437,10 +615,14 @@ internal sealed class TcpConnectionTests
 
     #endregion
 
-    #region Teardown / Reset / Window-update
+    #region Teardown, reset and window update
 
+    /// <summary>
+    /// The FIN close emits FIN+ACK, ACK, FIN+ACK, ACK; the server acknowledges 1002 and the client 9002 because each
+    /// FIN consumes one sequence number.
+    /// </summary>
     [Test]
-    public async Task EmitFinClose_Produces_4_Correct_Frames()
+    public async Task EmitFinCloseProduces4CorrectFrames()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -461,8 +643,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpAck(frames[3])).IsEqualTo(9002u);
     }
 
+    /// <summary>A client reset emits exactly one frame with the RST flag set.</summary>
     [Test]
-    public async Task EmitRstFromClient_Emits_Single_RstAck_Frame()
+    public async Task EmitRstFromClientEmitsSingleRstAckFrame()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -475,8 +658,12 @@ internal sealed class TcpConnectionTests
         await Assert.That((_ReadTcpFlags(frames[0]) & TcpFlags.Rst) != 0).IsTrue();
     }
 
+    /// <summary>
+    /// A server window update emits one bare ACK advertising 4096; the next server segment advertises the
+    /// connection's window 65535 again.
+    /// </summary>
     [Test]
-    public async Task EmitWindowUpdateFromServer_Emits_Bare_Ack_With_New_Window()
+    public async Task EmitWindowUpdateFromServerEmitsBareAckWithNewWindow()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
@@ -498,7 +685,126 @@ internal sealed class TcpConnectionTests
 
     #endregion
 
-    #region Multi-frame (fragmented carrier) drain
+    #region Window and state rollback
+
+    /// <summary>Thrown by a test sink to simulate a failing consumer.</summary>
+    private sealed class SinkFailedException : Exception
+    {
+        /// <summary>Creates the exception with a fixed message.</summary>
+        public SinkFailedException()
+            : base("sink failed")
+        {
+        }
+    }
+
+    /// <summary>
+    /// A mutator that advertises a zero window on the first segment of a write changes that segment only: the second
+    /// segment of the same write and the next write advertise the connection's window again.
+    /// </summary>
+    [Test]
+    public async Task MutatorWindowChangeAppliesToOneSegmentOnly()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
+            new TcpConnectionOptions(Mss: 10, WindowSize: 4000));
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        TcpSegmentMutator zeroFirst = (ref TcpSegmentDescriptor seg, in TcpSegmentContext ctx) =>
+        {
+            if (ctx.SegmentIndex == 0)
+            {
+                seg.WindowSize = 0;
+            }
+        };
+
+        conn.WriteFromClient(new byte[15], sink, mutator: zeroFirst);
+        conn.WriteFromClient(new byte[5], sink);
+
+        await Assert.That(frames.Count).IsEqualTo(3);
+        await Assert.That(_ReadTcpWindow(frames[0])).IsEqualTo((ushort)0);
+        await Assert.That(_ReadTcpWindow(frames[1])).IsEqualTo((ushort)4000);
+        await Assert.That(_ReadTcpWindow(frames[2])).IsEqualTo((ushort)4000);
+    }
+
+    /// <summary>
+    /// A sink that throws on a data segment propagates its exception and leaves the direction as if the segment had
+    /// not been emitted: the next write reuses its sequence number, the peer's ACK did not move and the window and
+    /// flags a mutator set for the failed segment are gone.
+    /// </summary>
+    [Test]
+    public async Task ThrowingSinkRestoresSegmentState()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
+            new TcpConnectionOptions(ClientIsn: 100, ServerIsn: 900, WindowSize: 4000));
+        FrameSink throwing = static _ => throw new SinkFailedException();
+        TcpSegmentMutator odd = (ref TcpSegmentDescriptor seg, in TcpSegmentContext _) =>
+        {
+            seg.WindowSize = 7;
+            seg.Flags |= TcpFlags.Urg;
+            seg.UrgentPointer = 3;
+        };
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+
+        await Assert.That(() => conn.WriteFromClient("abc"u8.ToArray(), throwing, mutator: odd))
+            .Throws<SinkFailedException>();
+        conn.WriteFromClient("abc"u8, sink);
+        conn.WriteFromServer("x"u8, sink);
+
+        await Assert.That(conn.ClientNextSeq).IsEqualTo(103u);
+        await Assert.That(_ReadTcpSeq(frames[0])).IsEqualTo(100u);
+        await Assert.That(_ReadTcpWindow(frames[0])).IsEqualTo((ushort)4000);
+        await Assert.That(_ReadTcpFlags(frames[0])).IsEqualTo(TcpFlags.PshAck);
+        await Assert.That(BinaryPrimitives.ReadUInt16BigEndian(frames[0].AsSpan(_TcpHeaderOffset + 18, 2)))
+            .IsEqualTo((ushort)0);
+        await Assert.That(_ReadTcpAck(frames[1])).IsEqualTo(103u);
+    }
+
+    /// <summary>
+    /// A sink that throws during a window update restores the previous window: the next segment of that direction
+    /// advertises the connection's window, not the update value.
+    /// </summary>
+    [Test]
+    public async Task ThrowingSinkDuringWindowUpdateRestoresWindow()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
+            new TcpConnectionOptions(WindowSize: 4000));
+        FrameSink throwing = static _ => throw new SinkFailedException();
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+
+        await Assert.That(() => conn.EmitWindowUpdateFromServer(123, throwing)).Throws<SinkFailedException>();
+        conn.EmitAckFromServer(sink);
+
+        await Assert.That(_ReadTcpWindow(frames[0])).IsEqualTo((ushort)4000);
+    }
+
+    /// <summary>
+    /// A multi-segment write whose sink throws on the second segment keeps the first segment delivered and its
+    /// sequence space consumed; the failed second segment is rolled back, so the next write starts right after the
+    /// first segment.
+    /// </summary>
+    [Test]
+    public async Task ThrowingSinkMidWriteKeepsEarlierSegments()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
+            new TcpConnectionOptions(ClientIsn: 0, Mss: 10));
+        List<byte[]> delivered = [];
+        FrameSink failSecond = frame =>
+        {
+            if (delivered.Count == 1)
+            {
+                throw new SinkFailedException();
+            }
+
+            delivered.Add(frame.ToArray());
+        };
+
+        await Assert.That(() => conn.WriteFromClient(new byte[25], failSecond)).Throws<SinkFailedException>();
+
+        await Assert.That(delivered.Count).IsEqualTo(1);
+        await Assert.That(conn.ClientNextSeq).IsEqualTo(10u);
+    }
+
+    #endregion
+
+    #region Fragmenting carriers, build failures and MSS bounds
 
     /// <summary>
     /// Verifies that <see cref="TcpConnection{TOld,TTail}.WriteFromClient"/> drains ALL
@@ -507,7 +813,7 @@ internal sealed class TcpConnectionTests
     /// fragment one TCP segment into multiple wire frames; every fragment must reach the sink.
     /// </summary>
     [Test]
-    public async Task WriteFromClient_FragmentingCarrier_EmitsAllFragments()
+    public async Task WriteFromClientFragmentingCarrierEmitsAllFragments()
     {
         // maxFrameSize=68: max IP payload = 68 - 14(Eth) - 20(IP) = 34 bytes.
         // With 8-byte alignment: 32 bytes per non-last IP fragment.
@@ -545,6 +851,10 @@ internal sealed class TcpConnectionTests
         await Assert.That(frames.Count).IsGreaterThanOrEqualTo(2);
     }
 
+    /// <summary>
+    /// One 40-byte segment over an MTU-68 carrier arrives as two IPv4 fragments whose payloads reassemble to the
+    /// TCP header plus the 40 bytes, and the client sequence advances by 40.
+    /// </summary>
     [Test]
     public async Task WriteFromClientFragmentingCarrierDeliversAllFragmentsAndTotalBytes()
     {
@@ -579,6 +889,10 @@ internal sealed class TcpConnectionTests
         await Assert.That(conn.ClientNextSeq).IsEqualTo(1u + 40u);
     }
 
+    /// <summary>
+    /// A SYN with options that does not fit a 40-byte frame budget with DF set throws
+    /// <see cref="InvalidOperationException"/>, delivers nothing and leaves the client sequence at its ISN.
+    /// </summary>
     [Test]
     public async Task EmitHandshakeSynOptionsBuildFailureThrows()
     {
@@ -598,6 +912,10 @@ internal sealed class TcpConnectionTests
         await Assert.That(conn.ClientNextSeq).IsEqualTo(1000u);
     }
 
+    /// <summary>
+    /// A data segment that does not fit a 60-byte frame budget with DF set throws
+    /// <see cref="InvalidOperationException"/>, delivers nothing and keeps the client sequence at 101.
+    /// </summary>
     [Test]
     public async Task WriteFromClientBuildFailureThrowsAndKeepsSequence()
     {
@@ -617,6 +935,10 @@ internal sealed class TcpConnectionTests
         await Assert.That(conn.ClientNextSeq).IsEqualTo(101u);
     }
 
+    /// <summary>
+    /// The mutator also runs for SYNs that carry options: it sees both handshake directions, its CWR flag reaches the
+    /// SYN, the SYN keeps its option bytes and data offset, and the SYN+ACK acknowledges 1001.
+    /// </summary>
     [Test]
     public async Task MutatorSeesSynWithOptions()
     {
@@ -648,6 +970,10 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpAck(frames[1])).IsEqualTo(1001u);
     }
 
+    /// <summary>
+    /// A SYN with options and a mutator-added 40-byte payload over an MTU-68 carrier arrives as two fragments
+    /// carrying all 64 IPv4 payload bytes, and the SYN consumes its payload plus one sequence number.
+    /// </summary>
     [Test]
     public async Task SynWithOptionsOnFragmentingCarrierDeliversEveryFragment()
     {
@@ -685,6 +1011,7 @@ internal sealed class TcpConnectionTests
         await Assert.That(conn.ClientNextSeq).IsEqualTo(1u + 40u);
     }
 
+    /// <summary>A connection opened with window 0 advertises window 0 in SYN and SYN+ACK.</summary>
     [Test]
     public async Task OpenWithZeroWindowEmitsZeroWindow()
     {
@@ -698,6 +1025,7 @@ internal sealed class TcpConnectionTests
         await Assert.That(_ReadTcpWindow(frames[1])).IsEqualTo((ushort)0);
     }
 
+    /// <summary>Opening a connection with MSS 0 throws <see cref="ArgumentOutOfRangeException"/>.</summary>
     [Test]
     public async Task OpenWithZeroMssThrows()
     {
@@ -705,11 +1033,111 @@ internal sealed class TcpConnectionTests
     }
 
     /// <summary>
+    /// The MSS bounds of <see cref="TcpConnection.Open{TOld,TTail}"/> are inclusive: 1 and 65,515
+    /// (IPv6 Payload Length minus the TCP header) open a connection with that MSS.
+    /// </summary>
+    [Test]
+    [Arguments((ushort)1)]
+    [Arguments((ushort)65_515)]
+    public async Task OpenAcceptsMssAtBounds(ushort mss)
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn =
+            _OpenDefault(new TcpConnectionOptions(Mss: mss));
+
+        await Assert.That(conn.Mss).IsEqualTo(mss);
+    }
+
+    /// <summary>
+    /// An MSS one above 65,515 (and the largest <see cref="ushort"/>) is rejected at
+    /// <see cref="TcpConnection.Open{TOld,TTail}"/> with the option name, the value and the range.
+    /// </summary>
+    [Test]
+    [Arguments((ushort)65_516)]
+    [Arguments(ushort.MaxValue)]
+    public async Task OpenRejectsMssAboveIpLimit(ushort mss)
+    {
+        ArgumentOutOfRangeException? error = await Assert.That(
+            () => _OpenDefault(new TcpConnectionOptions(Mss: mss))).Throws<ArgumentOutOfRangeException>();
+
+        await Assert.That(error?.ParamName).IsEqualTo("options");
+        await Assert.That(error?.ActualValue).IsEqualTo((object)mss);
+        await Assert.That(error?.Message).Contains("MSS must be in 1..65515.");
+    }
+
+    /// <summary>
+    /// A per-call MSS of 0, one above 65,515 or the largest <see cref="ushort"/> is rejected by every write
+    /// overload with the parameter name <c>mss</c>, the value and the range, before any segment reaches the sink.
+    /// </summary>
+    [Test]
+    [Arguments((ushort)0)]
+    [Arguments((ushort)65_516)]
+    [Arguments(ushort.MaxValue)]
+    public async Task WriteRejectsMssOverrideOutsideRange(ushort mss)
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        LengthPrefixedProducer producer = new([1, 2, 3]);
+
+        ArgumentOutOfRangeException? raw = await Assert.That(
+            () => conn.WriteFromServer(new byte[10], sink, mss: mss)).Throws<ArgumentOutOfRangeException>();
+        ArgumentOutOfRangeException? produced = await Assert.That(
+            () => conn.WriteFromClient(producer, sink, mss: mss)).Throws<ArgumentOutOfRangeException>();
+
+        await Assert.That(raw?.ParamName).IsEqualTo("mss");
+        await Assert.That(raw?.ActualValue).IsEqualTo((object)mss);
+        await Assert.That(raw?.Message).Contains("MSS must be in 1..65515.");
+        await Assert.That(produced?.ParamName).IsEqualTo("mss");
+        await Assert.That(frames.Count).IsEqualTo(0);
+    }
+
+    /// <summary>
+    /// A per-call MSS of 1 and of 65,515 is accepted: one byte per segment, and one segment for 100 bytes.
+    /// </summary>
+    [Test]
+    [Arguments((ushort)1, 3)]
+    [Arguments((ushort)65_515, 1)]
+    public async Task WriteAcceptsMssOverrideAtBounds(ushort mss, int expectedSegments)
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        byte[] payload = new byte[expectedSegments == 3 ? 3 : 100];
+
+        conn.WriteFromClient(payload, sink, mss: mss);
+
+        await Assert.That(frames.Count).IsEqualTo(expectedSegments);
+        await Assert.That(_TcpPayload(frames[0]).Length).IsEqualTo(Math.Min(mss, payload.Length));
+    }
+
+    /// <summary>
+    /// The MSS bound is carrier-independent: over IPv4 a segment of more than 65,495 bytes passes the MSS check but
+    /// cannot be carried, so the IPv4 layer fails the build (<c>InvalidLayerState</c>), nothing reaches the sink and
+    /// the sequence does not move.  DF is clear, so the Ethernet frame budget does not refuse the segment first.
+    /// </summary>
+    [Test]
+    public async Task WriteAboveIpv4PayloadLimitFailsAtBuild()
+    {
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = TcpConnection.Open(
+            FrameStack.Start(new EthernetLayer(_ServerMac, _ClientMac))
+                .Then(new IPv4Layer(_ClientIp, _ServerIp, dontFragment: false)),
+            FrameStack.Start(new EthernetLayer(_ClientMac, _ServerMac))
+                .Then(new IPv4Layer(_ServerIp, _ClientIp, dontFragment: false)),
+            1234, 80, new TcpConnectionOptions(ClientIsn: 100, Mss: 65_515));
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+
+        InvalidOperationException? error = await Assert.That(
+            () => conn.WriteFromClient(new byte[65_496], sink)).Throws<InvalidOperationException>();
+
+        await Assert.That(error?.Message).Contains(nameof(BuildStatus.InvalidLayerState));
+        await Assert.That(frames.Count).IsEqualTo(0);
+        await Assert.That(conn.ClientNextSeq).IsEqualTo(100u);
+    }
+
+    /// <summary>
     /// Verifies that <see cref="TcpConnection{TOld,TTail}.WriteFromClient"/> emits
     /// all TCP segments when the payload exceeds MSS (multi-segment write).
     /// </summary>
     [Test]
-    public async Task WriteFromClient_MultiSegmentPayload_EmitsAllSegments()
+    public async Task WriteFromClientMultiSegmentPayloadEmitsAllSegments()
     {
         // MSS of 60 bytes: a 150-byte payload requires exactly 3 TCP segments.
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn =
@@ -752,10 +1180,11 @@ internal sealed class TcpConnectionTests
 
     #endregion
 
-    #region Dispose
+    #region Dispose and sequence accounting
 
+    /// <summary>A second <c>Dispose</c> throws nothing, and a disposed connection rejects the handshake with <see cref="ObjectDisposedException"/>.</summary>
     [Test]
-    public async Task Dispose_Is_Idempotent()
+    public async Task DisposeIsIdempotent()
     {
         TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
         conn.Dispose();
@@ -765,8 +1194,9 @@ internal sealed class TcpConnectionTests
         await Assert.That(() => conn.EmitHandshake(sink)).Throws<ObjectDisposedException>();
     }
 
+    /// <summary>An empty segment that a mutator flags SYN+FIN+ACK advances the client sequence by two (1001 → 1003).</summary>
     [Test]
-    public async Task SynAndFin_AdvanceSequenceByTwo()
+    public async Task SynAndFinAdvanceSequenceByTwo()
     {
         using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault(
             new TcpConnectionOptions(ClientIsn: 1000, ServerIsn: 9000));
@@ -781,8 +1211,12 @@ internal sealed class TcpConnectionTests
         await Assert.That(conn.ClientNextSeq).IsEqualTo(1003u);
     }
 
+    /// <summary>
+    /// Client SYN options (an MSS option) appear only in the SYN (data offset 6, option kind 2); the SYN+ACK and
+    /// ACK carry a plain 20-byte header (data offset 5).
+    /// </summary>
     [Test]
-    public async Task Handshake_ClientSynOptions_OnlyOnFirstFrame()
+    public async Task HandshakeClientSynOptionsOnlyOnFirstFrame()
     {
         TcpOptionsBuilder builder = new();
         builder.Mss(1460);
@@ -800,6 +1234,10 @@ internal sealed class TcpConnectionTests
 
     #region Segment count
 
+    /// <summary>
+    /// A write emits ceil(payload / MSS) segments, observed as frames at the sink. <c>push: false</c> keeps the empty
+    /// payload at zero segments, so the count is the pure ceiling without the empty PSH segment.
+    /// </summary>
     [Test]
     [Arguments(0, 1460, 0)]
     [Arguments(1, 1460, 1)]
@@ -809,23 +1247,27 @@ internal sealed class TcpConnectionTests
     [Arguments(2921, 1460, 3)]
     public async Task SegmentCountIsTheCeilingOfPayloadOverMss(int payloadLength, int mss, int expected)
     {
-        await Assert.That(TcpConnection.SegmentCount(payloadLength, (ushort)mss)).IsEqualTo(expected);
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        conn.EmitHandshake(sink);
+        frames.Clear();
+
+        conn.WriteFromClient(new byte[payloadLength], sink, push: false, mss: (ushort)mss);
+
+        await Assert.That(frames.Count).IsEqualTo(expected);
     }
 
+    /// <summary>A per-call MSS of 0 is rejected before any segment reaches the sink.</summary>
     [Test]
-    public async Task SegmentCountNearIntMaxDoesNotOverflow()
+    public async Task WriteWithZeroMssOverrideThrows()
     {
-        // payloadLength + mss - 1 exceeds int.MaxValue here; a 32-bit sum would wrap negative and yield zero segments, so
-        // the call would silently send nothing. 2147483647 / 65535 rounds up to 32769.
-        await Assert.That(TcpConnection.SegmentCount(int.MaxValue, ushort.MaxValue)).IsEqualTo(32769);
-        await Assert.That(TcpConnection.SegmentCount(int.MaxValue, 1)).IsEqualTo(int.MaxValue);
-    }
+        using TcpConnection<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>> conn = _OpenDefault();
+        (FrameSink sink, List<byte[]> frames) = _NewFrameCollector();
+        conn.EmitHandshake(sink);
+        frames.Clear();
 
-    [Test]
-    public async Task SegmentCountRejectsNegativeLengthAndZeroMss()
-    {
-        await Assert.That(static () => TcpConnection.SegmentCount(-1, 1460)).Throws<ArgumentOutOfRangeException>();
-        await Assert.That(static () => TcpConnection.SegmentCount(10, 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(() => conn.WriteFromClient(new byte[10], sink, mss: 0)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(frames.Count).IsEqualTo(0);
     }
 
     #endregion

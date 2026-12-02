@@ -23,7 +23,9 @@ components follow with the next `/docs-repair` run.
 | [BaseApp](#baseapp) | `NetworkInspector.BaseApp/` | `BaseApplication` | Loopback web host, request guard, access token and start links, diagnostic log, Blazor window, first REST routes, `app.exit` | BaseApp.Core, ASP.NET Core shared framework, ModelContextProtocol.AspNetCore |
 | [BaseApp.Desktop](#baseappdesktop) | `NetworkInspector.BaseApp.Desktop/` | `DesktopExtensions.UseDesktop` | Desktop windows (Avalonia with the system WebView) around the loopback host: close question, detached widget windows, navigation and key guards, clipboard bridge | BaseApp, Avalonia, Avalonia.Desktop, Avalonia.Controls.WebView |
 | Core | `NetworkInspector.Core/` | `Stack` | Parser engine; passes its layout and its change hint to the two libraries | Values, Settings, Limits |
+| [Sources.Live](#sourceslive) | `NetworkInspector.Sources.Live/` | `LiveSource` | Live frame capture from local OS interfaces over host `Npcap`/`libpcap`, interface discovery/resolution, kernel ring-buffer drop counters | Core, Limits, Values |
 | Sessions | `NetworkInspector.Sessions/` | `Session` | Sources, listeners, value caches, restart, jobs over one stack | Core, Filter, Sources, Jobs |
+| [FrameBuilder](#framebuilder) | `NetworkInspector.FrameBuilder/` | `FrameStack` | Builds synthetic network and bus frames from typed layer stacks: lengths, checksums, fragments, TCP conversations | Values |
 
 ![Allowed package dependencies](images/components.svg)
 
@@ -42,8 +44,11 @@ neither Network Inspector's contract nor Core.
 and the NetworkInspector assemblies it reaches reference no web, desktop, or extensions framework.
 [`BaseAssemblyReferencesTests`](../NetworkInspector.BaseApp.Tests/Architecture/BaseAssemblyReferencesTests.cs) and
 [`TypedSeamsTests`](../NetworkInspector.BaseApp.Tests/Architecture/TypedSeamsTests.cs) of the web tests enforce the base rows: no
-base assembly references a domain package (Core, Protocols, Sources, Sessions, Exporters, Filter), and the public surface of
+base assembly references a domain package (Core, Protocols, Sources, Sources.Live, Sessions, Exporters, Filter), and the public surface of
 the base has no untyped seam outside the allow list of agent JSON members.
+[`AssemblyReferencesTests`](../NetworkInspector.Sources.Live.Tests/AssemblyReferencesTests.cs) enforces the Sources.Live row: zero
+third-party NuGet dependencies, only Core/Limits/Values internal references, zero outbound HTTP/socket references, and zero
+packet-injection native imports.
 
 ## Limits
 
@@ -212,7 +217,7 @@ publishes nothing of it.
 ## BaseApp.Core
 
 **Flows.** Build: `CoreBuilder.BuildAsync` checks the identity (its version must be a semantic version), creates the settings
-folder, registers every shared settings group with its UI name, then the settings library's own limits, the 34 limits of
+folder, registers every shared settings group with its UI name, then the settings library's own limits, the 38 limits of
 `BaseAppLimits.All`, the base settings, and the application's `SettingsDeclarations` of the application scope, loads the stored
 values, applies the `--set` values of the run (checked by `ValueRules` like any other value), opens the log file and the message
 hub, reports every load warning as a Warning, attaches the texts, and opens the active profile (`ProfileService.TryOpen`: the
@@ -237,7 +242,8 @@ plugin → dispatch. A `Read` runs inline; every other kind waits on one serial 
 its target instance (`kind:instance`), else `app`. A full queue answers with the `commands.queuePerTarget` sentence. A
 plugin-owned handler or validator runs through `PluginContainment`, which bounds it by `plugins.callTimeout`, counts its
 faults, and disables the plugin once its abandoned calls reach `plugins.abandonedCalls`. Base commands: `BuildAsync` registers
-the base families (`BaseCommandSet`: messages, jobs, catalog, journal, `app.status`, texts) with owner `Base` before the freeze;
+the base families (`BaseCommandSet`: messages, jobs, catalog, journal, `app.status`, texts, licenses, plugins, settings,
+profiles, files, instances, actions, UI, popups, dashboard, widgets) with owner `Base` before the freeze;
 their handlers read `BaseServices`, to which the composition binds the pipeline and the plugin seam. Journal: after a
 successful change or destructive command (not a dry run, not `journal.replay` itself, whose replayed lines are written with
 origin `replay`, while `commands.journalEnabled` is on), the queue
@@ -291,8 +297,8 @@ shows the default share.
 `CloseImpactRegistry.ReadAsync` runs base and application providers inline and plugin providers through the containment side
 by side. Rows: one writer appends to a `GrowingStore<T>` (chunks of 65,536 values, two directory levels, 64-bit indexes) and
 publishes the count after the value; a `GrowingStoreRowSource<T>` notices growth once per interval and pairs each count with
-its generation; a list reads below the count of the notice it acts on. `MeasuredRowHeights` maps scroll fractions exactly below
-100,000 rows and by row / count above ([list-row-heights](decisions/list-row-heights.md)). Profile switch: `ProfileService.TrySwitch` opens the new profile's manager fully, then publishes it with
+its generation, one notice at a time and never going back; a list reads below the count of the notice it acts on.
+`MeasuredRowHeights` maps scroll fractions exactly below 100,000 rows and by row / count above ([list-row-heights](decisions/list-row-heights.md)). Profile switch: `ProfileService.TrySwitch` opens the new profile's manager fully, then publishes it with
 one volatile write, writes `active-profile.txt`, and raises `ProfileChanged` once with the discarded pending keys. Shutdown: stop
 accepting commands, stop the gate's watcher, save the UI state, stop jobs, stop the plugins (`Stopping` first, then reverse load order, bounded by
 `plugins.stopTimeout`), close the journal, flush the log, release the settings.
@@ -331,7 +337,7 @@ notice pairs a count with the generation of the store it was read from, and with
 `PopupService` answer channel; one loop (started with the composition, ended in the shutdown) runs it with the answerer's origin.
 Invariant: no command runs inside the `ui.popup.answer` handler (it would wait on queue `app` for itself). `AgentFileAccess` reads
 the live application settings on every call and is the one check of an agent's path (`files.list`, the file browser answer,
-`sample.import`).
+`dashboard.export`, `dashboard.import`, `journal.replay`, `sample.import`).
 
 **Security (residual).** In-process containment covers exceptions and hangs (a hung call is abandoned, not stopped); a plugin's settings
 registration and its views are contained against exceptions only, because an abandoned registration would keep writing into the
@@ -406,7 +412,9 @@ raw standard output first, redirects `Console.Out` to standard error, composes t
 the input ends. The listen endpoint's connection middleware removes a closed connection from `AgentClients`. Command-line verb
 (`run`, `help`, `license show`, `license accept`; `VerbRunner`): the settings folder of the call → `AttachRecords.FindLive` →
 exactly one live instance: `AttachedChannel` (REST with `X-Ni-Client: cli`, the token from standard input with `--token-stdin`)
-→ origin `cli`; else `StandaloneChannel` (a core of its own in `StartMode.Tool`, origin `cli`). `WebSession` writes the attach
+→ origin `cli`; else `StandaloneChannel` (a core of its own in `StartMode.Tool`, origin `cli`), wrapped in `AppStop` (`SetActivity`
+names the verb step before channel disposal and `ShutdownProgress` names closing steps during standalone disposal: first stop
+signal exits 0 without stopping an attached server, 1 s waiting hint on stderr, second stop signal exits 130). `WebSession` writes the attach
 record after the address line and deletes it at shutdown. Shutdown:
 `WebHost.EndWindowsOnDisconnect` first shortens the disconnected-circuit retention to 500 ms and snapshots the windows connected
 now (`WindowCounter`, fed by `WindowCircuitHandler`); then the window connections are aborted (`WindowConnections.CloseAll`: one stop token whose registrations each open window request
@@ -777,3 +785,65 @@ custom-text overloads of `MutField`, which `MutFieldLadderGenerator` in `Network
 skipped and reported instead of written as its stand-in.
 
 The [source guide](../NetworkInspector.Sources/SOURCE_GUIDE.md) covers capture readers, indexing, EOF and disposal.
+
+## Sources.Live
+
+![Live capture pipeline](images/sources-live-flow.svg)
+
+Mirrors [`LiveSource`](../NetworkInspector.Sources.Live/LiveSource.cs).
+
+**Flows.** `LibPcapLoader` resolves host `Npcap` (`%SystemRoot%\System32\Npcap\wpcap.dll` and `DllImportSearchPath.System32`,
+never CWD) or `libpcap` (`SafeDirectories`) into read-only unmanaged function pointers behind `IPcapNative` (including optional
+`pcap_setnonblock`). `InterfaceDiscovery` enumerates adapters (enforcing `live.maxInterfaces`), correlates OS metadata via
+`IOsNetworkInterfaceProvider`, strips control characters (`InterfaceSanitizer`), and emits brace-free `Selector` values.
+`InterfaceResolver.TryResolveSelector` resolves selectors in priority order (`DeviceName` → Windows GUID → `Selector` → `UiName` →
+case-insensitive `"any"` when no single OS device is named `"any"`). Multi-interface `"any"` sizes per-handle kernel buffers via
+64-bit $\lfloor (2 \times B)/(N+1) \rfloor$ from `live.kernelBufferSize` (refusing `< 1 MiB` with `LimitExceeded`), opens all
+`IsUp || IsLoopback` adapters in non-blocking mode, registers each slot with its own `FrameInterfaceId` and `LinkType` in
+`FrameInterfaceRegistry`, and shares one on-demand `FrameSlabAllocator` (`0` slab bytes for silent interfaces).
+`LiveSource.NextFrame` enters `ReaderGate`, polls `pcap_next_ex` (single-handle fast path or round-robin across active `"any"`
+slots, surviving single-slot `PCAP_ERROR` disconnects in `Tolerant` mode), decodes OS-specific `pcap_pkthdr` bytes in
+`PcapPacketHeaderDecoder`, copies once into a 64 KiB `FrameSlabAllocator` slice, polls `pcap_stats` every 1,024 frames and on
+timeouts/EOF into wrap-safe 64-bit summed drop counters, and raises `FrameSkipped` strictly outside `ReaderGate`.
+
+**Invariants.** Zero third-party NuGet packages, zero `pcap_sendpacket`/`pcap_inject` bindings, zero outbound HTTP/socket
+references, and zero managed unread-packet queues (overload tail-drops in O(1) inside the kernel ring buffer). `Dispose`
+wakes any blocked `pcap_next_ex` with `pcap_breakloop` and drains `ReaderGate` before `pcap_close`. Automated tests never open
+real host adapters (`TestCodeHygieneTests.TestCodeNeverCapturesRealHostNetworkTraffic` and `LiveTestIsolationTests`).
+
+**Easy to miss.** Six internal helper files are link-compiled from `NetworkInspector.Sources`
+into `NetworkInspector.Sources.Live.csproj` (`Sync:` comments in the `.csproj`). Option names in `LiveSourceRegistration`
+are `Sync:`-paired with [`NetworkInspector.Sources.Live/README.md`](../NetworkInspector.Sources.Live/README.md#options-reference)
+and [`NetworkInspector.CLI/README.md`](../NetworkInspector.CLI/README.md#inputs). See
+[`docs/decisions/live-capture-libpcap.md`](decisions/live-capture-libpcap.md), [`docs/limits/live.md`](limits/live.md), and
+[`docs/domain/live-capture.md`](domain/live-capture.md).
+
+## FrameBuilder
+
+Mirrors [`StackThenExtensions`](../NetworkInspector.FrameBuilder/Composition/StackThenExtensions.cs) and
+[`FrameEngine`](../NetworkInspector.FrameBuilder/Build/FrameEngine.cs).
+
+**Flows.** A frame author composes layer structs outermost first with `FrameStack.Start(...).Then(...)` (stateless) or
+`StatefulFrameStack` (layers with automatic IPv4 identification, TCP sequence numbers, SOME/IP-TP counters); the result is
+a compile-time cons-list. `Create()` computes the static layout once (header sum, depth, MTU bound, fragmentable layer, the
+post-fix phases any layer takes part in). `FrameEngine` writes the headers outer to inner, copies the payload, then runs
+only the active post-fix phases in their fixed order: Length, PublishPseudoHeader, InnerChecksum, OuterChecksum, Trailer.
+A payload above the MTU of the innermost fragmentable layer becomes fragments; only that layer is patched per fragment,
+and stateful outer headers are rewritten per SOME/IP-TP segment. `TcpConnection` drives handshake, data, window updates,
+and close over a carrier stack. The complete guide is
+[`FRAMEBUILDER_GUIDE.md`](../NetworkInspector.FrameBuilder/FRAMEBUILDER_GUIDE.md).
+
+**Invariants.** The package references only Values and grants no `InternalsVisibleTo`. A stack the protocols do not allow
+(ICMPv4 directly under Ethernet, ARP or a VLAN tag under IPv4, ICMPv6 over IPv4) does not compile; the
+capability interfaces of `ProtocolNamespace` carry the rule, and the negative compile snippets of the tests prove it.
+Builds report `BuildStatus` and do not throw on runtime situations; an invalid caller value throws at construction and
+names the parameter; no builder shortens, masks, or wraps a value. After the first frame a prepared stack allocates
+nothing per frame (`AllocationTests`); the thread-local scratch buffer is leased with a generation token, so a copied
+sequence cannot release it twice.
+
+**Easy to miss.** Each library layer declares its post-fix phases in `FixPhases()` next to `ApplyPostFix` (`Sync:` at
+both); a phase a layer acts in but does not declare is skipped. `SignalMessageLayout` mirrors the signal profile schema
+that `NetworkInspector.Protocols` reads (`SignalMessageConfigBridge` in `NetworkInspector.Protocols.Tests` maps one to the
+other), and the protocol numbers in `Constants/` must match the parsers' dispatch values. Wire output is checked against
+the parsers and the reference dissector in `NetworkInspector.Protocols.Tests` and through
+`NetworkInspector.Testing.Tshark` in the frame builder tests.

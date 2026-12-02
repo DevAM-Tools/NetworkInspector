@@ -48,8 +48,9 @@ internal static class JsonExporterRegistration
     private static void _RegisterOptions(SettingsRegistrar options)
     {
         options.RegisterEnumSetting(_StyleOption, "Style", "", 0,
-            EnumSettingMetadata.FromPairs([("compact", 0), ("pretty", 1), ("array", 2)]),
-            description: "compact: one object per line; pretty: indented objects; array: one JSON array.");
+            EnumSettingMetadata.FromPairs([("compact", 0), ("pretty", 1), ("array", 2), ("lines", 3)]),
+            description: "compact: deduplicated JSON array; pretty: indented JSON array; array: flat JSON array; "
+                + "lines: one standalone JSON object per line without array brackets.");
         ExportContentOptions.RegisterContent(options, JsonExporter.DefaultContent, _Members);
         options.RegisterBoolSetting(_FlushOption, "Flush per packet", "", false,
             description: "Flush the file after every packet so that a reader can follow the export; slower.");
@@ -66,6 +67,7 @@ internal static class JsonExporterRegistration
         {
             "pretty" => JsonExportFormat.Pretty,
             "array" => JsonExportFormat.Array,
+            "lines" => JsonExportFormat.Lines,
             _ => JsonExportFormat.Compact,
         };
 

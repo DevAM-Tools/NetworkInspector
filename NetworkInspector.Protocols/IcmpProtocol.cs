@@ -56,9 +56,10 @@ namespace NetworkInspector.Protocols;
 /// reads the few fields that matter (addresses, protocol, TTL, the two ports or the echo identifier and sequence)
 /// itself, without state and without dispatch.</para>
 /// <para><b>Truncated captures:</b> the checksum covers the whole message, so a message cut by the capture length cannot be
-/// verified and would read <c>[Bad]</c> although the sender did nothing wrong. The populator therefore compares the
-/// payload length the enclosing IPv4 header declares with the message it received (<see cref="EnclosingIpHeader"/>) and
-/// reports <c>[Unverified]</c> for a cut message.</para>
+/// verified and would read <c>[Bad]</c> although the sender did nothing wrong. <c>Parse</c> compares the payload length
+/// declared by the enclosing IP layer (<see cref="EnclosingIp"/>, Parse only) with the message length, passes the interned
+/// <see cref="EnclosingIpFacts"/> through <see cref="LazyContext.Shared"/>, and the populator reports <c>[Unverified]</c> for a
+/// cut message in Build and Skip modes alike.</para>
 /// </remarks>
 [Protocol("icmp", "Internet Control Message Protocol", Description = "ICMP (RFC 792)")]
 [RegisterAtTable(IPv4Protocol.IpProtoTableName, IpProtoKey)]
@@ -273,12 +274,6 @@ public sealed partial class IcmpProtocol : IProtocol
     // Pre-allocated populator delegate: one instance for all packets, so Parse does not allocate a closure per packet.
     private LazyPopulator _Populator = null!;
 
-    /// <summary>Id of the IPv4 container ("ip"); invalid when IPv4 is not part of the stack. Resolved once at start.</summary>
-    private FieldId _IpContainerFieldId;
-
-    /// <summary>Id of the IPv6 container ("ipv6"); invalid when IPv6 is not part of the stack. Resolved once at start.</summary>
-    private FieldId _Ipv6ContainerFieldId;
-
     /// <summary>The populator emits fields owned by this protocol, so unrelated projections can leave it unopened.</summary>
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId)
     {
@@ -286,15 +281,10 @@ public sealed partial class IcmpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Creates the shared populator delegate and resolves the IP container ids that the truncation check walks to. Runs
-    /// once, single-threaded, before any packet is parsed; the results are only read afterwards.
+    /// Creates the shared populator delegate. Runs once, single-threaded, before any packet is parsed; the delegate is only
+    /// read afterwards.
     /// </summary>
-    partial void _OnStartCustom(Stack stack)
-    {
-        _Populator = _PopulateIcmpFields;
-        _IpContainerFieldId = stack.GetFieldId("ip") ?? FieldId.Invalid;
-        _Ipv6ContainerFieldId = stack.GetFieldId("ipv6") ?? FieldId.Invalid;
-    }
+    partial void _OnStartCustom(Stack stack) => _Populator = _PopulateIcmpFields;
 
     #endregion
 
@@ -492,16 +482,6 @@ public sealed partial class IcmpProtocol : IProtocol
         };
     }
 
-    /// <summary>
-    /// Tells whether the enclosing IPv4 header declares more payload than this message holds, i.e. the capture cut it.
-    /// An enclosing header of another family or none at all is "not known to be cut".
-    /// </summary>
-    private bool _IsCutByTheCapture(in MutField container, int messageLength) =>
-        container.HasFieldTree
-        && EnclosingIpHeader.TryFindPrevious(in container, _IpContainerFieldId, _Ipv6ContainerFieldId, out EnclosingIpHeader ip)
-        && !ip.IsIPv6
-        && ip.IsTruncated(messageLength);
-
     #endregion
 
     #region Lazy populator
@@ -547,10 +527,10 @@ public sealed partial class IcmpProtocol : IProtocol
             // ICMP checksum covers the entire ICMP message (header + data), unlike ICMPv6 there is no pseudo header.
             // Summing the message including the transmitted checksum yields 0 for a valid message (RFC 1071).
             // A message that the capture length cut cannot be verified (the missing bytes are part of the sum), so it is
-            // "unverified" instead of "bad". The check needs the field tree to find the enclosing IPv4 header; without a
-            // tree nothing is emitted anyway.
+            // "unverified" instead of "bad". Parse decided the cut status while the dispatching IPv4 cache was active, so
+            // Build and Skip modes report the same status.
             string statusText;
-            if (_IsCutByTheCapture(in container, icmpData.Length))
+            if (context.Shared is EnclosingIpFacts { Cut: true })
             {
                 statusText = "[Unverified]";
             }
@@ -862,13 +842,26 @@ public sealed partial class IcmpProtocol : IProtocol
 
         _SetPacketInfo(in parentField, type, code, isEcho, isErrorType, span);
 
+        // Invariant: the populator reads the enclosing header only through these facts. It may run later on any thread, or
+        // in a Skip parse without a tree, where the per-thread IP state describes another packet. The innermost active IP
+        // parse holds the header now, in both modes (EnclosingIp, the rule TCP, UDP and ICMPv6 use too). The ICMP checksum
+        // has no pseudo header, so the populator verifies it from its input; the facts only say whether the capture cut it.
+        bool ipFound = EnclosingIp.TryGetActive(parentField.Packet, out EnclosingIpLayer ipLayer);
+        EnclosingIpFacts facts = EnclosingIpFacts.From(ipFound, in ipLayer, data.Length, TransportChecksum.NotChecked);
+
         // Store entire ICMP message for lazy populator; the checksum (which covers the whole message) and the data
         // field are derived from it later. The representation names the stored length from a shared table, so no
         // string is formatted per packet for messages up to 2 KiB; the title depends on the type byte only and is
         // also a shared string, so the eager path boxes nothing for it.
         FieldValue containerValue = FieldValue.NewBytes(data)
             .WithCustomRepresentation(new LazyString(DisplayTables.GetByteCountDisplayText(data.Length)));
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, new LazyString(DisplayTables.GetIcmpContainerTitle(type)), _Populator);
+        parentField.AppendLazyWithCustomText(
+            _ProtocolFieldId,
+            containerValue,
+            new LazyString(DisplayTables.GetIcmpContainerTitle(type)),
+            _Populator,
+            in containerValue,
+            facts);
 
         return data.Length;
     }

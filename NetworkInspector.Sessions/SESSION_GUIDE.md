@@ -24,7 +24,8 @@ at the same time.
   lock, gets the next dense `PacketId` (0, 1, 2, …), and is announced.
 - The session **never keeps parsed packets**. It keeps only the mapping `PacketId → (source, FrameId)`. Every
   read re-parses the frame from the source. Stream sources are wrapped in `CachedFrameSource` so their frames
-  stay readable.
+  stay readable (set `FrameSourceAddOptions.EnableDiskSpill = true` for long-running captures that exceed RAM; see
+  [`docs/guides/spilling-frame-cache.md`](../docs/guides/spilling-frame-cache.md)).
 - **Consumers pull.** A listener is woken with coalesced flags and then reads what it needs through
   `ISessionReader`. Nothing is pushed, nothing is copied per listener.
 - **Restart** swaps the protocol stack and re-parses every frame, without stopping running sources. It is a

@@ -87,4 +87,25 @@ public sealed class LimitRegisterTests
     [Test]
     public async Task NullLimitsThrows() =>
         await Assert.That(() => LimitRegister.Render(_Title, null!)).Throws<ArgumentNullException>();
+
+    [Test]
+    public async Task LimitRegisterToolValidatesArgumentsHandlesErrorsAndWritesUtf8()
+    {
+        using TempFolder folder = new();
+        string output = Path.Combine(folder.Path, "limits.md");
+        string missingDirectory = Path.Combine(folder.Path, "missing-dir", "limits.md");
+
+        int noArgs = NetworkInspector.BaseApp.LimitRegisterTool.Program.Main([]);
+        int blankArg = NetworkInspector.BaseApp.LimitRegisterTool.Program.Main(["   "]);
+        int unwritable = NetworkInspector.BaseApp.LimitRegisterTool.Program.Main([missingDirectory]);
+        int ok = NetworkInspector.BaseApp.LimitRegisterTool.Program.Main([output]);
+        byte[] bytes = await File.ReadAllBytesAsync(output);
+
+        await Assert.That(noArgs).IsEqualTo(2);
+        await Assert.That(blankArg).IsEqualTo(2);
+        await Assert.That(unwritable).IsEqualTo(1);
+        await Assert.That(ok).IsEqualTo(0);
+        await Assert.That(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF).IsFalse();
+        await Assert.That(Encoding.UTF8.GetString(bytes)).IsEqualTo(LimitRegister.Render(_Title, BaseAppLimits.All));
+    }
 }

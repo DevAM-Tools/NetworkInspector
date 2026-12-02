@@ -44,4 +44,22 @@ internal interface ISequenceState
         scoped ref TInterceptor interceptor)
         where TStack : struct, IStackNode
         where TInterceptor : struct, IFrameInterceptor;
+
+    /// <summary>
+    /// Writes the headers outer to <paramref name="targetDepth"/> again into an application
+    /// segment after the first, so stateful outer layers count every segment as its own
+    /// datagram (<see cref="IStackNode.WriteOuterHeaders"/>).
+    /// </summary>
+    /// <param name="values">The cons-list.</param>
+    /// <param name="frame">Segment buffer that already holds the cached headers.</param>
+    /// <param name="offsets">Header offsets recorded by the write walk.</param>
+    /// <param name="targetDepth">Outer→inner index of the segmenting layer.</param>
+    /// <param name="dataLength">Bytes of the segment from offset 0 through its payload, no trailer.</param>
+    void RewriteOuterHeaders<TStack>(
+        in TStack values,
+        scoped Span<byte> frame,
+        scoped ReadOnlySpan<int> offsets,
+        int targetDepth,
+        int dataLength)
+        where TStack : struct, IStackNode;
 }

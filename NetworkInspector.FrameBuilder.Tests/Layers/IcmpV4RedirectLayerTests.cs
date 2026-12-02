@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Layers;
 
@@ -8,8 +8,14 @@ namespace NetworkInspector.FrameBuilder.Tests.Layers;
 /// </summary>
 internal sealed class IcmpV4RedirectLayerTests
 {
+    #region Header fixture
+
+    /// <summary>Gateway address 192.168.1.1 that most tests pass to the layer.</summary>
     private static readonly IPv4Address _Gateway = new(0xC0A80101); // 192.168.1.1
 
+    /// <summary>Writes the header of <paramref name="layer"/> into a new buffer of exactly its header size.</summary>
+    /// <param name="layer">Layer under test.</param>
+    /// <returns>The 8 header bytes; the checksum stays zero because no post-fix runs.</returns>
     private static byte[] _WriteHeader(IcmpV4RedirectLayer layer)
     {
         byte[] buf = new byte[layer.HeaderSize];
@@ -17,10 +23,13 @@ internal sealed class IcmpV4RedirectLayerTests
         return buf;
     }
 
+    #endregion
+
     #region Header layout
 
+    /// <summary>A redirect layer writes ICMP type 5 (Redirect) into byte 0.</summary>
     [Test]
-    public async Task WriteHeader_TypeByteIsAlways5()
+    public async Task WriteHeaderTypeByteIsAlways5()
     {
         // RFC 792: Redirect is ICMP type 5.
         IcmpV4RedirectLayer layer = new(_Gateway);
@@ -29,8 +38,9 @@ internal sealed class IcmpV4RedirectLayerTests
         await Assert.That(buf[0]).IsEqualTo((byte)5);
     }
 
+    /// <summary>A layer built without a code writes <see cref="IcmpV4RedirectLayer.CodeRedirectForHost"/> into byte 1.</summary>
     [Test]
-    public async Task WriteHeader_DefaultCode_IsRedirectForHost()
+    public async Task WriteHeaderDefaultCodeIsRedirectForHost()
     {
         // The default code is CodeRedirectForHost (1).
         IcmpV4RedirectLayer layer = new(_Gateway);
@@ -39,12 +49,15 @@ internal sealed class IcmpV4RedirectLayerTests
         await Assert.That(buf[1]).IsEqualTo(IcmpV4RedirectLayer.CodeRedirectForHost);
     }
 
+    /// <summary>Each named code constant has its RFC 792 value and is written verbatim into byte 1.</summary>
+    /// <param name="code">Code constant passed to the constructor.</param>
+    /// <param name="expectedValue">RFC 792 numeric value of that code.</param>
     [Test]
     [Arguments(IcmpV4RedirectLayer.CodeRedirectForNetwork, 0)]
     [Arguments(IcmpV4RedirectLayer.CodeRedirectForHost, 1)]
     [Arguments(IcmpV4RedirectLayer.CodeRedirectForTosNetwork, 2)]
     [Arguments(IcmpV4RedirectLayer.CodeRedirectForTosHost, 3)]
-    public async Task WriteHeader_AllCodes_StoredInByteOne(byte code, int expectedValue)
+    public async Task WriteHeaderAllCodesStoredInByteOne(byte code, int expectedValue)
     {
         // Each named code constant must equal its documented numeric value and be written to byte 1.
         IcmpV4RedirectLayer layer = new(_Gateway, code);
@@ -58,8 +71,9 @@ internal sealed class IcmpV4RedirectLayerTests
 
     #region Gateway Internet Address in bytes 4–7
 
+    /// <summary>Bytes 4–7 read as a big-endian word equal the raw value of the gateway address.</summary>
     [Test]
-    public async Task WriteHeader_GatewayAddress_WrittenBigEndianAtBytes4To7()
+    public async Task WriteHeaderGatewayAddressWrittenBigEndianAtBytes4To7()
     {
         // The gateway address occupies bytes 4–7 in big-endian (network) byte order,
         // identical to IPv4Address.RawValue which is already stored as big-endian uint.
@@ -71,8 +85,9 @@ internal sealed class IcmpV4RedirectLayerTests
             .Because("gateway address must be the raw IPv4 value written big-endian to bytes 4–7");
     }
 
+    /// <summary>Gateway 192.168.1.1 appears as the octets C0 A8 01 01 in bytes 4–7.</summary>
     [Test]
-    public async Task WriteHeader_GatewayAddressOctets_MatchExpectedBytes()
+    public async Task WriteHeaderGatewayAddressOctetsMatchExpectedBytes()
     {
         // Cross-check byte-by-byte: 192.168.1.1 = 0xC0 0xA8 0x01 0x01.
         IcmpV4RedirectLayer layer = new(new IPv4Address(0xC0A80101));
@@ -84,8 +99,9 @@ internal sealed class IcmpV4RedirectLayerTests
         await Assert.That(buf[7]).IsEqualTo((byte)0x01);
     }
 
+    /// <summary>Gateway 0.0.0.0 writes four zero bytes into bytes 4–7.</summary>
     [Test]
-    public async Task WriteHeader_GatewayAddressZero_AllGatewayBytesAreZero()
+    public async Task WriteHeaderGatewayAddressZeroAllGatewayBytesAreZero()
     {
         // A zero gateway address (0.0.0.0) must produce all-zero bytes 4–7.
         IcmpV4RedirectLayer layer = new(new IPv4Address(0));
@@ -101,8 +117,9 @@ internal sealed class IcmpV4RedirectLayerTests
 
     #region HeaderSize
 
+    /// <summary>The layer reports the fixed 8-byte ICMPv4 header size.</summary>
     [Test]
-    public async Task HeaderSize_Is8()
+    public async Task HeaderSizeIs8()
     {
         IcmpV4RedirectLayer layer = new(_Gateway);
 

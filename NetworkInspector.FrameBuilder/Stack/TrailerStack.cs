@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -13,7 +13,10 @@ public readonly ref struct TrailerStack<TStack, TTrailer>
     where TStack : struct, IStackNode, IStatelessStack
     where TTrailer : struct, ITrailerLayer
 {
+    /// <summary>The configured layer values; copied into the created stack unchanged.</summary>
     private readonly TStack _Values;
+
+    /// <summary>The trailer every frame of the created stack ends with.</summary>
     private readonly TTrailer _Trailer;
 
     /// <summary>Creates a new trailer-attached intermediate stack.</summary>

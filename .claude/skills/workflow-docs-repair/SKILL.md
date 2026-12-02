@@ -1,7 +1,6 @@
 ---
 name: workflow-docs-repair
-description: Realign docs and code comments with the implementation in an existing project and bring them to the tech-docs standard. Evidence decides doc-side fixes; context-rich DRIFT decision cards go to a person when it does not; code-side fixes become findings for implement. Resumable ledger in docs-repair/. Use on /docs-repair or when docs and code have drifted apart.
-argument-hint: Name the scope (whole repo, components, or doc set), or "resume"
+description: Realign existing project docs and comments with code via a resumable docs-repair/ ledger and DRIFT cards. Use on /docs-repair or doc drift.
 ---
 
 Execute `/docs-repair` workflow.

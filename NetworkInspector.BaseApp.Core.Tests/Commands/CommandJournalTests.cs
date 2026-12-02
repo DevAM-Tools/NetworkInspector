@@ -480,5 +480,58 @@ internal sealed class CommandJournalTests
         await Assert.That(commands.Counter).IsEqualTo(9);
     }
 
+    [Test]
+    public async Task ReplayEnforcesAgentFileAccessPathLengthAndClippedErrorPath()
+    {
+        using TempFolder temp = new();
+        string allowed = Directory.CreateDirectory(Path.Combine(temp.Path, "allowed")).FullName;
+        string outside = Directory.CreateDirectory(Path.Combine(temp.Path, "outside")).FullName;
+        string allowedFile = Path.Combine(allowed, "in.jsonl");
+        string outsideFile = Path.Combine(outside, "out.jsonl");
+        await File.WriteAllTextAsync(allowedFile, "{\"name\":\"sample.counter.add\",\"parameters\":{\"amount\":1}}\n");
+        await File.WriteAllTextAsync(outsideFile, "{\"name\":\"sample.counter.add\",\"parameters\":{\"amount\":10}}\n");
+
+        using TempFolder settings = new();
+        await using CoreComposition core = await TestComposition.BuildAsync(settings.Path,
+            configure: static builder => new TestCommands().RegisterBase(builder.Commands),
+            overrides:
+            [
+                new RunOverride("access.restrictAgentFiles", "true"),
+                new RunOverride("access.agentReadFolders", JsonSerializer.Serialize(new[] { allowed })),
+            ]);
+        await TestComposition.AcceptAndLoadAsync(core);
+
+        foreach (CommandOrigin origin in (CommandOrigin[])[CommandOrigin.Rest, CommandOrigin.Mcp, CommandOrigin.Cli, CommandOrigin.Replay])
+        {
+            CommandResult<ReplayResult> denied = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(outsideFile), origin,
+                _Default, CancellationToken.None);
+            await Assert.That(denied.IsOk).IsFalse().Because(origin.ToString());
+            await Assert.That(denied.Error.Code).IsEqualTo(CommandErrorCode.NotAllowed);
+            await Assert.That(denied.Error.Parameter).IsEqualTo("path");
+            await Assert.That(denied.Error.Message).Contains("access.agentReadFolders");
+        }
+
+        CommandResult<ReplayResult> allowedCall = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(allowedFile),
+            CommandOrigin.Mcp, _Default, CancellationToken.None);
+        CommandResult<ReplayResult> uiCall = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(outsideFile),
+            CommandOrigin.Ui, _Default, CancellationToken.None);
+        string tooLong = Path.Combine(allowed, new string('a', 4_100) + ".jsonl");
+        CommandResult<ReplayResult> overLimit = await core.Commands.RunAsync(JournalCommands.Replay, new JournalReplayParameters(tooLong),
+            CommandOrigin.Ui, _Default, CancellationToken.None);
+        string longMissing = Path.Combine(allowed, new string('b', 1_200) + ".jsonl");
+        ReplayResult missingDirect = await core.Commands.Journal.ReplayAsync(longMissing, CancellationToken.None);
+
+        await Assert.That(allowedCall.IsOk).IsTrue();
+        await Assert.That(allowedCall.Value!.Replayed).IsEqualTo(1);
+        await Assert.That(uiCall.IsOk).IsTrue();
+        await Assert.That(uiCall.Value!.Replayed).IsEqualTo(1);
+        await Assert.That(overLimit.IsOk).IsFalse();
+        await Assert.That(overLimit.Error.Code).IsEqualTo(CommandErrorCode.InvalidParameters);
+        await Assert.That(overLimit.Error.Parameter).IsEqualTo("path");
+        await Assert.That(missingDirect.StoppedError!.Value.Code).IsEqualTo(CommandErrorCode.NotFound);
+        await Assert.That(missingDirect.StoppedError.Value.Message).Contains("… cannot be read:");
+        await Assert.That(missingDirect.StoppedError.Value.Message).DoesNotContain(longMissing);
+    }
+
     #endregion
 }

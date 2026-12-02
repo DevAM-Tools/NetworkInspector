@@ -515,6 +515,39 @@ internal sealed class LicenseCollectorTests
         await Assert.That(ConfinedFile.IsInside(file, world.Packages)).IsFalse();
     }
 
+    /// <summary>
+    /// On Windows the permitted folder may be spelled in another letter case than the file system stores (a Git Bash working
+    /// directory gives <c>e:\</c>, the handle reports <c>E:\</c>); the file is still inside. Other systems compare ordinally.
+    /// </summary>
+    /// <returns>A task that completes when all assertions pass.</returns>
+    [Test]
+    public async Task ContainmentIgnoresLetterCaseOnWindowsOnly()
+    {
+        using CollectorWorld world = new();
+        string path = Path.Join(world.Root, "notice.txt");
+        File.WriteAllText(path, "notice");
+        using FileStream file = File.OpenRead(path);
+        string flipped = _FlipCase(world.Root);
+
+        bool inside = ConfinedFile.IsInside(file, flipped);
+
+        await Assert.That(inside).IsEqualTo(OperatingSystem.IsWindows());
+    }
+
+    /// <summary>Swaps upper and lower case of every letter, so the result differs from <paramref name="text"/> in each letter.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The text with swapped letter case.</returns>
+    private static string _FlipCase(string text) => string.Create(text.Length, text, static (span, source) =>
+    {
+        for (int i = 0; i < source.Length; i++)
+        {
+            char ch = source[i];
+            span[i] = char.IsUpper(ch)
+                ? char.ToLowerInvariant(ch)
+                : char.ToUpperInvariant(ch);
+        }
+    });
+
     [Test]
     public async Task AMissingAssetsFileReportsNilic003()
     {

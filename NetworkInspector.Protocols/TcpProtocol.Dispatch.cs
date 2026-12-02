@@ -101,7 +101,9 @@ public sealed partial class TcpProtocol
     /// protocol with per-connection state (a header compression table, a request queue) can key that state without
     /// walking the field tree. Written before the payload dispatch on the first parse and on replay (the direction comes
     /// from the recorded effect), so both paths see the same values. False when no TCP layer is dispatching this packet on
-    /// this thread, which includes a connection that has no stream (untracked: no IP layer, full stream table).
+    /// this thread, which includes a connection that has no stream (untracked: no IP layer, full stream table), also when
+    /// it is nested in a tracked TCP layer: the untracked layer withdraws the outer publication for its dispatch. Parse
+    /// only: a lazy populator must not call it.
     /// </summary>
     /// <param name="packetId">Packet the caller is parsing.</param>
     /// <param name="stream">Stream index (the value of <c>tcp.stream</c>).</param>
@@ -191,11 +193,13 @@ public sealed partial class TcpProtocol
         // connection key and the source address are first-parse-only).
         bool tracked = analysis.ConnectionState is not null;
         bool forward = tracked && analysis.ConnectionKey.IsForward(analysis.SrcAddr, srcPort);
+        // Invariant: an untracked layer withdraws the enclosing publication for its dispatch. In TCP inside TCP the inner
+        // layer may have no stream (no IP layer, full stream table); the protocols above it must then see "no stream", never
+        // the outer connection, whose per-connection state (HPACK tables, request queues) they would otherwise mix in.
         StreamPublication? previous = _PublishedStream;
-        if (tracked)
-        {
-            _PublishedStream = new StreamPublication(parentField.Packet.Id.Value, analysis.StreamIndex, forward, IsReplay: false);
-        }
+        _PublishedStream = tracked
+            ? new StreamPublication(parentField.Packet.Id.Value, analysis.StreamIndex, forward, IsReplay: false)
+            : null;
 
         DispatchOutcome outcome = default;
         outcome.HeuristicProtocolId = ProtocolId.Invalid;
@@ -761,18 +765,28 @@ public sealed partial class TcpProtocol
                 return totalConsumed;
             }
 
-            return _DispatchPortsLowThenHigh(in parentField, srcPort, dstPort, payload, totalConsumed, in context);
+            // No stream is known for this layer, so it withdraws the enclosing publication like an untracked first parse.
+            StreamPublication? enclosing = _PublishedStream;
+            _PublishedStream = null;
+            try
+            {
+                return _DispatchPortsLowThenHigh(in parentField, srcPort, dstPort, payload, totalConsumed, in context);
+            }
+            finally
+            {
+                _PublishedStream = enclosing;
+            }
         }
 
         // Publish the stream identity exactly as the first parse did, from the recorded values.
         PayloadDispatchEffect dispatch = recorded.Value.Dispatch;
         AnalysisEffect analysisEffect = recorded.Value.Analysis;
         bool published = !analysisEffect.NoIpLayer && !analysisEffect.StreamLimitReached;
+        // Same invariant as the first parse: an unpublished layer withdraws the enclosing publication.
         StreamPublication? previous = _PublishedStream;
-        if (published)
-        {
-            _PublishedStream = new StreamPublication(parentField.Packet.Id.Value, analysisEffect.StreamIndex, dispatch.Forward, IsReplay: true);
-        }
+        _PublishedStream = published
+            ? new StreamPublication(parentField.Packet.Id.Value, analysisEffect.StreamIndex, dispatch.Forward, IsReplay: true)
+            : null;
 
         try
         {
@@ -812,7 +826,8 @@ public sealed partial class TcpProtocol
                     foreach (PduEffect pdu in dispatch.Pdus)
                     {
                         // Binding in recorded order reproduces the buffer indices (and thus effect layer keys) of the first
-                        // parse, so nested stateful layers find their own recorded effects.
+                        // parse, so nested stateful layers find their own recorded effects. This holds because every bind a
+                        // nested layer makes in between is mode-independent (invariant on MutField.TryBindBuffer).
                         if (!parentField.TryBindBuffer(pdu.PduBytes, out ReadOnlyMemory<byte> bound, out _))
                         {
                             // Same limit as on the first parse (the replay binds the same PDUs in the same order).
@@ -1081,10 +1096,8 @@ public sealed partial class TcpProtocol
     {
         Packet packet = parentField.Packet;
 
-        // Try to build a connection key from IP addresses via sibling navigation.
-        // Uses sibling walk to find the immediately enclosing IP layer,
-        // which correctly handles tunnel scenarios (IP-in-IP, GRE).
-        if (!_TryCreateConnectionKey(in parentField, srcPort, dstPort, out TcpConnectionKey key, out UInt128 srcAddr, in context))
+        // Build the connection key from the enclosing IP layer (the innermost active IP parse; in a tunnel the inner one).
+        if (!_TryCreateConnectionKey(in parentField, srcPort, dstPort, out TcpConnectionKey key, out UInt128 srcAddr))
         {
             // No IP layer found — return empty result with NoIpLayer flag
             // so the caller can append a diagnostic error field.

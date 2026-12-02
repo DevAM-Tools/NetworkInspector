@@ -123,6 +123,58 @@ public sealed class GrowingStoreRowSourceTests
     }
 
     [Test]
+    public async Task NoticesDuringANoticeNeverOverlapAndTheNewestFollows()
+    {
+        // The first tick's handler blocks; meanwhile a second tick and a replace run on this thread. Neither may enter a handler
+        // while the first notice runs, and once it returns the raising thread delivers only the newest state: the replace.
+        ManualTimeProvider time = new();
+        GrowingStore<int> store = new();
+        using GrowingStoreRowSource<int> source = new(store, TimeSpan.FromMilliseconds(100), _Hub(), time);
+        using ManualResetEventSlim inFirst = new();
+        using ManualResetEventSlim releaseFirst = new();
+        Lock gate = new();
+        List<RowSourceChange> changes = [];
+        int inside = 0;
+        int overlaps = 0;
+        source.Changed += (_, change) =>
+        {
+            if (Interlocked.Increment(ref inside) > 1)
+            {
+                _ = Interlocked.Increment(ref overlaps);
+            }
+
+            int seen;
+            lock (gate)
+            {
+                changes.Add(change);
+                seen = changes.Count;
+            }
+
+            if (seen == 1)
+            {
+                inFirst.Set();
+                _ = releaseFirst.Wait(TimeSpan.FromSeconds(10));
+            }
+
+            _ = Interlocked.Decrement(ref inside);
+        };
+
+        store.AppendRange([1, 2, 3]);
+        Task first = Task.Run(() => time.Advance(TimeSpan.FromMilliseconds(100)));
+        await Assert.That(inFirst.Wait(TimeSpan.FromSeconds(10))).IsTrue();
+        store.AppendRange([4, 5]);
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        GrowingStore<int> other = new();
+        other.Append(9);
+        source.Replace(other);
+        releaseFirst.Set();
+        await first.WaitAsync(TimeSpan.FromSeconds(10));
+
+        await Assert.That(overlaps).IsEqualTo(0);
+        await Assert.That(changes).IsEquivalentTo([new RowSourceChange(3, 0, false), new RowSourceChange(1, 1, true)], CollectionOrdering.Matching);
+    }
+
+    [Test]
     public async Task ReadAsyncCancelled()
     {
         using GrowingStoreRowSource<int> source = new(new GrowingStore<int>(), TimeSpan.FromSeconds(1), _Hub());

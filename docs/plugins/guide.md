@@ -8,8 +8,8 @@ The `ni` command-line tool loads it from a folder you name, and every command of
 plugin protocol is decoded and filterable, a plugin source is an input of `ni convert` and `ni export`, a plugin format
 is an output, and a plugin setting is listed and changed with `ni settings`.
 
-The built-in functionality of `ni` uses the same contract: the standard protocols, the file and random sources, and the
-nine export formats are four plugins in [`NetworkInspector.BuiltInPlugins`](../../NetworkInspector.BuiltInPlugins/README.md).
+The built-in functionality of `ni` uses the same contract: the standard protocols, the file, random, and live sources, and the
+nine export formats are five plugins in [`NetworkInspector.BuiltInPlugins`](../../NetworkInspector.BuiltInPlugins/README.md).
 Whatever they can do, your plugin can do too.
 
 This guide covers Network Inspector's plugin kind; § 14 shows how another application defines its own kinds. Related documents:

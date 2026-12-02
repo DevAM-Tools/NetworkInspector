@@ -172,6 +172,10 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// bounded reassembly buffer already held (a TCP PDU, an IP datagram) need no such total.</para>
     /// <para>Pass the returned slice, not <paramref name="buffer"/>, to the nested parse; an empty <paramref name="bound"/> means
     /// "do not nest-parse". Thread-safety: one writer until the packet is sealed.</para>
+    /// <para>Invariant: bind the same buffers in the same order on every parse of a packet, whatever the parse mode (field
+    /// tree, skip, index, consumers). The buffer index is part of every later <see cref="TryGetEffectLayerKey"/>, so a bind
+    /// that only one mode makes shifts the keys of all layers parsed after it, and a replay finds another layer's record or
+    /// none. Never make a bind depend on <see cref="HasFieldTree"/>, <see cref="WantsFieldContents"/>, or an index.</para>
     /// </remarks>
     /// <seealso cref="BoundBytes"/>
     /// <seealso cref="BufferBindFailure"/>
@@ -198,6 +202,10 @@ public readonly ref partial struct MutField : ISpanFormattable, IUtf8SpanFormatt
     /// <param name="data">A slice of the frame or of a buffer bound with <see cref="TryBindBuffer"/>, typically the <c>data</c> argument of Parse.</param>
     /// <param name="key">The packed layer key (buffer index in bits 31–24, byte offset below) on success; 0 on a miss.</param>
     /// <returns><see langword="true"/> when <paramref name="data"/> is a packable packet slice.</returns>
+    /// <remarks>
+    /// The key is stable across the first parse and every replay only while every protocol binds mode-independently (see the
+    /// invariant on <see cref="TryBindBuffer"/>).
+    /// </remarks>
     /// <seealso cref="TryBindBuffer"/>
     public readonly bool TryGetEffectLayerKey(ReadOnlyMemory<byte> data, out int key)
         => Packet.TryGetEffectLayerKey(data, out key);

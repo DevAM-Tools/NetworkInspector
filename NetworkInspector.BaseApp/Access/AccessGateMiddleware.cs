@@ -61,13 +61,17 @@ internal sealed class AccessGateMiddleware(RequestDelegate next, WebRegistration
         await AccessPage.WriteAsync(context, _DisplayName(), null).ConfigureAwait(false);
     }
 
-    /// <summary>Consumes a start key.</summary>
+    /// <summary>Consumes a start key, or redirects straight to <c>/</c> when the client already holds a live session of this run.</summary>
     /// <param name="context">The request.</param>
     /// <param name="token">The token, or null.</param>
     /// <returns>A task.</returns>
     private async Task _StartAsync(HttpContext context, AccessToken? token)
     {
-        if (token is null || !token.IsOn || web.StartLinks is not { } links || web.Sessions is not { } sessions)
+        // Security: a window that already proved entry in this run (for example ShellWindow.OnProcessEnded reloading its initial
+        // /start?key=…&host=desktop address after a WebView renderer crash; DesktopHostMarker already renewed ni-host upstream) keeps
+        // its live session and goes straight to /, without touching the one-time key table. A client without a live session of this run
+        // still has to present an unused, unexpired start key.
+        if (token is null || !token.IsOn || _HasSession(context) || web.StartLinks is not { } links || web.Sessions is not { } sessions)
         {
             context.Response.Redirect("/");
             return;

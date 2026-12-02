@@ -55,6 +55,7 @@ global using JobsLimits = NetworkInspector.Jobs.JobsLimits;
 
 #region NetworkInspector.Limits
 global using NetworkInspector.Limits;
+global using NetworkInspector.Settings;
 #endregion
 
 #region NetworkInspector.Sessions

@@ -4,16 +4,19 @@ namespace NetworkInspector.CLI;
 
 /// <summary>
 /// Entry point for the Network Inspector CLI tool.
-/// Routes to sub-commands: convert, export, plugins, settings, profile.
+/// Routes to sub-commands: convert, export, interfaces, plugins, settings, profile.
 /// </summary>
 /// <remarks>
 /// Exit codes:
 /// <list type="table">
 ///   <listheader><term>Code</term><description>Meaning</description></listheader>
-///   <item><term>0</term><description>Success, also after a cancellation by Ctrl+C (a cancelled run is not a failure).</description></item>
+///   <item><term>0</term><description>Success, also after an orderly stop by the first Ctrl+C or SIGTERM signal.</description></item>
 ///   <item><term>1</term><description>Bad arguments, missing options, or validation failure.</description></item>
-///   <item><term>2</term><description>Failed to open one or more source files.</description></item>
-///   <item><term>3</term><description>Runtime failure during processing (IO, serialisation, etc.), also an unhandled exception.</description></item>
+///   <item><term>2</term><description>Failed to open one or more source files or live capture interfaces.</description></item>
+///   <item><term>3</term><description>
+///     Runtime failure during processing (I/O, broken standard-output pipe, serialisation, etc.), also an unhandled exception.
+///   </description></item>
+///   <item><term>130</term><description>Interrupted at once by a second Ctrl+C or SIGTERM signal during shutdown.</description></item>
 /// </list>
 /// Output channels: results the user asked for go to <see cref="CliIo.Out"/>; usage text (also for <c>--help</c>), errors, warnings,
 /// progress, and plugin log lines go to <see cref="CliIo.Error"/>, so a redirected standard output carries nothing but results.
@@ -65,6 +68,7 @@ internal static class CliEntry
             {
                 "CONVERT" => await ConvertCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "EXPORT" => await ExportCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
+                "INTERFACES" => await InterfacesCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "PLUGINS" => await PluginsCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "SETTINGS" => await SettingsCommand.RunAsync(args[1..], io, cancellationToken).ConfigureAwait(false),
                 "PROFILE" => ProfileCommand.Run(args[1..], io),
@@ -110,11 +114,12 @@ internal static class CliEntry
         error.WriteLine("Usage: ni <command> [options]");
         error.WriteLine();
         error.WriteLine("Commands:");
-        error.WriteLine("  convert   Convert capture files between formats (frame-level)");
-        error.WriteLine("  export    Parse and export packets to analysis formats");
-        error.WriteLine("  plugins   List the plugins of this run");
-        error.WriteLine("  settings  List, read, change, and reset application and profile settings");
-        error.WriteLine("  profile   List, create, rename, and delete settings profiles");
+        error.WriteLine("  convert     Convert capture files or live traffic between formats (frame-level)");
+        error.WriteLine("  export      Parse and export packets to analysis formats");
+        error.WriteLine("  interfaces  List local network capture interfaces");
+        error.WriteLine("  plugins     List the plugins of this run");
+        error.WriteLine("  settings    List, read, change, and reset application and profile settings");
+        error.WriteLine("  profile     List, create, rename, and delete settings profiles");
         error.WriteLine();
         error.WriteLine("Use 'ni <command> --help' for more information about a command.");
     }

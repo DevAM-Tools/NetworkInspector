@@ -3,13 +3,41 @@
 namespace NetworkInspector.CLI.Commands;
 
 /// <summary>
-/// The session helpers that <c>export</c> and <c>convert</c> share: Ctrl+C handling, opening sources, the BLF cache option,
-/// the text of a refused target, the cleanup of an unfinished output, and the settling of replaced outputs. One copy, so a
-/// change of cancellation or overwrite behavior reaches both commands. Stateless; thread-safe.
+/// The session helpers that <c>export</c>, <c>convert</c>, and the inspection commands share: two-stage stop-signal handling,
+/// standard-output flag checks, opening sources (including non-blocking multi-<c>live:</c> pumps), the BLF cache option, the
+/// text of a refused target, the cleanup of an unfinished output, and the settling of replaced outputs. Stateless; thread-safe.
 /// </summary>
 internal static class CliCommandSupport
 {
     #region Internal API
+
+    /// <summary>
+    /// Validates that file-only options (<c>--split-size</c>, <c>--split-count</c>, <c>--overwrite</c>) are not combined with
+    /// standard output.
+    /// </summary>
+    /// <param name="splitSize">Configured split size in MiB (<c>0</c> when unset).</param>
+    /// <param name="splitCount">Configured split count (<c>0</c> when unset).</param>
+    /// <param name="overwrite">Whether <c>--overwrite</c> was passed.</param>
+    /// <returns>The refusal reason without the leading <c>Error: </c> prefix, or <see langword="null"/> when valid.</returns>
+    internal static string? CheckStdoutFlags(long splitSize, int splitCount, bool overwrite)
+    {
+        if (splitSize > 0)
+        {
+            return "Option '--split-size' cannot be used when writing to standard output.";
+        }
+
+        if (splitCount > 0)
+        {
+            return "Option '--split-count' cannot be used when writing to standard output.";
+        }
+
+        if (overwrite)
+        {
+            return "Option '--overwrite' cannot be used when writing to standard output.";
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Applies the BLF cache option (<c>--blf-cache-size</c>) to BLF sources that do not set it themselves. The command-line
@@ -25,7 +53,8 @@ internal static class CliCommandSupport
 
     /// <summary>
     /// Creates, registers, and starts every source in the order given (the order is the round-robin order of the loops); one
-    /// error line and an exit code when one fails, and the sources after it are not opened.
+    /// error line and an exit code when one fails, and the sources after it are not opened. When two or more sources include a
+    /// <c>Live</c> source, live sources are wrapped in <see cref="CliMultiLiveSourcePump"/> so silent interfaces never stall active ones.
     /// </summary>
     /// <param name="configs">The parsed sources.</param>
     /// <param name="stack">The stack whose settings the sources read.</param>
@@ -37,6 +66,10 @@ internal static class CliCommandSupport
     internal static int OpenSources(List<SourceConfig> configs, Stack stack, Func<string, LimitValue?> storedLimit,
         FrameInterfaceRegistry frames, List<IFrameSource> sources, CliIo io)
     {
+        bool wrapLiveSources = configs.Count >= 2
+            && configs.Exists(static cfg => string.Equals(cfg.Registration.Kind, "Live", StringComparison.OrdinalIgnoreCase));
+        CliLiveReadySignal? sharedLiveSignal = null;
+
         foreach (SourceConfig config in configs)
         {
             try
@@ -61,6 +94,16 @@ internal static class CliCommandSupport
                 sources.Add(source);
                 FrameSourceId sourceId = frames.RegisterSource(source);
                 source.Start(sourceId, frames);
+
+                if (wrapLiveSources
+                    && (source is LiveSource || string.Equals(config.Registration.Kind, "Live", StringComparison.OrdinalIgnoreCase)))
+                {
+                    sharedLiveSignal ??=
+                        new();
+                    CliMultiLiveSourcePump pump = new(source, sharedLiveSignal);
+                    sources[^1] = pump;
+                    pump.StartPump();
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -94,39 +137,19 @@ internal static class CliCommandSupport
     }
 
     /// <summary>
-    /// Runs <paramref name="body"/> with a token that Ctrl+C cancels (the process then continues and cleans up instead of being
-    /// killed). A cancellation callback that throws is reported as a warning; it never ends the process from the console thread.
+    /// Runs <paramref name="body"/> under a two-stage <see cref="CliStop"/> coordinator (<c>0</c> on orderly first stop signal,
+    /// <c>130</c> on forced second stop signal during shutdown).
     /// </summary>
-    /// <param name="io">Receives the cancellation notice.</param>
-    /// <param name="body">The command; it receives the combined token.</param>
-    /// <param name="cancellationToken">The outer token; cancelling it cancels the body's token as well.</param>
-    /// <returns>The exit code of <paramref name="body"/>.</returns>
-    internal static async Task<int> RunCancellableAsync(CliIo io, Func<CancellationToken, Task<int>> body,
-        CancellationToken cancellationToken)
+    /// <param name="io">Writers, clock, and seams of the command.</param>
+    /// <param name="body">Command body receiving the active <see cref="CliStop"/>.</param>
+    /// <param name="cancellationToken">Outer cancellation token.</param>
+    /// <returns>The command exit code, or <c>130</c> on forced stop.</returns>
+    internal static Task<int> RunWithStopAsync(CliIo io, Func<CliStop, Task<int>> body, CancellationToken cancellationToken)
     {
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-
-        // Ctrl+C is turned into a cooperative cancellation: e.Cancel keeps the process alive so that the command can dispose its
-        // listener, delete the unfinished output, and give replaced outputs back. Without it the runtime
-        // would kill the process in the middle of a write and leave a partial output behind. The handler runs on a console
-        // thread, not on the command's thread.
-        ConsoleCancelEventHandler cancelHandler = (_, e) =>
-        {
-            e.Cancel = true;
-            _Cancel(cts, io.Error);
-            WriteLocked(io.Error, "Cancellation requested...");
-        };
-        Console.CancelKeyPress += cancelHandler;
-        try
-        {
-            return await body(cts.Token).ConfigureAwait(false);
-        }
-        finally
-        {
-            // The handler is removed before the token source is disposed (end of the using); a key press in between is absorbed
-            // by the ObjectDisposedException guard of _Cancel.
-            Console.CancelKeyPress -= cancelHandler;
-        }
+        ArgumentNullException.ThrowIfNull(io);
+        ArgumentNullException.ThrowIfNull(body);
+        CliStop stop = CliStop.Create(io, cancellationToken);
+        return stop.UntilEndAsync(_RunStopBodyAsync(stop, body));
     }
 
     /// <summary>
@@ -209,25 +232,88 @@ internal static class CliCommandSupport
             : message + " (" + problem + ")";
     }
 
+    /// <summary>
+    /// Writes one warning line to standard error when the live sources of the run lost packets before <c>ni</c> read them:
+    /// in the kernel capture buffer (<see cref="LiveSource.KernelDroppedFrameCount"/>), in the driver or NIC
+    /// (<see cref="LiveSource.InterfaceDroppedFrameCount"/>), or cut at the snapshot length
+    /// (<see cref="LiveSource.TruncatedFrameCount"/>). Writes nothing when every counter is zero or no live source ran.
+    /// </summary>
+    /// <param name="error">Standard error of the run.</param>
+    /// <param name="sources">The opened sources, a live one possibly wrapped in <see cref="CliMultiLiveSourcePump"/>.</param>
+    /// <remarks>
+    /// Without this line a capture that lost packets ends with a summary that looks complete; the counters are read once, after
+    /// the loop, so the per-packet path pays nothing. Sync: <c>NetworkInspector.CLI/README.md</c> § Operational Notes and
+    /// <c>docs/guides/live-capture.md</c> § Troubleshoot (the warning text).
+    /// </remarks>
+    /// <seealso cref="LiveSource"/>
+    internal static void WriteLiveLosses(TextWriter error, IReadOnlyList<IFrameSource> sources)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(sources);
+
+        // Sum over every live source; a pump owns its live source and exposes it as Inner.
+        long kernel = 0;
+        long driver = 0;
+        long cut = 0;
+        for (int i = 0; i < sources.Count; i++)
+        {
+            IFrameSource source = sources[i] is CliMultiLiveSourcePump pump
+                ? pump.Inner
+                : sources[i];
+            if (source is LiveSource live)
+            {
+                kernel = checked(kernel + live.KernelDroppedFrameCount);
+                driver = checked(driver + live.InterfaceDroppedFrameCount);
+                cut = checked(cut + live.TruncatedFrameCount);
+            }
+        }
+
+        WriteLiveLosses(error, kernel, driver, cut);
+    }
+
+    /// <summary>Writes the live-loss warning lines of <see cref="WriteLiveLosses(TextWriter, IReadOnlyList{IFrameSource})"/> for summed counts.</summary>
+    /// <param name="error">Standard error of the run.</param>
+    /// <param name="kernel">Packets the kernel capture buffer dropped (0 or more).</param>
+    /// <param name="driver">Packets the driver or NIC dropped (0 or more).</param>
+    /// <param name="cut">Packets delivered cut at <c>live.snapLength</c> (0 or more).</param>
+    internal static void WriteLiveLosses(TextWriter error, long kernel, long driver, long cut)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        if (kernel > 0 || driver > 0)
+        {
+            WriteLocked(error, Invariant(
+                $"Warning: live capture dropped {kernel} packets in the kernel buffer and {driver} in the driver; raise live.kernelBufferSize or add a capture filter."));
+        }
+
+        if (cut > 0)
+        {
+            WriteLocked(error, Invariant(
+                $"Warning: live capture cut {cut} packets at live.snapLength; raise live.snapLength to keep them whole."));
+        }
+    }
+
     #endregion
 
     #region Private helpers
 
-    // Cancels from the console thread. Plugin code may have registered callbacks on the token (exporters receive it); a throwing
-    // callback surfaces here as an AggregateException and must not end the process.
-    private static void _Cancel(CancellationTokenSource source, TextWriter error)
+    /// <summary>
+    /// Executes <paramref name="body"/> and disposes <paramref name="stop"/> when the run finishes, mapping orderly stop
+    /// cancellation to exit <c>0</c>.
+    /// </summary>
+    private static async Task<int> _RunStopBodyAsync(CliStop stop, Func<CliStop, Task<int>> body)
     {
         try
         {
-            source.Cancel();
+            return await body(stop).ConfigureAwait(false);
         }
-        catch (AggregateException ex)
+        catch (OperationCanceledException) when (stop.IsStopSignaled && !stop.AbortToken.IsCancellationRequested)
         {
-            WriteLocked(error, "Warning: a cancellation callback failed: " + ex.InnerException?.Message);
+            return (int)ExitCode.Success;
         }
-        catch (ObjectDisposedException)
+        finally
         {
-            // The command finished between the key press and the call: nothing is left to cancel.
+            stop.Dispose();
         }
     }
 

@@ -37,10 +37,11 @@ public interface ISession : ISessionReader, IDisposable
     bool TryAddFrameSource(IFrameSource source, [NotNullWhen(true)] out FrameSourceInfo? info, [NotNullWhen(false)] out SessionFailure? failure);
 
     /// <summary>
-    /// Registers a frame source with per-source cache options.
+    /// Registers a frame source with per-source cache and disk-spill options.
     /// <see cref="FrameSourceAddOptions.CacheRandomAccess"/> wraps an
-    /// <see cref="IRandomAccessFrameSource"/> in <see cref="CachedFrameSource"/>
-    /// (holds the inner <see cref="Frame"/>; payload memory is not copied).
+    /// <see cref="IRandomAccessFrameSource"/> in <see cref="CachedFrameSource"/>.
+    /// <see cref="FrameSourceAddOptions.EnableDiskSpill"/> and <see cref="FrameSourceAddOptions.CacheOptions"/>
+    /// configure optional tiered RAM-first + disk spill bound to the session stack's live profile limits.
     /// Stream sources are always wrapped. Phase rule, ownership and failures are those of
     /// <see cref="TryAddFrameSource(IFrameSource, out FrameSourceInfo?, out SessionFailure?)"/>, which is this
     /// overload with <see cref="FrameSourceAddOptions.Default"/>.

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -21,8 +21,8 @@ namespace NetworkInspector.FrameBuilder;
 ///   end of the fragmentable layer's header are copied verbatim from the
 ///   scratch buffer; then the per-fragment slice of the inner-of-fragmentable
 ///   payload is appended.</item>
-///   <item><see cref="PatchFragmentHeader"/> is invoked on the fragmentable
-///   layer of every fragment to update its per-fragment fields
+///   <item><see cref="PatchFragmentHeader"/> is invoked on the innermost fragmentable
+///   layer (only that one) of every fragment to update its per-fragment fields
 ///   (TotalLength / FragmentOffset / MoreFragments) and to recompute any
 ///   layer-local checksum that depends on those bytes (e.g. the IPv4 header
 ///   checksum).</item>
@@ -30,6 +30,8 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public interface IFragmentable : IProtocolLayer
 {
+    #region Fragmentation policy
+
     /// <summary>
     /// <c>true</c> when this concrete instance currently allows fragmentation.
     /// IPv4 returns <c>!DontFragment</c>; the IPv6 fragment extension header
@@ -66,6 +68,25 @@ public interface IFragmentable : IProtocolLayer
         get => 8;
     }
 
+    #endregion
+
+    #region Fragment header
+
+    /// <summary>
+    /// Size of this layer's header in a fragment, in bytes.  The default is
+    /// <see cref="IProtocolLayer.HeaderSize"/> for every fragment.  A layer that carries
+    /// header parts only in the first fragment returns less for later ones: IPv4 copies an
+    /// option into a non-first fragment only when its copy flag is set (RFC 791 §3.1).
+    /// </summary>
+    /// <param name="isFirstFragment"><c>true</c> for the fragment at payload offset 0.</param>
+    /// <returns>
+    /// Header bytes in that fragment; at most <see cref="IProtocolLayer.HeaderSize"/>.  The
+    /// build engine places the payload slice of a non-first fragment directly after this many
+    /// bytes, and <see cref="PatchFragmentHeader"/> must rewrite the header to this size.
+    /// </returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    int GetFragmentHeaderSize(bool isFirstFragment) => HeaderSize;
+
     /// <summary>
     /// Updates the per-fragment dynamic fields of this layer's already-written
     /// header in <paramref name="frame"/> and recomputes any checksum that
@@ -90,4 +111,6 @@ public interface IFragmentable : IProtocolLayer
     /// the IPv4 MF flag and the IPv6 fragment-ext "M" bit.
     /// </param>
     void PatchFragmentHeader(scoped Span<byte> frame, int myOffset, int myLength, int fragmentPayloadOffset, bool moreFragments);
+
+    #endregion
 }

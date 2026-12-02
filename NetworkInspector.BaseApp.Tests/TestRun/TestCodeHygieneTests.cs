@@ -3,8 +3,11 @@
 namespace NetworkInspector.BaseApp.Tests.TestRun;
 
 /// <summary>The test code of the repository keeps the rules of a neutral run that no guard sees: temporary folders only through
-/// <see cref="TestRunTemp"/>, and no environment variable read or set.</summary>
-/// <remarks>Sync: custom_instructions.md § Test runs; NetworkInspector.Testing.TestRun/TestRunTemp.cs.</remarks>
+/// <see cref="TestRunTemp"/>, no environment variable read or set, and no live capture on real host network interfaces.</summary>
+/// <remarks>
+/// Sync: custom_instructions.md § Test runs, § Host network privacy; README.md § Build From Source;
+/// NetworkInspector.Testing.TestRun/TestRunTemp.cs.
+/// </remarks>
 public sealed class TestCodeHygieneTests
 {
     /// <summary>Calls that create or name a folder in the system's temporary folder; <see cref="TestRunTemp"/> replaces them.</summary>
@@ -12,6 +15,18 @@ public sealed class TestCodeHygieneTests
 
     /// <summary>Calls that read or set an environment variable of the test process.</summary>
     private static readonly string[] _EnvironmentCalls = ["GetEnvironmentVariable(", "SetEnvironmentVariable(", "ExpandEnvironmentVariables("];
+
+    /// <summary>
+    /// Calls that touch real host OS network capture drivers (<c>Npcap</c> / <c>libpcap</c>); tests must use in-memory
+    /// <c>IPcapNative</c> fakes.
+    /// </summary>
+    private static readonly string[] _LiveHostCaptureCalls =
+    [
+        "LiveSource.TryOpen(",
+        "LiveSource.TryListInterfaces(",
+        "LiveSource.IsAvailable(",
+        "LibPcapNative.Instance",
+    ];
 
     /// <summary>The files that may name environment calls: this file and the production scan hold them as text, and the bridge
     /// tests set the engine overrides to prove that the desktop removes them.</summary>
@@ -30,6 +45,17 @@ public sealed class TestCodeHygieneTests
     {
         List<string> found = _Find(static folder => _IsTestProject(folder) || folder.StartsWith("NetworkInspector.Testing.", StringComparison.Ordinal),
             _EnvironmentCalls, _EnvironmentExempt);
+
+        await Assert.That(found).IsEmpty().Because(string.Join(", ", found));
+    }
+
+    [Test]
+    public async Task TestCodeNeverCapturesRealHostNetworkTraffic()
+    {
+        List<string> found = _Find(
+            static folder => _IsTestProject(folder) || folder.StartsWith("NetworkInspector.Testing.", StringComparison.Ordinal),
+            _LiveHostCaptureCalls,
+            ["TestCodeHygieneTests.cs"]);
 
         await Assert.That(found).IsEmpty().Because(string.Join(", ", found));
     }

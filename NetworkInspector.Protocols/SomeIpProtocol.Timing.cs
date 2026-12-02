@@ -28,7 +28,9 @@ public sealed partial class SomeIpProtocol
 {
     #region Fields
 
-    [U64Field("someip.timing", "Method Timing", IndexGroup = "someip.timing")]
+    // A container without value: the populator receives the effect key of the response as its separate input, which stays
+    // internal and is never shown or exported.
+    [NoneField("someip.timing", "Method Timing", IndexGroup = "someip.timing")]
     private FieldId _TimingFieldId;
 
     [U64Field("someip.timing.request_in", "Request Packet", IndexGroup = "someip.timing")]
@@ -218,14 +220,16 @@ public sealed partial class SomeIpProtocol
     #region Tree
 
     /// <summary>
-    /// Appends the lazy timing container to a response. Its value is the effect key of the message; the populator reads the pair
-    /// from the published effect, lock-free and on any thread. The group is recorded with the container, so it is exact.
+    /// Appends the lazy timing container to a response. The container has no value; its populator input is the effect key of
+    /// the message, with which it reads the pair from the published effect, lock-free and on any thread. The group is recorded
+    /// with the container, so it is exact.
     /// </summary>
     private void _AppendTiming(in MutField container, int messageKey, in ParseContext context)
     {
         context.RecordGroupPresence(_SomeipTimingGroupId);
+        FieldValue timingKey = FieldValue.NewU64((ulong)messageKey);
         _ = container.AppendLazyWithCustomText(
-            _TimingFieldId, FieldValue.NewU64((ulong)messageKey), new LazyString("Method Timing"), _TimingPopulator);
+            _TimingFieldId, FieldValue.None, new LazyString("Method Timing"), _TimingPopulator, in timingKey, null);
     }
 
     /// <summary>Builds the children of a timing container from the pair that the first parse recorded.</summary>

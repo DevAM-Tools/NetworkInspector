@@ -1,0 +1,31 @@
+<!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Cross-platform live network packet capture frame source for NetworkInspector over Npcap (Windows) and libpcap (Linux, macOS).</Description>
+    <PackageTags>network;pcap;npcap;libpcap;live-capture;frame-source;packet-capture</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NetworkInspector.Sources.Live.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NetworkInspector.Core\NetworkInspector.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    Internal gate, limit-option, and PCAPNG interface-property helpers link-compiled from
+    NetworkInspector.Sources so Sources.Live stays Core-only with zero runtime or NuGet coupling to file readers.
+    Sync: NetworkInspector.Sources/ReaderGate.cs, LimitOptionValue.cs, PcapInterfacePropertyKeys.cs.
+  -->
+  <ItemGroup>
+    <Compile Include="..\NetworkInspector.Sources\LimitOptionValue.cs" Link="Shared\LimitOptionValue.cs" />
+    <Compile Include="..\NetworkInspector.Sources\ReaderGate.cs" Link="Shared\ReaderGate.cs" />
+    <Compile Include="..\NetworkInspector.Sources\ReaderSlot.cs" Link="Shared\ReaderSlot.cs" />
+    <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapConstants.cs" Link="Shared\Pcapng\PcapConstants.cs" />
+    <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapPadding.cs" Link="Shared\Pcapng\PcapPadding.cs" />
+    <Compile Include="..\NetworkInspector.Sources\Pcapng\Format\PcapInterfacePropertyKeys.cs" Link="Shared\Pcapng\PcapInterfacePropertyKeys.cs" />
+  </ItemGroup>
+</Project>

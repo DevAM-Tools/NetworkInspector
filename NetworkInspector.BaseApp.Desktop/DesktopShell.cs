@@ -61,9 +61,11 @@ internal sealed class DesktopShell : IDesktopShell
     /// <param name="logger">The diagnostic log.</param>
     /// <param name="opener">Opens external addresses instead of the system's default handler, or null for that handler.</param>
     /// <param name="platform">The window system the windows run on.</param>
+    /// <param name="readByteCeiling">Optional callback returning the live <c>ui.clipboardReadSize</c> ceiling for clipboard reads.</param>
     /// <exception cref="ArgumentNullException"><paramref name="identity"/>, <paramref name="logger"/>, or <paramref name="platform"/> is
     /// null.</exception>
-    public DesktopShell(ApplicationIdentity identity, ILogger logger, IExternalOpener? opener, IDesktopPlatform platform)
+    public DesktopShell(ApplicationIdentity identity, ILogger logger, IExternalOpener? opener, IDesktopPlatform platform,
+        Func<long>? readByteCeiling = null)
     {
         ArgumentNullException.ThrowIfNull(identity);
         ArgumentNullException.ThrowIfNull(logger);
@@ -72,9 +74,13 @@ internal sealed class DesktopShell : IDesktopShell
         _Identity = identity;
         _Logger = logger;
         _Platform = platform;
+        ReadByteCeiling = readByteCeiling;
         DataFolder = DesktopDataFolder.For(identity);
         DataStoreId = DesktopDataFolder.StoreIdFor(identity);
     }
+
+    /// <summary>Live <c>ui.clipboardReadSize</c> ceiling callback for each window's <see cref="DesktopBridge"/>, or null when unbound.</summary>
+    internal Func<long>? ReadByteCeiling { get; }
 
     /// <summary>The WebView data folder below the user's default settings location of the identity.</summary>
     internal string DataFolder { get; }

@@ -25,8 +25,8 @@ public sealed class BaseAssemblyReferencesTests
     /// <summary>The domain packages of Network Inspector; none may be in <see cref="_Allowed"/>.</summary>
     private static readonly string[] _Domain =
     [
-        "NetworkInspector.Core", "NetworkInspector.Protocols", "NetworkInspector.Sources", "NetworkInspector.Sessions",
-        "NetworkInspector.Exporters", "NetworkInspector.Exporters.DuckDb", "NetworkInspector.Filter",
+        "NetworkInspector.Core", "NetworkInspector.Protocols", "NetworkInspector.Sources", "NetworkInspector.Sources.Live",
+        "NetworkInspector.Sessions", "NetworkInspector.Exporters", "NetworkInspector.Exporters.DuckDb", "NetworkInspector.Filter",
     ];
 
     [Test, Property("Card", "TEST-BASE-NO-DOMAIN")]

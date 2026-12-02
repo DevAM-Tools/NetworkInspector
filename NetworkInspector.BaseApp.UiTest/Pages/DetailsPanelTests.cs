@@ -185,6 +185,12 @@ public sealed class DetailsPanelTests : JourneyTest
         }
         """);
 
+    /// <summary>The shape of a newest-first list: the top row's title and the count of ready rows; a new entry changes it.</summary>
+    /// <param name="rows">The ready rows of the list.</param>
+    /// <returns>The top title and the row count.</returns>
+    private static async Task<(string Top, int Count)> _ListShapeAsync(ILocator rows) =>
+        ((await rows.First.Locator(".ni-entry-title").InnerTextAsync()).Trim(), await rows.CountAsync());
+
     /// <summary>The first read row that shows in full inside the list's box (a cut row at the top would take no click).</summary>
     /// <param name="page">The browser page.</param>
     /// <returns>The row.</returns>
@@ -534,15 +540,30 @@ public sealed class DetailsPanelTests : JourneyTest
             ILocator rows = Page.Locator(".ni-list-row[data-state='ready']");
             await rows.First.WaitForAsync();
 
-            // Details in the last entry's menu opens the panel with that entry.
-            ILocator last = rows.Last;
-            string title = (await last.Locator(".ni-entry-title").InnerTextAsync()).Trim();
-            await ListPageJourneys.OpenDetailsAsync(last);
-            await _ExpectOpenAsync(Page);
-            string shown = (await _Field(Page, field).InnerTextAsync()).Trim();
-            if (!title.Contains(shown, StringComparison.Ordinal))
+            // Details in the last entry's menu opens the panel with that entry. The lists show the newest entry first, so an
+            // entry the sample still logs under load moves every row down by one between reading the title and opening the
+            // menu: a mismatch counts only when the list stood still, and a moved list is tried again (at most three tries).
+            for (int attempt = 1; ; attempt++)
             {
-                problems.Add(Invariant($"{page}: the row {title} opened the details of {shown}"));
+                (string topBefore, int countBefore) = await _ListShapeAsync(rows);
+                ILocator last = rows.Last;
+                string title = (await last.Locator(".ni-entry-title").InnerTextAsync()).Trim();
+                await ListPageJourneys.OpenDetailsAsync(last);
+                await _ExpectOpenAsync(Page);
+                string shown = (await _Field(Page, field).InnerTextAsync()).Trim();
+                bool moved = await _ListShapeAsync(rows) != (topBefore, countBefore);
+                if (title.Contains(shown, StringComparison.Ordinal) || !moved || attempt == 3)
+                {
+                    if (!title.Contains(shown, StringComparison.Ordinal))
+                    {
+                        problems.Add(Invariant($"{page}: the row {title} opened the details of {shown}"));
+                    }
+
+                    break;
+                }
+
+                await Page.Keyboard.PressAsync("Escape");
+                await _ExpectClosedAsync(Page);
             }
 
             // Each field shows its name over its value: the name ends above the value and starts at the same left edge.

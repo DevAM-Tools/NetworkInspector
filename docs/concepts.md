@@ -2,7 +2,7 @@
 
 # Concepts
 
-How the solution works inside, across components. Structure: [architecture](architecture.md).
+How the solution works inside, across components. Structure: [architecture](architecture.md). Problem terms: [domain](domain/index.md).
 
 ## Packet field model
 
@@ -88,3 +88,58 @@ and the text is skipped. Reentrant callbacks can enqueue more work during the dr
 fence in the stores (the published count already orders the slots, and the fence costs a barrier per element on ARM64); an
 interlocked row counter in the value cache (one writer needs only a volatile store); containing a formatter fault only in the
 exporters (a UI list or a debugger display would still crash on the same text).
+
+## Tiered frame cache and disk spill
+
+**Idea:** Forward-only sources (`*StreamSource`, live capture) gain thread-safe random access (`FrameById`, `FramesById`)
+inside [`CachedFrameSource`](../NetworkInspector.Sources/Cached/CachedFrameSource.cs) through two internal
+`ICachedFrameStore` backends. With `EnableDiskSpill = false` (default), `InMemoryCacheBackend` stores inner `Frame`
+structs zero-copy in 16,384-slot chunks bounded by `frames.maxCachedPayload`. With `EnableDiskSpill = true`,
+`TieredSpillBackend` packs frames sequentially into 64 KiB blocks (dedicated blocks for jumbo frames), indexes per-frame
+virtual offsets in `PackedLongSequence` (`< 2 B/frame`) plus an O(1) region table, stays purely in RAM with zero disk
+files below `cache.memoryBudget`, and lazily spills cold blocks with Castagnoli `Crc32C` checksums to an exclusive
+temporary file up to `cache.maxSpillSize`. Concurrent readers walk a 4-tier hierarchy: active/unspilled RAM block
+(lock-free) → `[ThreadStatic]` 4-way `SpillThreadMemo` (lock-free) → KiB-weighed scan-resistant `TwoQueueCache` (short
+lock, no I/O) → `ReaderGate`-guarded `RandomAccess.Read` with `Crc32C` verification.
+
+**Where:** [Sources](../NetworkInspector.Sources/README.md) · [`CachedFrameSource`](../NetworkInspector.Sources/Cached/CachedFrameSource.cs) ·
+[`TieredSpillBackend`](../NetworkInspector.Sources/Cached/TieredSpillBackend.cs) · [`CompactSpillIndex`](../NetworkInspector.Sources/Cached/CompactSpillIndex.cs) ·
+[`FileSpillStorage`](../NetworkInspector.Sources/Cached/FileSpillStorage.cs) · [Sessions](architecture.md#sessions) ·
+[`Session`](../NetworkInspector.Sessions/src/Session/Session.cs) (`_BindSource`)
+
+**Rules:**
+- Never open or create a spill file while retained bytes stay at or below `cache.memoryBudget` (including empty sources).
+- Publish `SpillBlockMeta.ByteLength` and `FileOffset` (release) and admit eligible blocks into `TwoQueueCache` *before*
+  clearing `UnspilledBuffer` to `null`, so concurrent readers never observe an unmapped block during spill transition.
+- Never hold `_CacheLock` across disk I/O or allocations; guard `SafeFileHandle` positional I/O with `ReaderGate` and
+  pull `_Inner.NextFrame` outside `ReaderGate` so a `FrameSkipped` subscriber calling `Dispose()` cannot self-deadlock.
+- Weigh blocks in KiB (`>= 1`) so `TwoQueueCache`'s `int` budget handles `cache.memoryBudget` up to `64 GiB` (and `2,047 GiB`
+  theoretically) without integer overflow, and bypass `2Q` admission for jumbo blocks heavier than `A1in` so one large
+  packet never flushes the working set.
+- Fail closed (`null`) on any `SpillBlockFormat.TryVerifyBlock` CRC32C or header mismatch; latch `IsCacheCapped = true`
+  before publishing an excess frame when `cache.maxSpillSize` or a disk-full `IOException` hits so earlier frames remain readable.
+
+**Rejected:** Separate `SpillingFrameSource` wrapper class, per-frame `TwoQueueCache<FrameId, byte[]>`, growing
+`MemoryMappedFile` remapping, and external hashing/compression packages — see
+[spilling-frame-cache](decisions/spilling-frame-cache.md).
+
+## Design language
+
+**Idea:** Every base, application, and plugin view draws from one set of CSS custom properties (`StyleValues`) for dark (default, `#181818` base) and light themes, one muted ten-color data palette (`DataPalette`, `PaletteColors`), and one compact size scale switched by `@media (pointer: coarse)` rather than viewport width. Layout bands (`744`, `1280`, `1920`, `2560` layout px) run as rem container queries on `body` (`ni-window`), so UI scale (`90 %`–`200 %`) scales layout and typography together down to a 320 layout px floor.
+
+**Where:** [BaseApp](architecture.md#baseapp) · [`StyleValues`](../NetworkInspector.BaseApp/Styling/StyleValues.cs) · [`PaletteColors`](../NetworkInspector.BaseApp/Styling/PaletteColors.cs) · [`DataPalette`](../NetworkInspector.BaseApp.Core/Ui/DataPalette.cs) · [`EntryList`](../NetworkInspector.BaseApp/Lists/EntryList.razor.cs) · [`DetailsPanel`](../NetworkInspector.BaseApp/Components/Shared/DetailsPanel.razor.cs) · [`NarrowBar`](../NetworkInspector.BaseApp/Components/Shared/NarrowBar.razor.cs) · [`ToolRow`](../NetworkInspector.BaseApp/Components/Shared/ToolRow.razor.cs) · Gallery: [`GalleryPage`](../samples/Sample.Application/Pages/GalleryPage.razor.cs)
+
+### Recurring patterns
+
+- **Entry with state mark (`EntryList`):** Items with a lifecycle or outcome (messages, jobs, command calls, plugins) render a colored left stripe paired with the state word, main and optional muted second line, trailing facts, and a `More` menu (`EntryTable` columns when wide, ≤ 3-line cards with named facts below).
+- **Bottom details panel (`DetailsPanel`):** Selected list entries show all fields in full and scrollable long text/JSON trees in a resizable bottom split with Maximize/Restore, keeping its height share per page.
+- **Per-window filter bar (`NarrowBar`):** Case-insensitive `Contains`, `Starts with`, `Ends with`, or linear-time `Pattern` matching plus facet chips with live counts, stored per browser tab (`sessionStorage`) and mirrored on agent reads.
+- **Declared icon tools (`Tool`, `ToolRow`, `ArmedClear`):** Header and toolbar actions are data records with mandatory tooltips and disabled reasons, folding lowest-priority tools into `More`; destructive list clears arm on the first press and act on the second without a modal dialog.
+- **Scoped popups (`PopupFrame`, `PopupLayer`):** Widget popups cover one widget; page popups stack over one page while rail and status bar stay live; application-wide gates (`LicensePopup`, `LoadingScreen`, `CloseQuestionPopup`) block the whole window.
+
+**Rules:**
+- Dark-theme surfaces stay between `#121212` and `#202020`; state, accent-text, and data-palette colors keep RGB channel spread ≤ 128 and panel contrast between 4.5:1 and 13:1 (`PaletteColors.CheckMuted`); lines and focus rings keep ≥ 3:1.
+- Base stylesheets under `@layer ni-base` hold zero literal colors, lengths, or durations outside the generated token block (`StyleTests`).
+- Every shortened single-line text exposes its full value in the delegated tooltip layer up to 600 characters or 12 lines (`TooltipBound`).
+
+**Rejected:** Viewport-width touch sizing (breaks touch tablets at 1133 px); CSS `zoom` for scaling (breaks viewport units and fixed positioning); per-row tooltip or menu DOM handlers on virtualized lists.

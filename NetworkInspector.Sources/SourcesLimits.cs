@@ -32,4 +32,9 @@ public static class SourcesLimits
         NetworkInspector.Sources.Blf.BlfSource.MaxReportedSkipsLimit,
     ]);
 
+    /// <summary>Limits for tiered and disk-spilling <see cref="Cached.CachedFrameSource"/> instances.</summary>
+    public static IReadOnlyList<LimitDefinition> Cache { get; } = Array.AsReadOnly<LimitDefinition>([
+        NetworkInspector.Sources.Cached.CachedFrameSource.MaxSpillSizeLimit,
+        NetworkInspector.Sources.Cached.CachedFrameSource.MemoryBudgetLimit,
+    ]);
 }

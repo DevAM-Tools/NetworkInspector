@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -26,20 +26,31 @@ namespace NetworkInspector.FrameBuilder;
 /// </code>
 /// <para><b>Thread safety:</b> immutable value type; safe for concurrent use.</para>
 /// </remarks>
-public readonly struct IcmpV4Layer : IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+public readonly struct IcmpV4Layer : IFixPhaseParticipant, IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, INetworkChild
 {
+    #region Configuration and state
+
     /// <summary>Offset of the Checksum field within the ICMPv4 header.</summary>
     private const int _ChecksumOffset = 2;
 
+    /// <summary>ICMP message type written verbatim into byte 0.</summary>
     private readonly byte _Type;
+
+    /// <summary>ICMP code written verbatim into byte 1.</summary>
     private readonly byte _Code;
-    private readonly uint _Data4; // bytes 4-7: type-specific
+
+    /// <summary>Type-specific word written big-endian into bytes 4–7 (unused zeros, gateway address, MTU, …).</summary>
+    private readonly uint _Data4;
 
     /// <summary>Explicit checksum value when the caller pinned one.</summary>
     private readonly ushort _ExplicitChecksum;
 
     /// <summary><c>true</c> when the caller supplied a verbatim checksum.</summary>
     private readonly bool _ChecksumIsExplicit;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates a generic ICMPv4 layer.</summary>
     /// <param name="type">ICMP message type.</param>
@@ -66,6 +77,10 @@ public readonly struct IcmpV4Layer : IStatelessLayer, IPseudoHeaderIndependent, 
         _ExplicitChecksum = v;
     }
 
+    #endregion
+
+    #region Header write
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -75,6 +90,13 @@ public readonly struct IcmpV4Layer : IStatelessLayer, IPseudoHeaderIndependent, 
 
     /// <inheritdoc />
     public ushort ProtocolType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Icmp;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.Icmp;
@@ -91,7 +113,17 @@ public readonly struct IcmpV4Layer : IStatelessLayer, IPseudoHeaderIndependent, 
         BinaryPrimitives.WriteUInt32BigEndian(dst[4..8], _Data4);
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -112,4 +144,6 @@ public readonly struct IcmpV4Layer : IStatelessLayer, IPseudoHeaderIndependent, 
         ushort checksum = ChecksumUtils.OnesComplement(frame.Slice(myOffset, myLength));
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), checksum);
     }
+
+    #endregion
 }

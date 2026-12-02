@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -13,12 +13,12 @@ namespace NetworkInspector.FrameBuilder;
 /// Byte  1:    Code (0=TTL exceeded in transit, 1=Fragment reassembly time exceeded)
 /// Bytes 2-3:  Checksum
 /// Bytes 4-7:  Unused (must be zero)
-/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (via EmitFrame)
+/// Bytes 8+:   Original IP header + first 8 bytes of original datagram (the payload passed to Build)
 /// </code>
 /// <para><b>Thread safety:</b> immutable value type; safe for concurrent use.</para>
 /// </remarks>
 public readonly struct IcmpV4TimeExceededLayer :
-    IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+    IFixPhaseParticipant, IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, INetworkChild
 {
     /// <summary>Time-to-Live exceeded in transit (code 0).</summary>
     public const byte CodeTtlExceeded = 0;
@@ -26,6 +26,7 @@ public readonly struct IcmpV4TimeExceededLayer :
     /// <summary>Fragment reassembly time exceeded (code 1).</summary>
     public const byte CodeReassemblyTimeout = 1;
 
+    /// <summary>Generic ICMPv4 layer that holds type 11, the code and a zero unused word and does all writing.</summary>
     private readonly IcmpV4Layer _Inner;
 
     /// <summary>
@@ -63,10 +64,23 @@ public readonly struct IcmpV4TimeExceededLayer :
     }
 
     /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Icmp;
+    }
+
+    /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst) => _Inner.WriteHeader(dst);
 
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.FixPhasesOf(in _Inner);
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
         => _Inner.ApplyPostFix(phase, frame, myOffset, myLength, ref ctx);

@@ -9,8 +9,8 @@ public sealed record ContributionCount(string Kind, int Count);
 
 /// <summary>One named contribution of a plugin: an item of <see cref="PluginRow.Items"/> and of <c>plugins.list</c> <c>items</c>.</summary>
 /// <param name="Kind">The kind id the base records (<c>command</c>, <c>page</c>, <c>popup</c>, <c>widget</c>, <c>settings</c>,
-/// <c>status</c>, <c>statusitem</c>, <c>menuentry</c>, <c>action</c>, <c>subjectkind</c>, <c>closeimpact</c>, <c>closingwork</c>, <c>welcome</c>,
-/// <c>texts</c>); an application's own builder may add more.</param>
+/// <c>status</c>, <c>statusitem</c>, <c>menuentry</c>, <c>menusubmenu</c>, <c>action</c>, <c>subjectkind</c>, <c>closeimpact</c>,
+/// <c>closingwork</c>, <c>welcome</c>, <c>texts</c>); an application's own builder may add more.</param>
 /// <param name="Name">The name of the contribution: a command name, a page id, an action's English label, an app menu path, a settings
 /// group, ….</param>
 /// <param name="Description">What it is or does, in English: a command's description, a page's title, an action's tooltip, ….</param>

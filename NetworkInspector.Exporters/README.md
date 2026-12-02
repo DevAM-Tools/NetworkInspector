@@ -192,9 +192,9 @@ ParseOptions options = plan.Options;   // fields only, no tree (2 fields, 1 obse
 | [`PcapngExporter`](Pcapng/README.md) | Frames | `.pcapng` | Capture exchange with any PCAPNG reader |
 | [`BlfExporter`](Blf/README.md) | Frames | `.blf` | Vector and automotive toolchains |
 | [`AscExporter`](Asc/README.md) | Frames | `.asc` | Readable bus traces |
-| [`JsonExporter`](Json/README.md) | Packets | `.json` | Scripts and log pipelines |
+| [`JsonExporter`](Json/README.md) | Packets | `.json` | Scripts, `JsonExportFormat.Lines` NDJSON pipes, and log pipelines |
 | [`CsvExporter`](Csv/README.md) | Packets | `.csv` | Spreadsheets and SQL imports |
-| [`TextExporter`](Text/README.md) | Packets | `.txt` | Protocol trees for people |
+| [`TextExporter`](Text/README.md) | Packets | `.txt` | Protocol trees and `TextDetailLevel.Line` single-line terminal views |
 | [`PbfExporter`](Pbf/README.md) | Packets | `.pbf` | Compact binary at scale |
 | [`ParquetExporter`](Parquet/README.md) | Packets | directory | DuckDB, pandas, Polars, Spark |
 | [`DuckDbExporter`](../NetworkInspector.Exporters.DuckDb/README.md) | Packets | `.duckdb` | SQL in one file |
@@ -222,9 +222,9 @@ DuckDB supports `ToFile` only, because its library opens the file itself. The ta
   `OnFinish()` throws one `AggregateException` after every step ran.
 - Each builder also offers `WithTargetFrameCount` / `WithTargetPacketCount` and `WithCancellationToken`.
 - A packet parsed without a field tree is written when the exporter staged its fields through its own observer (selected or
-  all fields) or when it writes packet-level data only (CSV packet rows); an exporter that needs the tree (the hierarchy shape)
+  all fields) or when it writes packet-level data only (CSV packet rows and `TextExporter` with `TextDetailLevel.Line`); an exporter that needs the tree (the hierarchy shape in JSON, Parquet, DuckDB, PBF, or Text `Summary`/`Standard`/`Full`)
   skips such a packet and raises `ItemSkipped` with `ExportErrorKind.SerializationError` and the message
-  `Skip packets cannot be exported (HasFieldTree is false).` (the same in every exporter with a hierarchy shape).
+  `Skip packets cannot be exported (HasFieldTree is false).` (the same in every exporter that requires a field tree).
 
 ## Round Trips
 

@@ -34,9 +34,28 @@ public readonly struct FrameSourceAddOptions
     /// <see cref="CachedFrameSource"/>. Ignored for sources that are not random-access
     /// (those are always wrapped) and for a source that is already a
     /// <see cref="CachedFrameSource"/>.
-    /// The wrapper holds each inner <see cref="Frame"/>; it does not copy payload bytes.
     /// </summary>
     public bool CacheRandomAccess { get; init; }
+
+    /// <summary>
+    /// When <see langword="true"/>, configure the session's <see cref="CachedFrameSource"/> wrapper to spill cold
+    /// blocks sequentially to disk once <c>cache.memoryBudget</c> is exceeded instead of stopping at
+    /// <c>frames.maxCachedPayload</c>. Default <see langword="false"/>.
+    /// </summary>
+    public bool EnableDiskSpill { get; init; }
+
+    /// <summary>
+    /// Optional directory for temporary spill files when <see cref="EnableDiskSpill"/> (or
+    /// <see cref="CachedFrameSourceOptions.EnableDiskSpill"/> on <see cref="CacheOptions"/>) is <see langword="true"/>;
+    /// <see langword="null"/> uses the default temporary spill folder lazily when spilling starts.
+    /// </summary>
+    public string? SpillDirectory { get; init; }
+
+    /// <summary>
+    /// Optional detailed <see cref="CachedFrameSourceOptions"/> (block size, explicit <c>MemoryBudget</c> or
+    /// <c>MaxSpillSize</c> overrides); unset limits follow the session stack's live profile settings.
+    /// </summary>
+    public CachedFrameSourceOptions? CacheOptions { get; init; }
 
     #endregion
 }

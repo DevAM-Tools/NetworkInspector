@@ -8,6 +8,11 @@ namespace NetworkInspector.FrameBuilder.Tests.Layers;
 /// </summary>
 internal sealed class IcmpV4TimeExceededLayerTests
 {
+    #region Header fixture
+
+    /// <summary>Writes the header of <paramref name="layer"/> into a new buffer of exactly its header size.</summary>
+    /// <param name="layer">Layer under test.</param>
+    /// <returns>The 8 header bytes; the checksum stays zero because no post-fix runs.</returns>
     private static byte[] _WriteHeader(IcmpV4TimeExceededLayer layer)
     {
         byte[] buf = new byte[layer.HeaderSize];
@@ -15,10 +20,13 @@ internal sealed class IcmpV4TimeExceededLayerTests
         return buf;
     }
 
+    #endregion
+
     #region Header layout
 
+    /// <summary>A default layer writes ICMP type 11 (Time Exceeded) into byte 0.</summary>
     [Test]
-    public async Task WriteHeader_TypeByteIsAlways11()
+    public async Task WriteHeaderTypeByteIsAlways11()
     {
         // RFC 792: Time Exceeded is ICMP type 11.
         IcmpV4TimeExceededLayer layer = new();
@@ -27,8 +35,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[0]).IsEqualTo((byte)11);
     }
 
+    /// <summary>A layer built without a code writes <see cref="IcmpV4TimeExceededLayer.CodeTtlExceeded"/> into byte 1.</summary>
     [Test]
-    public async Task WriteHeader_DefaultCode_IsTtlExceeded()
+    public async Task WriteHeaderDefaultCodeIsTtlExceeded()
     {
         // The default code is CodeTtlExceeded (0).
         IcmpV4TimeExceededLayer layer = new();
@@ -37,8 +46,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[1]).IsEqualTo(IcmpV4TimeExceededLayer.CodeTtlExceeded);
     }
 
+    /// <summary>Code <see cref="IcmpV4TimeExceededLayer.CodeReassemblyTimeout"/> is written as 1 into byte 1.</summary>
     [Test]
-    public async Task WriteHeader_CodeReassemblyTimeout_ByteOneIsOne()
+    public async Task WriteHeaderCodeReassemblyTimeoutByteOneIsOne()
     {
         // CodeReassemblyTimeout = 1; must be serialized to byte 1.
         IcmpV4TimeExceededLayer layer = new(IcmpV4TimeExceededLayer.CodeReassemblyTimeout);
@@ -47,8 +57,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[1]).IsEqualTo(IcmpV4TimeExceededLayer.CodeReassemblyTimeout);
     }
 
+    /// <summary>The unused field in bytes 4–7 is written as zero (RFC 792).</summary>
     [Test]
-    public async Task WriteHeader_Bytes4To7_AreAlwaysZero()
+    public async Task WriteHeaderBytes4To7AreAlwaysZero()
     {
         // RFC 792: the unused field (bytes 4–7) must be zero for Time Exceeded.
         IcmpV4TimeExceededLayer layer = new();
@@ -64,8 +75,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
 
     #region Checksum path
 
+    /// <summary><c>WriteHeader</c> leaves the checksum bytes 2–3 zero; only the post-fix fills them.</summary>
     [Test]
-    public async Task WriteHeader_ChecksumBytesAreZeroBeforePostFix()
+    public async Task WriteHeaderChecksumBytesAreZeroBeforePostFix()
     {
         // WriteHeader always leaves the checksum field at zero; it is patched later
         // by ApplyPostFix so that the computation covers the complete ICMP message.
@@ -76,8 +88,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
         await Assert.That(buf[3]).IsEqualTo((byte)0).Because("checksum low byte must be 0 before PostFix");
     }
 
+    /// <summary>The <see cref="FixPhase.InnerChecksum"/> phase writes the one's-complement checksum 0xF4FF of the default header.</summary>
     [Test]
-    public async Task ApplyPostFix_AutoChecksum_ComputesOnesComplementOverFullMessage()
+    public async Task ApplyPostFixAutoChecksumComputesOnesComplementOverFullMessage()
     {
         // After ApplyPostFix with InnerChecksum phase, the checksum field must contain
         // the one's complement of the full ICMP header.
@@ -96,8 +109,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
             .Because("one's complement of [0x0B00,0x0000,0x0000,0x0000] = 0xF4FF");
     }
 
+    /// <summary>A pinned checksum 0xDEAD is written verbatim in the checksum phase instead of the computed value.</summary>
     [Test]
-    public async Task ApplyPostFix_ExplicitChecksum_WritesExplicitValueVerbatim()
+    public async Task ApplyPostFixExplicitChecksumWritesExplicitValueVerbatim()
     {
         // When an explicit checksum is supplied, ApplyPostFix must write it without
         // computing anything — this allows crafting intentionally invalid packets in tests.
@@ -113,8 +127,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
             .Because("explicit checksum must be written verbatim without recomputation");
     }
 
+    /// <summary>The <see cref="FixPhase.Length"/> phase leaves every frame byte unchanged.</summary>
     [Test]
-    public async Task ApplyPostFix_NonChecksumPhase_DoesNotModifyFrame()
+    public async Task ApplyPostFixNonChecksumPhaseDoesNotModifyFrame()
     {
         // ApplyPostFix must be a no-op for all phases other than InnerChecksum.
         IcmpV4TimeExceededLayer layer = new();
@@ -133,8 +148,9 @@ internal sealed class IcmpV4TimeExceededLayerTests
 
     #region HeaderSize
 
+    /// <summary>The layer reports the fixed 8-byte ICMPv4 header size.</summary>
     [Test]
-    public async Task HeaderSize_Is8()
+    public async Task HeaderSizeIs8()
     {
         IcmpV4TimeExceededLayer layer = new();
 

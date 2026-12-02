@@ -90,6 +90,17 @@ public sealed class TipSourcesTests
     }
 
     [Test]
+    public async Task ClipPreservesSurrogatePairAcrossBoundForJsonInterop()
+    {
+        string input = new string('a', TooltipBound.Characters) + "\U0001F600" + "tail";
+
+        string? clipped = TipSources.Clip(input);
+
+        await Assert.That(clipped).IsEqualTo(new string('a', TooltipBound.Characters) + "\U0001F600");
+        await Assert.That(JsonSerializer.SerializeToUtf8Bytes(clipped).Length).IsGreaterThan(0);
+    }
+
+    [Test]
     public async Task TipTextRefusesEmptyAndLongKeysAndLooksUpTheRest()
     {
         TipSources tips = new(new RecordingSink());

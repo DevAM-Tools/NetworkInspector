@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -27,10 +27,12 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// </remarks>
 public readonly struct IPv6FragmentExtensionLayer :
-    IStatelessLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer,
-    IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>,
-    IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader, IFragmentable
+    IFixPhaseParticipant, IStatelessLayer, IInteriorLayer, IPseudoHeaderIndependent, IIPv6ExtensionLayer,
+    IProvidesProtocolType, INetworkChild,
+    IAcceptsNetworkChild, IProvidesIPv6PseudoHeader, IFragmentable
 {
+    #region Configuration and state
+
     /// <summary>Offset of the NextHeader field within the fragment ext header.</summary>
     private const int _NextHeaderOffset = 0;
 
@@ -43,9 +45,18 @@ public readonly struct IPv6FragmentExtensionLayer :
     /// <summary>Mask of the M (More Fragments) flag inside the packed 16-bit field.</summary>
     private const ushort _MoreFragmentsMask = 0x0001;
 
+    /// <summary>NextHeader value pinned by the caller; meaningful only when <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
     private readonly byte _ExplicitNextHeader;
+
+    /// <summary><c>true</c> when the caller pinned NextHeader; the inner layer's protocol then never overwrites it.</summary>
     private readonly bool _NextHeaderIsExplicit;
+
+    /// <summary>Identification written into every fragment of the datagram; never changed per fragment.</summary>
     private readonly uint _Identification;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates an IPv6 Fragment extension header layer.</summary>
     /// <param name="identification">
@@ -66,6 +77,10 @@ public readonly struct IPv6FragmentExtensionLayer :
         _ExplicitNextHeader = nh;
     }
 
+    #endregion
+
+    #region Header write and next-header patch
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -78,6 +93,20 @@ public readonly struct IPv6FragmentExtensionLayer :
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.IPv6Fragment;
+    }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ExtensionProtocol;
     }
 
     /// <inheritdoc />
@@ -111,7 +140,17 @@ public readonly struct IPv6FragmentExtensionLayer :
         }
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.PublishPseudoHeader;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -127,6 +166,10 @@ public readonly struct IPv6FragmentExtensionLayer :
         ctx.TransportOffset = myOffset + IPv6FragmentExtensionHeader.Size;
         _ = myLength;
     }
+
+    #endregion
+
+    #region Fragmentation
 
     /// <inheritdoc />
     public bool CanFragment
@@ -169,4 +212,6 @@ public readonly struct IPv6FragmentExtensionLayer :
         // Identification field stays at the value written into the cached
         // header (offset _IdentificationOffset = 4); nothing to patch here.
     }
+
+    #endregion
 }

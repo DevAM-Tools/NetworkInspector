@@ -100,6 +100,9 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
         set => _BindOnce(ref _Ui, value, "UI");
     }
 
+    /// <summary>The agent file access rule when <see cref="Ui"/> is bound (every composed run), or null in bare pipeline harnesses.</summary>
+    internal AgentFileAccess? FilesOrNull => Volatile.Read(ref _Ui)?.Popups.Files;
+
     /// <summary>The target instances with their faces; built after the registry is frozen, because it needs the target kinds.</summary>
     /// <exception cref="InvalidOperationException">Read before it was bound; set twice.</exception>
     internal TargetRegistry Targets
@@ -205,8 +208,7 @@ internal sealed class BaseServices(ApplicationIdentity identity, StartMode mode,
 }
 
 /// <summary>
-/// Registers every base command family with owner <c>Base</c>; the one home of the base command set (later steps add their
-/// families here).
+/// Registers every base command family of the core with owner <c>Base</c>; the one home of the base command set.
 /// </summary>
 internal static class BaseCommandSet
 {

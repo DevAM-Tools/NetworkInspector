@@ -23,10 +23,9 @@ internal static class WebMessages
     /// <summary>The longest client text echoed in a sentence.</summary>
     private const int _EchoLength = 64;
 
-    /// <summary>Shortens a client text for a sentence: at most 64 characters, with an ellipsis when shortened.</summary>
+    /// <summary>Shortens a client text for a sentence: at most 64 characters, with an ellipsis when shortened and without splitting a
+    /// UTF-16 surrogate pair.</summary>
     /// <param name="text">The text.</param>
     /// <returns>The text or its start.</returns>
-    public static string Clip(string text) => text.Length <= _EchoLength
-        ? text
-        : string.Concat(text.AsSpan(0, _EchoLength), "…");
+    public static string Clip(string text) => TextClip.WithEllipsis(text, _EchoLength);
 }

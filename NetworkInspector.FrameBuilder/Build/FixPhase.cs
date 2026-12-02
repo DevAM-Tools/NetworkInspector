@@ -1,11 +1,16 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
 /// Phase of post-fix processing.  Each phase walks the cons-list once; layers
-/// participate only in the phases they care about.
+/// participate only in the phases they care about, and a phase in which no layer
+/// of the stack acts is skipped.
 /// </summary>
+/// <remarks>
+/// Sync: the internal <c>FixPhaseMask</c> holds one bit per value at <c>1 &lt;&lt; value</c>; a new
+/// value needs its bit there and a place in the engine's phase order.
+/// </remarks>
 public enum FixPhase : byte
 {
     /// <summary>

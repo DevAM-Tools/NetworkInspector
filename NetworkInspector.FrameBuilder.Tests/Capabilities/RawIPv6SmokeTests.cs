@@ -1,25 +1,24 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Capabilities;
 
 /// <summary>
-/// Phase V0 follow-up smoke test: verifies that <see cref="FrameStack.Start"/>
-/// accepts <see cref="IPv6Layer"/> directly (raw-IPv6 capture, e.g. tun
-/// interfaces).  This was previously rejected because the constraint was
-/// <c>ILinkLayer</c>; after V0 the constraint is <c>IRootLayer</c> and IPv6
-/// implements it.
+/// Smoke test that <c>FrameStack.Start</c> accepts <see cref="IPv6Layer"/> directly as the outermost layer
+/// (raw-IPv6 capture, e.g. tun interfaces): its constraint is <see cref="IRootLayer"/>, which IPv6 implements.
 /// </summary>
 internal sealed class RawIPv6SmokeTests
 {
+    /// <summary>Source address of the raw IPv6 frame (2001:db8::1).</summary>
     private static readonly IPv6Address _SrcIp6 =
         IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 
+    /// <summary>Destination address of the raw IPv6 frame (2001:db8::2).</summary>
     private static readonly IPv6Address _DstIp6 =
         IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
 
     /// <summary>Raw-IPv6 stack <c>IPv6 -&gt; UDP</c> builds and patches the IPv6 NextHeader field.</summary>
     [Test]
-    public async Task RawIPv6_thenUdp_BuildsAndPatchesNextHeader()
+    public async Task RawIPv6ThenUdpBuildsAndPatchesNextHeader()
     {
         FB.IPv6Layer ip6 = new(_SrcIp6, _DstIp6);
         FB.UdpLayer udp = new(srcPort: 12345, dstPort: 53);
@@ -37,10 +36,9 @@ internal sealed class RawIPv6SmokeTests
         byte[] payloadCopy = payloadSpan.ToArray();
         byte[] frame = new byte[created.HeaderSize + payloadSpan.Length];
 
-        // Wrap ref-struct emission in a synchronous helper so the
-        // FrameSequence and ReadOnlySpan locals never cross an await boundary
-        // (CS4007 — same pattern as NewFrameStackSmokeTests._EmitOnce).
-        (bool emitted, int written, FB.BuildStatus status) = _EmitOnce(in created, payloadCopy, frame);
+        // Emit through the synchronous shared helper so the FrameSequence and
+        // ReadOnlySpan locals never cross an await boundary (CS4007).
+        (bool emitted, int written, FB.BuildStatus status) = FrameTestHelpers.EmitOnce(in created, payloadCopy, frame);
 
         await Assert.That(emitted).IsTrue();
         await Assert.That(status).IsEqualTo(FB.BuildStatus.Success);
@@ -55,19 +53,5 @@ internal sealed class RawIPv6SmokeTests
 
         // Total frame length matches.
         await Assert.That(written).IsEqualTo(40 + 8 + payloadCopy.Length);
-    }
-
-    /// <summary>Synchronous emit wrapper — mirrors NewFrameStackSmokeTests._EmitOnce.</summary>
-    private static (bool Emitted, int Length, FB.BuildStatus Status) _EmitOnce<TStack, TTrailer, TInterceptor>(
-        in FB.CreatedStack<TStack, TTrailer, TInterceptor> created,
-        ReadOnlySpan<byte> payload,
-        Span<byte> dst)
-        where TStack : struct, FB.IStackNode, FB.IStatelessStack
-        where TTrailer : struct, FB.ITrailerLayer
-        where TInterceptor : struct, FB.IFrameInterceptor
-    {
-        using FB.FrameSequence<TStack, TTrailer, TInterceptor> seq = created.Build(payload);
-        bool emitted = seq.MoveNext(dst, out int written);
-        return (emitted, written, seq.Status);
     }
 }

@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
-/// ICMPv4 echo request/reply layer (8-byte header) for the new <see cref="FrameStack"/> API.
+/// ICMPv4 echo request/reply layer (8-byte header) for the <see cref="FrameStack"/> API.
 /// </summary>
 /// <remarks>
 /// <para>Capabilities:</para>
@@ -17,9 +17,11 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>ICMPv4 has <em>no</em> pseudo-header.  Its checksum covers just the
 /// ICMP message (header + payload).</para>
 /// </remarks>
-public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+public readonly struct IcmpV4EchoLayer : IFixPhaseParticipant, IStatelessLayer, IPseudoHeaderIndependent, IProvidesProtocolType, INetworkChild
 {
-    /// <summary>ICMPv4 type: Echo Request (8) and Echo Reply (0).</summary>
+    #region Configuration and state
+
+    /// <summary>ICMPv4 type: Echo Request (8).</summary>
     public const byte TypeEchoRequest = 8;
 
     /// <summary>ICMPv4 type: Echo Reply.</summary>
@@ -28,9 +30,16 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
     /// <summary>Offset of the Checksum field within the ICMPv4 header.</summary>
     private const int _ChecksumOffset = 2;
 
+    /// <summary>ICMP type written into byte 0: <see cref="TypeEchoRequest"/> or <see cref="TypeEchoReply"/>.</summary>
     private readonly byte _Type;
+
+    /// <summary>ICMP code written verbatim into byte 1.</summary>
     private readonly byte _Code;
+
+    /// <summary>Echo identifier written big-endian into bytes 4–5.</summary>
     private readonly ushort _Identifier;
+
+    /// <summary>Echo sequence number written big-endian into bytes 6–7.</summary>
     private readonly ushort _SequenceNumber;
 
     /// <summary>Explicit checksum value when caller pinned one.</summary>
@@ -39,9 +48,27 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
     /// <summary><c>true</c> when caller supplied a checksum verbatim.</summary>
     private readonly bool _ChecksumIsExplicit;
 
+    #endregion
+
+    #region Construction
+
+    /// <summary>
+    /// Creates an ICMPv4 Echo Request with identifier 1, sequence number 1, code 0 and auto checksum.
+    /// </summary>
+    /// <remarks>
+    /// Required because C# does not invoke a constructor with only optional parameters for
+    /// <c>new IcmpV4EchoLayer()</c>; the struct would otherwise be zero-initialized and emit
+    /// type 0 (Echo Reply).  <c>default(IcmpV4EchoLayer)</c> still is all-zero.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public IcmpV4EchoLayer()
+        : this(identifier: 1)
+    {
+    }
+
     /// <summary>Creates an ICMPv4 echo layer.</summary>
     /// <param name="identifier">Echo identifier.</param>
-    /// <param name="sequenceNumber">Echo sequence number.</param>
+    /// <param name="sequenceNumber">Echo sequence number; default 1.</param>
     /// <param name="isReply">
     /// <c>false</c> (default) emits <see cref="TypeEchoRequest"/>, <c>true</c> emits
     /// <see cref="TypeEchoReply"/>.  Other ICMP types belong to <see cref="IcmpV4Layer"/>.
@@ -53,7 +80,7 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IcmpV4EchoLayer(
-        ushort identifier = 1,
+        ushort identifier,
         ushort sequenceNumber = 1,
         bool isReply = false,
         byte code = 0,
@@ -68,6 +95,10 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
         _ExplicitChecksum = v;
     }
 
+    #endregion
+
+    #region Header write
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -77,6 +108,13 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
 
     /// <inheritdoc />
     public ushort ProtocolType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.Icmp;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => IpProtocols.Icmp;
@@ -97,7 +135,17 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
         _ = hdr.TryWrite(dst, out _);
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.InnerChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -118,4 +166,6 @@ public readonly struct IcmpV4EchoLayer : IStatelessLayer, IPseudoHeaderIndepende
         ushort checksum = ChecksumUtils.OnesComplement(frame.Slice(myOffset, myLength));
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _ChecksumOffset, 2), checksum);
     }
+
+    #endregion
 }

@@ -1,13 +1,10 @@
 # Python Profiling
 
-Load with `tech-python.md` when profiling is requested, a step optimizes a hot path, a `Verify` or `Debug` needs a measurement, or a finding claims a measured delta (Section 3).
-
-❗ Use no profiler that needs admin, root, or changed kernel settings (Section 4.15).
+Load with `tech-python.md` when a Python measurement is needed (Section 3).
 
 ## Deterministic (default, every OS)
 
-- Use `cProfile`; it ships with Python and prints text an agent can read.
-
+Use built-in `cProfile` (agent-readable text output):
 ```bash
 uv run python -m cProfile -s cumtime -m package.module | head -40
 uv run python -X importtime -c "import package" 2> importtime.txt
@@ -15,13 +12,12 @@ uv run python -X importtime -c "import package" 2> importtime.txt
 
 ## Sampling
 
-- Use `py-spy` (MIT) for lower overhead and real call stacks; add it through the New Dependency Protocol as a dev tool.
-- Let py-spy launch the program: Windows and Linux then need no rights. Never attach with `--pid` when that needs elevation.
-- Use `cProfile` on macOS; py-spy needs root there.
+- Add `py-spy` (MIT) as a dev tool per Section 4.7 for lower overhead and real stacks.
+- Let `py-spy` launch the process (no rights needed on Windows/Linux); never attach via `--pid` if elevation is required. On macOS use `cProfile` (`py-spy` needs root).
 
 ```bash
 uv run py-spy record --format raw -o stacks.txt -- python -m package.module
 uv run py-spy record --format speedscope -o profile.speedscope.json -- python -m package.module
 ```
 
-- Read `stacks.txt` (one collapsed stack per line with its sample count). Open the speedscope file at [speedscope.app](https://www.speedscope.app) for a flame graph.
+Read `stacks.txt` (collapsed stacks + counts); open `profile.speedscope.json` at [speedscope.app](https://www.speedscope.app).

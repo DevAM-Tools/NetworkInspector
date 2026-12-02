@@ -20,6 +20,7 @@
     <ProjectReference Include="..\NetworkInspector.Filter\NetworkInspector.Filter.csproj" />
     <ProjectReference Include="..\NetworkInspector.Protocols\NetworkInspector.Protocols.csproj" />
     <ProjectReference Include="..\NetworkInspector.Sources\NetworkInspector.Sources.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Sources.Live\NetworkInspector.Sources.Live.csproj" />
     <ProjectReference Include="..\NetworkInspector.Exporters\NetworkInspector.Exporters.csproj" />
     <ProjectReference Include="..\NetworkInspector.Exporters.DuckDb\NetworkInspector.Exporters.DuckDb.csproj" />
     <ProjectReference Include="..\NetworkInspector.Plugins.Loader\NetworkInspector.Plugins.Loader.csproj" />

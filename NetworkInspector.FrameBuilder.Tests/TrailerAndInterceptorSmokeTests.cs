@@ -11,12 +11,27 @@ namespace NetworkInspector.FrameBuilder.Tests;
 /// </summary>
 internal sealed class TrailerAndInterceptorSmokeTests
 {
+    #region Frame fixture
+
+    /// <summary>Destination MAC of every test frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
+
+    /// <summary>Source MAC of every test frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    /// <summary>Four-byte UDP payload of every test frame; never mutated.</summary>
     private static readonly byte[] _Payload = [0xDE, 0xAD, 0xBE, 0xEF];
 
+    #endregion
+
+    #region Ethernet FCS trailer
+
+    /// <summary>
+    /// An Ethernet/IPv4/UDP stack with the <see cref="EthernetFcs"/> CRC-32 trailer writes header, payload and a
+    /// 4-byte little-endian FCS that equals the reference CRC-32 over the preceding frame bytes.
+    /// </summary>
     [Test]
-    public async Task EthernetFcs_AppendsValidCrc32()
+    public async Task EthernetFcsAppendsValidCrc32()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002));
@@ -37,7 +52,7 @@ internal sealed class TrailerAndInterceptorSmokeTests
         // Total = 14 + 20 + 8 + payload + 4 (FCS).
         int expectedTotal = 14 + 20 + 8 + _Payload.Length + 4;
         byte[] frame = new byte[expectedTotal];
-        int written = _EmitOnce(in stack, _Payload, frame);
+        int written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
 
         await Assert.That(written).IsEqualTo(expectedTotal);
 
@@ -46,13 +61,21 @@ internal sealed class TrailerAndInterceptorSmokeTests
         // Equivalent: re-computing the CRC over the data and reading the FCS
         // back must match.
         ReadOnlySpan<byte> data = frame.AsSpan(0, written - 4);
-        uint expectedCrc = _ComputeReferenceCrc32(data);
+        uint expectedCrc = FrameTestHelpers.ComputeReferenceCrc32(data);
         uint actualCrc = BinaryPrimitives.ReadUInt32LittleEndian(frame.AsSpan(written - 4, 4));
         await Assert.That(actualCrc).IsEqualTo(expectedCrc);
     }
 
+    #endregion
+
+    #region Delegate interceptor
+
+    /// <summary>
+    /// A <see cref="DelegateInterceptor"/> with both callbacks on a three-layer single-frame build receives one
+    /// header callback per layer and one frame-complete callback with the full frame length.
+    /// </summary>
     [Test]
-    public async Task DelegateInterceptor_ReceivesFrameComplete()
+    public async Task DelegateInterceptorReceivesFrameComplete()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002));
@@ -83,7 +106,7 @@ internal sealed class TrailerAndInterceptorSmokeTests
                     .CreateWithFixedValues(in interceptor);
 
             byte[] frame = new byte[14 + 20 + 8 + _Payload.Length];
-            written = _EmitOnce(in stack, _Payload, frame);
+            written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, frame);
             frameLen = _LastFrameLength;
             headerCount = _HeaderCount;
         }
@@ -92,6 +115,42 @@ internal sealed class TrailerAndInterceptorSmokeTests
         await Assert.That(frameLen).IsEqualTo(written);
         // Three layers ⇒ three OnHeaderWritten invocations.
         await Assert.That(headerCount).IsEqualTo(3);
+    }
+
+    /// <summary>An interceptor without callbacks skips both hooks and leaves the frame identical to a stack without interceptor.</summary>
+    [Test]
+    public async Task DelegateInterceptorWithoutCallbacksBuildsTheSameFrame()
+    {
+        FB.EthernetLayer eth = new(_DstMac, _SrcMac);
+        FB.IPv4Layer ip = new(new IPv4Address(0x0A000001), new IPv4Address(0x0A000002));
+        FB.UdpLayer udp = new(53, 53, FB.Auto.Explicit((ushort)0));
+        byte[] withInterceptor = new byte[14 + 20 + 8 + _Payload.Length];
+        byte[] withoutInterceptor = new byte[withInterceptor.Length];
+
+        int written;
+        unsafe
+        {
+            FB.DelegateInterceptor interceptor = new(onHeader: null, onFrame: null);
+            FB.CreatedStack<
+                FB.StatelessStack<FB.UdpLayer,
+                    FB.StatelessStack<FB.IPv4Layer,
+                        FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>,
+                FB.NoTrailer,
+                FB.DelegateInterceptor> stack = FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues(in interceptor);
+            written = FrameTestHelpers.EmitOnceLength(in stack, _Payload, withInterceptor);
+        }
+
+        FB.CreatedStack<
+            FB.StatelessStack<FB.UdpLayer,
+                FB.StatelessStack<FB.IPv4Layer,
+                    FB.StatelessStack<FB.EthernetLayer, FB.StackEnd>>>,
+            FB.NoTrailer,
+            FB.NoInterceptor> plain = FB.FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues();
+        int plainWritten = FrameTestHelpers.EmitOnceLength(in plain, _Payload, withoutInterceptor);
+
+        await Assert.That(written).IsEqualTo(withInterceptor.Length);
+        await Assert.That(plainWritten).IsEqualTo(written);
+        await Assert.That(Convert.ToHexString(withInterceptor)).IsEqualTo(Convert.ToHexString(withoutInterceptor));
     }
 
     /// <summary>Last frame length captured by the static OnFrame callback.</summary>
@@ -106,43 +165,5 @@ internal sealed class TrailerAndInterceptorSmokeTests
     /// <summary>Static callback target for OnHeaderWritten.</summary>
     private static void _OnHeaderStatic(Span<byte> header) => Interlocked.Increment(ref _HeaderCount);
 
-    /// <summary>Sync helper to keep the ref-struct iterator off the await stack.</summary>
-    private static int _EmitOnce<TStack, TTrailer, TInterceptor>(
-        in FB.CreatedStack<TStack, TTrailer, TInterceptor> created,
-        ReadOnlySpan<byte> payload,
-        Span<byte> dst)
-        where TStack : struct, FB.IStackNode, FB.IStatelessStack
-        where TTrailer : struct, FB.ITrailerLayer
-        where TInterceptor : struct, FB.IFrameInterceptor
-    {
-        using FB.FrameSequence<TStack, TTrailer, TInterceptor> seq = created.Build(payload);
-        seq.MoveNext(dst, out int written);
-        return written;
-    }
-
-    /// <summary>
-    /// Reference CRC-32 (IEEE 802.3) used by tests to independently verify the
-    /// FCS the trailer wrote.  Same algorithm, different code path.
-    /// </summary>
-    private static uint _ComputeReferenceCrc32(ReadOnlySpan<byte> data)
-    {
-        const uint Polynomial = 0xEDB88320u;
-        uint crc = 0xFFFFFFFFu;
-        for (int i = 0; i < data.Length; i++)
-        {
-            crc ^= data[i];
-            for (int k = 0; k < 8; k++)
-            {
-                if ((crc & 1) != 0)
-                {
-                    crc = Polynomial ^ (crc >> 1);
-                }
-                else
-                {
-                    crc = crc >> 1;
-                }
-            }
-        }
-        return ~crc;
-    }
+    #endregion
 }

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -19,9 +19,10 @@ namespace NetworkInspector.FrameBuilder;
 /// <see cref="PostFixContext.TransportOffset"/> past its own header.
 /// </para>
 /// <para>
-/// Position class: an IPv6 extension layer always carries the IP-next-protocol
-/// namespace (publishes <see cref="IpNextProtocolKind"/> *and* requires
-/// <see cref="IpNextProtocolKind"/> from its outer layer), so the generic
+/// Position class: an IPv6 extension layer always lives in the IP protocol
+/// namespace: it is an <see cref="INetworkChild"/> (its
+/// <see cref="ExtensionProtocol"/>) *and* an <see cref="IAcceptsNetworkChild"/>, and it
+/// passes the IPv6 pseudo-header on (<see cref="IProvidesIPv6PseudoHeader"/>), so the
 /// capability-typed <c>Then(...)</c> overloads handle the chaining without a
 /// dedicated extension-only overload.
 /// </para>

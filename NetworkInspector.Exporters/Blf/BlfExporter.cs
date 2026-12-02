@@ -89,6 +89,9 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
     /// <summary>Output target. Cleared to <c>null</c> after disposal to prevent a double dispose.</summary>
     private ExportOutput? _Output;
 
+    /// <summary>Whether every accepted frame submits its container immediately for unbuffered streaming targets.</summary>
+    private readonly bool _FlushPerFrame;
+
     /// <summary>Active writer. Created on lazy init; <c>null</c> before the first frame.</summary>
     private BlfWriter? _Writer;
 
@@ -151,6 +154,7 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         CancellationToken cancellationToken)
     {
         _Output = output;
+        _FlushPerFrame = output.IsUnbufferedTarget;
         UiName = uiName;
         Description = description;
         _CancellationToken = cancellationToken;
@@ -538,6 +542,15 @@ public sealed class BlfExporter : IFrameListener, IErrorTolerantExporter, IBatch
         _MaxTimestampNs = _MaxTimestampNs == long.MinValue
             ? writtenTs
             : Math.Max(_MaxTimestampNs, writtenTs);
+
+        if (_FlushPerFrame && !_HasError && _Pipeline.Current.ObjectCount > 0)
+        {
+            _Pipeline.Submit(firstItemIndex: _ContainerFirstIndex);
+            if (_Pipeline.HasLost)
+            {
+                _DrainLostBatches(reportAlways: false);
+            }
+        }
 
         // A synchronous write that failed inside _AppendObject latched the strict stop: report it in this very call, like the
         // other batching exporters, so a driver does not feed one more frame to an exporter that has stopped.

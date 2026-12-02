@@ -170,6 +170,25 @@ internal readonly record struct TcpAnalysisResult
     /// <summary>The stream table refused this key. Header fields are still parsed; <c>tcp.stream</c> is not appended.</summary>
     internal bool StreamLimitReached { get; init; }
 
+    /// <summary>
+    /// A replay found no recorded effect for this layer, so stream index and analysis are unknown (see
+    /// <see cref="NotRecorded"/>). Header fields are still parsed; <c>tcp.stream</c> is not appended.
+    /// </summary>
+    internal bool EffectMissing { get; init; }
+
+    /// <summary>
+    /// The stream identity this result shows: <see cref="EffectMissing"/>, then <see cref="NoIpLayer"/>, then
+    /// <see cref="StreamLimitReached"/>, otherwise <see cref="StreamIndex"/>. At most one of the three flags is set by the
+    /// producers; the order only makes the mapping total.
+    /// </summary>
+    internal TransportStream Stream => EffectMissing
+        ? TransportStream.NotRecorded
+        : NoIpLayer
+            ? TransportStream.NoIpLayer
+            : StreamLimitReached
+                ? TransportStream.TableFull
+                : TransportStream.Tracked(StreamIndex);
+
     /// <summary>Packet id of the segment this ACK acknowledges, or -1 when it acknowledges none that is remembered.</summary>
     internal int AcksPacketId { get; init; }
 
@@ -206,6 +225,12 @@ internal readonly record struct TcpAnalysisResult
         RtoPacketId = -1,
         DupAckPacketId = -1,
     };
+
+    /// <summary>
+    /// The result of a replay that found no recorded effect: <see cref="Empty"/> with <see cref="EffectMissing"/> set, so the
+    /// caller shows <c>tcp.error.stream_unknown</c> instead of stream 0 and appends no analysis fields.
+    /// </summary>
+    internal static TcpAnalysisResult NotRecorded => Empty with { EffectMissing = true };
 
     #endregion
 }

@@ -12,11 +12,11 @@ namespace NetworkInspector.BuiltInPlugins;
 public static class NetworkInspectorBuiltIns
 {
     /// <summary>
-    /// The entry types of the four built-in plugins in load order (StandardProtocols, FileSources, RandomSource, Exporters),
+    /// The entry types of the five built-in plugins in load order (StandardProtocols, FileSources, RandomSource, LiveSource, Exporters),
     /// for <c>PluginLoaderOptions.BuiltInPlugins</c>; the loader creates one instance of each per load, so two loaders never
     /// share plugin state. The order is the load order: stack contributions run and plugins start in this order and stop in
     /// reverse; the standard protocols come before the stack contribution of any other plugin.
     /// </summary>
     public static IReadOnlyList<Type> Types { get; } =
-        [typeof(StandardProtocolsPlugin), typeof(FileSourcesPlugin), typeof(RandomSourcePlugin), typeof(ExportersPlugin)];
+        [typeof(StandardProtocolsPlugin), typeof(FileSourcesPlugin), typeof(RandomSourcePlugin), typeof(LiveSourcePlugin), typeof(ExportersPlugin)];
 }

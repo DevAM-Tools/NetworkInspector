@@ -53,9 +53,10 @@ public sealed partial class SomeIpProtocol
     [U64Field("someip.tp.reserved", "Reserved", IndexGroup = "someip.tp")]
     private FieldId _TpReservedFieldId;
 
-    // The segment list container is a U64 field: its value is the layer key of the message, from which the lazy populator finds
-    // the published effect. A key is cheaper and safer than holding the contributor array in the tree.
-    [U64Field("someip.tp.segments", "Segments", IndexGroup = "someip.tp.segments")]
+    // The segment list container has no value. Its populator receives the layer key of the message as its separate input and finds
+    // the published effect with it; the key is internal and never shown or exported. A key is cheaper and safer than holding the
+    // contributor array in the tree.
+    [NoneField("someip.tp.segments", "Segments", IndexGroup = "someip.tp.segments")]
     private FieldId _TpSegmentsFieldId;
 
     [U64Field("someip.tp.segment", "Segment Packet", IndexGroup = "someip.tp.segments")]
@@ -215,11 +216,13 @@ public sealed partial class SomeIpProtocol
         }
 
         // A delivering segment. Every segment it lists was parsed before it (or is itself), so the list is final now. It is lazy
-        // because a 10 MiB message has thousands of segments; its value is the message key, and the populator reads the contributor
-        // array from the published effect (lock-free, any thread).
+        // because a 10 MiB message has thousands of segments; the populator's input is the message key (the container itself has
+        // no value), and the populator reads the contributor array from the published effect (lock-free, any thread).
         context.RecordGroupPresence(_SomeipTpSegmentsGroupId);
         context.RecordGroupPresence(_SomeipTpStatsGroupId);
-        tpField.AppendLazyWithCustomText(_TpSegmentsFieldId, FieldValue.NewU64((ulong)messageKey), new LazyString("Segments"), _TpSegmentsPopulator);
+        FieldValue segmentsKey = FieldValue.NewU64((ulong)messageKey);
+        tpField.AppendLazyWithCustomText(
+            _TpSegmentsFieldId, FieldValue.None, new LazyString("Segments"), _TpSegmentsPopulator, in segmentsKey, null);
         tpField.Append(_TpSegmentCountFieldId, FieldValue.NewU64((ulong)outcome.FragmentCount));
         tpField.Append(_TpReassembledLengthFieldId, FieldValue.NewU64((ulong)outcome.DatagramLength));
         tpField.Append(_TpPartialFieldId, FieldValue.NewBool(outcome.Kind == FragmentOutcomeKind.PartialPrefix));

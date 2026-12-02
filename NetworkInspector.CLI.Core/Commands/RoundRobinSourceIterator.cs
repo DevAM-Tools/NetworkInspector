@@ -67,6 +67,13 @@ internal sealed class RoundRobinSourceIterator
         get => _ActiveCount > 0;
     }
 
+    /// <summary>Number of sources currently active in the round-robin rotation.</summary>
+    internal int ActiveCount
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => _ActiveCount;
+    }
+
     /// <summary>
     /// Returns the current active source.
     /// Only valid when <see cref="HasActive"/> is <c>true</c>.

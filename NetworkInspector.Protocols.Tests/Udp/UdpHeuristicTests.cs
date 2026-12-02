@@ -24,7 +24,7 @@ internal sealed class UdpHeuristicTests
         public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
         {
             ParseCount++;
-            if (UdpPortCache.TryGet(parentField.Packet.Id, out ushort source, out ushort destination))
+            if (UdpPortCache.TryGet(parentField.Packet, out ushort source, out ushort destination))
             {
                 Ports.Add((source, destination));
             }
@@ -81,15 +81,27 @@ internal sealed class UdpHeuristicTests
         return FrameStack.Start(eth).Then(ip).Then(udp).CreateWithFixedValues().EmitFrame(payload);
     }
 
-    private static (bool Before, bool OtherId, bool AfterClear) _CacheRoundTrip()
+    /// <summary>
+    /// Publishes ports for one packet the way UDP does during its dispatch, then asks for that packet, for a packet with the
+    /// same numerical id from another stack, and after the publication was restored. The test thread's slot is restored.
+    /// </summary>
+    /// <returns>Whether each of the three lookups found ports.</returns>
+    private static (bool Before, bool OtherPacket, bool AfterRestore) _CacheRoundTrip()
     {
-        UdpPortCache.Publish(5, 1111, 2222);
-        bool before = UdpPortCache.TryGet(5, out ushort source, out ushort destination)
+        using Stack first = _BuildStack(null, out _);
+        using Stack second = _BuildStack(null, out _);
+        byte[] frame = _UdpFrame(1111, 2222, new byte[] { 1 });
+        Packet own = ProtocolTestHelper.ParseFrame(first, frame, 0, Timestamp.FromSecs(0));
+        Packet sameId = ProtocolTestHelper.ParseFrame(second, frame, 0, Timestamp.FromSecs(0));
+
+        TransportPorts enclosing = TransportPorts.Current;
+        TransportPorts.Current = new(own, own.Id, 17, 1111, 2222);
+        bool before = UdpPortCache.TryGet(own, out ushort source, out ushort destination)
             && source == 1111
             && destination == 2222;
-        bool other = UdpPortCache.TryGet(6, out _, out _);
-        UdpPortCache.Clear();
-        bool after = UdpPortCache.TryGet(5, out _, out _);
+        bool other = UdpPortCache.TryGet(sameId, out _, out _);
+        TransportPorts.Current = enclosing;
+        bool after = UdpPortCache.TryGet(own, out _, out _);
         return (before, other, after);
     }
 
@@ -141,7 +153,7 @@ internal sealed class UdpHeuristicTests
         PortRecordingProtocol probe = new();
         using Stack stack = _BuildStack(probe, out _);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
 
         await Assert.That(probe.Ports.Count).IsEqualTo(1);
         await Assert.That(probe.Ports[0]).IsEqualTo(((ushort)12345, (ushort)40000));
@@ -151,11 +163,11 @@ internal sealed class UdpHeuristicTests
     [Test]
     public async Task ThePortCacheAnswersOnlyForThePacketItWasPublishedFor()
     {
-        (bool before, bool otherId, bool afterClear) = _CacheRoundTrip();
+        (bool before, bool otherPacket, bool afterRestore) = _CacheRoundTrip();
 
         await Assert.That(before).IsTrue();
-        await Assert.That(otherId).IsFalse();
-        await Assert.That(afterClear).IsFalse();
+        await Assert.That(otherPacket).IsFalse();
+        await Assert.That(afterRestore).IsFalse();
     }
 
     [Test]
@@ -164,10 +176,10 @@ internal sealed class UdpHeuristicTests
         PortRecordingProtocol probe = new();
         using Stack stack = _BuildStack(probe, out _);
 
-        _ = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
+        Packet packet = ProtocolTestHelper.ParseFrame(stack, _UdpFrame(12345, 40000, new byte[] { 1, 2, 3, 4 }), 0, Timestamp.FromSecs(0));
 
         // After the parse the thread holds no ports: a parser reached later without UDP must not find them.
-        await Assert.That(UdpPortCache.TryGet(0, out _, out _)).IsFalse();
+        await Assert.That(UdpPortCache.TryGet(packet, out _, out _)).IsFalse();
     }
 
     [Test]

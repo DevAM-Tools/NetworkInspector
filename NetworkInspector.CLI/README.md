@@ -14,17 +14,22 @@ script it with a stable exit-code contract.
 
 ## Highlights
 
-- **Two commands for everything.** `ni convert` copies frames between capture formats without parsing; `ni export`
-  parses every packet and writes analysis formats.
+- **Two commands for files, live NICs, and pipes.** `ni convert` copies frames between capture formats (or `-o -`
+  standard output) without parsing; `ni export` parses packets and writes analysis files or streams live packet lines
+  straight to standard output when `-o` is omitted or `-o -` is passed.
 - **From capture to SQL in one line:** `ni export capture.pcapng -o packets.duckdb`.
-- **Filters on both commands.** `--filter "udp.dstport == 53"`; a filter that matches nothing writes no file.
-- **Large captures.** Split by size or count, cap the record count, report progress, and cancel with Ctrl+C: finished
-  split files stay, the output that was still open is removed.
+- **All-interfaces live capture (`any`).** `live:interface=any` captures across every operational and loopback local
+  interface on Windows, Linux, and macOS with tapered kernel ring buffers.
+- **Filters on both commands.** `--filter "udp.dstport == 53"`; a filter that matches nothing writes no file and emits
+  zero bytes on standard output.
+- **Large captures and safe two-stage `Ctrl+C`.** Split by size or count, cap the record count, report progress, and
+  stop cleanly with `Ctrl+C`: the first stop signal stops reading and finalizes and publishes open outputs with at least
+  one record (`0`), while a second `Ctrl+C` during shutdown aborts immediately (`130`).
 - **Automotive ready.** CAN, CAN FD, CAN XL, LIN, FlexRay, and automotive Ethernet between BLF, ASC, and PCAPNG.
 - **Plugins and profiles.** Sources, exporters, and protocols come from plugins (the built-in ones use the same
   contract); `ni settings` and `ni profile` read and change settings per profile.
-- **Script friendly.** Exit codes 0–3, diagnostics on stderr, UTF-8 output, invariant culture. Existing outputs are
-  never replaced without `--overwrite`.
+- **Script friendly.** Exit codes `0`–`3` and `130`, diagnostics strictly on stderr, per-record flushing on standard
+  output, UTF-8 output, invariant culture. Existing outputs are never replaced without `--overwrite`.
 
 ## Install
 
@@ -45,7 +50,17 @@ dotnet ni --help
 
 ## Quick Start
 
+<!-- Sync: NetworkInspector.CLI.Tests/LiveCliIntegrationTests.cs (LiveStdoutAnyAndGracefulStopDocumentationSamplesAndHelpAlign) -->
 ```bash
+# Stream live packets from all local interfaces to standard output (single-line summary, Ctrl+C stops cleanly)
+ni export live:interface=any
+
+# Stream live packets as newline-delimited JSON (NDJSON) for jq or AI agents
+ni export live:interface=any -o - -f "json:style=lines,fields=ip.src;udp.dstport"
+
+# Stream raw PCAPNG frames from live capture to standard output
+ni convert live:interface=any,count=100 -o - > capture.pcapng
+
 # Convert a Vector BLF log to PCAPNG for a packet analyzer
 ni convert capture.blf -o capture.pcapng
 
@@ -67,8 +82,9 @@ ni export capture.pcapng -o first10.txt -f text:level=full -n 10
 
 | Command | Parses packets | Use when |
 | --- | --- | --- |
-| `convert` | only with `--filter` | Frame-preserving conversion, merging, or splitting |
-| `export` | always | Parsed packets as CSV, JSON, Text, PBF, Parquet, or DuckDB |
+| `convert` | only with `--filter` | Frame-preserving conversion, live capture, `-o -` frame streaming, merging, or splitting |
+| `export` | always | Parsed packets as CSV, JSON, Text, PBF, Parquet, DuckDB, or live standard-output views |
+| `interfaces` | no | List local network capture interfaces and their shell-safe selectors |
 | `plugins` | no | List the plugins of this run and what each contributes |
 | `settings` | no | List, read, set, and reset application and profile settings |
 | `profile` | no | List, create, rename, and delete settings profiles |
@@ -81,7 +97,11 @@ Both commands take one or more source specs. The reader is chosen by file extens
 `.pcap` and `.pcapng` (PCAP or PCAPNG, detected by magic number), `.blf`, `.asc`. Typed specs work too:
 `pcap:path=…`, `blf:path=…`, `asc:path=…`. `random:count=N,seed=S,mode=M` generates synthetic traffic
 (`count` default 1000, `0` = unlimited; `seed` default 42; modes `udp4` (default), `udp6`, `ipv4`, `ipv6`,
-`ethernet`, `can`, `canfd`, `random`). Plugins add source kinds: `SampleGen:count=10,transport=tcp` is the form
+`ethernet`, `can`, `canfd`, `random`). `live:interface=any|<selector>[,filter=...,count=N,duration=5s,promiscuous=true,immediate=true,readTimeoutMs=10,frameSlabBytes=65536,errorTolerance=tolerant,uiName=...,snapLength=...,kernelBufferSize=...,maxFilterLength=...,maxInterfaces=...]`
+captures live traffic from all operational and loopback local interfaces (`interface=any`) or one chosen OS adapter
+(`Npcap` on Windows, `libpcap` on Linux/macOS); run `ni interfaces list`
+for shell-safe selectors and see [`NetworkInspector.Sources.Live/README.md`](../NetworkInspector.Sources.Live/README.md#options-reference)
+and the [live capture guide](../docs/guides/live-capture.md). Plugins add source kinds: `SampleGen:count=10,transport=tcp` is the form
 `kind:key=value,key=value`, where the keys are the option settings of the kind and the values use the text form of
 [`ni settings`](#ni-settings). A misspelled key is refused with the closest valid one
 (`Unknown option 'cout'; did you mean: count?`), and so is a pair without a key or without `=`
@@ -94,7 +114,8 @@ at most 65 549 for `ipv4`, `udp4`, and `tcp4`, at most 65 589 for `ipv6`, `udp6`
 `framesPerSecond` is 0.001 to 1 000 000 000 and must be high enough that the timestamps of the last frame fit in 64 bits
 (at least 0.233 for `count=0`, an unlimited source).
 
-Several inputs are interleaved one frame at a time (round-robin), not concatenated and not merged by timestamp.
+Several inputs are interleaved one frame at a time (round-robin), not concatenated and not merged by timestamp. When two or
+more inputs include a `live:` source, `ni` polls live inputs non-blockingly so a silent adapter never stalls active sources.
 Source specs must not contain shell metacharacters (`| & > < ; \` ( ) { }`); rename such files first.
 
 ## ni convert
@@ -103,16 +124,16 @@ Frame-level conversion. Without `--filter` no frame is parsed (the protocol stac
 every exporter request carries it; that takes a few milliseconds).
 
 ```text
-ni convert <input> [<input2> ...] --output <path> [options]
+ni convert <input> [<input2> ...] --output <path | -> [options]
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `-o`, `--output <path>` | Output file (required; `-` for stdout is not supported) |
-| `-f`, `--format`, `--output-format <spec>` | Output format; overrides the extension |
-| `--overwrite` | Replace an existing output (without it an existing output is an error) |
+| `-o`, `--output <path>` | Output file path, or `-` to stream frames to standard output (required) |
+| `-f`, `--format`, `--output-format <spec>` | Output format; overrides the extension (defaults to `pcapng` on `-o -`) |
+| `--overwrite` | Replace an existing output file (refused with `-o -`) |
 | `-n`, `--max-frames <N>` | Maximum frames to write |
-| `--split-size <MiB>` / `--split-count <N>` | Split the output by size or frame count |
+| `--split-size <MiB>` / `--split-count <N>` | Split file output by size or frame count (refused with `-o -`) |
 | `--filter <expr>` | Keep frames whose packet matches (parses each frame, without a field tree when the expression allows) |
 | `--verbose` | Print one line `parse: …` with the parse work chosen (`parse: none` without a filter) |
 | `--progress <N>` | Report progress every N frames on stderr |
@@ -125,9 +146,9 @@ Output formats:
 
 | Spec | Output | Inferred from |
 | --- | --- | --- |
-| `pcapng` (alias `pcap`) | PCAPNG | `.pcapng`, `.pcap`, no or unknown extension |
-| `blf`, `blf:compression=off\|fast\|default\|best` | BLF (default compression `default`) | `.blf` |
-| `asc` | ASC | `.asc` |
+| `pcapng` (alias `pcap`) | PCAPNG | `.pcapng`, `.pcap`, `-o -`, no or unknown extension |
+| `blf`, `blf:compression=off\|fast\|default\|best` | BLF (default compression `default`; flushes one container per frame on `-o -`) | `.blf` |
+| `asc` | ASC (flushes per frame on `-o -`) | `.asc` |
 
 There is no classic PCAP writer: `pcap` and `-o x.pcap` write PCAPNG. Frame formats from plugins appear in the same
 way as built-in ones (`ni plugins list` shows what a plugin contributes); a packet format given to `convert` is refused
@@ -147,20 +168,21 @@ ni convert capture.pcapng -o capture.blf -f blf:compression=off
 
 ## ni export
 
-Parse every frame through the standard protocol stack and write one record per packet.
+Parse every frame through the standard protocol stack and write one record per packet to a file, dataset directory, or
+standard output.
 
 ```text
-ni export <input> [<input2> ...] --output <path> [--format <spec>] [options]
+ni export <input> [<input2> ...] [-o <path> | -o -] [--format <spec>] [options]
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `-o`, `--output <path>` | Output file or directory (required) |
-| `-f`, `--format <spec>` | Export format (see below) |
-| `--overwrite` | Replace an existing output (without it an existing output is an error) |
+| `-o`, `--output <path>` | Output file or directory path, or `-` / omit `-o` to stream packets to standard output |
+| `-f`, `--format <spec>` | Export format (defaults to `text:level=line` when `-o` is omitted without `-f`; see below) |
+| `--overwrite` | Replace an existing file or dataset output (refused on standard output) |
 | `-n`, `--max-packets <N>` | Maximum packets to write |
-| `--split-size <MiB>` | Split when the live output estimate reaches this size |
-| `--split-count <N>` | Split every N packets |
+| `--split-size <MiB>` | Split file/directory output when the live output estimate reaches this size (refused on standard output) |
+| `--split-count <N>` | Split file/directory output every N packets (refused on standard output) |
 | `--filter <expr>` | Export only matching packets |
 | `--progress <N>`, `--tolerant`, `--blf-cache-size <MiB>` | As for `convert` |
 | `--verbose` | Print one line `parse: …` before the first frame that says which parse work the run chose (see Choosing what to export) |
@@ -171,11 +193,11 @@ Export formats:
 | Spec | Variants | Inferred from |
 | --- | --- | --- |
 | `csv` | `csv:delimiter=;`, `header=false`, `bom=false`, `fields=ip.src;udp.dstport`, `separator=#` (between several occurrences in one cell, default `\|`), `neutralizeFormulas=false` | `.csv` |
-| `json` | `json:style=compact` (default), `pretty`, `array` | `.json` |
-| `text` | `text:level=summary\|standard\|full`, `text:truncate=<N>` (default 256, `0` = no limit) | `.txt` |
-| `pbf` | `pbf:format=standard\|columnar`, `compressed` (default) or `nocompress` | `.pbf` |
-| `parquet` | directory dataset; `parquet:compression=none\|snappy\|gzip\|brotli\|lz4\|zstd`, `compressionLevel=fastest\|optimal\|smallest`; splits become `base_00001`, … | — (use `-f parquet`) |
-| `duckdb` | one file; splits become `base_00001.duckdb`, … | `.duckdb` |
+| `json` | `json:style=compact` (default), `pretty`, `array`, `lines` (newline-delimited JSON, one standalone object per line) | `.json` |
+| `text` | `text:level=line\|summary\|standard\|full` (`line` default when `-o` is omitted; `standard` default for `-f text` and `.txt`), `text:truncate=<N>` (default 256, `0` = no limit) | `.txt`, omitted `-o` |
+| `pbf` | `pbf:format=standard\|columnar`, `compressed` (default) or `nocompress` (defaults to `writeMode=sync,batchPackets=1` on standard output) | `.pbf` |
+| `parquet` | directory dataset (requires `-o <dir>`); `parquet:compression=none\|snappy\|gzip\|brotli\|lz4\|zstd`, `compressionLevel=fastest\|optimal\|smallest`; splits become `base_00001`, … | — (use `-o <dir> -f parquet`) |
+| `duckdb` | one file (requires `-o <file>.duckdb`); splits become `base_00001.duckdb`, … | `.duckdb` |
 
 Parameters combine with commas: `text:level=full,truncate=0`, `pbf:format=columnar,nocompress`. Any other
 extension needs `-f`. CSV writes a UTF-8 byte order mark and a header row by default; without `fields` or `shape` it writes
@@ -254,8 +276,8 @@ than the export itself. `ni export` therefore asks the exporter and the filter w
 
 ```text
 parse: fields only, no tree (2 fields, 1 observer)           # fields=… and no filter, or a filter on plain fields
-parse: packet only, no tree                                   # CSV packet rows
-parse: field tree                                             # shape=hierarchy, json, text, pbf standard without fields
+parse: packet only, no tree                                   # CSV packet rows and text:level=line
+parse: field tree                                             # shape=hierarchy, json, text (summary/standard/full), pbf standard without fields
 parse: field tree — filter needs the field tree: <reason>    # a subtree scope or a protocol presence term in --filter
 ```
 
@@ -267,8 +289,8 @@ expression allows. A filter that needs the field tree makes the whole run build 
 Both commands accept the expression language of [`NetworkInspector.Filter`](../NetworkInspector.Filter/README.md)
 ([full guide](../NetworkInspector.Filter/FILTER_GUIDE.md)).
 
-- A packet is judged before any output is opened, so a filter that matches nothing writes no file and no dataset
-  directory.
+- A packet is judged before any output is opened, so a filter that matches nothing writes no file, no dataset
+  directory, and zero bytes on standard output.
 - An expression that does not compile exits with code `1` and names the offending token or field on stderr,
   including a "did you mean" suggestion for misspelled fields.
 - An expression that fails to evaluate aborts with code `3` instead of writing a partially filtered output.
@@ -283,8 +305,10 @@ unless `--overwrite` is given. Each split is written to a staging folder on the 
 finishes and closes its handles, the CLI publishes that split. An unfinished replacement leaves the previous output available.
 A dataset folder is replaced
 only when it is empty or was written by an earlier export (it holds the file `.ni-export`); any other folder is refused, so a
-mistyped `-o` cannot delete your files. A run that ends early (error or Ctrl+C) deletes the output that was still open and keeps
-the splits that were finished.
+mistyped `-o` cannot delete your files. On a single `Ctrl+C` / `SIGTERM`, `ni` stops reading input at the earliest frame
+boundary and finalizes and publishes the open split whenever at least one record was written (preserving earlier published
+splits as well). On a runtime error or a forced second `Ctrl+C` (`130`), the open staging split is discarded while earlier
+published splits and any pre-existing `--overwrite` target remain intact.
 
 ## ni plugins
 
@@ -401,12 +425,14 @@ The settings base is `NetworkInspector` in the application data folder of the us
 
 ## Exit Codes
 
+<!-- Sync: NetworkInspector.CLI.Core/Commands/CliStop.cs & NetworkInspector.CLI.Core/ExitCode.cs -->
 | Code | Meaning |
 | ---: | --- |
-| `0` | Success, also after Ctrl+C (`Export cancelled.` / `Conversion cancelled.`; the unfinished output is removed) |
-| `1` | Usage or validation error: missing or unknown option, unknown input extension, bad format spec or option, a source option without `key=value`, unknown setting or profile, a profile name or operation that the rules refuse, an existing output without `--overwrite`, filter that does not compile |
-| `2` | Source cannot be opened or read: missing file, invalid file header |
-| `3` | Runtime failure during conversion or export, including a packet that fails to parse, a filter that fails to evaluate, a split file that already exists, an output format that stops taking records before the input is finished, a profile operation that fails in the file system (`ni profile create` below a file, a folder that cannot be moved), and a settings folder that stays locked by another process |
+| `0` | Success, also after a single `Ctrl+C` / `SIGTERM` (`Conversion stopped: …` / `Export stopped: …`; open outputs with ≥ 1 record are finalized and published) |
+| `1` | Usage or validation error: missing or unknown option, file-only format or `--split-*` / `--overwrite` option combined with standard output, unknown input extension, bad format spec or option, a source option without `key=value`, unknown setting or profile, a profile name or operation that the rules refuse, an existing output without `--overwrite`, filter that does not compile |
+| `2` | Source cannot be opened or read: missing file, invalid file header, unavailable live capture driver, permission denied |
+| `3` | Runtime failure during conversion or export, including a closed/broken standard-output pipe, a packet that fails to parse, a filter that fails to evaluate, a split file that already exists, an output format that stops taking records before the input is finished, a profile operation that fails in the file system (`ni profile create` below a file, a folder that cannot be moved), and a settings folder that stays locked by another process |
+| `130` | Interrupted at once by a second `Ctrl+C` / `SIGTERM` during shutdown (staging outputs are discarded so pre-existing `--overwrite` files stay intact) |
 
 ## Operational Notes
 
@@ -416,9 +442,19 @@ The settings base is `NetworkInspector` in the application data folder of the us
   `export` with code `3`.
 - In a split run the refusal of an existing output names the first split file (`base_00001.ext`), the first path that
   would be written, not the base name that was typed.
-- Progress, warnings, and the completion summary go to stderr; the console uses UTF-8.
-- Ctrl+C cancels cooperatively. Outputs that were finished stay; the output that was still open is deleted, because it
-  is not a complete result. The same happens after an error. A file that `ni` refused to overwrite is never deleted.
+- Progress, `--verbose` parse-plan lines, warnings, and completion/stop summaries go exclusively to stderr; standard
+  output carries only streamed frames or packets (flushed after every record) or explicit command results, using UTF-8.
+  If a downstream pipe closes (`BrokenPipe`), `ni` prints one error line to stderr without a stack trace and exits `3`.
+- **Two-stage `Ctrl+C` / `SIGTERM`:** The first stop signal prints `Stopping...` on stderr, stops reading further frames at
+  the earliest frame boundary while keeping exporter finalization uncancelled, flushes and publishes any open file,
+  dataset directory, or standard-output stream with at least one record (writing nothing and leaving `--overwrite` targets
+  untouched when zero records matched), stops plugins, and exits `0`. If shutdown still waits one second later, stderr
+  prints `Still stopping while <step>. Press Ctrl+C again to end at once.`; a second stop signal ends the process within
+  one second with exit code `130` without publishing unfinalized staging files over existing destinations.
+- After the summary of a run with `live:` inputs, stderr carries `Warning: live capture dropped <N> packets in the kernel
+  buffer and <M> in the driver; …` when the kernel or the driver discarded packets, and `Warning: live capture cut <N>
+  packets at live.snapLength; …` when packets arrived cut to the snapshot length. A run without losses prints neither line.
+  <!-- Sync: NetworkInspector.CLI.Core/Commands/CliCommandSupport.cs (WriteLiveLosses) -->
 - Commands and options are case-insensitive. `-h`, `--help`, `-?` work as the first argument after the command.
 
 ## Safe Usage (STRIDE)

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -16,11 +16,12 @@ namespace NetworkInspector.FrameBuilder;
 /// is rejected because <c>SomeIpLayer</c> is not <see cref="IInteriorLayer"/>).
 /// </para>
 /// <para>
-/// A layer that is <see cref="IInteriorLayer"/> must not also be
-/// <see cref="IPayloadLayer"/>; the two markers are mutually exclusive by
-/// design.  Pure terminals that publish a protocol type to their outer layer
-/// (ARP, ICMP echo) implement neither marker; application payload carriers
-/// (SOME/IP, DNS, TLS records) implement <see cref="IPayloadLayer"/>.
+/// Pure terminals that publish a protocol type to their outer layer
+/// (ARP, ICMP echo) implement neither marker; terminal application payload
+/// carriers (SOME/IP, DNS, TLS records) implement only <see cref="IPayloadLayer"/>.
+/// A carrier-neutral application header that carries further application layers
+/// (PDU Transport) implements both: it needs no next-protocol field on its outer
+/// layer and accepts an inner payload layer.
 /// </para>
 /// </remarks>
 public interface IInteriorLayer : IProtocolLayer

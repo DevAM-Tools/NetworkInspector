@@ -294,18 +294,18 @@ internal sealed class CommandRunTests
     }
 
     [Test]
-    public async Task Export_MissingOutput_ReturnsArgumentError()
+    public async Task Export_MissingOutput_StreamsToStdoutAndSucceeds()
     {
         int code = await CliRun.ExportAsync([
             "random:count=1,mode=udp4",
             "-f", "json",
         ]);
 
-        await Assert.That(code).IsEqualTo((int)ExitCode.ArgumentError);
+        await Assert.That(code).IsEqualTo((int)ExitCode.Success);
     }
 
     [Test]
-    public async Task Export_StdoutDash_ReturnsArgumentError()
+    public async Task Export_StdoutDash_StreamsToStdoutAndSucceeds()
     {
         int code = await CliRun.ExportAsync([
             "random:count=1,mode=udp4",
@@ -313,18 +313,18 @@ internal sealed class CommandRunTests
             "-o", "-",
         ]);
 
-        await Assert.That(code).IsEqualTo((int)ExitCode.ArgumentError);
+        await Assert.That(code).IsEqualTo((int)ExitCode.Success);
     }
 
     [Test]
-    public async Task Convert_StdoutDash_ReturnsArgumentError()
+    public async Task Convert_StdoutDash_StreamsToStdoutAndSucceeds()
     {
         int code = await CliRun.ConvertAsync([
             "random:count=1,mode=udp4",
             "-o", "-",
         ]);
 
-        await Assert.That(code).IsEqualTo((int)ExitCode.ArgumentError);
+        await Assert.That(code).IsEqualTo((int)ExitCode.Success);
     }
 
     [Test]

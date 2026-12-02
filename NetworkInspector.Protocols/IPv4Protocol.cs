@@ -441,7 +441,7 @@ public sealed partial class IPv4Protocol : IProtocol
 
         // finally, not a plain epilogue: the scope must end and the watermark must advance even when the body returns an
         // error, otherwise one failed packet would leave every later packet a "nested first parse" that never raises it.
-        (Packet Owner, IPv4Address Src, IPv4Address Dst)? previousAddresses = _ThreadCache;
+        (Packet Owner, IPv4Address Src, IPv4Address Dst, int DeclaredPayload)? previousAddresses = _ThreadCache;
         bool previousFamily = ActiveIpLayer.IsIpv6;
         ActiveIpLayer.IsIpv6 = false;
         try
@@ -556,7 +556,7 @@ public sealed partial class IPv4Protocol : IProtocol
         // sibling-walk field-tree navigation. Set on replays as well: a replay re-runs the dispatch below on its own
         // thread, and the cache is per thread. The cache holds one entry, so a nested (tunneled) IPv4 header overwrites
         // the outer one, which gives the transport layer the innermost addresses that its pseudo-header needs.
-        _SetCachedAddresses(parentField.Packet, src, dst);
+        _SetCachedAddresses(parentField.Packet, src, dst, totalLength - headerLen);
 
         // Dispatch to next protocol on parentField (sibling dispatch).
         // Fragment handling: if MF is set or fragment offset is non-zero, this is a fragment
@@ -817,10 +817,11 @@ public sealed partial class IPv4Protocol : IProtocol
     #region Thread-Local Address Cache
 
     /// <summary>
-    /// Per-thread cache for the current packet's IPv4 src/dst addresses.
-    /// Written by <see cref="IProtocol.Parse"/> before dispatching to the next protocol;
-    /// consumed by downstream protocols (TCP, UDP). Null means no data cached yet
-    /// on this thread (correct default for <see langword="[ThreadStatic]"/>).
+    /// Per-thread cache for the current packet's IPv4 src/dst addresses and declared payload length.
+    /// Written by <see cref="IProtocol.Parse"/> before dispatching to the next protocol; read by the protocols above it
+    /// through <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the slot
+    /// describes whatever this thread parses right now). Null means no data cached yet on this thread (correct default for
+    /// <see langword="[ThreadStatic]"/>).
     /// <para>
     /// Thread-safety: <c>[ThreadStatic]</c> means each parsing thread has its own slot, so no synchronization is
     /// needed and parses on different threads cannot see each other's addresses. The entry carries packet object identity and each parse restores its
@@ -829,21 +830,56 @@ public sealed partial class IPv4Protocol : IProtocol
     /// </para>
     /// </summary>
     [ThreadStatic]
-    private static (Packet Owner, IPv4Address Src, IPv4Address Dst)? _ThreadCache;
+    private static (Packet Owner, IPv4Address Src, IPv4Address Dst, int DeclaredPayload)? _ThreadCache;
 
-    /// <summary>Caches the IPv4 src/dst addresses for the current packet on this thread (overwrites the previous entry).</summary>
+    /// <summary>
+    /// Caches the IPv4 src/dst addresses and declared payload length for the current packet on this thread
+    /// (overwrites the previous entry).
+    /// </summary>
+    /// <param name="packet">The packet being parsed on this thread.</param>
+    /// <param name="src">Source address of the enclosing IPv4 header.</param>
+    /// <param name="dst">Destination address of the enclosing IPv4 header.</param>
+    /// <param name="declaredPayload">
+    /// Total length minus header length as the IPv4 header declares it (non-positive when total length does not exceed header
+    /// length); the quantity <see cref="EnclosingIpLayer.IsCut"/> compares (Sync: <see cref="EnclosingIpLayer.IsCut"/>,
+    /// <see cref="EnclosingIp.TryGetActive"/>).
+    /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _SetCachedAddresses(Packet packet, IPv4Address src, IPv4Address dst)
-        => _ThreadCache = (packet, src, dst);
+    private static void _SetCachedAddresses(Packet packet, IPv4Address src, IPv4Address dst, int declaredPayload)
+        => _ThreadCache = (packet, src, dst, declaredPayload);
+
+    /// <summary>
+    /// Attempts to read the declared payload length of the IPv4 header this thread parses for <paramref name="packet"/>.
+    /// </summary>
+    /// <param name="packet">The packet whose active IPv4 header is queried.</param>
+    /// <param name="declaredPayload">Total length minus header length when found; 0 otherwise.</param>
+    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for <paramref name="packet"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryGetCachedDeclaredPayload(Packet packet, out int declaredPayload)
+    {
+        (Packet Owner, IPv4Address Src, IPv4Address Dst, int DeclaredPayload)? c = _ThreadCache;
+        if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
+        {
+            declaredPayload = c.Value.DeclaredPayload;
+            return true;
+        }
+
+        declaredPayload = 0;
+        return false;
+    }
 
     /// <summary>
     /// Attempts to read the cached IPv4 addresses for the specified packet.
     /// Matches the packet object, including when two stacks concurrently parse the same numerical packet id.
     /// </summary>
+    /// <param name="packet">The packet whose active IPv4 header is queried.</param>
+    /// <param name="src">Cached IPv4 source address when found; default otherwise.</param>
+    /// <param name="dst">Cached IPv4 destination address when found; default otherwise.</param>
+    /// <returns><see langword="true"/> when this thread holds the active IPv4 cache entry for <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedAddresses(Packet packet, out IPv4Address src, out IPv4Address dst)
     {
-        (Packet Owner, IPv4Address Src, IPv4Address Dst)? c = _ThreadCache;
+        (Packet Owner, IPv4Address Src, IPv4Address Dst, int DeclaredPayload)? c = _ThreadCache;
         if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             src = c.Value.Src;

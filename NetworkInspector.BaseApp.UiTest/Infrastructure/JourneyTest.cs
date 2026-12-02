@@ -43,7 +43,24 @@ public abstract class JourneyTest : PageTest
     {
         ArgumentNullException.ThrowIfNull(page);
         await LeaveAsync(page);
-        _ = await page.GotoAsync(url);
+
+        // A reconnect reload the ended instance's document had already started can still arrive after the blank page and
+        // interrupt this navigation (seen under the load of the default run): go to the address again, a bounded number of times.
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                _ = await page.GotoAsync(url);
+                break;
+            }
+            catch (PlaywrightException exception) when (attempt < 5 && (exception.Message.Contains("ERR_ABORTED", StringComparison.Ordinal)
+                || exception.Message.Contains("interrupted", StringComparison.Ordinal)))
+            {
+                // The interrupting reload left the page on another document: leave it as well, then go to the address again.
+                await LeaveAsync(page);
+            }
+        }
+
         await page.Locator(InteractiveShell).First.WaitForAsync();
     }
 

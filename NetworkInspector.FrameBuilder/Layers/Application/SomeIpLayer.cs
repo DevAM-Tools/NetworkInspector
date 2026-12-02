@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -20,8 +20,10 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>For segmented SOME/IP-TP transport see <see cref="SomeIpTpLayer"/>
 /// (AUTOSAR §5).</para>
 /// </remarks>
-public readonly struct SomeIpLayer : IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent
+public readonly struct SomeIpLayer : IFixPhaseParticipant, IStatelessLayer, IPayloadLayer, IPseudoHeaderIndependent
 {
+    #region Header fields
+
     /// <summary>Offset of the Length field within the SOME/IP header.</summary>
     private const int _LengthOffset = 4;
 
@@ -32,13 +34,28 @@ public readonly struct SomeIpLayer : IStatelessLayer, IPayloadLayer, IPseudoHead
     /// </summary>
     private const int _LengthFieldEndOffset = 8;
 
+    /// <summary>Service identifier written at header offset 0.</summary>
     private readonly ushort _ServiceId;
+
+    /// <summary>Method or event identifier written at header offset 2.</summary>
     private readonly ushort _MethodId;
+
+    /// <summary>Client identifier written at header offset 8.</summary>
     private readonly ushort _ClientId;
+
+    /// <summary>Session identifier written at header offset 10; fixed for every frame built from this value.</summary>
     private readonly ushort _SessionId;
+
+    /// <summary>Protocol version written at header offset 12.</summary>
     private readonly byte _ProtocolVersion;
+
+    /// <summary>Interface version written at header offset 13.</summary>
     private readonly byte _InterfaceVersion;
+
+    /// <summary>Message type written at header offset 14 (see <see cref="SomeIpMessageType"/>).</summary>
     private readonly byte _MessageType;
+
+    /// <summary>Return code written at header offset 15 (0 = OK).</summary>
     private readonly byte _ReturnCode;
 
     /// <summary>Creates a SOME/IP application-layer header.</summary>
@@ -71,6 +88,10 @@ public readonly struct SomeIpLayer : IStatelessLayer, IPayloadLayer, IPseudoHead
         _ProtocolVersion = protocolVersion;
     }
 
+    #endregion
+
+    #region Layer contract
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -97,7 +118,13 @@ public readonly struct SomeIpLayer : IStatelessLayer, IPayloadLayer, IPseudoHead
         _ = hdr.TryWrite(dst, out _);
     }
 
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -111,4 +138,6 @@ public readonly struct SomeIpLayer : IStatelessLayer, IPayloadLayer, IPseudoHead
         uint length = (uint)(myLength - _LengthFieldEndOffset);
         BinaryPrimitives.WriteUInt32BigEndian(frame.Slice(myOffset + _LengthOffset, 4), length);
     }
+
+    #endregion
 }

@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -28,10 +28,15 @@ public interface IProtocolLayer
     }
 
     /// <summary>
-    /// Applies a post-fix step to this layer's bytes.  Called once per
-    /// <see cref="FixPhase"/> per layer; the layer no-ops phases it does not
+    /// Applies a post-fix step to this layer's bytes.  Called at most once per
+    /// <see cref="FixPhase"/> per layer and frame; the layer no-ops phases it does not
     /// participate in.
     /// </summary>
+    /// <remarks>
+    /// The build engine skips the walk of a phase only when no layer of the stack acts in it.  Library layers
+    /// declare their phases internally; a layer defined outside this library counts as acting in every phase,
+    /// so it is called in each of them.
+    /// </remarks>
     /// <param name="phase">The post-fix phase being processed.</param>
     /// <param name="frame">The complete frame (already fully written).</param>
     /// <param name="myOffset">Offset where this layer's header starts.</param>

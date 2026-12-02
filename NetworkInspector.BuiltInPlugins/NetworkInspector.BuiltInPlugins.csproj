@@ -3,7 +3,7 @@
   <PropertyGroup>
     <PackageTags>network;plugin;protocols;sources;exporters;networkinspector</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Description>Built-in plugins of the kind networkinspector: standard protocols, file and random sources, and the nine exporters on the plugin contract.</Description>
+    <Description>Built-in plugins of the kind networkinspector: standard protocols, file, random, and live sources, and the nine exporters on the plugin contract.</Description>
   </PropertyGroup>
   <PropertyGroup>
     <!-- The license inventory is collected and embedded at build; its own entry is a plugin entry, so the plugin list finds it. -->
@@ -12,11 +12,13 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="NetworkInspector.Plugins.Tests" />
+    <InternalsVisibleTo Include="NetworkInspector.CLI.Tests" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NetworkInspector.Plugins\NetworkInspector.Plugins.csproj" />
     <ProjectReference Include="..\NetworkInspector.Protocols\NetworkInspector.Protocols.csproj" />
     <ProjectReference Include="..\NetworkInspector.Sources\NetworkInspector.Sources.csproj" />
+    <ProjectReference Include="..\NetworkInspector.Sources.Live\NetworkInspector.Sources.Live.csproj" />
     <ProjectReference Include="..\NetworkInspector.Exporters\NetworkInspector.Exporters.csproj" />
     <ProjectReference Include="..\NetworkInspector.Exporters.DuckDb\NetworkInspector.Exporters.DuckDb.csproj" />
   </ItemGroup>

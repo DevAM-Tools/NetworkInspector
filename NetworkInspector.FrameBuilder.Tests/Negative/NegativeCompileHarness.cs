@@ -3,11 +3,11 @@
 namespace NetworkInspector.FrameBuilder.Tests.Negative;
 
 /// <summary>
-/// In-process Roslyn compile harness used by the V0 negative-compile tests.
+/// In-process Roslyn compile harness used by the negative-compile tests.
 /// Each snippet is an embedded resource that is wrapped into a tiny C# program
 /// referencing the FrameBuilder assembly; the harness returns the resulting
-/// diagnostics so the test can assert that compilation produced at least one
-/// error.
+/// diagnostics so a negative test can assert that compilation produced only
+/// composition errors, and the positive control that it produced none.
 /// </summary>
 /// <remarks>
 /// Thread-safety: stateless. The cached <see cref="MetadataReference"/>
@@ -16,6 +16,8 @@ namespace NetworkInspector.FrameBuilder.Tests.Negative;
 /// </remarks>
 internal static class NegativeCompileHarness
 {
+    #region Snippet wrapper
+
     /// <summary>Common preamble injected before every snippet.</summary>
     private const string _SnippetPreamble =
         "using System;\n" +
@@ -34,10 +36,17 @@ internal static class NegativeCompileHarness
     /// <summary>Common epilogue closing the wrapper class and method.</summary>
     private const string _SnippetEpilogue = "    }\n}\n";
 
-    /// <summary>References used for every snippet compilation.</summary>
+    #endregion
+
+    #region Snippet compilation
+
+    /// <summary>References used for every snippet compilation; built once per test process and never changed.</summary>
     private static readonly MetadataReference[] _References = _BuildReferences();
 
-    /// <summary>Loads the snippet resource and returns Roslyn diagnostics.</summary>
+    /// <summary>Loads the snippet resource, wraps it in the preamble and epilogue, compiles it and returns Roslyn diagnostics.</summary>
+    /// <param name="snippetResourceName">File name the embedded snippet resource name ends with.</param>
+    /// <returns>Every diagnostic of the emit, errors and warnings; empty when the snippet compiles cleanly.</returns>
+    /// <exception cref="InvalidOperationException">No embedded resource ends with <paramref name="snippetResourceName"/>.</exception>
     internal static IReadOnlyList<Diagnostic> Compile(string snippetResourceName)
     {
         string body = _LoadSnippet(snippetResourceName);
@@ -64,6 +73,9 @@ internal static class NegativeCompileHarness
     }
 
     /// <summary>Reads an embedded snippet resource by simple file name.</summary>
+    /// <param name="snippetResourceName">File name the manifest resource name ends with (ordinal comparison).</param>
+    /// <returns>The snippet text.</returns>
+    /// <exception cref="InvalidOperationException">No embedded resource ends with <paramref name="snippetResourceName"/>.</exception>
     private static string _LoadSnippet(string snippetResourceName)
     {
         Assembly asm = typeof(NegativeCompileHarness).Assembly;
@@ -77,6 +89,7 @@ internal static class NegativeCompileHarness
     }
 
     /// <summary>Builds the metadata reference set: BCL + FrameBuilder + Values.</summary>
+    /// <returns>One reference per non-dynamic assembly loaded in the test process that has a file on disk.</returns>
     private static MetadataReference[] _BuildReferences()
     {
         // Pull in everything currently loaded in the test process; this gives
@@ -101,4 +114,6 @@ internal static class NegativeCompileHarness
         }
         return [.. refs];
     }
+
+    #endregion
 }

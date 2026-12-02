@@ -246,6 +246,20 @@ public sealed class SettingsPageModelTests
         await Assert.That(() => SettingsPageModel.RangeOf(null!)).Throws<ArgumentNullException>();
     }
 
+    [Test]
+    public async Task CutForDisplayAndWebMessagesClipNeverSplitSurrogatePairs()
+    {
+        string input = new string('a', SettingsPageModel.AddressDisplayCut - 1) + "\U0001F600" + "tail";
+
+        string pageClip = SettingsPageModel.CutForDisplay(input);
+        string messageClip = WebMessages.Clip(input);
+
+        await Assert.That(pageClip).IsEqualTo(new string('a', SettingsPageModel.AddressDisplayCut - 1) + "…");
+        await Assert.That(messageClip).IsEqualTo(new string('a', SettingsPageModel.AddressDisplayCut - 1) + "…");
+        await Assert.That(JsonSerializer.SerializeToUtf8Bytes(pageClip).Length).IsGreaterThan(0);
+        await Assert.That(JsonSerializer.SerializeToUtf8Bytes(messageClip).Length).IsGreaterThan(0);
+    }
+
     /// <summary>A row of the Application scope.</summary>
     /// <param name="key">The key.</param>
     /// <param name="group">The group.</param>

@@ -200,7 +200,10 @@ do not depend on that stamp.
 the `Parse` `data` slice into bits 23–0. On false the slice is not a packet buffer. The
 argument must be the slice passed into `Parse`, not a heap copy. First parse
 and reparse of the same frame see the same key because the bytes and additional buffers are
-stable. Do not key on remaining length (`data.Length`) or any walk ordinal. Effects live in
+stable: every protocol binds the same buffers in the same order in every parse mode. A bind that depends on
+`HasFieldTree`, `WantsFieldContents`, or an index shifts the key of every layer parsed after it in the same packet, so a
+replay finds another layer's record or none (HTTP therefore decodes and binds every body on every parse; the invariant
+sits on `MutField.TryBindBuffer`). Do not key on remaining length (`data.Length`) or any walk ordinal. Effects live in
 `EffectStore<TEffect>`: one packed row per packet that actually ran the protocol, binary
 search on replay, nested layers chained when the tail entry already belongs to the same
 packet id. Without the packed location, the inner layer of a tunnel (or a defragmented
@@ -234,8 +237,8 @@ they are not invoked for every packet. The dense check lives on the `Stack`, whi
 
 | Protocol | Cross-packet state | Measure |
 |----------|--------------------|---------|
-| `TcpProtocol` | `_ConnectionTracker`, `_ReassemblyEngine` | `IngestGate` + `EffectStore<TcpLayerEffect>` (analysis facts, dispatch mode, reassembled PDU bytes). Re-parse without effect → stateless raw-port dispatch. |
-| `UdpProtocol` | `_StreamTracker` | `IngestGate` + `EffectStore<StreamEffect>`. Re-parse without effect → no `udp.stream` field. The `udp.heuristic` fallback is stateless: a replay asks the table again and reaches the same parser. |
+| `TcpProtocol` | `_ConnectionTracker`, `_ReassemblyEngine` | `IngestGate` + `EffectStore<TcpLayerEffect>` (analysis facts, dispatch mode, reassembled PDU bytes). Re-parse without effect → `tcp.error.stream_unknown` instead of `tcp.stream`, no analysis fields, stateless raw-port dispatch. |
+| `UdpProtocol` | `_StreamTracker` | `IngestGate` + `EffectStore<StreamEffect>`. Re-parse without effect → `udp.error.stream_unknown` instead of `udp.stream`; the layer and its stateless payload dispatch stay. TCP and UDP show every stream state through one rule (`TransportStreamFields`: index, full table, no IP layer, not recorded). The `udp.heuristic` fallback is stateless: a replay asks the table again and reaches the same parser. |
 | `IPv4Protocol` | `_Defragmenter` (`FragmentReassembler<DatagramFragmentKey>`, preset `IPv4`) fragment buffers | `IngestGate` + `EffectStore<DefragLayerEffect>` holding the reassembled datagram (only for the completing fragment). Re-parse without effect → fragment fields, no reassembly. See §22. |
 | `IPv6Protocol` | `_Defragmenter` (`FragmentReassembler<IPv6DatagramFragmentKey>`, preset `IPv6`) fragment buffers | Same as IPv4. |
 | `SomeIpProtocol` | the acceptance decision of a unit that is not on a bound port (decrypted hand-off, content-based detection, learned ports); the segment sessions of SOME/IP-TP (`FragmentReassembler<SomeIpTpKey>` behind `SomeIpTpSessions`); the ports learned from service discovery; the pending requests of method timing (`SomeIpTimingTracker`, no lock: only the ordered first parse touches it) | `IngestGate` + `EffectStore<SomeIpMessageEffect>` (one record per key: the unit decision, and for a segmented message its `FragmentOutcome`; a message at the key of its unit shares the record; a response also stores its timing pair there). A unit on a bound port decides from the published ports alone and records nothing. Re-parse without effect → the decision is evaluated again from immutable state, a segment shows its TP word and a named `someip.tp.error.dropped`. The segment list is lazy and reads only the published effect. |
@@ -547,22 +550,36 @@ build a stream key or checksum pseudoheader even in a parse without a field tree
 actual packet object. Two captures may assign the same number to unrelated packets. Each provider restores its previous
 entry in a `finally`, so nested tunnels see their innermost layer and returning from the outermost call releases the packet.
 
-TCP and UDP choose the enclosing IP family from the calling protocol on the current dispatch. The TCP checksum
-populator uses the nearest active IP scope in a tree-free parse. A reader opening a protocol later can instead retrieve
-the addresses from the permanent tree. [IPv4 provider](IPv4Protocol.cs) · [TCP](TcpProtocol.cs) · [UDP](UdpProtocol.cs)
+**One rule for the enclosing IP layer.** TCP, UDP, ICMP, ICMPv6 and SOME/IP read it only through
+[`EnclosingIp`](Helpers/EnclosingIp.cs): `ActiveIpLayer` names the family of the innermost IP parse on the call stack, and
+the owner-checked cache of that family holds its addresses, declared length and hop limit. In a tunnel this is the inner
+layer, also when a non-IP protocol sits between IP and the reader. Without a cache entry the addresses come from the
+`ip`/`ipv6` fields of the field tree (sibling walk); a parse without a tree then finds none.
 
-The source and destination ports published by TCP and UDP are valid during the synchronous application dispatch.
-A heuristic match and a framed TCP message can use these ports when the invocation has no table key.
-`PlaintextHandoff` similarly publishes the transport and server port while a decryptor dispatches a plaintext unit.
-The publisher withdraws that marker in a `finally`. The standard TLS and DTLS parsers do not decrypt payloads.
-[Transport handoff](Helpers/PlaintextHandoff.cs)
+**Parse only — never in a lazy context.** These channels describe whatever the thread parses right now. A lazy populator
+or a deferred text can run after `Seal`, on another thread, while the thread parses another packet. Decide what the
+populator needs in Parse and hand it over through `LazyContext.Shared` or its input: TCP and ICMPv6 decide their checksum
+verdict in Parse and pass it in the interned [`EnclosingIpFacts`](Helpers/EnclosingIpFacts.cs), ICMP and ICMPv6 pass
+whether the capture cut the message and the hop limit the same way. A message the capture cut short (the enclosing header
+declares more bytes than were captured) reads as unverified for every transport.
+[IPv4 provider](IPv4Protocol.cs) · [TCP](TcpProtocol.cs) · [UDP](UdpProtocol.cs)
+
+The source and destination ports published by TCP and UDP (`TransportPorts`, read through `TcpPortCache` and
+`UdpPortCache` with the packet object) are valid during the synchronous application dispatch. A heuristic match and a framed
+TCP message can use these ports when the invocation has no table key. TCP also publishes the stream index and direction
+of the dispatching layer (`TcpProtocol.TryGetCurrentStream`) for protocols with per-connection state (HTTP, HTTP/2, TLS,
+WebSocket); a TCP layer without a stream withdraws the enclosing publication for its dispatch, so a nested connection
+never borrows the outer one. `PlaintextHandoff` similarly publishes the transport and server port while a decryptor
+dispatches a plaintext unit. The publisher withdraws that marker in a `finally`. The standard TLS and DTLS parsers do not
+decrypt payloads. All of these are Parse-only channels as well. [Transport handoff](Helpers/PlaintextHandoff.cs)
 
 **Summary — when to use thread-local caches vs. sibling walk:**
 
 | Scenario | Approach |
 |----------|---------|
-| Hot path, same-assembly protocols, unconditionally produced per packet | `[ThreadStatic]` cache (zero allocation, O(1)) |
-| Edge cases, custom stacks, unusual encapsulations | Sibling walk via `IpAddressExtractor` fallback |
+| Hot path, same-assembly protocols, unconditionally produced per packet, in Parse | `[ThreadStatic]` cache through `EnclosingIp` (zero allocation, O(1)) |
+| Edge cases, custom stacks, unusual encapsulations, in Parse | Sibling walk, the fallback inside `EnclosingIp.TryGet` |
+| A lazy populator or deferred text needs it | Decide it in Parse; pass it through `LazyContext.Shared` or the callback input |
 | Cross-assembly or external consumers | Eagerly-appended field + `packet.TryGetFieldValue(..., materialize: false)` (§7 Reading Fields) |
 
 ---
@@ -858,7 +875,7 @@ fields remain in place.
 
 Lazy materialization is **not worth the complexity** when:
 
-- The protocol is a **leaf** (no sub-dispatch) with very few fields (e.g., VLAN with 4 fields). `ArpProtocol` is the
+- The protocol is a **leaf** (no sub-dispatch) with very few fields (for example LLC or SLL). `ArpProtocol` is the
   documented exception: a packet carries 12 to 14 of its 33 registered fields but it stays eager, because it never dispatches, its size is bounded by the header
   (at most 1028 bytes), and its packet info text reads most of the fields anyway, so a populator would parse the same bytes
   twice.
@@ -874,7 +891,7 @@ but populated immediately.
 | Concern | Technique | What it captures | Allocation |
 |---------|-----------|-----------------|------------|
 | **Summary text** | `LazyString.FormatLazy(tuple, static …)` | Small set of display values (ports, addresses) | One state box per packet |
-| **Populator** | Pre-allocated `_Populator` delegate | Only `this` — re-parses from stored bytes | Zero per packet |
+| **Populator** | Pre-allocated `_Populator` delegate | Only `this` — re-parses from `context.Input`, reads `context.Shared`, settings fixed at start and recorded effects; never mutable instance state or per-thread channels | Zero per packet |
 | **Container value** | `FieldValue.NewBytes(headerSlice)` | Raw header bytes (`ReadOnlyMemory<byte>`) | Zero (slice of existing buffer) |
 
 The summary state box is the **only** per-packet allocation. Minimize what it captures
@@ -1028,29 +1045,24 @@ Every protocol receives two identity properties on `context`:
 
 Multiple parent protocols can share the same dispatch table. For example, both
 `IPv4Protocol` and `IPv6Protocol` register sub-protocols in the `ip.proto` table
-(TCP, UDP, ICMPv4/v6, etc.). TCP's `Parse()` needs to distinguish whether it was
-dispatched from IPv4 or IPv6 in order to build the correct pseudo-header for
-checksum validation:
+(TCP, UDP, ICMPv4/v6, etc.). Use the caller when a fact describes the dispatching
+protocol's own payload. UDP reads the IPv6 jumbogram length only when IPv6
+dispatched the datagram directly, because that length belongs to the IPv6 payload:
 
 ```csharp
 public ParseResult Parse(in MutField parentField, ReadOnlyMemory<byte> data, in ParseContext context)
 {
     // ...
-    ProtocolId caller = context.Dispatch.CallerProtocolId;
-    if (caller == _Ipv4ProtocolId)
+    if (length == 0 && context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId
+        && IPv6Protocol.UdpTransportLength >= UdpHeader.HeaderSize)
     {
-        // compute IPv4 pseudo-header
-    }
-    else if (caller == _Ipv6ProtocolId)
-    {
-        // compute IPv6 pseudo-header
-    }
-    else
-    {
-        // Fallback: walk previous siblings via IpAddressExtractor
+        effectiveLength = IPv6Protocol.UdpTransportLength;
     }
 }
 ```
+
+The enclosing IP layer itself (addresses for a stream key or a checksum pseudo header) is not a caller question: read it
+through `EnclosingIp` (§7 Thread-Local Address Caches), which also finds it when a non-IP protocol sits in between.
 
 **Important caveats:**
 - `CallerProtocolId` is only valid when `context.Dispatch.HasDispatch == true`.
@@ -1689,16 +1701,26 @@ are computed whenever their consumers need them.
 |----------|------------------------|--------------|
 | `frame` | Packet metadata and link dispatch | Frame identity, time, link type, length, bytes and interface fields. |
 | `eth` | MAC addresses, type or length, padding, trailer and optional FCS | None. |
-| `ip` | Source, destination, protocol number and fragment outcomes | Version, header length, DSCP/ECN, flags, TTL, checksum and options. |
+| `ip` | Source, destination, protocol number and fragment outcomes | Version, header length, DSCP/ECN, total length, identification, flags, fragment offset, TTL, checksum and its status, and options. |
 | `ipv6` | Source, destination, next-header number, extension-chain dispatch and fragment outcomes | Header and extension-header fields. |
 | `udp` | Ports, length, checksum and optional status, payload, stream tracking and diagnostics | None. |
-| `tcp` | Ports, displayed seq/ack and next sequence, stream analysis and reassembly outcomes | Header details including raw seq/ack, flags and their children, checksum, urgent pointer, options and payload. |
-| `http` | Scan headers and dispatch the body under an ordinary HTTP field. | `http.details` holds all descriptive fields even without a body. A lazy body decoder such as `json` is an independent sibling. |
-| `websocket` | Unmask frames, assemble data messages by TCP direction, inflate negotiated messages, record groups and dispatch the completed payload. | Each frame owns its descriptive callback. It reads the immutable result used for dispatch, including a message completed by a continuation frame. |
+| `tcp` | Ports, displayed seq/ack and next sequence, stream (or one stream error field), timing, window size, stream analysis, segment and reassembly outcomes; the checksum verdict when verification is on (handed to the callback) | Checksum and its status, raw seq/ack, header length, flags with the flag bits as its siblings, window value, urgent pointer, options, length and payload. `tcp.completeness` is a second lazy container (its value is the bitmask). |
+| `http` | Scan headers, decode and bind the body on every parse, and dispatch it under an ordinary HTTP field. | `http.details` holds all descriptive fields even without a body. A lazy body decoder such as `json` is an independent sibling. |
+| `websocket` | Unmask frames, assemble data messages by TCP direction, inflate negotiated messages, record groups and dispatch the completed payload. | Each frame owns its descriptive callback. It re-reads its wire bytes and takes the message assembled at dispatch from `Shared`, or the recorded message of a completing continuation frame. |
 | `tls` | Track directional cipher changes and record index presence. | Record headers and available cleartext handshake or alert fields. |
 | `dtls`   | —             | per record: `dtls.record` (content_type, version, epoch, seq, length) followed by handshake as siblings; the handshake header is decoded only for epoch 0, and a connection ID record (type 25) has no `length` field and ends the walk |
 | `someip` | the message tree: container, the ten header fields, `msgtype` children, names, diagnostics, the service node and the method node (filter names from the description; exact groups) and the raw `someip.payload` of every payload no other parser took (the packet index must see every group at parse time, and the fields are cheap); for a discovery message the eager scan of its payload | `someip_sd` (flags, entries, options, their diagnostics), expanded from the stored payload bytes; the scan and the population are two visitors of one walk, so the groups the scan records equal the fields the population appends. the method node of a configured member (typed parameters, array elements, TLV members, unions, bits, diagnostics), decoded from the stored payload bytes by the populator of its member direction; the group of the member direction is a superset (13c.3) |
 | signal message (`SignalMessageProtocol`) | — | static signals (physical F64); mux container + `.value` + matching mux-group signals; optional `.raw` / `.enum` |
+| `vlan` | Nothing (the tag is the callback input) | Priority, DEI, VLAN id and EtherType. |
+| `icmp` | Nothing; index groups and packet info from the bytes | All message fields and the checksum status; whether the capture cut the message comes through `Shared` as `EnclosingIpFacts`. |
+| `icmpv6` | Nothing; index groups, packet info and the checksum verdict | All message, MLD and NDP fields; cut, hop limit and checksum verdict come through `Shared` as `EnclosingIpFacts`. |
+| `http2` | The header-block limit diagnostic; HPACK decoding into a recorded effect | Frames, flags, settings and headers; the decoded headers come from the recorded effect. |
+| `json` | Nothing | The document tree. |
+| `dns` | Nothing; index groups from an eager walk of the sections | Header, flags, counts and every section with its records. |
+| `dhcp`, `dhcpv6`, `pdu_transport`, `can`, `lin`, `flexray`, `llc`, `sll`, `sll2`, `arp` | Everything | None. |
+
+The `someip` row also has the lazy containers `someip.tp.segments` and `someip.timing` (no value; the populator input is the
+record key of the message) and `someip.e2e` below the method node.
 
 ### 13b.2 Implementation Sketch
 
@@ -2591,7 +2613,7 @@ Frame ──[frame.link_type]──► Ethernet ──[eth.type]──► IPv4/I
 - [ ] Store header bytes in `FieldValue.NewBytes()` for lazy re-parsing
 - [ ] Append lazy container with pre-allocated `_Populator`
 - [ ] Eagerly append cross-protocol fields if needed (src/dst addresses)
-- [ ] If upstream address data is needed on hot path: implement `[ThreadStatic]` cache with `PacketId` guard (§7 Thread-Local Address Caches)
+- [ ] If upstream address data is needed on hot path: implement a `[ThreadStatic]` cache guarded by the packet object, read in Parse only, never in a populator (§7 Thread-Local Address Caches)
 - [ ] Pass precomputed scalar values or bounded bytes through the callback input (§9.8)
 - [ ] If the dispatch key is needed without re-parsing: use `context.Dispatch.TryGetU64()` / `TryGetString()` (§10.7)
 - [ ] If work is index-only (expensive derived fields): guard with `context.HasIndex` (§10.8)
@@ -2604,6 +2626,7 @@ Frame ──[frame.link_type]──► Ethernet ──[eth.type]──► IPv4/I
 ### Lazy Populator
 
 - [ ] Pre-allocate `LazyPopulator` delegate in `OnStartCustom()` (captures only `this`; `NIGEN016` rejects captured locals/parameters)
+- [ ] Through `this` the populator reads only settings fixed at start and recorded effects keyed by packet and layer; never a tracker, a per-connection table, or a `[ThreadStatic]` channel (`EnclosingIp`, `TransportPorts`, `TryGetCurrentStream`): decide such facts in Parse and pass them through `Shared` (§7)
 - [ ] Read the supplied input from `context.Input` and optional shared state from `context.Shared`, and append below `context.Container`
 - [ ] Append child fields only under `context.Container` or descendants created during this invocation (`Append*` / `AppendLazy*`; never `Prepend*` or `InsertAfter*`)
 - [ ] Must NOT call `TryCallNextProtocol*()`, `CallProtocol()`, `TryBindBuffer()`, `SetPacketInfo()`, or `context.RecordGroupPresence()` inside the populator
@@ -2741,6 +2764,9 @@ ParseResult result = container.TryCallNextProtocolString(_TableId, key, bound, i
 - **Why bind.** A stateful nested protocol keys its recorded effect on the location of its `data` slice and refuses a slice
   that is not a packet buffer (`MutField.TryGetEffectLayerKey` returns false). A reader of the packet's buffers
   (`Packet.BufferCount`, `Packet.Buffer(i)`) sees exactly the bound buffers, so unbound derived bytes are missing from it.
+- **Bind in every parse mode.** Bind the same derived bytes whether the parse builds a tree, skips it, records an index, or
+  has consumers. The buffer index is part of the layer key of every later layer in the packet (see **Mechanism — layer key** under "First parse vs. re-parse");
+  HTTP decodes and binds an undispatched body on an ingest parse too, so opening the packet later finds the same keys.
 - **Bind once, reuse the slice.** One message gets one buffer, however many dispatches follow (content-type table, built-in
   fallback, upgrade table). Intermediate results are not bound: a gzip body inside a chunked body is decoded twice but only the
   final bytes become a buffer.

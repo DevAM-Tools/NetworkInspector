@@ -410,12 +410,10 @@ internal static class StrictParameters
             : rest[..stop]).ToString();
     }
 
-    /// <summary>Clips client text for an answer.</summary>
+    /// <summary>Clips client text for an answer without splitting a UTF-16 surrogate pair.</summary>
     /// <param name="text">The text.</param>
     /// <returns>At most 64 characters.</returns>
-    internal static string Clip(string text) => text.Length <= _EchoLength
-        ? text
-        : text[.._EchoLength];
+    internal static string Clip(string text) => TextClip.Within(text, _EchoLength);
 }
 
 /// <summary>The parameters text of one command log entry with its mark.</summary>

@@ -1,33 +1,25 @@
 # Docs Repair Workflow
 
-Load on `/docs-repair`. Also load `tech-docs.md`, `tech-docs-templates.md`, and the tech skills for the code in scope (Section 3). Apply `copilot-instructions.md` Sections 2–4.
+Load on `/docs-repair`. Load now: `tech-docs.md`, `tech-docs-templates.md`, plus scope tech skills (Section 3). Apply `copilot-instructions.md`.
 
-**Purpose:** Bring an existing project’s docs and code comments back in line with the implementation, and up to the `tech-docs.md` standard. Evidence decides which side is right. When evidence does not decide, a person does, from a decision card that carries the full context.
+**Purpose:** Realign an existing project's docs and code comments with implementation and `tech-docs.md`. Evidence decides; when evidence does not decide, ask via a self-contained decision card.
 
 ## 1) Principles
 
-- Neither side is presumed right. Running code is not proof of intent. A doc is not proof either.
-- Fix doc-side drift in this workflow. Code-side drift becomes a review finding that `workflow-implement.md` executes; a behavior change needs tests and a review.
-- Write only what the source shows. Never invent a motivation. An unknown reason on a non-obvious choice is a card (`why-unknown`), not a guess.
-- State lives in the ledger, never only in chat. Any run resumes from it. The ledger is workflow history (git-ignored): every durable outcome — an answer, a domain fact, a decision — also lands in its home (`docs/domain/`, `docs/decisions/`, `docs/architecture.md`) when it is applied.
-- Scope: docs against code. Requirements, test content, and the trace: `/dream`.
-- Git stays read-only (Section 4.11). `git log -S`, `git log --follow`, `git blame`, `git show` are evidence tools.
+- Presume neither side right: neither code nor docs alone prove intent.
+- Fix doc-side drift here; hand code-side drift as review findings to `workflow-implement.md` (behavior edits need tests and review).
+- Write only source-backed facts; never invent motivation (`why-unknown` card when non-obvious).
+- Keep state in the git-ignored ledger (`docs-repair/<slug>.md`) so runs resume; move every durable answer, domain fact, or decision to its home (`docs/domain/`, `docs/decisions/`, `docs/architecture.md`) when applied (Section 4.6).
+- Scope: docs vs code (requirements, test content, trace → `/dream`).
+- Evidence tools (Section 4.11, git read-only): `git log -S`, `git log --follow`, `git blame`, `git show`.
 
 ## 2) Phases
 
-```mermaid
-flowchart TD
-    A[0 Intake] --> B[1 Unit loop]
-    B -->|cards waiting| C[2 Decision round]
-    C -->|answers| D[3 Apply decisions]
-    D --> B
-    B -->|all units aligned| E[4 Close]
-    E -->|findings| D
-```
+`0 Intake → 1 Unit loop → (2 Decision round → 3 Apply decisions → 1) → 4 Close (findings → 3).`
 
 ## 3) Ledger
 
-`docs-repair/<slug>.md`. Slug rules: `workflow-plan.md`. Sections in this order:
+Path: `docs-repair/<slug>.md` (slug per `workflow-plan.md`). Sections in order:
 
 ````markdown
 # Docs repair — {scope}
@@ -37,65 +29,55 @@ flowchart TD
 **Counts:** units {aligned}/{total} · drift {open} open · {waiting} waiting · {applied} applied · findings {n}
 
 ## Units
-
 | Unit | Paths | Status |
 |------|-------|--------|
 | Cli | [`src/Cli/`](../src/Cli/) | aligned |
 
 ## Docs inventory
-
 | Doc | Category (home) | Status |
 |-----|-----------------|--------|
 | [`README.md`](../README.md) | README | aligned |
 | [`docs/design.md`](../docs/design.md) | misplaced: architecture + guide | open |
 
 ## Drift
-
-{Drift cards, grouped by unit.}
+{Drift cards grouped by unit.}
 
 ## Findings
-
-{Code-side findings handed to `/implement`: links to `reviews/review_docs-repair-<slug>_<n>.md`.}
+{Links to `reviews/review_docs-repair-<slug>_<n>.md`.}
 ````
 
-Status sets (closed; no other words):
-
-| Item | Statuses |
-|------|----------|
-| Unit | `open` · `wip` · `aligned` · `waiting` (holds a card) · `excluded` |
-| Drift card | `open` · `waiting` · `answered` · `applied` · `excluded` |
+Closed status sets:
+- **Unit:** `open` · `wip` · `aligned` · `waiting` (holds a card) · `excluded`
+- **Drift card:** `open` · `waiting` · `answered` · `applied` · `excluded`
 
 ## 4) Drift kinds and autonomy
 
 | Kind | Meaning | Action |
 |------|---------|--------|
-| `doc-stale` | Doc describes behavior the code no longer has; evidence shows the code is intended | Fix the doc |
-| `doc-missing` | Behavior, structure, or a member has no doc at its home | Backfill per `tech-docs.md` |
-| `doc-misplaced` | Fact outside its home, or copied | Move to the home; link elsewhere |
-| `doc-orphan` | Doc describes something that does not exist | Remove when git shows the removal; else card |
-| `comment-stale` | Comment contradicts the code | Fix the comment; card when the comment states intent the code breaks |
-| `code-drift` | A contract (requirement, accepted decision record, architecture boundary or dependency direction, published API doc, test) states the behavior; the code differs | Card, then finding |
-| `conflict` | Both sides are plausible | Card |
-| `why-unknown` | Non-obvious choice; no source shows the reason | Card (low priority); no comment until answered |
+| `doc-stale` | Doc describes old behavior; evidence shows code intended | Fix doc |
+| `doc-missing` | Behavior, structure, or member lacks doc at home | Backfill per `tech-docs.md` |
+| `doc-misplaced` | Fact outside home or copied | Move to home; link elsewhere |
+| `doc-orphan` | Doc describes removed item | Remove if git proves removal; else card |
+| `comment-stale` | Comment contradicts code | Fix comment; card if code breaks stated intent |
+| `code-drift` | Contract (requirement, accepted ADR, architecture boundary/dep, published API doc, test) conflicts with code | Card, then finding |
+| `conflict` | Both sides plausible | Card |
+| `why-unknown` | Non-obvious choice with no recorded reason | Low-priority card; no comment until answered |
 
-**Decide alone** (no card) only when one of these holds and nothing contradicts it:
+**Decide alone** only when nothing contradicts it and one holds:
+- Passing test asserts current behavior and no contract disagrees.
+- Git commit message or CHANGELOG shows deliberate change after doc was written.
+- Internal doc/comment whose only consumer is the code.
 
-- A passing test asserts the current behavior, and no contract states otherwise.
-- Git shows a deliberate change after the doc was written (the commit message or a CHANGELOG entry names the behavior).
-- The doc is a comment or internal doc, and the code is the only consumer of the claim.
+**Always card:**
+- Any change to a contract doc (requirement, accepted ADR, architecture boundary/dep, published README/API doc, security/limits doc, data format, persisted state, CLI/wire output).
+- Any disagreement among test, contract, and code.
+- Code resembling a defect (off-by-one, swallowed error, unreachable branch) or any caller-visible fix.
 
-**Always a card:**
-
-- A contract doc would change: requirement, accepted decision record, architecture boundary or dependency direction, published package README or API doc, security or limits doc, data format, persisted state, CLI or wire output.
-- A test, a contract, and the code disagree in any combination.
-- The code looks like a defect (off-by-one, swallowed error, unreachable branch).
-- A fix would change behavior a caller can observe.
-
-Never fix code silently. Never mark a drift item `applied` because the fix “should” hold; the Sync check ran.
+Never fix code silently. Never mark drift `applied` before Sync check ran.
 
 ## 5) Decision card
 
-The reader did not watch the audit. The card alone must let them decide. Fields follow Section 4.16 (questions).
+Write standalone cards (Section 4.16) so a reader decides without watching the audit:
 
 ````markdown
 ### DRIFT-EXPORT-RETRY-COUNT — Retries: docs say 3, code does 5
@@ -103,91 +85,78 @@ The reader did not watch the audit. The card alone must let them decide. Fields 
 Status: waiting · Kind: conflict · Unit: Export · Impact: High
 
 **Doc says:** “A failed upload is retried 3 times.” — [`docs/architecture.md`](../docs/architecture.md) § Upload
-
-**Code does:**
-[`src/Export/Uploader.cs`](../src/Export/Uploader.cs) `Uploader.SendAsync`
+**Code does:** [`src/Export/Uploader.cs`](../src/Export/Uploader.cs) `Uploader.SendAsync`
 ```csharp
 private const int MaxAttempts = 6; // first try + 5 retries
 ```
-
 **Evidence:**
 - Test `SendAsyncRetriesFiveTimes` asserts 5 retries ([`UploaderTests.cs`](../src/Export.Tests/UploaderTests.cs)).
-- `git log -S MaxAttempts`: one commit, “raise upload retries for flaky proxy”.
-- No requirement or decision record names a retry count. README is silent.
-
-**Who is affected:** operators sizing timeouts; worst case 6 × 30 s instead of 4 × 30 s.
-
-**Assessment:** the code is probably intended (test plus a deliberate commit). Confidence: medium; the commit does not say whether the doc was meant to follow.
-
+- `git log -S MaxAttempts`: commit “raise upload retries for flaky proxy”.
+- No requirement or ADR names a count; README is silent.
+**Who is affected:** operators sizing timeouts (worst case 180 s vs 120 s).
+**Assessment:** code likely intended (test + commit); medium confidence (commit omits doc update).
 **Question:** Which retry count is the contract?
-
 **Options:**
-- A) 5 retries (code). The doc changes; behavior unchanged. Timeouts in the ops guide grow to 180 s.
-- B) 3 retries (doc). `MaxAttempts` becomes 4; the test changes; flaky-proxy uploads may fail again.
-- C) Configurable, default 5. Code, doc, and a limits row change (Section 4.2); needs `/plan`.
-
-**Recommendation:** A, because the test and the commit both show intent and no contract says 3.
-
+- A) 5 retries (code) — update doc; behavior unchanged; ops timeout grows to 180 s.
+- B) 3 retries (doc) — `MaxAttempts = 4`; test changes; flaky-proxy uploads may fail.
+- C) Configurable, default 5 — code, doc, and limit change (Section 4.2); needs `/plan`.
+**Recommendation:** A (test + commit show intent; no contract says 3).
 **Answer:**
 **Applied:**
 ````
 
-- ID: `DRIFT-<AREA>-<TOPIC>`, token rules of `tech-spec.md`. Stable. Never in code or comments.
-- Quote the doc verbatim. Show the code as a fenced snippet with path link and symbol.
-- Name every evidence source checked, including the silent ones.
-- Every option names what changes, for whom, and what it risks.
+- ID: `DRIFT-<AREA>-<TOPIC>` (`tech-spec.md` token rules; stable).
+- Quote doc verbatim; show fenced code with relative link and symbol; list every checked source (including silent ones); state what changes, for whom, and risks per option.
 
 ## 6) Phase 0 — Intake
 
-1. Confirm scope (whole repository, components, or doc sets) and exclusions. Record `excluded` with a reason.
-2. **Docs inventory:** every Markdown file outside workflow folders, plus generated reference docs. Book each with its home from `tech-docs.md` § Doc set, or `misplaced` with the homes it mixes.
-3. **Units:** one per component (project, crate, package, top-level source folder). A unit over ~40 files or ~8000 lines splits by folder.
-4. **Overview first:** when `docs/architecture.md` has no Overview, draft the component table from build files, project references, and folder structure (template). It is the navigation backbone for the loop and gets refined per unit.
-5. Write the ledger, status `looping`. Chat: unit count, doc count, first unit.
+1. Confirm scope and exclusions (`excluded` + reason).
+2. Inventory every Markdown file outside workflow folders + generated reference docs by `tech-docs.md` § Doc set home (or `misplaced` with mixed homes).
+3. Partition units by component (project/crate/package/top-level folder; split >~40 files or >~8,000 LOC by folder).
+4. Draft missing `docs/architecture.md` Overview from build files, refs, and folders (refined per unit).
+5. Write ledger (`Status: looping`). Chat: unit count, doc count, first unit.
 
 ## 7) Phase 1 — Unit loop (autonomous)
 
-Per unit, in dependency order (leaves first):
+Process units in dependency order (leaves first):
 
-1. **Read:** the unit’s architecture section and domain entries, then every source file of the unit in full, its tests, and its build file.
-2. **Collect claims:** grep the unit’s name, paths, public symbols, options, and messages across every inventoried doc; read the matching sections. Add the unit’s doc comments and inline comments.
-3. **Check each claim** against code and tests. Mismatch → drift card. No doc at the home → `doc-missing`. Check the unit’s real dependencies (build file references, imports) against the architecture’s dependency directions.
-4. **Gather evidence** for each card: tests, callers, git history, contracts, other docs.
-5. **Apply autonomy** (§4). Decide-alone items: fix now. Card items: status `waiting`, no edit.
-6. **Backfill** the unit to `tech-docs.md`: doc comments on every member with Related links (meaning or dependency, never usages), block comments that pass the comment-only read, tags, named sections, `Sync:` on both ends of each coupling, the unit’s architecture section (flow, invariants, **Easy to miss**), concepts and domain facts the code shows. Remove file headers that repeat the type doc. Comment edits never change code behavior; a needed code change is a card.
-7. **Sync check** (`tech-docs.md` § Sync check) over the unit. Build and tests stay green: run the tech skill’s build and the unit’s tests in Release (doc comments can break builds: cref, intra-doc links, doctests).
-8. Unit status: `aligned` when nothing waits, else `waiting`. Update ledger **Position** and **Counts**. Chat: one line per unit.
+1. Read unit architecture section, domain entries, every source file in full, tests, and build file.
+2. Grep unit name, paths, public symbols, options, and messages across inventoried docs; collect matching sections + unit doc/inline comments.
+3. Verify each claim against code/tests (`drift card` / `doc-missing`) and real build/import deps against architecture.
+4. Gather evidence per card (tests, callers, git history, contracts, other docs).
+5. Apply §4 autonomy: fix decide-alone items now; leave card items `waiting` without editing.
+6. Backfill unit per `tech-docs.md`: member doc comments + Related, comment-only-read blocks, tags, named sections, `Sync:` pairs, unit architecture section (flow, invariants, **Easy to miss**), concepts/domain facts; delete repeating file headers. Never change code behavior via comment edits (card needed code fixes).
+7. Run Sync check (`tech-docs.md`) + Release build and unit tests (doc comments can break cref/intra-doc links/doctests).
+8. Set unit `aligned` (no waiting cards) or `waiting`; update **Position** and **Counts**. Chat: one line per unit.
 
-Continue with the next unit while cards wait. A unit waits only for its own cards.
+Continue independent units while cards wait.
 
 ## 8) Phase 2 — Decision round (human)
 
-- Trigger: every unit is `aligned` or `waiting`, or 10 cards are `waiting`.
-- Ask in rounds of at most 10 cards, highest impact first. Paste each card in full in chat (Section 2: chat language follows the user; the card stays English in the ledger).
-- The person may answer in chat or in the ledger **Answer** field. Copy chat answers into the ledger.
-- An answer that raises a new fork is a follow-up card; cite the prior answer.
+- Trigger when every unit is `aligned`/`waiting` or 10 cards wait.
+- Ask up to 10 cards per round (highest impact first), full text in chat (chat follows user language; ledger stays English).
+- Copy chat answers into ledger **Answer**. New fork from an answer → follow-up card citing prior answer.
 
 ## 9) Phase 3 — Apply decisions
 
-- Doc-side answer: edit, run the Sync check, fill **Applied** with the files and the Sync-check line, status `applied`. An answer that states a domain fact goes into `docs/domain/` (`tech-spec.md`); an answer that settles a design choice gets a decision record.
-- Code-side answer: write a finding in the `workflow-review-templates.md` Shared Block format (Problem/Fix plus the test that must fail before the fix) to `reviews/review_docs-repair-<slug>_<n>.md`. The card answer is the acceptance. Run `workflow-implement.md` on those findings (Stage 5 skipped). Then fix the doc side, fill **Applied**, status `applied`.
-- Answer needs a feature or a new limit (option C above): record it as out of scope for this run, status `excluded`, and name `/plan` as the next step in the report.
-- Re-open the unit and return to Phase 1 step 7 for it.
+- **Doc-side:** edit, run Sync check, fill **Applied** (files + Sync line), set `applied`. Read `tech-spec.md` § Domain knowledge now when moving domain facts to `docs/domain/`, and record design choices in ADRs.
+- **Code-side:** read `workflow-review-templates.md` and `workflow-implement.md` now; write finding (Problem/Fix + failing test) to `reviews/review_docs-repair-<slug>_<n>.md`, run `workflow-implement.md` (skip Stage 5), fix doc side, fill **Applied**, set `applied`.
+- **Feature/new limit:** mark `excluded`, note `/plan` as next workflow.
+- Re-open unit at Phase 1 step 7.
 
 ## 10) Phase 4 — Close
 
-1. Write or refresh `docs/architecture.md` (Overview on one screen, the component and flow diagrams of `tech-docs-templates.md` § docs/architecture.md), and `docs/concepts.md` and `docs/domain/` when they have content, from the units (templates). Each component’s entry type links its architecture section. Refresh `README.md` Documentation links.
-2. Run the Sync check over the whole scope: every link, path, symbol, documented command.
-3. Run `workflow-implement.md` § Review until clean on the repair scope with `tech-docs.md` loaded. Its findings go through Phase 3.
-4. Ledger status `done` when every unit is `aligned` or `excluded` and every card is `applied` or `excluded`. Else `waiting`.
+1. Refresh `docs/architecture.md` (one-screen Overview, component/flow SVGs per `tech-docs-templates.md`), `docs/concepts.md`, `docs/domain/`, entry-type architecture links, and `README.md` doc links.
+2. Run full-scope Sync check (links, paths, symbols, commands).
+3. Read `workflow-implement.md` § Review until clean and `workflow-review.md` now; run Review until clean with `tech-docs.md` loaded and route findings through Phase 3.
+4. Set ledger `done` when all units are `aligned`/`excluded` and all cards `applied`/`excluded`; else `waiting`.
 
 ## 11) Completion
 
-Chat: ledger path, counts per drift kind and status, each waiting card in full, findings files, excluded items with the next workflow. Then the run report (`tech-reporting.md`): **Not done** lists units not `aligned` and cards not `applied`; **Needs you** holds the waiting cards. Do not recap fixed items.
+Read `tech-reporting.md` § Run report now. Chat: output the run report (**Outcome** = ledger path, drift counts, findings files, excluded items + next workflow; **Not done** = non-`aligned` units + non-`applied` cards; **Needs you** = waiting cards in full; no recap of fixed items).
 
 ## 12) Loop rules
 
-- One writer per ledger.
-- Same tool call with the same result twice: change strategy (Section 4.14).
-- Two failed fixes of the same root cause: card or blocker per `tech-reporting.md`; continue elsewhere.
-- Never delete a doc the inventory lists without a `doc-orphan` or `doc-misplaced` card that shows where its facts went.
+- Keep one writer per ledger.
+- Two failed fixes of one root cause → card or blocker (read `tech-reporting.md` § Blocker now); continue elsewhere.
+- ❗ Never delete an inventoried doc without a `doc-orphan` or `doc-misplaced` card proving where its facts moved.

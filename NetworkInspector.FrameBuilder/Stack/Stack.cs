@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -10,7 +10,7 @@ namespace NetworkInspector.FrameBuilder;
 /// <para>
 /// <typeparamref name="THead"/> is the most-recently-added layer (the innermost
 /// of those added so far during the fluent build).  <typeparamref name="TTail"/>
-/// holds the previously-added (outer) layers.
+/// holds the layers added before it (outer layers).
 /// </para>
 /// <para>
 /// Used when the stack contains at least one <see cref="IStatefulLayer"/>
@@ -21,11 +21,13 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// </remarks>
 /// <typeparam name="THead">Most-recently-added layer.</typeparam>
-/// <typeparam name="TTail">Previously-added outer layers.</typeparam>
-public readonly struct Stack<THead, TTail> : IStackNode
+/// <typeparam name="TTail">Outer layers added before <typeparamref name="THead"/>.</typeparam>
+public readonly struct Stack<THead, TTail> : IStackNode, IFixPhaseParticipant
     where THead : struct, IProtocolLayer
     where TTail : struct, IStackNode
 {
+    #region Cons-list node
+
     /// <summary>The layer at this cons-list node (innermost of the layers added so far).</summary>
     internal readonly THead Head;
 
@@ -33,12 +35,18 @@ public readonly struct Stack<THead, TTail> : IStackNode
     internal readonly TTail Tail;
 
     /// <summary>Creates a new cons-list node.</summary>
+    /// <param name="head">The layer added innermost.</param>
+    /// <param name="tail">The cons-list of the outer layers.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal Stack(in THead head, in TTail tail)
     {
         Head = head;
         Tail = tail;
     }
+
+    #endregion
+
+    #region Stack shape
 
     /// <inheritdoc />
     public int Depth
@@ -48,36 +56,48 @@ public readonly struct Stack<THead, TTail> : IStackNode
     }
 
     /// <inheritdoc />
+    /// <exception cref="OverflowException">
+    /// The header sizes of the layers sum beyond <see cref="int.MaxValue"/>.
+    /// </exception>
+    /// <remarks>
+    /// The sum is <c>checked</c> for the reason in <see cref="StackHelpers.CombineTotalHeaderSize"/>.
+    /// </remarks>
     public int TotalHeaderSize
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => Head.HeaderSize + Tail.TotalHeaderSize;
+        get => StackHelpers.CombineTotalHeaderSize(in Head, Tail.TotalHeaderSize);
     }
 
     /// <inheritdoc />
     public int MaxFrameLength
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => StackHelpers.TryGetLinkMtu(in Head, out ushort linkMtu)
-            ? Math.Min(linkMtu, Tail.MaxFrameLength)
-            : Tail.MaxFrameLength;
+        get => StackHelpers.CombineMaxFrameLength(in Head, Tail.MaxFrameLength);
     }
 
     /// <inheritdoc />
     public bool HasFragmentable
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        get => StackHelpers.IsFragmentable(in Head) || Tail.HasFragmentable;
+        get => StackHelpers.CombineHasFragmentable(in Head, Tail.HasFragmentable);
     }
+
+    #endregion
+
+    #region Write walk and post-fix
+
+    /// <summary>Returns the phases in which <c>Head</c> or an outer layer acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>The union of the declared phases; every phase when a layer declares none.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => StackHelpers.CombineFixPhases(in Head, StackHelpers.FixPhasesOf(in Tail));
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, scoped Span<int> offsets, int frameLength, scoped ref PostFixContext ctx)
     {
+        // Walk outer→inner: tail first (outer), then this Head.
         Tail.ApplyPostFix(phase, frame, offsets, frameLength, ref ctx);
-
-        int myOffset = offsets[Tail.Depth];
-        Head.ApplyPostFix(phase, frame, myOffset, frameLength - myOffset, ref ctx);
+        StackHelpers.ApplyNodePostFix(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx);
     }
 
     /// <inheritdoc />
@@ -97,16 +117,19 @@ public readonly struct Stack<THead, TTail> : IStackNode
         offsets[Tail.Depth] = headOffset;
         Span<byte> headerSlice = dst.Slice(headOffset, Head.HeaderSize);
 
+        // Tell a stateful Head how many bytes follow its header on the wire: every inner header
+        // plus the payload.  Tail holds the OUTER layers, so the inner size is what remains of the
+        // frame's data length after this header ends.  Invariant: the session walk set
+        // CurrentDataLength to the header sum plus payload, so the difference is never negative.
+        state.CurrentInnerBytes = state.CurrentDataLength - headOffset - Head.HeaderSize;
+
         // JIT-folded dispatch: per concrete THead the JIT picks one branch.
         StackHelpers.WriteHeader(in Head, headerSlice, ref state);
 
         interceptor.OnHeaderWritten(in Head, headerSlice);
 
-        if (Tail.Depth > 0 && StackHelpers.TryGetProtocolType(in Head, out ushort protocolType))
-        {
-            int outerOffset = offsets[Tail.Depth - 1];
-            Tail.PatchHeadAsOuterFromInner(dst, outerOffset, protocolType);
-        }
+        // Patch the immediately-outer layer's next-protocol field with Head's value.
+        StackHelpers.PatchNodeNextProtocol(in Tail, in Head, dst, offsets, Tail.Depth);
 
         return headOffset + Head.HeaderSize;
     }
@@ -122,29 +145,29 @@ public readonly struct Stack<THead, TTail> : IStackNode
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public void PatchHeadAsOuterFromInner(scoped Span<byte> frame, int myHeadOffset, ushort innerProtocol)
-        => StackHelpers.PatchNextProtocol(in Head, frame, myHeadOffset, innerProtocol);
+    public void PatchHeadAsOuterFromInner<TChild>(scoped Span<byte> frame, int myHeadOffset, in TChild child)
+        where TChild : struct
+        => StackHelpers.PatchNextProtocol(in Head, in child, frame, myHeadOffset);
+
+    #endregion
+
+    #region Fragmentation
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool TryGetFragmentableInfo(
         scoped ReadOnlySpan<int> offsets,
         out int headerOffset, out int headerEndOffset,
-        out bool canFragment, out FragmentationKind kind, out int alignment)
+        out bool canFragment, out FragmentationKind kind, out int alignment,
+        out int depth, out int laterHeaderEndOffset)
     {
         // Walk outer→inner so the innermost fragmentable wins.
-        bool found = Tail.TryGetFragmentableInfo(offsets, out headerOffset, out headerEndOffset, out canFragment, out kind, out alignment);
-        if (StackHelpers.TryGetFragmentation(in Head, out bool headCanFragment, out FragmentationKind headKind, out int headAlignment))
-        {
-            int myOffset = offsets[Tail.Depth];
-            headerOffset = myOffset;
-            headerEndOffset = myOffset + Head.HeaderSize;
-            canFragment = headCanFragment;
-            kind = headKind;
-            alignment = headAlignment;
-            found = true;
-        }
-        return found;
+        bool found = Tail.TryGetFragmentableInfo(
+            offsets, out headerOffset, out headerEndOffset, out canFragment, out kind, out alignment,
+            out depth, out laterHeaderEndOffset);
+        return StackHelpers.FindNodeFragmentable(
+            in Head, offsets, Tail.Depth, found, ref headerOffset, ref headerEndOffset, ref canFragment, ref kind,
+            ref alignment, ref depth, ref laterHeaderEndOffset);
     }
 
     /// <inheritdoc />
@@ -152,11 +175,32 @@ public readonly struct Stack<THead, TTail> : IStackNode
     public void PatchFragmentable(
         scoped Span<byte> frame, scoped ReadOnlySpan<int> offsets,
         int frameDataLength, int fragmentPayloadOffset,
-        bool moreFragments, FragmentationKind activeKind)
+        bool moreFragments, int targetDepth)
     {
-        Tail.PatchFragmentable(frame, offsets, frameDataLength, fragmentPayloadOffset, moreFragments, activeKind);
-        int myOffset = offsets[Tail.Depth];
-        StackHelpers.PatchFragmentHeader(in Head, frame, myOffset, frameDataLength - myOffset, fragmentPayloadOffset, moreFragments, activeKind);
+        Tail.PatchFragmentable(frame, offsets, frameDataLength, fragmentPayloadOffset, moreFragments, targetDepth);
+        StackHelpers.PatchNodeFragmentHeader(
+            in Head, frame, offsets, Tail.Depth, frameDataLength, fragmentPayloadOffset, moreFragments, targetDepth);
+    }
+
+    /// <inheritdoc />
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void WriteOuterHeaders(
+        scoped Span<byte> frame, scoped ReadOnlySpan<int> offsets,
+        scoped ref SessionState state, int targetDepth)
+    {
+        // Outer→inner like the write walk, so an inner layer patches the next-protocol field of a
+        // freshly written outer header.  Layers from targetDepth inward keep their cached bytes.
+        Tail.WriteOuterHeaders(frame, offsets, ref state, targetDepth);
+        int myIndex = Tail.Depth;
+        if (myIndex >= targetDepth)
+        {
+            return;
+        }
+
+        int headOffset = offsets[myIndex];
+        state.CurrentInnerBytes = state.CurrentDataLength - headOffset - Head.HeaderSize;
+        StackHelpers.WriteHeader(in Head, frame.Slice(headOffset, Head.HeaderSize), ref state);
+        StackHelpers.PatchNodeNextProtocol(in Tail, in Head, frame, offsets, myIndex);
     }
 
     /// <inheritdoc />
@@ -166,12 +210,9 @@ public readonly struct Stack<THead, TTail> : IStackNode
         int frameLength, scoped ref PostFixContext ctx, int maxHeaderEndOffset)
     {
         Tail.ApplyPostFixUpTo(phase, frame, offsets, frameLength, ref ctx, maxHeaderEndOffset);
-
-        int myOffset = offsets[Tail.Depth];
-        if (myOffset + Head.HeaderSize <= maxHeaderEndOffset)
-        {
-            Head.ApplyPostFix(phase, frame, myOffset, frameLength - myOffset, ref ctx);
-        }
+        StackHelpers.ApplyNodePostFixUpTo(in Head, phase, frame, offsets, Tail.Depth, frameLength, ref ctx, maxHeaderEndOffset);
     }
+
+    #endregion
 }
 

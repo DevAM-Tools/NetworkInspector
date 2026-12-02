@@ -49,8 +49,9 @@ internal static class TextExporterRegistration
     {
         ExportContentOptions.RegisterContent(options, TextExporter.DefaultContent, _Members);
         options.RegisterEnumSetting(_LevelOption, "Detail level", "", 1,
-            EnumSettingMetadata.FromPairs([("summary", 0), ("standard", 1), ("full", 2)]),
-            description: "summary: protocol containers only; standard: all fields except raw bytes; full: all fields including raw bytes.");
+            EnumSettingMetadata.FromPairs([("summary", 0), ("standard", 1), ("full", 2), ("line", 3)]),
+            description: "summary: protocol containers only; standard: all fields except raw bytes; full: all fields including raw bytes; "
+                + "line: one summary line per packet without a field tree.");
         // Limit: characters per string or byte value, 0 to int.MaxValue (the builder takes an int). Threat: with 0 (unlimited) one
         // very large value is formatted completely and the exporter's scratch buffer grows to its size. Secure by default:
         // 256 truncates; unlimited is opt-in and only advisable for trusted input.
@@ -70,6 +71,7 @@ internal static class TextExporterRegistration
         {
             "summary" => TextDetailLevel.Summary,
             "full" => TextDetailLevel.Full,
+            "line" => TextDetailLevel.Line,
             _ => TextDetailLevel.Standard,
         };
 

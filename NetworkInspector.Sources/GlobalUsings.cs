@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 #region System
 global using System;
@@ -17,6 +17,7 @@ global using System.Runtime.InteropServices;
 // Hardware intrinsics: used for the cache prefetch hint (CachePrefetch), which checks IsSupported before use and has a
 // portable fallback, so no instruction set is assumed.
 global using System.Runtime.Intrinsics;
+global using System.Runtime.Intrinsics.Arm;
 global using System.Runtime.Intrinsics.X86;
 global using System.Text;
 global using System.Threading;

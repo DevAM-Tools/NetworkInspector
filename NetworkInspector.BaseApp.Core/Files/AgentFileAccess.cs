@@ -62,12 +62,14 @@ public sealed class AgentFileAccess
     /// <summary>The longest path echoed in a sentence; longer ones end with an ellipsis.</summary>
     private const int _MaxEcho = 1024;
 
+    /// <summary>Path separators used when walking segments without allocating a Split array.</summary>
+    private static readonly SearchValues<char> _Separators =
+        SearchValues.Create([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar]);
+
     /// <summary>A path for a sentence: whole up to 1,024 characters (a refusal must name the path), else its start.</summary>
     /// <param name="path">The path (untrusted).</param>
     /// <returns>The text.</returns>
-    internal static string ClipPath(string path) => path.Length <= _MaxEcho
-        ? path
-        : string.Concat(path.AsSpan(0, _MaxEcho), "…");
+    internal static string ClipPath(string path) => TextClip.WithEllipsis(path, _MaxEcho);
 
     /// <summary>Whether an origin is an agent's (restricted when the switch is on).</summary>
     /// <param name="origin">The origin.</param>
@@ -85,16 +87,26 @@ public sealed class AgentFileAccess
         string full = Path.GetFullPath(path);
         string root = Path.GetPathRoot(full) ?? string.Empty;
         string current = root;
-        char[] separators = [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar];
-        foreach (string segment in full[root.Length..].Split(separators, StringSplitOptions.RemoveEmptyEntries))
+        ReadOnlySpan<char> remaining = full.AsSpan(root.Length);
+        while (!remaining.IsEmpty)
         {
-            string next = Path.Combine(current, segment);
-            FileSystemInfo info = Directory.Exists(next)
-                ? new DirectoryInfo(next)
-                : new FileInfo(next);
-            if (info.Exists && info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+            int slash = remaining.IndexOfAny(_Separators);
+            ReadOnlySpan<char> segment = slash < 0
+                ? remaining
+                : remaining[..slash];
+            remaining = slash < 0
+                ? ReadOnlySpan<char>.Empty
+                : remaining[(slash + 1)..];
+            if (segment.IsEmpty)
             {
-                next = Path.GetFullPath(target.FullName);
+                continue;
+            }
+
+            string next = Path.Join(current.AsSpan(), segment);
+            // Perf: check FileAttributes once; allocate FileSystemInfo only when an existing entry is a symbolic link or junction.
+            if (_TryGetReparseTarget(next, out string? resolvedTarget))
+            {
+                next = resolvedTarget;
             }
 
             current = next;
@@ -103,6 +115,40 @@ public sealed class AgentFileAccess
         return current.Length > root.Length
             ? current.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
             : current;
+    }
+
+    /// <summary>Resolves the final target when <paramref name="path"/> exists and is a reparse point (symbolic link or junction).</summary>
+    /// <param name="path">The absolute prefix to inspect.</param>
+    /// <param name="targetPath">The resolved absolute target when the method returns <see langword="true"/>.</param>
+    /// <returns><see langword="true"/> when <paramref name="path"/> is a link whose final target resolved.</returns>
+    private static bool _TryGetReparseTarget(string path, [NotNullWhen(true)] out string? targetPath)
+    {
+        targetPath = null;
+        FileAttributes attributes;
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+
+        if ((attributes & FileAttributes.ReparsePoint) == 0)
+        {
+            return false;
+        }
+
+        FileSystemInfo info = (attributes & FileAttributes.Directory) != 0
+            ? new DirectoryInfo(path)
+            : new FileInfo(path);
+        if (info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+        {
+            targetPath = Path.GetFullPath(target.FullName);
+            return true;
+        }
+
+        return false;
     }
 
     /// <summary>Whether a resolved path equals a resolved folder or lies below it.</summary>

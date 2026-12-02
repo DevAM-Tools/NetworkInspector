@@ -277,25 +277,28 @@ internal sealed class ConvertCommandLoopTests
     }
 
     [Test]
-    public async Task CancellationOnTheLastAcceptedFrameDiscardsTheSplit()
+    public async Task CancellationOnTheLastAcceptedFrameFinalizesTheSplit()
     {
         using CliSandbox sandbox = new();
         FrameInterfaceRegistry registry = new();
         using RandomFrameSource source = _CreateAndStartSource(count: 1, registry);
         using CancellationTokenSource cancel = new();
         CapturingFrameExporter exporter = new(1, cancel, continueAfterCancellation: true);
-        await Assert.That(() => ConvertCommand.RunConvertLoop([source], _ => exporter,
+        long written = ConvertCommand.RunConvertLoop([source], _ => exporter,
             new SplitOutputManager(sandbox.Combine("capture.pcapng"), 0, 0), null, null, 1, 0, false, TextWriter.Null,
-            cancel.Token, out _, out _)).Throws<OperationCanceledException>();
-        await Assert.That(exporter.Finished).IsFalse();
+            cancel.Token, out int filesWritten, out bool stopped);
+        await Assert.That(written).IsEqualTo(1L);
+        await Assert.That(filesWritten).IsEqualTo(1);
+        await Assert.That(stopped).IsFalse();
+        await Assert.That(exporter.Finished).IsTrue();
     }
 
     /// <summary>
-    /// A listener that returns false because the run was cancelled makes the run a cancelled one: the unfinished output is
-    /// discarded and not finished, as for every other cancelled conversion.
+    /// A listener that returns false because the first stop signal arrived ends the loop as an orderly stop rather than reporting
+    /// <c>listenerStopped</c> and finalizes the frames already written.
     /// </summary>
     [Test]
-    public async Task RunConvertLoopTreatsAListenerThatStopsOnCancellationAsCancelled()
+    public async Task RunConvertLoopFinalizesWhenInputCancellationArrivesDuringOnFrame()
     {
         using CliSandbox sandbox = new();
         FrameInterfaceRegistry registry = new();
@@ -304,13 +307,15 @@ internal sealed class ConvertCommandLoopTests
         CapturingFrameExporter exporter = new(stopAfter: 2, cancelOnStop: cancel);
         List<IFrameSource> sources = [source];
 
-        // The output path is private to the test: the cleanup of a cancelled run deletes whatever is at the path.
-        await Assert.That(() => ConvertCommand.RunConvertLoop(sources, _ => exporter,
+        long written = ConvertCommand.RunConvertLoop(sources, _ => exporter,
             new SplitOutputManager(sandbox.Combine("capture.pcapng"), 0, 0),
-            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: false, TextWriter.Null, cancel.Token, out _, out _))
-            .Throws<OperationCanceledException>();
+            stack: null, filter: null, maxFrames: 0, progressInterval: 0, tolerant: false, TextWriter.Null, cancel.Token,
+            out int filesWritten, out bool listenerStopped);
 
-        await Assert.That(exporter.Finished).IsFalse();
+        await Assert.That(written).IsEqualTo(2L);
+        await Assert.That(filesWritten).IsEqualTo(1);
+        await Assert.That(listenerStopped).IsFalse();
+        await Assert.That(exporter.Finished).IsTrue();
     }
 
     /// <summary>

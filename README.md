@@ -74,6 +74,8 @@ Details: [Sources README](NetworkInspector.Sources/README.md#open-very-large-cap
 ```bash
 dotnet tool install -g NetworkInspector.CLI
 
+ni export live:interface=any                                   # live packet view from all local interfaces on stdout
+ni export live:interface=any -o - -f "json:style=lines,fields=ip.src;udp.dstport"  # live NDJSON stream for jq / agents
 ni convert capture.blf -o capture.pcapng                       # Vector BLF -> PCAPNG
 ni export capture.pcapng -o packets.json                       # parsed packets as JSON
 ni export capture.pcapng -o dns.json --filter "udp.port == 53" # only DNS
@@ -147,7 +149,8 @@ listeners ([Sessions](NetworkInspector.Sessions/README.md)).
 | --- | --- | --- | --- |
 | [NetworkInspector.Core](NetworkInspector.Core/README.md) | [![v][core-v]][core] | [![d][core-d]][core] | Parser engine, field tree, index, value cache |
 | [NetworkInspector.Protocols](NetworkInspector.Protocols/README.md) | [![v][prot-v]][prot] | [![d][prot-d]][prot] | Built-in dissectors |
-| [NetworkInspector.Sources](NetworkInspector.Sources/README.md) | [![v][src-v]][src] | [![d][src-d]][src] | Read PCAP, PCAPNG, BLF, ASC |
+| [NetworkInspector.Sources](NetworkInspector.Sources/README.md) | [![v][src-v]][src] | [![d][src-d]][src] | Read PCAP, PCAPNG, BLF, ASC (plus RAM/disk-spilling cache) |
+| [NetworkInspector.Sources.Live](NetworkInspector.Sources.Live/README.md) | [![v][live-v]][live] | [![d][live-d]][live] | Capture live frames from local NICs (`Npcap` / `libpcap`) |
 | [NetworkInspector.Exporters](NetworkInspector.Exporters/README.md) | [![v][exp-v]][exp] | [![d][exp-d]][exp] | Write capture and analysis formats |
 | [NetworkInspector.Exporters.DuckDb](NetworkInspector.Exporters.DuckDb/README.md) | [![v][duck-v]][duck] | [![d][duck-d]][duck] | Write a DuckDB database |
 | [NetworkInspector.Filter](NetworkInspector.Filter/README.md) | [![v][filt-v]][filt] | [![d][filt-d]][filt] | Compiled display filters |
@@ -178,6 +181,9 @@ listeners ([Sessions](NetworkInspector.Sessions/README.md)).
 [src]: https://www.nuget.org/packages/NetworkInspector.Sources
 [src-v]: https://img.shields.io/nuget/v/NetworkInspector.Sources?label=
 [src-d]: https://img.shields.io/nuget/dt/NetworkInspector.Sources?label=
+[live]: https://www.nuget.org/packages/NetworkInspector.Sources.Live
+[live-v]: https://img.shields.io/nuget/v/NetworkInspector.Sources.Live?label=
+[live-d]: https://img.shields.io/nuget/dt/NetworkInspector.Sources.Live?label=
 [exp]: https://www.nuget.org/packages/NetworkInspector.Exporters
 [exp-v]: https://img.shields.io/nuget/v/NetworkInspector.Exporters?label=
 [exp-d]: https://img.shields.io/nuget/dt/NetworkInspector.Exporters?label=
@@ -240,9 +246,9 @@ listeners ([Sessions](NetworkInspector.Sessions/README.md)).
 [bdesk-d]: https://img.shields.io/nuget/dt/NetworkInspector.BaseApp.Desktop?label=
 
 The source generator ([NetworkInspector.Generators](NetworkInspector.Generators/README.md)) ships inside
-`NetworkInspector.Core`. Packages pull in their own dependencies: Sources, Exporters, and Filter bring Core;
+`NetworkInspector.Core`. Packages pull in their own dependencies: Sources, Sources.Live, Exporters, and Filter bring Core;
 Core brings Values; Plugins brings Core; Plugins.Loader brings Plugins; BuiltInPlugins brings Plugins, Protocols,
-Sources, Exporters, and Exporters.DuckDb. BaseApp brings BaseApp.Core, which brings Jobs, Licensing, Plugins.Abstractions, and
+Sources, Sources.Live, Exporters, and Exporters.DuckDb. BaseApp brings BaseApp.Core, which brings Jobs, Licensing, Plugins.Abstractions, and
 Plugins.Loader; BaseApp.Desktop brings BaseApp and Avalonia.
 
 ### Which Packages Do I Need?
@@ -252,6 +258,7 @@ Plugins.Loader; BaseApp.Desktop brings BaseApp and Avalonia.
 | Convert or export captures without code | `NetworkInspector.CLI` (tool) |
 | Parse frames you already have | Core + Protocols |
 | Read capture files | Sources (+ Protocols to parse) |
+| Capture live traffic from local network interfaces | Sources.Live ([Package README](NetworkInspector.Sources.Live/README.md), [Live capture guide](docs/guides/live-capture.md)) |
 | Write captures or analysis files | Exporters (+ Exporters.DuckDb for DuckDB) |
 | Filter packets | Filter (+ Protocols) |
 | Build an analysis application with live views | Sessions + Protocols |
@@ -338,9 +345,11 @@ configuration and records the bytes of each, and `--compare-export-sizes <before
   re-parses may run concurrently.
 - Exporters and filters are single-threaded per instance. `Session` is thread-safe. Package READMEs state the rules
   for each type.
-- Dispose stacks, sources, exporters, and sessions to release memory maps and files promptly. An open file source
+- Dispose stacks, sources, exporters, and sessions to release memory maps, capture handles, and files promptly. An open file source
   keeps its capture locked against writers (Windows) or checks it for changes (Linux/macOS).
-- No live capture from network interfaces; inputs are capture files, streams, and in-memory frames.
+- Live network interface capture lives in [`NetworkInspector.Sources.Live`](NetworkInspector.Sources.Live/README.md)
+  (zero third-party NuGet dependencies, host-installed `Npcap`/`libpcap`); `NetworkInspector.Sources` stays pure-managed
+  for files, streams, and in-memory/disk-spilling caches. See the [live capture guide](docs/guides/live-capture.md).
 - NativeAOT and trimming are not supported.
 
 ## Safe Usage (STRIDE)
@@ -348,7 +357,10 @@ configuration and records the bytes of each, and `--compare-export-sizes <before
 - **Spoofing**: Treat captures as untrusted input and check their provenance where it matters.
 - **Tampering**: Expect malformed records; use tolerant processing and inspect the reported errors.
 - **Repudiation**: Keep source metadata and command settings when results must be reproducible.
-- **Information disclosure**: Captures and exports can contain credentials and personal data; control access.
+- **Information disclosure**: Captures and exports can contain credentials and personal data; control access. Building
+  the repository and running `dotnet test` never opens a host network capture interface, never captures host or
+  `localhost` traffic, and never persists or transmits live network data (all live-capture tests run strictly in-memory
+  against deterministic fakes; see [Build From Source](#build-from-source)).
 - **Denial of service**: Use split, count, size, and cancellation limits on large or unknown inputs.
 - **Elevation of privilege**: Run processing with least-privilege file-system and process rights.
 
@@ -381,6 +393,12 @@ The run is built to leave the machine usable while it runs (shared files in
 - Every test process keeps its temporary folders in its own run folder below `NetworkInspector.TestRun/runs/` in the system's
   temporary folder, held by a lock file while the process lives. A folder that could not be deleted at the end (a plugin
   assembly still loaded, a file still held) is deleted by the next run, so repeated runs leave nothing behind.
+- **Host network privacy (no live capture during builds or tests):** Building the solution and running `dotnet test`
+  (default or release-gate runs) never opens a real host network capture interface (`Npcap`/`libpcap`), never captures
+  host or `localhost` traffic, and never persists, logs, or transmits live network payloads. All live-capture tests run
+  100 % in-memory against deterministic fakes (enforced mechanically across every test project by
+  [`TestCodeHygieneTests`](NetworkInspector.BaseApp.Tests/TestRun/TestCodeHygieneTests.cs); policy:
+  [`custom_instructions.md`](custom_instructions.md#host-network-privacy)).
 
 - Every test process raises the thread pool's floor to four threads per processor, so tests that block threads on purpose
   (barriers, hanging plugin callbacks) never wait for the pool to grow.

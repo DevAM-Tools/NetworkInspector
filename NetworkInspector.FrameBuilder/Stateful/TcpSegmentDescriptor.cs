@@ -1,6 +1,8 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
+
+#region Segment descriptor
 
 /// <summary>
 /// Mutable, typed description of a TCP segment that
@@ -65,6 +67,10 @@ public ref struct TcpSegmentDescriptor
     }
 }
 
+#endregion
+
+#region Segment context and mutator hook
+
 /// <summary>
 /// Read-only context handed to a <see cref="TcpSegmentMutator"/> alongside
 /// the mutable <see cref="TcpSegmentDescriptor"/>.  Identifies which
@@ -123,3 +129,5 @@ public readonly ref struct TcpSegmentContext
 /// <param name="segment">Mutable descriptor; payload is read-only.</param>
 /// <param name="context">Direction / phase / index information.</param>
 public delegate void TcpSegmentMutator(ref TcpSegmentDescriptor segment, in TcpSegmentContext context);
+
+#endregion

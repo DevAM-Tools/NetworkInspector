@@ -211,6 +211,13 @@ public sealed partial class WebSocketProtocol : IProtocol
     /// <summary>Protocol ID for the <c>data</c> protocol used for binary payload dispatch.</summary>
     private ProtocolId _DataProtocolId;
 
+    /// <summary>
+    /// The WebSocket instance of each stack, so HTTP can hand a negotiated upgrade (stream, direction, extensions) to it
+    /// (<see cref="Negotiate"/>) without a field-tree or dispatch round trip. A channel between two protocols outside the
+    /// field tree: written once per stack in OnStart, used only during the first parse of the 101 response (Parse only,
+    /// never from a lazy populator). Weak keys let a disposed stack and its instance be collected.
+    /// </summary>
+    /// <remarks>Thread safety: <see cref="ConditionalWeakTable{TKey, TValue}"/> is safe for concurrent use.</remarks>
     private static readonly ConditionalWeakTable<Stack, WebSocketProtocol> _Instances = new();
 
     partial void _RegisterFieldsCustom(IStackBuilder builder, ProtocolId protocolId) =>

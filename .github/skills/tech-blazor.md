@@ -1,91 +1,49 @@
 # Blazor / Razor Rules
 
-Load when `.razor`, `.razor.cs`, or `.razor.css` files are in scope. Extends `tech-web.md`, Sections 4.2, 4.8 in `copilot-instructions.md`, and `tech-csharp.md`.
+Load when `.razor`, `.razor.cs`, or `.razor.css` files are in scope. Extends `tech-web.md`, Sections 4.2/4.8, and `tech-csharp.md`.
 
-## Structure
+## Structure & Components
 
-- Organize by feature, not by type.
-- Put feature components, services, and view-models in feature folders.
-- Put a type in `Shared/` only when two or more features use it.
-
-## Components
-
-- Match `PascalCase.razor` file name to class name.
-- Put logic in `ComponentName.razor.cs`.
-- Do not put business logic in markup.
+- Organize by feature (components, services, view-models together); move to `Shared/` only when ≥ 2 features use it.
+- Match `PascalCase.razor` to class name; put all logic in `ComponentName.razor.cs` (zero business logic in markup).
 
 ## Parameters, Events, DI
 
-- Mark mandatory inputs `[Parameter]` and `[EditorRequired]`.
-- Validate parameter invariants in `OnParametersSet` / `OnParametersSetAsync`.
-- Raise events with `EventCallback<T>`.
-- Inject with `[Inject]` in code-behind only.
+- Mark required inputs `[Parameter, EditorRequired]`, treat all `[Parameter]` inputs as untrusted and validate invariants in `OnParametersSet` / `OnParametersSetAsync`, raise events via `EventCallback<T>`, inject via `[Inject]` in code-behind only.
 
 ```csharp
 [Parameter, EditorRequired]
 public required string Title { get; set; }
-
 [Parameter]
 public EventCallback<string> TitleChanged { get; set; }
 ```
 
 ## Lifecycle and Rendering
 
-- Initialize asynchronously in `OnInitializedAsync`.
-- Unsubscribe in `Dispose` / `DisposeAsync` when you subscribe.
-- Do not run CPU-heavy work on the render path.
-- Pass every available `CancellationToken` (parameter, dispose-linked `CancellationTokenSource`, injected API) into cancellable calls. Do this especially for HTTP, streams, delays, and background loops. Do not drop the token at an intermediate call.
-- Cancel a `CancellationTokenSource` in `Dispose` / `DisposeAsync` when async work outlives one lifecycle method.
-
+- Initialize async in `OnInitializedAsync`; unsubscribe and cancel `CancellationTokenSource` (for async work outliving a lifecycle call) in `Dispose` / `DisposeAsync`; keep CPU-heavy work off the render path.
+- Propagate every `CancellationToken` (parameter, dispose-linked CTS, injected) into HTTP, streams, delays, and loops — never drop it midway:
 ```csharp
 await _Http.GetAsync(url, _Cts.Token);
 await Task.Delay(TimeSpan.FromSeconds(5), _Cts.Token);
 ```
-
-- Call `await InvokeAsync(StateHasChanged)` for external notifications.
+- Marshal external notifications via `await InvokeAsync(StateHasChanged)`.
 
 ## Render Mode
 
-- Choose per component: Static SSR, Interactive Server, Interactive WebAssembly, or Auto.
-- Declare `@rendermode` when the component is interactive.
-- Document the render-mode rationale in the component XML summary.
+Choose per component (Static SSR, Interactive Server, Interactive WebAssembly, Auto), declare `@rendermode` when interactive, and document rationale in component XML summary.
 
-## Markup, State, Security, Layout
+## Markup, State, Security, CSS
 
-- Add `@key` in `@foreach` repeats.
-- Extract a child component instead of deep nesting.
-- Bind with `@bind-Value` and run follow-up work in `@bind-Value:after`. Do not pair `@bind-Value` with a hand-written `ValueChanged` handler; the two conflict.
-
+- Add `@key` on `@foreach`; extract child components instead of deep nesting.
+- Use `@bind-Value` + `@bind-Value:after` (never combine `@bind-Value` with manual `ValueChanged`):
 ```razor
-@* Wrong: manual event plus binding *@
-<InputText Value="@Model.Name" ValueChanged="OnNameChanged" ValueExpression="() => Model.Name" />
-@* Right: binding plus an after-hook *@
-<InputText @bind-Value="Model.Name" @bind-Value:after="OnNameChangedAsync" />
+@* Wrong *@ <InputText Value="@Model.Name" ValueChanged="OnNameChanged" ValueExpression="() => Model.Name" />
+@* Right *@ <InputText @bind-Value="Model.Name" @bind-Value:after="OnNameChangedAsync" />
 ```
-- Wrap risky subtrees in `<ErrorBoundary>` with recovery UI.
-- Keep per-user state in scoped services. Keep shared app state in singletons. Never store user state in static fields.
-- Apply `[Authorize]` / `<AuthorizeRouteView>` where required.
-- Never trust `[Parameter]` data without validation.
-- Validate user input server-side.
-
-## CSS
-
-Shared look, locked breakpoints, CSS layers, JS vs CSS: `tech-web.md`.
-
-- Put component-only rules in `ComponentName.razor.css`.
-- Use `::deep` only when a parent must style a child it owns visually. Otherwise add a shared class in app/layout CSS.
+- Wrap risky subtrees in `<ErrorBoundary>` with recovery UI; enforce `[Authorize]` / `<AuthorizeRouteView>`.
+- Keep per-user state in scoped services and shared app state in singletons. ❗ Never store user state in `static` fields (cross-user data leak in Blazor Server).
+- Put component CSS in `ComponentName.razor.css`; use `::deep` only to style visually owned children (else shared app/layout class).
 
 ## Testing
 
-- Component logic: bUnit (render states, parameters, user events, auth visibility, error boundaries).
-- Code-behind, view-models, services: TUnit (`tech-tunit.md`).
-- Page journeys and UI debug: `tech-playwright.md` (`TUnit.Playwright` in `{App}.UiTest`). Integrated browser: Section 4.8.
-- Case design: `tech-test.md`.
-
-## Commands
-
-```bash
-dotnet test path/App.Tests.csproj -c Release
-```
-
-UI test commands: `tech-playwright.md`.
+- Test component logic with bUnit (render states, parameters, events, auth visibility, error boundaries); code-behind/services with TUnit (`tech-tunit.md`); browser journeys with `TUnit.Playwright` (`tech-playwright.md`); case design: `tech-test.md`.

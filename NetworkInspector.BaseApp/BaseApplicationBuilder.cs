@@ -62,11 +62,11 @@ public sealed class BaseApplicationBuilder
     /// <summary>The UI-free part: commands, settings, texts, UI state, status, close impact, plugin kinds.</summary>
     public CoreBuilder Core { get; }
 
-    /// <summary>The shell: the look, app menu entries and guides, toolbar and status items, and the Welcome and About content.</summary>
+    /// <summary>The shell: the look, icons, app menu entries, submenus, and guides, status items, and the Welcome and About content.</summary>
     public ShellBuilder Shell { get; }
 
-    /// <summary>Popup types of the application, each with the view that renders it (the base's confirm, file browser, close question,
-    /// and details popup come with <see cref="Build"/>).</summary>
+    /// <summary>Popup types of the application, each with the view that renders it (the base's confirm, file browser, and close
+    /// question come with <see cref="Build"/>).</summary>
     public PopupBuilder Popups { get; }
 
     /// <summary>Widget types of the application with their views, the default dashboard, and the dashboard page id.</summary>
@@ -231,7 +231,7 @@ public sealed class BaseApplicationBuilder
         // The widget status lines by id: injectable for the application's services and components.
         Services.AddSingleton(Widgets.Statuses);
 
-        // The shell: the application's toolbar, status, menu, welcome, and about contributions, frozen with the builder.
+        // The shell: the application's status, menu, welcome, and about contributions, frozen with the builder.
         Shell.Commit();
 
         // App menu entries that name an action: the start checks each against the frozen actions and refuses an unknown action or a
@@ -252,8 +252,6 @@ public sealed class BaseApplicationBuilder
         return new BaseApp(Identity, _CommandLine, _DefaultPort, Core, _Web, Services);
     }
 
-    /// <summary>Throws when <see cref="Build"/> ran.</summary>
-    /// <exception cref="InvalidOperationException">The builder is frozen.</exception>
     /// <summary>Runs <c>widget.return</c> with origin Ui and answers its error code, or null when it was ok.</summary>
     /// <param name="core">The composition.</param>
     /// <param name="widget">The widget.</param>
@@ -267,6 +265,8 @@ public sealed class BaseApplicationBuilder
             : result.Error.Code;
     }
 
+    /// <summary>Throws when <see cref="Build"/> ran.</summary>
+    /// <exception cref="InvalidOperationException">The builder is frozen.</exception>
     private void _ThrowIfBuilt()
     {
         if (_Built)

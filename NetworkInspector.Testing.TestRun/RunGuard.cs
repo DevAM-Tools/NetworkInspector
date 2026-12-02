@@ -526,7 +526,7 @@ public static partial class RunGuard
         // Every top-level window, without a callback: FindWindowExW walks them in z-order.
         for (nint window = Win32.FindWindowExW(0, 0, 0, 0); window != 0; window = Win32.FindWindowExW(0, window, 0, 0))
         {
-            if (Win32.IsWindowVisible(window) == 0)
+            if (!_IsShownOnScreen(window))
             {
                 continue;
             }
@@ -547,6 +547,33 @@ public static partial class RunGuard
         return new GuardSnapshot(processes, windows, (int)foregroundOwner);
     }
 
+    /// <summary>Whether a top-level window actually paints on the user's screen: <c>WS_VISIBLE</c>, non-empty bounds (unless iconic),
+    /// and not cloaked by DWM. Headless Chromium/Edge creates zero-size or cloaked <c>WS_VISIBLE</c> helper HWNDs with an empty title
+    /// that never show on screen.</summary>
+    /// <param name="window">The top-level window handle.</param>
+    /// <returns><see langword="true"/> when a person can see the window (or its minimized taskbar button).</returns>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool _IsShownOnScreen(nint window)
+    {
+        if (Win32.IsWindowVisible(window) == 0)
+        {
+            return false;
+        }
+
+        if (Win32.DwmGetWindowAttribute(window, Win32.DwmwaCloaked, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+        {
+            return false;
+        }
+
+        if (Win32.IsIconic(window) == 0
+            && (Win32.GetWindowRect(window, out Win32.Rect rect) == 0 || rect.Right <= rect.Left || rect.Bottom <= rect.Top))
+        {
+            return false;
+        }
+
+        return true;
+    }
+
     #endregion
 
     #region Windows interop
@@ -557,6 +584,26 @@ public static partial class RunGuard
     {
         /// <summary><c>TH32CS_SNAPPROCESS</c>.</summary>
         private const uint _SnapProcess = 0x2;
+
+        /// <summary><c>DWMWA_CLOAKED</c>.</summary>
+        internal const int DwmwaCloaked = 14;
+
+        /// <summary><c>RECT</c>.</summary>
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+        internal struct Rect
+        {
+            /// <summary>The left edge in screen coordinates.</summary>
+            public int Left;
+
+            /// <summary>The top edge in screen coordinates.</summary>
+            public int Top;
+
+            /// <summary>The right edge in screen coordinates.</summary>
+            public int Right;
+
+            /// <summary>The bottom edge in screen coordinates.</summary>
+            public int Bottom;
+        }
 
         /// <summary>Every process with its parent and image name.</summary>
         /// <returns>The processes by id.</returns>
@@ -652,6 +699,15 @@ public static partial class RunGuard
 
         [System.Runtime.InteropServices.LibraryImport("user32.dll")]
         internal static partial int IsWindowVisible(nint window);
+
+        [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+        internal static partial int IsIconic(nint window);
+
+        [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+        internal static partial int GetWindowRect(nint window, out Rect rect);
+
+        [System.Runtime.InteropServices.LibraryImport("dwmapi.dll")]
+        internal static partial int DwmGetWindowAttribute(nint window, int attribute, out int value, int size);
 
         [System.Runtime.InteropServices.LibraryImport("user32.dll")]
         internal static partial uint GetWindowThreadProcessId(nint window, out uint processId);

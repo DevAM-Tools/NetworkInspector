@@ -1,7 +1,7 @@
 <!-- Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information. -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1456" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1588" role="img" aria-labelledby="title desc">
   <title id="title">Permitted dependencies</title>
-  <desc id="desc">Each path runs from the right of a component to the top of an allowed dependency. Limits → none. Settings → Limits. Jobs → Limits. Licensing → none. Licensing.Build → Licensing. Plugins.Abstractions → Settings, Limits. Plugins.Loader → Plugins.Abstractions, Licensing, Settings, Limits. Plugins → Plugins.Abstractions, Core. Plugins.Registry → Plugins, Plugins.Loader, Core. BaseApp.Core → Jobs, Licensing, Plugins.Abstractions, Plugins.Loader, Settings, Limits. BaseApp → BaseApp.Core, ASP.NET Core shared framework, ModelContextProtocol.AspNetCore. BaseApp.Desktop → BaseApp, Avalonia, Avalonia.Desktop, Avalonia.Controls.WebView. Core → Values, Settings, Limits. Sessions → Core, Filter, Sources, Jobs</desc>
+  <desc id="desc">Each path runs from the right of a component downward to the top of an allowed dependency. Limits → none. Settings → Limits. Jobs → Limits. Licensing → none. Licensing.Build → Licensing. Plugins.Abstractions → Settings, Limits. Plugins.Loader → Plugins.Abstractions, Licensing, Settings, Limits. Plugins → Plugins.Abstractions, Core. Plugins.Registry → Plugins, Plugins.Loader, Core. BaseApp.Core → Jobs, Licensing, Plugins.Abstractions, Plugins.Loader, Settings, Limits. BaseApp → BaseApp.Core, ASP.NET Core shared framework, ModelContextProtocol.AspNetCore. BaseApp.Desktop → BaseApp, Avalonia, Avalonia.Desktop, Avalonia.Controls.WebView. Core → Values, Settings, Limits. Sources.Live → Core, Limits, Values. Sessions → Core, Filter, Sources, Jobs. FrameBuilder → Values</desc>
   <style>
     svg { --ink: #24344b; --box: #eef4fb; --line: #56718e; }
     @media (prefers-color-scheme: dark) { svg { --ink: #f1f4fa; --box: #253548; --line: #a3bad1; } }
@@ -19,53 +19,59 @@
   <rect x="8" y="286" width="285" height="31" rx="5"/><text x="19" y="307">Plugins</text>
   <rect x="8" y="352" width="285" height="31" rx="5"/><text x="19" y="373">Plugins.Loader</text>
   <rect x="8" y="418" width="285" height="31" rx="5"/><text x="19" y="439">Sessions</text>
-  <rect x="8" y="484" width="285" height="31" rx="5"/><text x="19" y="505">Core</text>
-  <rect x="8" y="550" width="285" height="31" rx="5"/><text x="19" y="571">Plugins.Abstractions</text>
-  <rect x="8" y="616" width="285" height="31" rx="5"/><text x="19" y="637">Jobs</text>
-  <rect x="8" y="682" width="285" height="31" rx="5"/><text x="19" y="703">Licensing.Build</text>
-  <rect x="8" y="748" width="285" height="31" rx="5"/><text x="19" y="769">Settings</text>
-  <rect x="8" y="814" width="285" height="31" rx="5"/><text x="19" y="835">ASP.NET Core shared framework</text>
-  <rect x="8" y="880" width="285" height="31" rx="5"/><text x="19" y="901">Avalonia</text>
-  <rect x="8" y="946" width="285" height="31" rx="5"/><text x="19" y="967">Avalonia.Controls.WebView</text>
-  <rect x="8" y="1012" width="285" height="31" rx="5"/><text x="19" y="1033">Avalonia.Desktop</text>
-  <rect x="8" y="1078" width="285" height="31" rx="5"/><text x="19" y="1099">Filter</text>
-  <rect x="8" y="1144" width="285" height="31" rx="5"/><text x="19" y="1165">Licensing</text>
-  <rect x="8" y="1210" width="285" height="31" rx="5"/><text x="19" y="1231">Limits</text>
-  <rect x="8" y="1276" width="285" height="31" rx="5"/><text x="19" y="1297">ModelContextProtocol.AspNetCore</text>
-  <rect x="8" y="1342" width="285" height="31" rx="5"/><text x="19" y="1363">Sources</text>
-  <rect x="8" y="1408" width="285" height="31" rx="5"/><text x="19" y="1429">Values</text>
-  <path class="edge" d="M293 27 H320 V82 H270 V88"><title>BaseApp.Desktop → BaseApp</title></path>
-  <path class="edge" d="M293 31 H333 V874 H270 V880"><title>BaseApp.Desktop → Avalonia</title></path>
-  <path class="edge" d="M293 35 H346 V1006 H270 V1012"><title>BaseApp.Desktop → Avalonia.Desktop</title></path>
-  <path class="edge" d="M293 39 H359 V940 H270 V946"><title>BaseApp.Desktop → Avalonia.Controls.WebView</title></path>
-  <path class="edge" d="M293 93 H372 V148 H270 V154"><title>BaseApp → BaseApp.Core</title></path>
-  <path class="edge" d="M293 97 H385 V808 H270 V814"><title>BaseApp → ASP.NET Core shared framework</title></path>
-  <path class="edge" d="M293 101 H398 V1270 H270 V1276"><title>BaseApp → ModelContextProtocol.AspNetCore</title></path>
-  <path class="edge" d="M293 159 H411 V610 H270 V616"><title>BaseApp.Core → Jobs</title></path>
-  <path class="edge" d="M293 163 H424 V1138 H270 V1144"><title>BaseApp.Core → Licensing</title></path>
-  <path class="edge" d="M293 167 H437 V544 H270 V550"><title>BaseApp.Core → Plugins.Abstractions</title></path>
-  <path class="edge" d="M293 171 H450 V346 H270 V352"><title>BaseApp.Core → Plugins.Loader</title></path>
-  <path class="edge" d="M293 175 H463 V742 H270 V748"><title>BaseApp.Core → Settings</title></path>
-  <path class="edge" d="M293 179 H476 V1204 H270 V1210"><title>BaseApp.Core → Limits</title></path>
-  <path class="edge" d="M293 225 H489 V280 H270 V286"><title>Plugins.Registry → Plugins</title></path>
-  <path class="edge" d="M293 229 H502 V343 H255 V352"><title>Plugins.Registry → Plugins.Loader</title></path>
-  <path class="edge" d="M293 233 H515 V478 H270 V484"><title>Plugins.Registry → Core</title></path>
-  <path class="edge" d="M293 291 H528 V541 H255 V550"><title>Plugins → Plugins.Abstractions</title></path>
-  <path class="edge" d="M293 295 H541 V475 H255 V484"><title>Plugins → Core</title></path>
-  <path class="edge" d="M293 357 H554 V538 H240 V550"><title>Plugins.Loader → Plugins.Abstractions</title></path>
-  <path class="edge" d="M293 361 H567 V1135 H255 V1144"><title>Plugins.Loader → Licensing</title></path>
-  <path class="edge" d="M293 365 H580 V739 H255 V748"><title>Plugins.Loader → Settings</title></path>
-  <path class="edge" d="M293 369 H593 V1201 H255 V1210"><title>Plugins.Loader → Limits</title></path>
-  <path class="edge" d="M293 423 H606 V472 H240 V484"><title>Sessions → Core</title></path>
-  <path class="edge" d="M293 427 H619 V1072 H270 V1078"><title>Sessions → Filter</title></path>
-  <path class="edge" d="M293 431 H632 V1336 H270 V1342"><title>Sessions → Sources</title></path>
-  <path class="edge" d="M293 435 H645 V607 H255 V616"><title>Sessions → Jobs</title></path>
-  <path class="edge" d="M293 489 H658 V1402 H270 V1408"><title>Core → Values</title></path>
-  <path class="edge" d="M293 493 H671 V736 H240 V748"><title>Core → Settings</title></path>
-  <path class="edge" d="M293 497 H684 V1198 H240 V1210"><title>Core → Limits</title></path>
-  <path class="edge" d="M293 555 H697 V733 H225 V748"><title>Plugins.Abstractions → Settings</title></path>
-  <path class="edge" d="M293 559 H710 V1195 H225 V1210"><title>Plugins.Abstractions → Limits</title></path>
-  <path class="edge" d="M293 621 H723 V1192 H210 V1210"><title>Jobs → Limits</title></path>
-  <path class="edge" d="M293 687 H736 V1132 H240 V1144"><title>Licensing.Build → Licensing</title></path>
-  <path class="edge" d="M293 753 H749 V1189 H195 V1210"><title>Settings → Limits</title></path>
+  <rect x="8" y="484" width="285" height="31" rx="5"/><text x="19" y="505">Sources.Live</text>
+  <rect x="8" y="550" width="285" height="31" rx="5"/><text x="19" y="571">Core</text>
+  <rect x="8" y="616" width="285" height="31" rx="5"/><text x="19" y="637">Plugins.Abstractions</text>
+  <rect x="8" y="682" width="285" height="31" rx="5"/><text x="19" y="703">Jobs</text>
+  <rect x="8" y="748" width="285" height="31" rx="5"/><text x="19" y="769">Licensing.Build</text>
+  <rect x="8" y="814" width="285" height="31" rx="5"/><text x="19" y="835">Settings</text>
+  <rect x="8" y="880" width="285" height="31" rx="5"/><text x="19" y="901">ASP.NET Core shared framework</text>
+  <rect x="8" y="946" width="285" height="31" rx="5"/><text x="19" y="967">Avalonia</text>
+  <rect x="8" y="1012" width="285" height="31" rx="5"/><text x="19" y="1033">Avalonia.Controls.WebView</text>
+  <rect x="8" y="1078" width="285" height="31" rx="5"/><text x="19" y="1099">Avalonia.Desktop</text>
+  <rect x="8" y="1144" width="285" height="31" rx="5"/><text x="19" y="1165">Filter</text>
+  <rect x="8" y="1210" width="285" height="31" rx="5"/><text x="19" y="1231">Licensing</text>
+  <rect x="8" y="1276" width="285" height="31" rx="5"/><text x="19" y="1297">Limits</text>
+  <rect x="8" y="1342" width="285" height="31" rx="5"/><text x="19" y="1363">ModelContextProtocol.AspNetCore</text>
+  <rect x="8" y="1408" width="285" height="31" rx="5"/><text x="19" y="1429">Sources</text>
+  <rect x="8" y="1474" width="285" height="31" rx="5"/><text x="19" y="1495">FrameBuilder</text>
+  <rect x="8" y="1540" width="285" height="31" rx="5"/><text x="19" y="1561">Values</text>
+  <path class="edge" d="M293 27 H315 V82 H270 V88"><title>BaseApp.Desktop → BaseApp</title></path>
+  <path class="edge" d="M293 31 H328 V940 H270 V946"><title>BaseApp.Desktop → Avalonia</title></path>
+  <path class="edge" d="M293 35 H341 V1072 H270 V1078"><title>BaseApp.Desktop → Avalonia.Desktop</title></path>
+  <path class="edge" d="M293 39 H354 V1006 H270 V1012"><title>BaseApp.Desktop → Avalonia.Controls.WebView</title></path>
+  <path class="edge" d="M293 93 H367 V148 H270 V154"><title>BaseApp → BaseApp.Core</title></path>
+  <path class="edge" d="M293 97 H380 V874 H270 V880"><title>BaseApp → ASP.NET Core shared framework</title></path>
+  <path class="edge" d="M293 101 H393 V1336 H270 V1342"><title>BaseApp → ModelContextProtocol.AspNetCore</title></path>
+  <path class="edge" d="M293 159 H406 V676 H270 V682"><title>BaseApp.Core → Jobs</title></path>
+  <path class="edge" d="M293 163 H419 V1204 H270 V1210"><title>BaseApp.Core → Licensing</title></path>
+  <path class="edge" d="M293 167 H432 V610 H270 V616"><title>BaseApp.Core → Plugins.Abstractions</title></path>
+  <path class="edge" d="M293 171 H445 V346 H270 V352"><title>BaseApp.Core → Plugins.Loader</title></path>
+  <path class="edge" d="M293 175 H458 V808 H270 V814"><title>BaseApp.Core → Settings</title></path>
+  <path class="edge" d="M293 179 H471 V1270 H270 V1276"><title>BaseApp.Core → Limits</title></path>
+  <path class="edge" d="M293 225 H484 V280 H270 V286"><title>Plugins.Registry → Plugins</title></path>
+  <path class="edge" d="M293 229 H497 V343 H255 V352"><title>Plugins.Registry → Plugins.Loader</title></path>
+  <path class="edge" d="M293 233 H510 V544 H270 V550"><title>Plugins.Registry → Core</title></path>
+  <path class="edge" d="M293 291 H523 V607 H255 V616"><title>Plugins → Plugins.Abstractions</title></path>
+  <path class="edge" d="M293 295 H536 V541 H255 V550"><title>Plugins → Core</title></path>
+  <path class="edge" d="M293 357 H549 V604 H240 V616"><title>Plugins.Loader → Plugins.Abstractions</title></path>
+  <path class="edge" d="M293 361 H562 V1201 H255 V1210"><title>Plugins.Loader → Licensing</title></path>
+  <path class="edge" d="M293 365 H575 V805 H255 V814"><title>Plugins.Loader → Settings</title></path>
+  <path class="edge" d="M293 369 H588 V1267 H255 V1276"><title>Plugins.Loader → Limits</title></path>
+  <path class="edge" d="M293 423 H601 V538 H240 V550"><title>Sessions → Core</title></path>
+  <path class="edge" d="M293 427 H614 V1138 H270 V1144"><title>Sessions → Filter</title></path>
+  <path class="edge" d="M293 431 H627 V1402 H270 V1408"><title>Sessions → Sources</title></path>
+  <path class="edge" d="M293 435 H640 V673 H255 V682"><title>Sessions → Jobs</title></path>
+  <path class="edge" d="M293 491 H653 V535 H225 V550"><title>Sources.Live → Core</title></path>
+  <path class="edge" d="M293 497 H666 V1264 H240 V1276"><title>Sources.Live → Limits</title></path>
+  <path class="edge" d="M293 503 H679 V1534 H270 V1540"><title>Sources.Live → Values</title></path>
+  <path class="edge" d="M293 555 H692 V1531 H255 V1540"><title>Core → Values</title></path>
+  <path class="edge" d="M293 1489 H315 V1525 H240 V1540"><title>FrameBuilder → Values</title></path>
+  <path class="edge" d="M293 559 H705 V802 H240 V814"><title>Core → Settings</title></path>
+  <path class="edge" d="M293 563 H718 V1261 H225 V1276"><title>Core → Limits</title></path>
+  <path class="edge" d="M293 621 H731 V799 H225 V814"><title>Plugins.Abstractions → Settings</title></path>
+  <path class="edge" d="M293 625 H744 V1258 H210 V1276"><title>Plugins.Abstractions → Limits</title></path>
+  <path class="edge" d="M293 687 H757 V1255 H195 V1276"><title>Jobs → Limits</title></path>
+  <path class="edge" d="M293 753 H770 V1198 H240 V1210"><title>Licensing.Build → Licensing</title></path>
+  <path class="edge" d="M293 819 H783 V1252 H180 V1276"><title>Settings → Limits</title></path>
 </svg>

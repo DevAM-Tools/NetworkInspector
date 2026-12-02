@@ -70,6 +70,9 @@ internal sealed class AscWriter
     /// <summary>Bytes written to <see cref="_Stream"/> (committed output).</summary>
     private long _BytesWritten;
 
+    /// <summary>Whether every written line is flushed to <see cref="_Stream"/> immediately (for unbuffered streaming targets).</summary>
+    private readonly bool _FlushPerFrame;
+
     /// <summary>
     /// Approximate output size if all line and output buffers were flushed now.
     /// </summary>
@@ -91,19 +94,19 @@ internal sealed class AscWriter
     /// Fraction digits of the line timestamps, 6 (microseconds, the CANoe default) to 9 (nanoseconds). Values are
     /// rounded half up to that many digits; the ASC reader keeps up to nine.
     /// </param>
+    /// <param name="flushPerFrame">When <see langword="true"/>, flushes the header and every line immediately to <paramref name="stream"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timestampDecimals"/> is outside 6..9.</exception>
     /// <remarks>
     /// <paramref name="stream"/> is not null-checked: this type is internal and its only caller passes a non-null stream.
-    /// The header is only appended to the internal output buffer, so a failing stream surfaces on a later write or in
-    /// <see cref="Finish"/>, not here.
     /// </remarks>
-    internal AscWriter(Stream stream, long anchorNs, int timestampDecimals = 6)
+    internal AscWriter(Stream stream, long anchorNs, int timestampDecimals = 6, bool flushPerFrame = false)
     {
         // 6..9 digits: microseconds (CANoe's own resolution) up to nanoseconds (the frame timestamp resolution).
         // More digits would only append zeros and the lookup table in _AppendTimestamp stops at 10^9.
         ArgumentOutOfRangeException.ThrowIfLessThan(timestampDecimals, 6);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(timestampDecimals, 9);
         _Stream = stream;
+        _FlushPerFrame = flushPerFrame;
 
         // A negative anchor would make the epoch-based header date and the relative-time subtraction meaningless;
         // clamping keeps the "anchor >= 0" invariant that _AppendTimestamp relies on to rule out overflow.
@@ -117,6 +120,10 @@ internal sealed class AscWriter
         try
         {
             _WriteHeader(_AnchorNs);
+            if (_FlushPerFrame)
+            {
+                _FlushOutputBuffer();
+            }
         }
         catch
         {
@@ -733,7 +740,7 @@ internal sealed class AscWriter
             // Flush once the buffer holds a full 64 KiB block (the initial capacity of _OutputBuffer), so the stream sees a
             // few large writes instead of one write per line. Lines are far shorter than the buffer (the longest, a CAN XL
             // line, is about 6 KB), so the buffer never needs to grow.
-            if (_OutputBuffer.Length >= 65_536)
+            if (_FlushPerFrame || _OutputBuffer.Length >= 65_536)
             {
                 _FlushOutputBuffer();
             }

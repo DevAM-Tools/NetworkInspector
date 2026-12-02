@@ -1,0 +1,8 @@
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+
+// ARP has no IP protocol number: ArpLayer is an ILinkChild only, and the outer
+// IPv4Layer is an IAcceptsNetworkChild.  No `Then(...)` overload pairs them.
+var bad = FrameStack
+    .Start(new EthernetLayer(_Dst, _Src))
+    .Then(new IPv4Layer(_SrcIp, _DstIp))
+    .Then(new ArpLayer(1, _Src, _SrcIp, _Dst, _DstIp));

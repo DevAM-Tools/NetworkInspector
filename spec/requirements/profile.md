@@ -31,14 +31,13 @@ A profile is a named set of profile-scoped settings. Exactly one is active; the 
   - **State:** active · **Met:** ✅
   - **Proof:** test
   - **Built in:** [`NetworkInspector.BaseApp.Core/UserSettings/ProfileService.cs`](../../NetworkInspector.BaseApp.Core/UserSettings/ProfileService.cs) `ProfileService.TryCreate`, `ProfileService.TryRename`
-- **REQ-PROFILE-MENU** — The system shall show the active profile as a status bar item, offer switching under
-    Application ▸ Profiles in the app menu with the active profile marked, and offer profile management on the Settings
-    page.
-  - **Done when:** The user opens Application ▸ Profiles, picks `work`, and the status bar shows `work`; the status item
-    opens the same Profiles branch.
+- **REQ-PROFILE-APP-MENU** — The system shall show the active profile as a status bar item, offer switching under
+    Profiles in the app menu with the active profile marked, and offer profile management on the Settings page.
+  - **Done when:** The user opens Profiles in the app menu, picks `work`, and the status bar shows `work`; clicking the
+    status item opens nothing.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs`](../../NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs) `AppMenuTree` (Profiles branch), [`NetworkInspector.BaseApp/Components/Shell/StatusItems.cs`](../../NetworkInspector.BaseApp/Components/Shell/StatusItems.cs) `BaseStatusReads` (profile item)
+  - **Built in:** [`NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs`](../../NetworkInspector.BaseApp/Components/Shell/AppMenuTree.cs) `AppMenuTree`, [`NetworkInspector.BaseApp/Components/Shell/StatusItems.cs`](../../NetworkInspector.BaseApp/Components/Shell/StatusItems.cs) `BaseStatusReads`
 
 - **REQ-PROFILE-MANAGER-TOOLS** — The profile management on the Settings page shall offer Switch, Rename, and Delete of
     each profile as icon tools whose tooltips name the action and the profile, shall show the rename field only after
@@ -57,3 +56,8 @@ A profile is a named set of profile-scoped settings. Exactly one is active; the 
     management on the Settings page.
   - **State:** retired · **Replaced by:** REQ-PROFILE-MENU · **Why:** the shell toolbar is gone; switching moved into the
     one app menu.
+- **REQ-PROFILE-MENU** — The system shall show the active profile as a status bar item, offer switching under
+    Application ▸ Profiles in the app menu with the active profile marked, and offer profile management on the Settings
+    page.
+  - **State:** retired · **Replaced by:** REQ-PROFILE-APP-MENU · **Why:** Profiles is a top-level app-menu branch
+    (REQ-UI-APP-MENU-ORDER) and status items are information only (REQ-UI-STATUS-INFO).

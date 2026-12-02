@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Headers;
 
 /// <summary>
 /// Constants for the Linux SocketCAN XL frame format (<c>struct canxl_frame</c>).
-/// Wire layout: Prio(4 LE) + Flags(1) + Sdt(1) + Len(2 LE) + Af(4 LE) + Data(2048, zero-padded).
+/// Wire layout in LINKTYPE_CAN_SOCKETCAN captures: Prio/VCID(4 BE) + Flags(1) + Sdt(1) + Len(2 LE) + Af(4 LE) + Data(2048, zero-padded).
 /// Total = 2060 bytes.
 /// </summary>
 internal static class SocketCanXlHeader

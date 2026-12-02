@@ -38,9 +38,11 @@ internal sealed class ProgramTests
         yield return () => (["export", "--help"], 0, "export --help prints usage");
         yield return () => (["convert"], 1, "convert with no source is a usage error");
         yield return () => (["export"], 1, "export with no source is a usage error");
+        yield return () => (["interfaces", "--help"], 0, "interfaces --help prints usage");
         yield return () => (["plugins", "--help"], 0, "plugins --help prints usage");
         yield return () => (["settings", "--help"], 0, "settings --help prints usage");
         yield return () => (["profile", "--help"], 0, "profile --help prints usage");
+        yield return () => (["interfaces"], 1, "interfaces without a sub-command is a usage error");
         yield return () => (["plugins"], 1, "plugins without a sub-command is a usage error");
         yield return () => (["settings", "frob"], 1, "an unknown settings sub-command is a usage error");
         yield return () => (["profile"], 1, "profile without a sub-command is a usage error");
@@ -56,11 +58,11 @@ internal sealed class ProgramTests
     }
 
     [Test]
-    public async Task UsageListsAllFiveCommands()
+    public async Task UsageListsAllSixCommands()
     {
         CliResult result = await CliSandbox.RunWithoutBaseAsync(["--help"], CancellationToken.None);
 
-        foreach (string command in new[] { "convert", "export", "plugins", "settings", "profile" })
+        foreach (string command in new[] { "convert", "export", "interfaces", "plugins", "settings", "profile" })
         {
             await Assert.That(result.Error).Contains("  " + command + " ");
         }

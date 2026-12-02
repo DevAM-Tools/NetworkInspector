@@ -24,7 +24,7 @@ Cards that prove the active profile, switching, profile management, profile name
 - **Proves:** REQ-PROFILE-SWITCH
 - **Class:** happy
 - **Layer:** UI
-- **Content:** Profile `default` is dark and active, profile `work` is light; windows A and B show the shell and window A has a pending `ui.scale` of `120 %` on the Settings Profile tab. The user switches to `work` from the toolbar profile menu. Both windows turn light at once, the Profile tab shows no edited value, and a notice says the pending value was discarded. Catches a switch that reaches one window only or carries pending values into the new profile.
+- **Content:** Profile `default` is dark and active, profile `work` is light; windows A and B show the shell and window A has a pending `ui.scale` of `120 %` on the Settings Profile tab. The user switches to `work` from Profiles in the app menu. Both windows turn light at once, the Profile tab shows no edited value, and a notice says the pending value was discarded. Catches a switch that reaches one window only or carries pending values into the new profile.
 - **Out:** atomicity and the notice to the application and plugins (TEST-PROFILE-SWITCH-ATOMIC); a switch to an unknown name (code tests of `ProfileService.TrySwitch`).
 - **State:** active · **Status:** ✅
 
@@ -63,7 +63,7 @@ Cards that prove the active profile, switching, profile management, profile name
 
 ### TEST-PROFILE-UI
 
-- **Proves:** REQ-PROFILE-MENU
+- **Proves:** REQ-PROFILE-APP-MENU
 - **Class:** happy
 - **Layer:** UI
 - **Content:** Profiles `default` (active) and `work` exist. The status bar shows `default`. The user opens Profiles in the app menu, which marks `default` as current and lists `work`, and picks `work`. The status bar shows `work` and `profiles.list` answers `work` active; clicking the profile status item opens nothing (status items are information only). Catches a profile switch outside the app menu or a status that does not follow.

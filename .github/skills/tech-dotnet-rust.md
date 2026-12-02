@@ -1,321 +1,131 @@
 # .NET → Rust Mapping
 
-Load with `workflow-port-dotnet-rust.md`. Rust mechanics stay in `tech-rust.md`; this skill says **what a .NET construct becomes** and **which .NET semantics must survive**. Target: Rust edition 2024, `rust-version = "1.85"`, stable toolchain only (no nightly features such as `portable_simd`).
-
-Sections: 1 Mapping order · 2 Idiom Map defaults (`IM-*`) · 3 Semantic traps · 4 Memory and ownership · 5 Strings and `Text` · 6 Optimizations · 7 `unsafe`
+Load with `workflow-port-dotnet-rust.md`. Rust mechanics live in `tech-rust.md` (stable toolchain only; no nightly features such as `portable_simd`); this skill maps .NET constructs and semantics to Rust.
 
 ## 1) Mapping order
 
-For every construct ask, in this order:
-
-1. What can a caller **observe**? That must survive (`workflow-port-dotnet-rust.md` Section 2).
-2. Does an `IM-*` rule cover the **form**? Use it.
-3. What **ownership** does the data have (Section 4)? Decide before writing the body.
-4. Which **source optimization** is present, and is it mapped, adapted, or dropped (Section 6)?
+Decide in order for every construct: (1) what callers observe (`workflow-port-dotnet-rust.md` §2) → (2) `IM-*` form rule (§2) → (3) ownership class before body (§4) → (4) source optimization mapped/adapted/dropped (§6).
 
 ## 2) Idiom Map defaults
 
-These rules make a form difference count as `ported`. The MANIFEST may change or extend them; numbers are stable.
+Form diffs below count as `ported` (MANIFEST may override/extend; numbers stay stable).
 
 ### Shape and naming
-
-- `IM-01` Constructors → `new`; extra constructors → `with_*` / `from_*`. Parameterless struct state → `Default`.
-- `IM-02` `PascalCase` members → `snake_case`. Property `X` → `x()`, setter → `set_x()`. `IsX` / `HasX` → `is_x()` / `has_x()`. Constants → `SCREAMING_SNAKE_CASE`.
-- `IM-09` Overloads → distinct names by the differing parameter (`parse`, `parse_with_options`), or a trait when the set is generic over the input type. Default parameter values → separate fns or an options struct whose `Default` has **the same values**.
-- `IM-29` Properties with logic → methods. Public fields only for plain data without invariants.
-- `IM-31` Nested types → `outer::Inner` module path or `OuterInner`.
-- `IM-32` `internal` → `pub(crate)`. `protected` → trait method or `pub(crate)` by use. `InternalsVisibleTo` tests → in-crate `#[cfg(test)]`.
+- `IM-01` Ctors → `new` (extras: `with_*`/`from_*`); parameterless struct state → `Default`.
+- `IM-02` `PascalCase` → `snake_case`; property `X` → `x()` / `set_x()`; `IsX`/`HasX` → `is_x()`/`has_x()`; constants → `SCREAMING_SNAKE_CASE`.
+- `IM-09` Overloads → distinct names by differing param (`parse`, `parse_with_options`) or trait over generic input; default params → separate fns or options struct whose `Default` matches **exact** defaults.
+- `IM-29` Properties with logic → methods; public fields only for invariant-free plain data.
+- `IM-31` Nested types → `outer::Inner` or `OuterInner`.
+- `IM-32` `internal` → `pub(crate)`; `protected` → trait method or `pub(crate)` by use; `InternalsVisibleTo` tests → in-crate `#[cfg(test)]`.
 - `IM-33` Assembly → crate; namespace → module path.
 
 ### Failure and absence
-
-- `IM-03` `bool TryX(…, out T)` and a throwing `X(…)` for the same failure → one `fn x(…) -> Result<T, E>`; both rows point to it. A lone `TryX` → `Result<T, E>` when failure reasons differ, else `Option<T>`.
-- `IM-04` Expected-failure exceptions → one error variant per exception type and condition. Exception message text is not ported verbatim unless the MANIFEST says so; `Display` of the error carries the same facts.
-- `IM-05` The value of an `out` parameter after failure is not observable when the result is `Option` / `Result`.
-- `IM-06` Several `out` parameters → tuple or named struct.
-- `IM-07` Null guards on non-nullable reference parameters (`ArgumentNullException`, `is null` early returns) → `n/a`. Nullable `T?` → `Option<T>`.
-- `IM-20` Count-or-zero and `-1` sentinels → `Result<usize, E>` / `Option<usize>`. The failure condition stays the same; the buffer stays untouched on failure as in the source.
-- `IM-34` Negative-value guards on counts and sizes → `n/a` when the Rust parameter is unsigned. Upper bounds stay validated.
+- `IM-03` `bool TryX(…, out T)` + throwing `X(…)` for same failure → one `fn x(…) -> Result<T, E>` (both rows point to it); lone `TryX` → `Result<T, E>` if multiple failure reasons, else `Option<T>`.
+- `IM-04` Expected-failure exceptions → one error variant per exception type + condition (`Display` carries same facts; verbatim text only if MANIFEST requires).
+- `IM-05` `out` param value on failure is unobservable with `Option`/`Result`.
+- `IM-06` Multiple `out` params → tuple or named struct.
+- `IM-07` Null guards on non-nullable ref params (`ArgumentNullException`, `is null`) → `n/a`; nullable `T?` → `Option<T>`.
+- `IM-20` Count-or-zero / `-1` sentinels → `Result<usize, E>` / `Option<usize>` (same failure condition; buffer untouched on failure).
+- `IM-34` Negative-count/size guards → `n/a` for unsigned Rust params (keep upper-bound checks).
 
 ### Traits
-
-- `IM-08` Object-typed members (`Equals(object)`, non-generic `IComparable`, `IEnumerable`) → covered by typed trait impls; wrong-type branches → `n/a`.
-- `IM-10` `IParsable<T>` / `ISpanParsable<T>` → `FromStr` (plus an inherent `parse`). An ignored `IFormatProvider` is dropped.
-- `IM-11` `IEquatable<T>`, `IComparable<T>`, `==`, `<` … → `PartialEq`, `Eq`, `PartialOrd`, `Ord`, consistent with each other.
-- `IM-12` `ToString()` → `Display`; owned text when callers need it → `to_text()`.
-- `IM-13` `record` / `record struct` value equality → derives over the same fields.
-- `IM-14` `GetHashCode` values are not ported; only `Eq`/`Hash` consistency. Hash values that are persisted or emitted are ported exactly.
-- `IM-15` Interfaces → traits. Generic constraints → generics. `dyn` only where the source stores heterogeneous implementations.
-- `IM-16` Abstract hierarchy closed inside the assembly → enum (or sealed trait); open to consumers → trait.
-- `IM-17` Static classes → module functions. Extension methods on own types → inherent fns; on foreign types → extension trait.
-- `IM-27` Generic math interfaces (`INumber<T>` …) → traits implemented for the used types.
+- `IM-08` `object`-typed members (`Equals(object)`, non-generic `IComparable`/`IEnumerable`) → typed traits; wrong-type branches → `n/a`.
+- `IM-10` `IParsable<T>` / `ISpanParsable<T>` → `FromStr` (+ inherent `parse`); drop ignored `IFormatProvider`.
+- `IM-11` `IEquatable<T>`, `IComparable<T>`, `==`, `<`… → consistent `PartialEq`, `Eq`, `PartialOrd`, `Ord`.
+- `IM-12` `ToString()` → `Display`; owned text → `to_text()`.
+- `IM-13` `record` / `record struct` value equality → derives over same fields.
+- `IM-14` `GetHashCode` values not ported (only `Eq`/`Hash` consistency), unless persisted/emitted.
+- `IM-15` Interfaces → traits; generic constraints → generics; `dyn` only for heterogeneous storage.
+- `IM-16` Closed assembly abstract hierarchy → enum (or sealed trait); open → trait.
+- `IM-17` Static classes → module fns; extension methods → inherent fns (own types) or extension trait (foreign).
+- `IM-27` Generic math (`INumber<T>`…) → traits for used types.
 
 ### Resources, iteration, events, async
+- `IM-18` `IDisposable` → `Drop` (fallible/flushable → `close(self) -> Result<…>` + best-effort `Drop`; `ObjectDisposedException` → `n/a` when consuming `self` forbids reuse).
+- `IM-19` `IEnumerable<T>` → `impl Iterator<Item = T>` or named iterator; `List<T>`/`IReadOnlyList<T>` → `Vec<T>`/`&[T]` (preserve observable lazy re-enumeration).
+- `IM-24` Events/delegates → observer trait or owned callback + unsubscribe handle (preserve invocation order).
+- `IM-25` `async Task<T>` → MANIFEST hard spot (sync fn if no real I/O awaits).
+- `IM-26` `CancellationToken` → MANIFEST hard-spot cancel flag.
+- `IM-28` `const`/`static readonly` → `const`/`static`; static ctor → `LazyLock`/`OnceLock`.
 
-- `IM-18` `IDisposable` → `Drop`. A `Dispose` that can fail or must flush → `close(self) -> Result<…>` plus best-effort `Drop`. `ObjectDisposedException` after dispose → `n/a` when consuming `self` makes reuse impossible.
-- `IM-19` `IEnumerable<T>` results → `impl Iterator<Item = T>` or a named iterator type in public API. `List<T>` / `IReadOnlyList<T>` → `Vec<T>` / `&[T]`. Lazy re-enumeration semantics are kept where observable.
-- `IM-24` Events and delegates → observer trait or owned callback registered on the subject; a handle for unsubscribe; invocation order as in the source.
-- `IM-25` `async Task<T>` → the MANIFEST hard-spot decision. Without real I/O awaits → synchronous fn.
-- `IM-26` `CancellationToken` → the MANIFEST hard-spot decision (cancel flag type).
-- `IM-28` `const` / `static readonly` → `const` / `static`. Static constructor → `LazyLock` / `OnceLock`.
-
-### Text and formatting
-
-- `IM-21` `format` / `IFormatProvider` parameters the source ignores → removed. Used format strings → an explicit format enum. Culture is invariant unless the source uses culture on purpose (then hard spot).
-- `IM-22` Thread-static or pooled temporary text (`TempString`, rented `char[]`) → owned stack value `InlineText<N>` or a caller buffer.
-- `IM-23` `Span<char>` output that is ASCII by construction → `&mut [u8]` UTF-8 output.
-
-### Enums
-
-- `IM-30` Closed enum never built from external data → Rust `enum`. Enum parsed from wire/file data or cast from integers → newtype `struct Kind(u16)` with associated consts, so unknown values stay representable (C# enums are open). `[Flags]` → newtype with bit consts and `BitOr`/`BitAnd`. `Enum.ToString()` for unknown values prints the number in .NET; keep that.
+### Text, formatting, enums
+- `IM-21` Ignored `format`/`IFormatProvider` → drop; used format strings → format enum; invariant culture unless source intentionally localizes (hard spot).
+- `IM-22` TLS/pooled temp text (`TempString`, rented `char[]`) → `InlineText<N>` or caller buffer.
+- `IM-23` ASCII `Span<char>` output → `&mut [u8]` UTF-8.
+- `IM-30` Closed internal enum → Rust `enum`. Wire/file/cast enum → newtype `struct Kind(u16)` + consts (C# enums are open; preserve numeric `ToString()` for unknown values). `[Flags]` → newtype + bit consts + `BitOr`/`BitAnd`.
 
 ## 3) Semantic traps
 
-Check each trap that the unit touches during the source walk. A trap that changes an outcome is a behavior item.
+Check every touched trap in the source walk; any outcome change becomes a behavior item.
 
-### Strings
-
-- `string.Length`, indexers, `Substring`, `IndexOf` results count **UTF-16 units**; `str::len` counts bytes. Equal only for ASCII; prove ASCII or compute `encode_utf16().count()`.
-- C# strings may hold unpaired surrogates; `str` cannot. Input from `char` arrays or UTF-16 sources needs a decision.
-- Ordinal compare in .NET orders by UTF-16 unit; `str` `Ord` orders by code point. They differ for U+10000+ vs U+E000–U+FFFF. Sorted output with such text needs `encode_utf16` compare.
-- `StartsWith(string)`, `EndsWith(string)`, `IndexOf(string)`, `Compare`, `ToUpper()`, `ToLower()` without arguments are **culture-sensitive** in .NET. Find which one the source calls; `Ordinal` / `Invariant` variants map to byte or ASCII operations.
-- `ToUpperInvariant` maps one char to one char; `str::to_uppercase` may expand (`ß` → `SS`). Use `to_ascii_uppercase` when the source data is ASCII, else replicate per char.
-- `Encoding.UTF8.GetString` replaces invalid bytes with U+FFFD (`String::from_utf8_lossy` matches). `Encoding.ASCII` replaces with `?`. `File.ReadAllText` strips a BOM; `fs::read_to_string` keeps it.
-- `int.Parse` / `TryParse` with `NumberStyles.Integer` accept leading and trailing whitespace and a leading sign; Rust `str::parse` accepts no whitespace. Hex parse (`NumberStyles.HexNumber`) rejects `0x`.
-- Format strings: `X2` is upper-case, `x2` lower-case; `D`, `N`, padding, negative hex (two’s complement) must match exactly.
-
-### Numbers
-
-- C# integer arithmetic is **unchecked by default** (wraps); Rust release wraps but debug panics. Use `wrapping_*` where the source relies on wrap, `checked_*` where the source uses `checked`.
-- Shift counts are masked in C# (`x << 65` on `long` = `x << 1`); Rust overflows. Mask explicitly (`wrapping_shl`).
-- Integer division by zero throws in C#; Rust panics. Map to the source’s exception path when callers can hit it.
-- `Math.Round(x)` rounds half **to even**; `f64::round` rounds half away from zero. Use `round_ties_even` (stable since 1.77).
-- `double.ToString()` and Rust `{}` both print shortest round-trip, but exponent form differs (`1E+20` vs `100000000000000000000`). Port the exact formatting rule.
-- `double.Equals(NaN, NaN)` is true, `NaN == NaN` is false. Records with `double` fields use `Equals`. Rust `PartialEq` follows `==`; implement `Eq` by bits (`to_bits`) when the source relies on `Equals`.
-- `decimal` → dedicated decimal type (crate approval) or scaled integer; never `f64`.
-- `int` sizes and indexes → `usize` in Rust, but persisted or emitted widths keep their exact type (`i32` on the wire stays `i32`).
-
-### Collections and order
-
-- `Dictionary<K, V>` enumerates in insertion order while nothing is removed (implementation detail that tests often rely on); `HashMap` order is random. Observable order → insertion-ordered structure (`Vec` + index map) or `BTreeMap` when the source sorts.
-- `Dictionary.Add` throws on duplicate; `HashMap::insert` overwrites. Indexer get throws `KeyNotFoundException`; `get` returns `Option`. Keep the source outcome.
-- `List.Sort` / `Array.Sort` are unstable (introsort); LINQ `OrderBy` is stable. Rust `sort` is stable, `sort_unstable` is a different unstable order. Equal keys with observable order need a stable sort and an explicit tie rule; prove the source order with a fixture.
-- `Distinct` keeps the first occurrence; `GroupBy` orders groups by first appearance; `ToDictionary` throws on duplicates.
-- LINQ is lazy and re-runs per enumeration; side effects in the query repeat.
-
-### Types, equality, lifetime
-
-- Class equality defaults to reference identity; struct equality defaults to field-wise. Reference identity is observable only through `ReferenceEquals`, `==` on classes without override, or dictionary keys of class type.
-- `default(T)` of a struct is always the all-zero value and always valid. Rust `Default` must produce exactly that state.
-- Static constructors run lazily on first access; side effects and order matter → `LazyLock`.
-- Finalizers do not port; behavior they guarantee (release of OS handles) moves to `Drop`.
-
-### Concurrency and time
-
-- `lock` (Monitor) is **reentrant**; `Mutex` is not. A call chain that re-enters deadlocks. Redesign (lock once at the boundary, pass `&mut` inward) before porting the methods.
-- `Monitor.Wait` / `Pulse` → `Condvar` with a predicate loop.
-- .NET stores of object references have release semantics (safe publication), and the runtime keeps data-dependent reads ordered. Lock-free code that publishes objects through plain fields needs `Release` / `Acquire` atomics in Rust. `Interlocked.*` is a full fence → `SeqCst`, or a weaker ordering with a written argument. `Volatile.Read` → `Acquire`, `Volatile.Write` → `Release`.
-- `DateTime` ticks are 100 ns; `Kind` and local time are observable. `Stopwatch` → `Instant`. `TimeSpan` formatting is exact text.
-
-### Hidden meaning
-
-- Reflection, `dynamic`, expression trees, `AssemblyLoadContext`, DI containers, source generators: the meaning is in metadata, not in code. Each use is a hard spot with an explicit Rust design (registration functions, `macro_rules!`, `const` tables, `build.rs`).
-- Regex: .NET backtracking features (lookaround, backreferences, `RegexOptions`) do not exist in the `regex` crate. Hard spot.
+- **Strings:** `Length`/indexers/`Substring`/`IndexOf` count **UTF-16 units** (`str::len` counts UTF-8 bytes — prove ASCII or use `encode_utf16().count()`). Unpaired surrogates cannot live in `str` (decide). .NET ordinal compares UTF-16 units (`str::Ord` compares code points — differs for U+10000+ vs U+E000–U+FFFF; use `encode_utf16` compare if sorted). Argument-less `StartsWith`/`EndsWith`/`IndexOf`/`Compare`/`ToUpper`/`ToLower` are culture-sensitive (`Ordinal`/`Invariant` → byte/ASCII). `ToUpperInvariant` is 1:1 char (`str::to_uppercase` expands `ß` → `SS`). `UTF8.GetString` replaces invalid bytes with U+FFFD (`from_utf8_lossy`); `ASCII` replaces with `?`; `File.ReadAllText` strips BOM (`fs::read_to_string` keeps it). `int.Parse`/`NumberStyles.Integer` accept whitespace + sign (`str::parse` rejects whitespace); `HexNumber` rejects `0x`. Match `X2`/`x2`/`D`/`N`/padding/two's-complement negative hex exactly.
+- **Numbers:** C# arithmetic wraps unchecked by default (`wrapping_*` vs `checked_*`); shift counts mask (`wrapping_shl`); int div-by-zero throws (map, never panic). `Math.Round` rounds half to even (`f64::round_ties_even`, not `f64::round`). `double.ToString()` exponent formatting differs from `{}` (`1E+20` vs plain digits) — match exact rule. `double.Equals(NaN, NaN)` is `true` (used by records; use `to_bits` when relied on). Never map `decimal` to `f64` (use approved decimal crate or scaled int). Keep persisted/wire integer widths exact (`i32` stays `i32`).
+- **Collections & order:** `Dictionary` enumerates in insertion order without removals (`HashMap` is random → use `Vec`+index map or `BTreeMap` if order observable); `Dictionary.Add` throws on duplicate (`insert` overwrites); indexer throws `KeyNotFoundException` (`get` returns `Option`). `List.Sort`/`Array.Sort` are unstable vs LINQ `OrderBy` stable (prove equal-key order with fixture). `Distinct` keeps first; `GroupBy` orders by first appearance; `ToDictionary` throws on duplicates; LINQ re-runs lazily on each enumeration.
+- **Types & lifetime:** Unoverridden class equality uses reference identity (`ReferenceEquals`, class `==`, class dict keys); `default(T)` of structs is all-zero (`Default` must match); static ctors run lazily once (`LazyLock`); finalizer handle release moves to `Drop`.
+- **Concurrency & time:** ❗ `lock`/Monitor is **reentrant** (`Mutex` deadlocks on re-entry — redesign to lock once at boundary and pass `&mut` inward before porting). `Monitor.Wait`/`Pulse` → `Condvar` + predicate loop. .NET reference writes safely publish (`Release`/`Acquire` atomics for lock-free publication; `Interlocked.*` → `SeqCst` or justified weaker; `Volatile.Read`/`Write` → `Acquire`/`Release`). `DateTime` ticks = 100 ns (`Kind`/local observable); `Stopwatch` → `Instant`; match `TimeSpan` text exactly.
+- **Hidden meaning (hard spots):** Reflection, `dynamic`, expression trees, `AssemblyLoadContext`, DI containers, source generators → explicit registration/`macro_rules!`/`const` tables/`build.rs`. Backtracking regex (lookaround/backreferences) not in `regex` crate → hard spot.
 
 ## 4) Memory and ownership
 
-Central rule: a GC object graph becomes an **ownership tree plus indices**. Decide ownership per type before the body, and record it in the unit **Design** with the rejected C#-shaped form (usually `Arc<Mutex<_>>` or `Rc<RefCell<_>>`).
-
-### Classify every reference field
+Turn GC object graphs into an **ownership tree plus indices**; record ownership and rejected C#-shaped form in unit **Design** before body.
 
 | C# reference | Rust form |
 |--------------|-----------|
-| Owned child, one owner | value field, `Box<T>` when recursive or large |
-| Back-reference to parent | index into the owner’s arena, or parent passed as parameter |
-| Shared, immutable after build | `&'a T` when a scope outlives users; `Arc<T>` across threads; `Rc<T>` single thread |
-| Shared and mutated | arena + index owned by one place; synchronization only where the source synchronizes |
+| Owned child (1 owner) | Value field, or `Box<T>` if recursive/large |
+| Parent back-reference | Index into owner's arena, or pass parent param |
+| Shared immutable after build | `&'a T` (scoped), `Arc<T>` (cross-thread), `Rc<T>` (single-thread) |
+| Shared mutable | Arena + index owned by one place; sync only where source syncs |
 | Lazy cache | `Option<T>` / `OnceLock<T>` / `OnceCell<T>` |
-| Observer, callback | `Box<dyn Trait>` owned by the subject, or channel |
-| Pooled object reused after recycle | free list owned by the pool owner; `clear()` and reuse |
+| Observer / callback | `Box<dyn Trait>` owned by subject, or channel |
+| Recycled pooled object | Owner free list + `clear()` |
 
-### Ladder (first workable class wins)
+**Ladder (first workable class wins):** Owned `T` → `&T`/`&mut T` → `Copy` (small bitwise value) → `Clone` (snapshot; state cost) → `Box<T>`/`Box<[T]>` (recursive/large, not "was a class") → Arena + index/generational index → `Arc<T>`/`Rc<T>` (acyclic, immutable or documented interior mut) → `Mutex`/`RwLock`/atomics (matching source sync) → `unsafe` (MANIFEST sites only).
 
-| Class | Use when |
-|-------|----------|
-| Owned `T` (move) | Single owner. Default. |
-| `&T` / `&mut T` | Caller outlives the use; value not stored. |
-| `Copy` | Small, bitwise copy is the meaning. A C# `struct` alone is not enough. |
-| `Clone` | A snapshot is the meaning. State the cost. |
-| `Box<T>` / `Box<[T]>` | Recursive or large; one owner. Not “it was a class”. |
-| Arena + index / generational index | Many nodes, one lifetime; trees with parent links; graphs. |
-| `Arc<T>` / `Rc<T>` | True shared ownership, acyclic, immutable or documented interior mutation. |
-| `Mutex` / `RwLock` / atomics | The source synchronizes the same state. Same guarantee, documented lock order. |
-| `unsafe` | Only at MANIFEST-approved sites (Section 7). |
+❗ Never introduce `Arc<Mutex<_>>` or `Rc<RefCell<_>>` to imitate GC aliasing; design an owner with indices first, or book `BL-*`.
 
-Never introduce `Arc<Mutex<_>>` to imitate GC aliasing. When the source needs aliasing plus mutation, design an owner with indices first; when that fails, the unit books `BL-*`.
-
-### Common .NET shapes
-
-- **Field and node trees** (parent, children, siblings): one `Vec<Node>` per tree, `u32` indices, parent index per node. Recycling clears lengths and keeps capacity.
-- **Buffers shared by many views** (`ReadOnlyMemory<byte>` slices): borrow `&'a [u8]` when the buffer outlives the views; else one `Arc<[u8]>` plus offset and length per view.
-- **Registries built at startup, read everywhere**: build with `&mut`, then freeze into an immutable `Arc<Registry>` (or a `static` only when the MANIFEST approves process lifetime).
-- **DI lifetimes**: Transient → function returns owned `T`. Scoped → owned by the scope object, borrowed out. Singleton → owned by the process root. A singleton that holds a scoped service is a lifetime error; do not cover it with `Arc`.
-- **Dispose patterns**: deterministic `Drop`; `close(self) -> Result` when release can fail.
-
-### Allocation discipline
-
-- Hot path (per item, per byte after setup) does not allocate: no `String`, `Vec`, `Box`, `clone` of heap data, `format!`, `collect()` in the loop.
-- Allocation order: stack and borrows → reused buffers → arena → heap.
-- `HashMap` with the default SipHash is slower than .NET `Dictionary` for integer keys. Use an approved fast hasher or an own `BuildHasher` for internal integer-keyed maps; keep SipHash where keys come from untrusted input.
+- **Node trees:** `Vec<Node>` + `u32` indices + parent index (recycle by clearing length). **Shared buffer views:** `&'a [u8]` or `Arc<[u8]>` + offset/len. **Startup registries:** build with `&mut`, freeze into `Arc<Registry>` (`static` only if MANIFEST approves). **DI lifetimes:** Transient → owned `T`; Scoped → borrowed from scope; Singleton → process root (singleton holding scoped = lifetime error, never mask with `Arc`).
+- **Allocation discipline:** follow `tech-rust.md` § Performance and allocation. Note: default `HashMap` (SipHash) is slower than .NET `Dictionary` on integer keys — use an approved fast hasher for internal integer maps; keep SipHash for untrusted keys.
 
 ## 5) Strings and `Text`
 
-`Text` is the port’s owned string type: a 16-byte handle with absent, inline (≤ 15 bytes), static, shared (one ref-counted block), and lazy forms. The MANIFEST names the crate and path of the implementation. When the solution has none, the first unit that needs `Text` builds it to the specification below (an approved `unsafe` site, Section 7).
+`Text` is the port's 16-byte owned string handle (absent, inline ≤ 15 B, static, shared single ref-counted block, lazy). If the workspace lacks it, the first unit needing `Text` builds it to this exact contract (MANIFEST-approved `unsafe` site; contract changes require `BL-*`):
 
-### Rebuild specification
-
-Every point below is part of the contract. A `Text` that drops one is a deviation.
-
-**Layout (64-bit targets: x64, ARM64)**
-
-- `size_of::<Text>() == 16`, `align_of::<Text>() == 8`.
-- `size_of::<Option<Text>>() == 16`. The compiler only finds a niche in a type it knows has invalid values, so the tag byte is a `#[repr(u8)]` enum, not a raw `u8`: 16 inline-length variants (0–15) plus absent, static, shared, and lazy leave the other byte values free for `None`.
-- That tag byte selects the form; for the inline form its variant also encodes the length.
-- A 32-bit target needs a different layout and is a MANIFEST decision.
-
-**Forms**
+- **Layout (64-bit; 32-bit is MANIFEST decision):** `size_of::<Text>() == 16`, `align_of == 8`, `size_of::<Option<Text>>() == 16` via a `#[repr(u8)]` niche tag enum (16 inline-length variants `0..=15` + absent, static, shared, lazy — never raw `u8`).
+- **Forms:**
 
 | Form | Storage | Allocates | Clone |
 |------|---------|-----------|-------|
-| absent | tag only | no | copy |
-| inline | up to 15 UTF-8 bytes in the handle | no | copy |
-| static | `&'static str` pointer + length | no | copy |
-| shared | pointer to one heap block: header (atomic refcount, length) followed by the bytes | once at creation | one atomic increment |
-| lazy | pointer to a ref-counted node: recipe (function pointer + captured arguments) and a once-initialized baked `Text` | once at creation | one atomic increment |
+| absent | tag only (distinct from empty `""`) | no | copy |
+| inline | ≤ 15 UTF-8 bytes in handle (never truncates; ≥ 16 B → shared) | no | copy |
+| static | `&'static str` ptr + len (`const fn from_static`) | no | copy |
+| shared | 1 heap block: header (atomic refcount, len) + bytes (not `Arc<String>`/`Arc<str>` behind box) | once | atomic inc |
+| lazy | ref-counted node: recipe (fn ptr + captures) + once-baked `Text` | once | atomic inc |
 
-- Shared is a **single** allocation (header and bytes together). Not `Arc<String>` or `Arc<str>` behind a box: one indirection, one cache line for short texts.
-- Creating from `String` copies into the shared block; the `String` buffer cannot be reused because the header precedes the bytes.
-
-**Construction**
-
-- `Text::new(&str)`: inline when ≤ 15 bytes, else shared, sized exactly.
-- `Text::from_static(&'static str)` is a `const fn`.
-- `Text::format(fmt::Arguments)`: format into a 15-byte stack buffer first; on overflow, measure and allocate the shared block once at the exact size. No intermediate `String`.
-- `Text::lazy(recipe)`: stores the recipe; nothing is formatted until first read.
-- `Text::absent()`: distinct from `Text::new("")` (empty is inline with length 0).
-- `From<&str>` and `From<String>` copy (inline or shared). Static text uses `from_static` explicitly; a `From` impl cannot tell a `'static` borrow apart.
-
-**Access**
-
-- `as_str(&self) -> &str` and `Deref<Target = str>`. For lazy, the first access bakes the recipe exactly once (once-cell semantics), concurrently safe; later accesses return the baked text.
-- `is_absent()`, `len()`, `is_empty()`. `len()` is in UTF-8 bytes; the C# UTF-16 length is a separate, explicit method when a unit needs it.
-- Inline holds the complete text or nothing. Text is never truncated to fit; 16 bytes or more go to shared.
-
-**Equality, hash, ordering**
-
-- Inline, static, and shared compare and hash **by content** (byte-wise, C# ordinal). Equal content in different forms is equal and hashes equal.
-- Lazy compares and hashes by **recipe identity** (node pointer) and is never equal to a concrete form.
-- Because lazy breaks content equality, `Text` does **not** implement `Borrow<str>`. Map keys that need lookup by `&str` use a concrete-only key type (`TextKey`, never lazy) that implements `Borrow<str>` with a hash identical to `str`.
-- `Text` does not implement `Ord`. Ordinal ordering is the explicit `cmp_content`; sorted collections use `TextKey`.
-
-**Memory and threads**
-
-- `Text: Send + Sync`. Refcount increment uses `Relaxed`; decrement uses `Release`, and the last owner issues an `Acquire` fence before freeing (the `Arc` protocol).
-- `Drop` frees the shared block or lazy node at refcount zero; absent, inline, and static do nothing.
-- No interior mutation after construction except the one-time lazy bake.
-- `Debug` prints the form and the content (lazy: `lazy(unbaked)` until baked); `Display` prints the content and bakes lazy.
-
-**Required tests**
-
-- Compile-time size and niche assertions (`const _: () = assert!(size_of::<Text>() == 16);`, same for `Option<Text>`).
-- Inline / shared boundary at 15 and 16 bytes, including texts whose last character is multi-byte; empty vs absent.
-- Cross-form equality and hash equality (inline, static, shared with the same content); lazy never equal to concrete.
-- Clone and drop counts: no leak and no double free (allocation-counting test allocator).
-- Concurrent clone and drop from several threads; lazy baked exactly once under contention.
-- Miri run over the `unsafe` module when the MANIFEST lists Miri.
-
-### Which Rust type for which C# use
+- **Construction & access:** `Text::new(&str)` / `From<&str>` / `From<String>` inline ≤ 15 B else single shared block; `Text::format(fmt::Arguments)` formats into 15-byte stack buffer first, then exact single shared alloc (no temp `String`); `Text::absent()` ≠ `Text::new("")`; `as_str()` / `Deref<Target = str>` bakes lazy once (thread-safe); `is_absent()`, `len()` (UTF-8 bytes; separate UTF-16 method if needed), `is_empty()`.
+- **Equality, hash, ordering:** inline/static/shared compare and hash **by content** (byte-wise ordinal); lazy compares/hashes by **recipe identity** (never equal to concrete). ❗ Never use `Text::lazy` where callers observe equality, hashing, or map-key lookup. Do not implement `Borrow<str>` or `Ord` on `Text` (use concrete-only `TextKey` for `&str` map lookups / sorted collections, and explicit `cmp_content`).
+- **Memory & threads:** `Send + Sync`; `Arc` refcount protocol (`Relaxed` inc, `Release` dec, `Acquire` fence before drop); `Debug` prints form + content (`lazy(unbaked)` until baked); `Display` prints content (baking lazy).
+- **Required tests:** compile-time `size_of::<Text>() == 16` & `Option<Text> == 16`; 15/16 B boundary incl. multi-byte last char; empty vs absent; cross-form Eq/Hash + lazy ≠ concrete; alloc-counting clone/drop leak/double-free test; multi-thread clone/drop & single lazy bake; Miri if MANIFEST lists it.
 
 | C# use | Rust |
 |--------|------|
-| Read-only parameter (`string`, `ReadOnlySpan<char>`) | `&str` |
-| Stored or returned immutable text | `Text` |
-| Literal, `const`, `static readonly`, interned name | `Text::from_static` / `&'static str` |
-| Built step by step (`StringBuilder`, interpolation) | `Text::format(format_args!(…))`; `String` only while building in a loop |
-| Short text with a fixed maximum (`stackalloc char[N]`, `TryFormat`) | `InlineText<N>` or caller `&mut [u8]` |
-| `string?` | `Option<Text>`; parameter `Option<&str>` |
-| Display text that may never be read | `Text::lazy` (see equality rule) |
-| `char` as UTF-16 unit work | `u16`; `char` only for code-point logic |
-
-`InlineText<N>` is a small owned stack string (`[u8; N]` plus length, `Deref<Target = str>`). The first unit that needs it creates it next to `Text`.
-
-### Contract the port relies on
-
-- Absent ≠ empty. `Text::absent()` is reserved for “no text of its own” in display models; general nullable strings use `Option<Text>`.
-- Inline, static, and shared forms compare and hash **by content**, like C# ordinal string equality. A static and a copied `Text` with the same bytes are equal and hash equal.
-- Lazy forms compare and hash by **recipe identity** and never equal a concrete text. Therefore a lazy `Text` must not replace a C# `string` whose equality or hash a caller observes (keys, comparisons, dedup). Use a concrete form there.
-- Clone is O(1): copy for inline and static, one atomic increment for shared and lazy.
-- Text produced on a hot path stays inline (≤ 15 bytes) or static; longer hot-path text uses a caller buffer or `InlineText<N>`.
-- `Text` is `Send + Sync`; lazy bake runs at most once per node.
-
-Changes to the `Text` contract (equality semantics, inline capacity, niche for `Option<Text>`) are MANIFEST decisions and pass through `BL-*` during Phase 2.
+| Read-only param (`string`, `ReadOnlySpan<char>`) | `&str` |
+| Stored/returned immutable text | `Text` (display-only absent: `Text::absent()`) |
+| Literal / `const` / `static readonly` / interned | `Text::from_static` / `&'static str` |
+| `StringBuilder` / interpolation | `Text::format(format_args!(…))` (`String` only inside building loops) |
+| Fixed max short text (`stackalloc char[N]`, `TryFormat`, hot path > 15 B) | `InlineText<N>` (stack `[u8; N]` + len, `Deref<str>`) or `&mut [u8]` |
+| `string?` | `Option<Text>` / param `Option<&str>` |
+| Display text rarely read | `Text::lazy` (only when equality/hash unobserved) |
+| UTF-16 `char` work | `u16` (`char` only for code points) |
 
 ## 6) Optimizations
 
-Every unit records how each source optimization was handled: **mapped** (same idea, Rust tool), **adapted** (goal kept, mechanism changed), **dropped** (the reason does not exist in Rust). Dropping is never a reason to make the port slower than the source on a hot path.
+Record every source optimization as **mapped**, **adapted**, or **dropped** (never drop to make a hot path slower than .NET).
 
-### Mapped
-
-| .NET | Rust |
-|------|------|
-| `Span<T>`, `ReadOnlySpan<T>` | `&mut [T]`, `&[T]` |
-| `stackalloc`, `[InlineArray]` | `[T; N]` |
-| `readonly struct`, `in` parameters | `Copy` value or `&T` |
-| `ref struct` | struct with a lifetime parameter |
-| `BinaryPrimitives` | `from_be_bytes` / `to_be_bytes` / `from_le_bytes` |
-| `AggressiveInlining` | `#[inline]` (needed across crates) |
-| `Lazy<T>`, double-checked init | `OnceLock`, `LazyLock`, `OnceCell` |
-| `Interlocked`, `Volatile` | atomics with the matching `Ordering` |
-| `string.Intern`, static strings | `&'static str`, `Text::from_static` |
-| `IUtf8SpanFormattable`, `Utf8Formatter` | write into `&mut [u8]` |
-| Static abstract interface members | trait associated fns and consts |
-
-### Adapted
-
-| .NET | Rust |
-|------|------|
-| `ArrayPool<T>`, `MemoryPool<T>` | caller-owned reusable buffer; owner keeps capacity |
-| `ObjectPool<T>`, recycle pools | free list in the owner; `clear()` keeps capacity |
-| `[ThreadStatic]` scratch | caller buffer (preferred) or `thread_local!` (never across `.await`) |
-| `Memory<T>` stored in objects | borrow with lifetime, or `Arc<[T]>` + range |
-| `Vector128/256/512`, `Avx2`, `Sse`, `AdvSimd` | `std::arch` with `is_x86_feature_detected!` / NEON, plus scalar fallback; same results bit for bit |
-| `SearchValues`, vectorized `IndexOfAny` | approved `memchr` or a loop LLVM vectorizes; measure |
-| `FrozenDictionary`, `FrozenSet` | `match`, sorted slice + `binary_search`, `const` tables |
-| `Unsafe.As`, `MemoryMarshal`, bounds-check tricks | iterators, `chunks_exact`, slice patterns; `get_unchecked` only at approved `unsafe` sites |
-| `[SkipLocalsInit]` | zero init (usually free) or `MaybeUninit` at approved sites |
-| `sealed` for devirtualization | generics and enum dispatch |
-| Source generators for speed | `macro_rules!`, `const fn` tables, `build.rs` |
-| `ConcurrentDictionary` | sharded `RwLock<HashMap>` or approved crate |
-| `lock` on hot paths | single owner + `&mut`, atomics, or a lock with the same guarantee |
-| `ValueTask` pooling | synchronous fn, or plain future |
-
-### Dropped (reason does not exist in Rust)
-
-- GC tuning: `GC.KeepAlive`, `GCSettings`, Large Object Heap avoidance, pinning (`fixed`, `GCHandle`), pinned arrays.
-- Boxing avoidance via generic constraints (no boxing in Rust generics).
-- Tiered compilation, ReadyToRun, `AggressiveOptimization` (Rust is compiled optimized).
-- `WeakReference` / `ConditionalWeakTable` caches whose only purpose is GC cooperation (replace with explicit ownership).
-
-### Rust-only wins (use them)
-
-- Enums with data instead of class hierarchies; niche-optimized `Option`.
-- Monomorphization and `const` generics on hot paths; no virtual call per item.
-- Borrowed parse results (`&'a [u8]`) instead of copied fields.
-- No object header and no write barriers: small structs in `Vec` are dense; struct-of-arrays where access patterns allow.
-- Arena allocation for trees and graphs; one free per tree.
+- **Mapped:** `Span`/`ReadOnlySpan` → `&mut [T]`/`&[T]` · `stackalloc`/`[InlineArray]` → `[T; N]` · `readonly struct`/`in` → `Copy`/`&T` · `ref struct` → lifetime struct · `BinaryPrimitives` → `from/to_{be,le}_bytes` · `AggressiveInlining` → `#[inline]` · `Lazy<T>` → `OnceLock`/`LazyLock`/`OnceCell` · `Interlocked`/`Volatile` → atomics · `string.Intern` → `&'static str`/`Text::from_static` · `IUtf8SpanFormattable` → `&mut [u8]` · static abstract members → trait assoc fns/consts.
+- **Adapted:** `ArrayPool`/`MemoryPool` → caller reusable buffer · `ObjectPool` → owner free list + `clear()` · `[ThreadStatic]` → caller buffer or `thread_local!` (never across `.await`) · `Memory<T>` → `&'a [T]` or `Arc<[T]>` + range · SIMD (`Vector128/256/512`, `Avx2`, `Sse`, `AdvSimd`) → `std::arch` + runtime feature detect + bit-identical scalar fallback · `SearchValues`/`IndexOfAny` → approved `memchr` or measured LLVM loop · `FrozenDictionary`/`FrozenSet` → `match`, sorted slice + `binary_search`, `const` tables · `Unsafe.As`/`MemoryMarshal` → iterators, `chunks_exact`, slice patterns (`get_unchecked` only at approved `unsafe`) · `[SkipLocalsInit]` → zero init or approved `MaybeUninit` · `sealed` devirt → generics/enum dispatch · source generators → `macro_rules!`/`const fn`/`build.rs` · `ConcurrentDictionary` → sharded `RwLock<HashMap>` or approved crate · hot `lock` → single owner `&mut`/atomics/matching lock · `ValueTask` pooling → sync fn or plain future.
+- **Dropped:** GC tuning (`GC.KeepAlive`, `GCSettings`, LOH, `fixed`/`GCHandle`), generic boxing avoidance, Tiered/R2R/`AggressiveOptimization`, GC-only `WeakReference`/`ConditionalWeakTable`.
+- **Rust wins:** data-carrying enums + niche `Option`, monomorphization/`const` generics, borrowed parse slices (`&'a [u8]`), dense `Vec`/SoA without object headers or write barriers, arenas.
 
 ## 7) `unsafe`
 
-- Port crates start with `#![forbid(unsafe_code)]`. A crate with approved sites uses `#![deny(unsafe_code)]` and `#[expect(unsafe_code, reason = "…")]` only on the approved module, per the `tech-rust.md` suppression template.
-- Approved sites are listed in the MANIFEST (`Text`, SIMD kernels, OS calls such as the console code page). A new site is a `BL-*`.
-- Every `unsafe` block has `// SAFETY:` with aliasing, lifetime, validity, and `Send`/`Sync` arguments, and a test that exercises it (Miri when the site is pure Rust and the MANIFEST lists a Miri run).
+Follow `tech-rust.md` § Lints and suppressions and § Security (`#![forbid(unsafe_code)]`, `#[expect]`, `// SAFETY:`). Allow `unsafe` only at MANIFEST-approved sites (`Text`, SIMD kernels, OS calls); any new site is `BL-*`. Cover every `unsafe` block with an exercising test (plus Miri for pure-Rust sites when MANIFEST lists Miri).

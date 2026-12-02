@@ -1,7 +1,6 @@
 ---
 name: workflow-dream
-description: Consolidate and repair the repository's knowledge - domain pages, requirements, test content, and the trace between them and the code. Merges duplicates, resolves or cards contradictions, repairs stale links; never changes production code. Use on /dream, when knowledge has piled up, or when requirements, tests, and code have drifted apart.
-argument-hint: Mode touched or full, optionally an area
+description: Consolidate and repair domain pages, requirements, test content, and trace links without editing code. Use on /dream or knowledge drift.
 ---
 
 Execute `/dream` workflow.

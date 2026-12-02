@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 
@@ -7,13 +7,21 @@ namespace NetworkInspector.FrameBuilder.Tests.Stacks;
 /// </summary>
 internal sealed class FrameStackAutoInferenceTests
 {
+    #region Shared addresses
+
+    /// <summary>Ethernet destination address of every test frame; also the ARP target hardware address.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF]);
+
+    /// <summary>Ethernet source address of every test frame; also the ARP sender hardware address.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    #endregion
 
     #region EtherType inference
 
+    /// <summary>Ethernet over IPv4 receives the inferred EtherType 0x0800.</summary>
     [Test]
-    public async Task EthIPv4_SetsEtherType0x0800()
+    public async Task EthIPv4SetsEtherType0x0800()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
@@ -25,8 +33,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(etherType).IsEqualTo(EtherTypes.IPv4);
     }
 
+    /// <summary>Ethernet over IPv6 receives the inferred EtherType 0x86DD.</summary>
     [Test]
-    public async Task EthIPv6_SetsEtherType0x86DD()
+    public async Task EthIPv6SetsEtherType0x86DD()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv6Address srcIpv6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
@@ -39,8 +48,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(etherType).IsEqualTo(EtherTypes.IPv6);
     }
 
+    /// <summary>Ethernet over ARP receives the inferred EtherType 0x0806.</summary>
     [Test]
-    public async Task EthArp_SetsEtherType0x0806()
+    public async Task EthArpSetsEtherType0x0806()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         ArpLayer arp = new(1, _SrcMac, new IPv4Address(0xC0A80001), _DstMac, new IPv4Address(0xC0A80002));
@@ -55,8 +65,9 @@ internal sealed class FrameStackAutoInferenceTests
 
     #region IP Protocol inference
 
+    /// <summary>IPv4 over TCP receives the inferred Protocol 6 at frame byte 23.</summary>
     [Test]
-    public async Task EthIPv4Tcp_SetsProtocol6()
+    public async Task EthIPv4TcpSetsProtocol6()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
@@ -69,8 +80,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(protocol).IsEqualTo(IpProtocols.Tcp);
     }
 
+    /// <summary>IPv4 over UDP receives the inferred Protocol 17.</summary>
     [Test]
-    public async Task EthIPv4Udp_SetsProtocol17()
+    public async Task EthIPv4UdpSetsProtocol17()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
@@ -82,8 +94,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(protocol).IsEqualTo(IpProtocols.Udp);
     }
 
+    /// <summary>IPv4 over ICMPv4 Echo receives the inferred Protocol 1.</summary>
     [Test]
-    public async Task EthIPv4Icmp_SetsProtocol1()
+    public async Task EthIPv4IcmpSetsProtocol1()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
@@ -95,8 +108,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(protocol).IsEqualTo(IpProtocols.Icmp);
     }
 
+    /// <summary>IPv6 over TCP receives the inferred Next Header 6 at frame byte 20.</summary>
     [Test]
-    public async Task EthIPv6Tcp_SetsNextHeader6()
+    public async Task EthIPv6TcpSetsNextHeader6()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv6Address srcIpv6 = IPv6Address.FromBytes([0x20, 0x01, 0x0D, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
@@ -115,8 +129,9 @@ internal sealed class FrameStackAutoInferenceTests
 
     #region VLAN EtherType chaining
 
+    /// <summary>Ethernet/VLAN/IPv4 gets outer EtherType 0x8100 and inner VLAN EtherType 0x0800, both inferred.</summary>
     [Test]
-    public async Task EthVlanIPv4_SetsVlanEtherTypeAndInnerEtherType()
+    public async Task EthVlanIPv4SetsVlanEtherTypeAndInnerEtherType()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         VlanLayer vlan = new(100);
@@ -137,8 +152,9 @@ internal sealed class FrameStackAutoInferenceTests
 
     #region GetSize correctness
 
+    /// <summary>The summed header sizes plus payload of Ethernet/IPv4/TCP equal the built frame length.</summary>
     [Test]
-    public async Task GetSize_MatchesActualBuildLength_3Layer()
+    public async Task GetSizeMatchesActualBuildLength3Layer()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         IPv4Layer ip = new(new IPv4Address(0xC0A80001), new IPv4Address(0xC0A80002));
@@ -152,8 +168,9 @@ internal sealed class FrameStackAutoInferenceTests
         await Assert.That(actual).IsEqualTo(predicted);
     }
 
+    /// <summary>The summed header sizes of Ethernet/ARP equal the built frame length.</summary>
     [Test]
-    public async Task GetSize_MatchesActualBuildLength_2Layer()
+    public async Task GetSizeMatchesActualBuildLength2Layer()
     {
         EthernetLayer eth = new(_DstMac, _SrcMac);
         ArpLayer arp = new(1, _SrcMac, new IPv4Address(0xC0A80001), _DstMac, new IPv4Address(0xC0A80002));

@@ -90,6 +90,11 @@ How an application built on the base starts, where it runs, how it ends, and whe
     `Sample Application is stopping.` and the process ends with code 0.
   - **State:** active · **Met:** ⬜
   - **Proof:** test
+- **REQ-APP-VERB-STOP-SIGNAL** — Command-line verb runs of the application (`run`, `help`, `license show`, `license accept`) shall apply the two-stage stop-signal rule of REQ-APP-STOP-SIGNAL: the first stop signal (`Ctrl+C`, `Ctrl+Break`, or `SIGTERM`) shall write `{DisplayName} is stopping.` to standard error, cancel the in-flight client request in attached mode without stopping the attached application server, or run the orderly shutdown of the standalone core (closing plugins and settings without partial files) in standalone mode before exiting with code 0; when shutdown still waits one second later, standard error shall name what it waits for and say that a second signal ends it at once; a second stop signal during shutdown shall end the process within one second with exit code 130 after naming the interrupted step on standard error (extends REQ-APP-STOP-SIGNAL, REQ-AGENT-CLI).
+  - **Done when:** A standalone `sample run` executing a command that waits for cancellation receives one stop signal, writes `Sample Application is stopping.` to standard error, closes cleanly without partial files, and exits 0; an attached `sample run` cancelled by one stop signal exits 0 while the attached server stays running; when a standalone command or closing step ignores cancellation, one second later standard error names the step and says that `Ctrl+C` again ends it at once, and a second stop signal ends the run within one second with exit code 130 naming the step.
+  - **State:** active · **Met:** ✅
+  - **Proof:** test
+  - **Built in:** [`NetworkInspector.BaseApp/Hosting/VerbRunner.cs`](../../NetworkInspector.BaseApp/Hosting/VerbRunner.cs) `VerbRunner.RunAsync`, [`NetworkInspector.BaseApp/Hosting/AppStop.cs`](../../NetworkInspector.BaseApp/Hosting/AppStop.cs) `AppStop.SetActivity`
 - **REQ-APP-CLOSING-WORK** — The application and plugins shall be able to register closing work that runs first in the
     orderly shutdown, while jobs, settings, and the UI state are still usable, each piece bounded by the limit
     `app.closingWait` (default 5 s, 1 s to 10 min, may be off); then the jobs are cancelled and waited for, the state is
@@ -113,7 +118,7 @@ How an application built on the base starts, where it runs, how it ends, and whe
     the same sections.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp/Hosting/CloseReport.cs`](../../NetworkInspector.BaseApp/Hosting/CloseReport.cs) `CloseReport`, [`NetworkInspector.BaseApp/Hosting/AppExitCommand.cs`](../../NetworkInspector.BaseApp/Hosting/AppExitCommand.cs) `AppExitResult`, [`NetworkInspector.BaseApp/Hosting/DesktopCloseFlow.cs`](../../NetworkInspector.BaseApp/Hosting/DesktopCloseFlow.cs) `DesktopCloseFlow`, [`NetworkInspector.BaseApp/Components/Shell/CloseQuestionPopup.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/CloseQuestionPopup.razor.cs) `CloseQuestionPopup`, [`NetworkInspector.BaseApp.Core/Ui/BasePopups.cs`](../../NetworkInspector.BaseApp.Core/Ui/BasePopups.cs) `BasePopups.CloseQuestion`
+  - **Built in:** [`NetworkInspector.BaseApp/Hosting/CloseReport.cs`](../../NetworkInspector.BaseApp/Hosting/CloseReport.cs) `CloseReport`, [`NetworkInspector.BaseApp/Hosting/DesktopCloseFlow.cs`](../../NetworkInspector.BaseApp/Hosting/DesktopCloseFlow.cs) `DesktopCloseFlow`, [`NetworkInspector.BaseApp/Components/Shell/CloseQuestionPopup.razor.cs`](../../NetworkInspector.BaseApp/Components/Shell/CloseQuestionPopup.razor.cs) `CloseQuestionPopup`
 - **REQ-APP-AGENT-EXIT** — The system shall let an agent end the application by command without a confirmation popup;
     the answer shall list what the exit affected.
   - **Done when:** An agent runs `app.exit` with `confirm`; the answer lists the open windows and running jobs; the

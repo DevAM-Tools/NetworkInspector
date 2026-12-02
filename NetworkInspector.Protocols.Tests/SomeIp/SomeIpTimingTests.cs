@@ -76,6 +76,22 @@ internal sealed class SomeIpTimingTests : SomeIpPayloadKit
 
     #region Pairing
 
+    /// <summary>
+    /// Verifies that the timing container carries no value: the key its populator uses to find the effect is internal and
+    /// never reaches a filter or an export.
+    /// </summary>
+    [Test]
+    public async Task TheTimingContainerShowsNoInternalKey()
+    {
+        using SomeIpTestStack s = _Stack();
+        Packet request = s.ParseAt(_Message(0x00, 3), _At(1));
+        Packet response = s.ParseAt(_Message(0x80, 3), _At(2));
+
+        await Assert.That(s.Count(response, "someip.timing")).IsEqualTo(1);
+        await Assert.That(s.U64s(response, "someip.timing")).IsEmpty();
+        await Assert.That(s.U64s(response, "someip.timing.request_in")).IsEquivalentTo(One((ulong)request.Id.Value));
+    }
+
     [Test]
     public async Task ADiscardedSegmentStartCannotReplaceAPendingRequest()
     {

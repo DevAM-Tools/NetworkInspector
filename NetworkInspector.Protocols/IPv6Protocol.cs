@@ -559,7 +559,7 @@ public sealed partial class IPv6Protocol : IProtocol
 
         // The finally block runs on every exit (error results and exceptions included), so the scope cannot leak and the
         // packet is always marked as parsed once, even when its first parse failed.
-        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? previousAddresses = _ThreadCache;
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? previousAddresses = _ThreadCache;
         uint previousUdpLength = UdpTransportLength;
         UdpTransportLength = 0;
         bool previousFamily = ActiveIpLayer.IsIpv6;
@@ -804,10 +804,12 @@ public sealed partial class IPv6Protocol : IProtocol
         string nxtTextEager = DisplayTables.GetIpProtocolDisplayText(nextHeader);
         protoField.AppendWithCustomText(_NextHeaderFieldId, FieldValue.NewU64(nextHeader), nxtTextEager);
 
-        // Cache IPv6 addresses in the thread-local field directly on this protocol
-        // so downstream transport protocols (TCP, UDP) can read them without
-        // sibling-walk field-tree navigation.
-        _SetCachedAddresses(parentField.Packet, src, dst, header.HopLimit);
+        // Cache IPv6 addresses, hop limit, and declared upper-layer length in the thread-local field directly on this
+        // protocol so downstream transport protocols (TCP, UDP, ICMPv6) can read them without sibling-walk tree navigation.
+        int upperLayerLength = payloadLength == 0
+            ? -1
+            : payloadLength - extTotalLen;
+        _SetCachedAddresses(parentField.Packet, src, dst, header.HopLimit, upperLayerLength);
 
         // Dispatch to next protocol using the final next-header value (after walking extension chain)
         int payloadStart = extOffset; // after fixed header + all extension headers
@@ -1232,8 +1234,9 @@ public sealed partial class IPv6Protocol : IProtocol
 
     /// <summary>
     /// Per-thread cache for the current packet's IPv6 src/dst addresses.
-    /// Written by <see cref="IProtocol.Parse"/> before dispatching; consumed by downstream
-    /// protocols (TCP, UDP). Null means no data cached yet on this thread.
+    /// Written by <see cref="IProtocol.Parse"/> before dispatching; read by the protocols above it through
+    /// <see cref="EnclosingIp"/> during their Parse only, never from a lazy populator or a deferred text (the slot describes
+    /// whatever this thread parses right now). Null means no data cached yet on this thread.
     /// <para>
     /// Why thread-static: transport protocols need the addresses for every segment (checksum pseudo header,
     /// stream key). Reading them from this per-thread slot avoids a field-tree walk to the sibling ipv6 node, and
@@ -1246,30 +1249,39 @@ public sealed partial class IPv6Protocol : IProtocol
     /// </para>
     /// </summary>
     [ThreadStatic]
-    private static (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? _ThreadCache;
+    private static (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? _ThreadCache;
 
     /// <summary>
-    /// Caches the IPv6 src/dst addresses and the hop limit for the current packet on this thread. The hop limit travels
-    /// with the addresses because ICMPv6 needs it while it parses, also in the mode that builds no field tree (where the
-    /// IPv6 container and its bytes do not exist), and the index must not depend on that mode.
+    /// Caches the IPv6 src/dst addresses, hop limit, and declared upper-layer length for the current packet on this thread.
+    /// The hop limit and upper-layer length travel with the addresses because ICMPv6 needs them while it parses, also in the
+    /// mode that builds no field tree (where the IPv6 container and its bytes do not exist), and the index and lazy populator
+    /// must not depend on that mode.
     /// </summary>
     /// <param name="packet">The packet being parsed.</param>
     /// <param name="src">Source address.</param>
     /// <param name="dst">Destination address.</param>
     /// <param name="hopLimit">Hop limit of the active IPv6 header.</param>
+    /// <param name="upperLayerLength">
+    /// Payload length minus walked extension-header bytes, or <c>-1</c> when the IPv6 payload length field is <c>0</c>
+    /// (jumbogram or unknown length). Sync: <see cref="EnclosingIpLayer.IsCut"/>, <see cref="EnclosingIp.TryGetActive"/>.
+    /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void _SetCachedAddresses(Packet packet, IPv6Address src, IPv6Address dst, byte hopLimit)
-        => _ThreadCache = (packet, src, dst, hopLimit);
+    private static void _SetCachedAddresses(
+        Packet packet, IPv6Address src, IPv6Address dst, byte hopLimit, int upperLayerLength)
+        => _ThreadCache = (packet, src, dst, hopLimit, upperLayerLength);
 
     /// <summary>
     /// Attempts to read the cached hop limit for the specified packet; false when nothing is cached for it.
     /// Like the addresses it describes the innermost IPv6 layer parsed so far, and it is valid only while the IPv6 parse is
     /// still on the call stack (the entry is cleared in the <c>finally</c> block of <c>Parse</c>).
     /// </summary>
+    /// <param name="packet">The packet whose active IPv6 header is queried.</param>
+    /// <param name="hopLimit">Hop limit of the active IPv6 header when found; 0 otherwise.</param>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedHopLimit(Packet packet, out byte hopLimit)
     {
-        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? c = _ThreadCache;
         if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             hopLimit = c.Value.HopLimit;
@@ -1281,13 +1293,41 @@ public sealed partial class IPv6Protocol : IProtocol
     }
 
     /// <summary>
+    /// Attempts to read the declared upper-layer payload length of the IPv6 header this thread parses for
+    /// <paramref name="packet"/>.
+    /// </summary>
+    /// <param name="packet">The packet whose active IPv6 header is queried.</param>
+    /// <param name="upperLayerLength">
+    /// Payload length minus walked extension-header bytes (<c>-1</c> when the header's payload length is <c>0</c>) when
+    /// found; 0 otherwise.
+    /// </param>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool TryGetCachedUpperLayerLength(Packet packet, out int upperLayerLength)
+    {
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? c = _ThreadCache;
+        if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
+        {
+            upperLayerLength = c.Value.UpperLayerLength;
+            return true;
+        }
+
+        upperLayerLength = 0;
+        return false;
+    }
+
+    /// <summary>
     /// Attempts to read the cached IPv6 addresses for the specified packet.
     /// Checks the packet object identity.
     /// </summary>
+    /// <param name="packet">The packet whose active IPv6 header is queried.</param>
+    /// <param name="src">Cached IPv6 source address when found; default otherwise.</param>
+    /// <param name="dst">Cached IPv6 destination address when found; default otherwise.</param>
+    /// <returns><see langword="true"/> when this thread holds the active IPv6 cache entry for <paramref name="packet"/>.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool TryGetCachedAddresses(Packet packet, out IPv6Address src, out IPv6Address dst)
     {
-        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit)? c = _ThreadCache;
+        (Packet Owner, IPv6Address Src, IPv6Address Dst, byte HopLimit, int UpperLayerLength)? c = _ThreadCache;
         if (c.HasValue && ReferenceEquals(c.Value.Owner, packet))
         {
             src = c.Value.Src;

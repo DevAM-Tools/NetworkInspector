@@ -19,7 +19,7 @@
     <ProjectReference Include="..\NetworkInspector.Licensing\NetworkInspector.Licensing.csproj" />
     <!-- SemanticVersion: the identity version is checked as a semantic version (a plugin compares it with its required host version). -->
     <ProjectReference Include="..\NetworkInspector.Plugins.Abstractions\NetworkInspector.Plugins.Abstractions.csproj" />
-    <!-- PluginLimits (the five plugin limits of BaseAppLimits.All); the loader project is used from Step 10 (PluginCalls and PluginGuard) and Step 12 (PluginLoader). -->
+    <!-- PluginLimits (the five plugin limits of BaseAppLimits.All), PluginLoader, PluginLifecycle, PluginCalls, and PluginGuard. -->
     <ProjectReference Include="..\NetworkInspector.Plugins.Loader\NetworkInspector.Plugins.Loader.csproj" />
     <ProjectReference Include="..\NetworkInspector.Settings\NetworkInspector.Settings.csproj" />
     <ProjectReference Include="..\NetworkInspector.Limits\NetworkInspector.Limits.csproj" />

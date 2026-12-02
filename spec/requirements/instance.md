@@ -42,7 +42,7 @@ messages, and application-owned settings to it. Terms: [UI terms](../../docs/dom
     job with the instance text `counter 1` is refused with a sentence naming the form.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs) `_IsInstanceForm`, [`NetworkInspector.BaseApp.Core/Messages/MessageHub.cs`](../../NetworkInspector.BaseApp.Core/Messages/MessageHub.cs) `Emit`, [`NetworkInspector.BaseApp.Core/Commands/Base/JobCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/JobCommands.cs), [`NetworkInspector.BaseApp.Core/Commands/Base/MessageCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/MessageCommands.cs)
+  - **Built in:** [`NetworkInspector.Jobs/JobManager.cs`](../../NetworkInspector.Jobs/JobManager.cs) `_IsInstanceForm`, [`NetworkInspector.BaseApp.Core/Messages/MessageHub.cs`](../../NetworkInspector.BaseApp.Core/Messages/MessageHub.cs) `Emit`, [`NetworkInspector.BaseApp.Core/Commands/Base/JobCommands.cs`](../../NetworkInspector.BaseApp.Core/Commands/Base/JobCommands.cs) `JobCommands`
 - **REQ-INSTANCE-SETTINGS-OWNER** — An instance of a scope kind shall take its settings either from the base or from a
     settings manager the application hands over when it adds the instance; the Settings page, the pending set, and the
     settings commands shall work the same on both, and the base shall neither store nor dispose a manager it was handed

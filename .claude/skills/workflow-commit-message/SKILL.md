@@ -1,10 +1,6 @@
 ---
 name: workflow-commit-message
-description: >-
-  Write a specific English commit message for a named scope: named outcomes,
-  before/after, and examples. Update CHANGELOG.md on release or when asked.
-  Use on /commit-message.
-argument-hint: Name the scope (required)
+description: Write a specific English commit message for a named scope (and CHANGELOG.md on release). Use on /commit-message.
 ---
 
 Execute `/commit-message` workflow.

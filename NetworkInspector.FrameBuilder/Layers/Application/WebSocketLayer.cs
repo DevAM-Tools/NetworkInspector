@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -33,15 +33,29 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public readonly struct WebSocketLayer : IStreamProducer
 {
+    #region Frame definition
+
     /// <summary>The RFC 6455 base payload-length sentinel indicating 16-bit extended length.</summary>
     private const byte _Len16Sentinel = 126;
 
     /// <summary>The RFC 6455 base payload-length sentinel indicating 64-bit extended length.</summary>
     private const byte _Len64Sentinel = 127;
 
+    /// <summary>Largest opcode: the opcode field is the low 4 bits of byte 0 (RFC 6455 §5.2).</summary>
+    /// <remarks>FACT: the width of the opcode field; a larger value would set FIN or RSV bits.</remarks>
+    private const byte _MaxOpcode = 0x0F;
+
+    /// <summary>Largest control frame payload (RFC 6455 §5.5); control frames never use an extended length.</summary>
+    /// <remarks>FACT: the RFC 6455 control frame bound; <see cref="WebSocketFrameOptions.AllowMalformedControlFrame"/> lifts it for tests.</remarks>
+    private const int _MaxControlPayloadLength = 125;
+
     /// <summary>Caller-owned payload view; referenced, not copied.</summary>
     private readonly ReadOnlyMemory<byte> _Payload;
+
+    /// <summary>Validated 4-bit opcode; it never touches the FIN and RSV bits of byte 0.</summary>
     private readonly byte _Opcode;
+
+    /// <summary>FIN, RSV and masking options of the frame.</summary>
     private readonly WebSocketFrameOptions _Options;
 
     /// <summary>
@@ -57,17 +71,43 @@ public readonly struct WebSocketLayer : IStreamProducer
     /// </param>
     /// <param name="options">
     /// Frame-level options (FIN, RSV bits, masking key).
-    /// Default encodes a single unmasked FIN frame — typical for server→client frames.
+    /// Default (also <c>default(WebSocketFrameOptions)</c>) encodes a single unmasked FIN frame — typical
+    /// for server→client frames.
     /// For client→server frames, supply a non-<see langword="null"/>
     /// <see cref="WebSocketFrameOptions.MaskingKey"/>.
     /// </param>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="opcode"/> exceeds 0x0F.</exception>
+    /// <exception cref="ArgumentException">
+    /// A control frame (opcode 0x8 to 0xF) has a payload above 125 bytes or no FIN, and
+    /// <see cref="WebSocketFrameOptions.AllowMalformedControlFrame"/> is not set.
+    /// </exception>
     public WebSocketLayer(ReadOnlyMemory<byte> payload, byte opcode, WebSocketFrameOptions options = default)
     {
+        // RFC 6455 §5.2: a wider value would overwrite FIN and RSV1..3 in byte 0 (for example 0x81 instead of 0x01).
+        if (opcode > _MaxOpcode)
+        {
+            throw new ArgumentOutOfRangeException(nameof(opcode), opcode, "WebSocket opcode must not exceed 0x0F.");
+        }
+
+        // RFC 6455 §5.5: control frames carry at most 125 bytes and must not be fragmented. A parser test that needs
+        // the malformed frame opts in explicitly.
+        bool isControl = (opcode & 0x08) != 0;
+        if (isControl && !options.AllowMalformedControlFrame && (payload.Length > _MaxControlPayloadLength || !options.Fin))
+        {
+            throw new ArgumentException(
+                Invariant($"WebSocket control frame (opcode 0x{opcode:X1}) needs FIN and at most 125 payload bytes, ")
+                + Invariant($"received {payload.Length} bytes with FIN {options.Fin}; set AllowMalformedControlFrame to build it."),
+                nameof(payload));
+        }
+
         _Payload = payload;
         _Opcode = opcode;
         _Options = options;
     }
+
+    #endregion
+
+    #region Frame encoding
 
     /// <inheritdoc />
     /// <remarks>
@@ -182,6 +222,9 @@ public readonly struct WebSocketLayer : IStreamProducer
     /// The key bytes are extracted in network byte order (most-significant byte first),
     /// so key[0] = bits 31-24, key[1] = bits 23-16, etc.
     /// </remarks>
+    /// <param name="src">Unmasked payload.</param>
+    /// <param name="dst">Destination of at least <paramref name="src"/> length; must not overlap <paramref name="src"/>.</param>
+    /// <param name="key">32-bit masking key in network byte order.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _ApplyMask(ReadOnlySpan<byte> src, Span<byte> dst, uint key)
     {
@@ -207,4 +250,6 @@ public readonly struct WebSocketLayer : IStreamProducer
             dst[i] = (byte)(src[i] ^ keys[i & 3]);
         }
     }
+
+    #endregion
 }

@@ -29,17 +29,23 @@ export function attach(button, bridge) {
         return;
       }
 
-      let text;
+      let result;
       try {
         // Desktop window: the native clipboard; the trusted-event checks above stay the gate in both hosts.
         const desktop = desktopClipboard();
-        text = desktop ? await desktop.readText() : await navigator.clipboard.readText();
+        result = desktop ? await desktop.readText() : await navigator.clipboard.readText();
       } catch {
         await report(bridge, 'refused', 0);
         return;
       }
 
-      entry.bytes = new TextEncoder().encode(text);
+      if (result && typeof result === 'object' && typeof result.oversizedBytes === 'number') {
+        // DesktopBridge pre-checked ui.clipboardReadSize without copying the huge text into WebView script memory.
+        await report(bridge, 'ok', result.oversizedBytes);
+        return;
+      }
+
+      entry.bytes = new TextEncoder().encode(typeof result === 'string' ? result : '');
       await report(bridge, 'ok', entry.bytes.length);
     } finally {
       // The server's answer to the report has taken or dropped the bytes (or the circuit is gone): forget them either way.
@@ -49,6 +55,12 @@ export function attach(button, bridge) {
   };
   button.addEventListener('click', entry.listener);
   buttons.set(button, entry);
+
+  // The button renders before this attach runs (one interop round trip later), and a click in between does nothing. The marker
+  // tells a UI test or an agent driving the page that a click now reads the clipboard. Sync: PasteButton.razor (data-test=paste),
+  // the [data-paste-ready=true] selectors in NetworkInspector.BaseApp.UiTest (LayoutTransferTests, DesktopPageTests,
+  // ClipboardJourneyTests).
+  button.dataset.pasteReady = 'true';
 }
 
 /** Hands the kept bytes over once (the server streams them) and forgets them. The button stays claimed until the click's report
@@ -77,6 +89,7 @@ export function detach(button) {
   if (entry) {
     button.removeEventListener('click', entry.listener);
     buttons.delete(button);
+    delete button.dataset.pasteReady;
   }
 }
 

@@ -12,6 +12,7 @@ global using System.IO;
 global using System.Linq;
 global using System.Reflection;
 global using System.Runtime.CompilerServices;
+global using System.Runtime.InteropServices;
 global using System.Text;
 global using System.Text.Json;
 global using System.Text.Json.Nodes;
@@ -64,6 +65,10 @@ global using NetworkInspector.Plugins.Abstractions;
 global using NetworkInspector.Plugins.Loader;
 global using NetworkInspector.Plugins.Registry;
 global using NetworkInspector.Licensing;
+#endregion
+
+#region NetworkInspector.Sources
+global using NetworkInspector.Sources.Live;
 #endregion
 
 #region NetworkInspector.CLI

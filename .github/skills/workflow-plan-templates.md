@@ -6,40 +6,34 @@ Load at `workflow-plan.md` Stage 6. Rules live there.
 
 1. Step Overview (linked rows)
 2. Expected Experience
-3. Requirements — links to area files
-4. Test cases — index only; cards live in `spec/tests/`
+3. Requirements (links to area files)
+4. Test cases (index; cards live in `spec/tests/`)
 5. Summary / Context Anchor
 6. Target Solution
 7. Slices
-8. API and interfaces — immediately before the steps
-9. Steps (Shared Block; last = Requirements fit + `{n}R`)
+8. API and interfaces (immediately before steps)
+9. Steps (Shared Block; last = Requirements fit)
 10. Edge Cases and Risks
-11. Decisions & Trade-offs (`C{n}`; omit when none)
-12. Open Questions (each blocker per `tech-reporting.md`)
+11. Decisions & Trade-offs (`C{n}`; omit if none)
+12. Open Questions (blockers per `tech-reporting.md`)
 13. Closing Summary
-14. Task Checklist
 
 ## Step Overview
 
-Narrow table. ❗ Link every Step cell to its block (`#` + GitHub slug of the heading: lowercase, punctuation other than `-` dropped, spaces → `-`). Link `Step {n}R` to the block of Step `{n}`.
+Keep narrow. Link every Step cell to its heading (`#` + GitHub slug: lowercase, drop punctuation except `-`, spaces → `-`).
 
 ```markdown
 | Step | Status | Delivers |
 |------|--------|----------|
 | [Step 1 — Create export](#step-1---create-export) | ⬜ | {one sentence} |
-| [Step 1R — Review Step 1](#step-1---create-export) | ⬜ | Zero Error findings |
 | [Step 2 — Requirements fit](#step-2---requirements-fit) | ⬜ | Every requirement Met |
-| [Step 2R — Review Step 2](#step-2---requirements-fit) | ⬜ | Zero Error findings |
 ```
 
 ## Expected Experience
 
-Directly after Step Overview. Aggregates step `Experience`; adds no new claim.
-
-- No phases: one block `### Result`. Phases (>10 steps or several areas): one block `### Phase {P} — {title}` per phase, in step order; each step in exactly one phase.
-- Describe the cumulative state. Mark what is new with `New:`.
-- `How to try` is a runnable command, Playwright spec, or usage snippet.
-- Each `Not yet` is covered by a later phase or Out. The last block’s is `nothing` or Out.
+Place directly after Step Overview; aggregate step `Experience` without new claims.
+- Use `### Result` when unphased; use `### Phase {P} — {title}` when phased (>10 steps or multiple areas; each step in one phase).
+- Describe cumulative state; mark additions with `New:`. Provide a runnable `How to try`. Cover every `Not yet` in a later phase or Out (last block: `nothing` or Out).
 
 ```markdown
 ## Expected Experience
@@ -47,7 +41,7 @@ Directly after Step Overview. Aggregates step `Experience`; adds no new claim.
 ### Phase 1 — Create and list exports
 Steps: [Step 1](#step-1---create-export) · [Step 2](#step-2---list-exports)
 After this phase a person can: create an export and see it listed.
-They should see: one row per export; a duplicate name shows an error.
+They should see: one row per export; duplicate name shows an error.
 How to try: `dotnet run --project src/App -c Release -- export create Report`
 Not yet: deleting an export.
 ```
@@ -60,8 +54,6 @@ Not yet: deleting an export.
 Source: [spec/requirements/export.md](../spec/requirements/export.md) — REQ-EXPORT-CREATE, REQ-EXPORT-NO-DUPLICATE
 ```
 
-Reject the plan when a requirement in scope cannot be observed by a user.
-
 ## Test cases
 
 ```markdown
@@ -70,11 +62,11 @@ Reject the plan when a requirement in scope cannot be observed by a user.
 | [TEST-EXPORT-NO-DUPLICATE](../spec/tests/export.md#test-export-no-duplicate) | Duplicate name rejected | [Step 2](#step-2---list-exports) | ⬜ |
 ```
 
-Status mirrors the card’s `Status`. Test code in a plan is welcome; it never replaces **Content**.
+Mirror card `Status`. Plan test code never replaces card **Content**.
 
 ## Summary / Context Anchor
 
-Every line is required. An empty one says `none`.
+Include every line; write `none` when empty.
 
 ```markdown
 ## Summary / Context Anchor
@@ -82,74 +74,63 @@ Every line is required. An empty one says `none`.
 **Goal:** {one sentence: what exists after the last step}
 **Loaded skills:** tech-csharp.md, tech-test.md, tech-tunit.md, tech-docs.md, tech-spec.md, tech-sweep.md
 **Read:** architecture Overview, § Export · domain § Export names · missing: docs/concepts.md
-**Sweep:** {the table of `tech-sweep.md`}
-**Councils:** {links, or `none`} · **Decision Loop:** {n} iterations
+**Sweep:** {table of `tech-sweep.md`}
+**Councils:** {links or `none`} · **Decision Loop:** {n} iterations
 **Topics:**
-- Outcomes: {what was settled} ({Covered: source | Assumption | Decision: Q{n} or C{n} | n/a — why})
+- Outcomes: {settled decision} ({Covered: source | Assumption | Decision: Q{n} or C{n} | n/a — why})
 - {one line per Stage 3 topic, in table order}
-**Assumptions:** {the default taken — what changes if it is wrong}
+**Assumptions:** {default taken — what changes if wrong}
 **Step dependencies:** Step 2 → Step 1 · Step 3 → Step 1, Step 2
 **Coverage:** {both tables of § Coverage tables}
 ```
 
 ## Target Solution
 
-- The concrete end state: types, files, APIs, data flow, invariants, algorithms, shown in snippets. Not a slogan. No step order.
-- Map every requirement to a design element. Do not paste Done-when. Extra design with no requirement: justify or cut.
-- SSOT for final file layout, data flow, invariants, algorithms. **API and interfaces** is the SSOT for signatures. A primary-file `After` that differs from either is an incomplete plan.
-- **Limits:** one row per limit. A limit without threat or posture is incomplete. Each limit gets the limit cases of `tech-test.md` as cards.
-- **Doc delta:** Overview rows and sections, concept and domain entries, README sections, guides, and decision records the end state changes, one line each. A new decision with rejected options, and every agreed architecture change, gets a decision record. Domain facts land in `docs/domain/`.
+- Show concrete end state in snippets (types, files, APIs, data flow, invariants, algorithms); no slogans or step order.
+- Map every requirement to a design element (do not paste Done-when); justify or cut unrequired design.
+- SSOT for file layout, data flow, invariants, and algorithms (**API and interfaces** is SSOT for signatures).
+- **Limits:** one row per limit (threat + posture required); cover each with `tech-limits.md` § Tests cards.
+- **Doc delta:** one line per changed doc (`tech-docs.md` § Doc set); add an ADR for decisions with rejected options and agreed architecture changes; land domain facts in `docs/domain/`.
 
 ```markdown
 | Limit | Default · range | Kind · who | Posture · why |
 |-------|-----------------|------------|---------------|
-| Import size (memory exhaustion) | 1 GB · 1 MB–host RAM | config · end user | secure: files from strangers |
+| Import size (memory exhaustion) | 1 GB · 1 MB–host RAM | config · end user | secure: untrusted files |
 ```
 
 ## Slices
 
-One line per slice: the steps, and what a person can try after them. Rules: `workflow-plan.md` § Step Rules.
+One line per slice (steps + tryable outcome; `workflow-plan.md` § Step Rules):
 
 ```markdown
 ## Slices
 
-1. Create and list — Steps 1–2 — a person creates an export and sees it listed.
-2. Reject duplicates — Step 3 — a second create with the same name fails with a visible error.
+1. Create and list — Steps 1–2 — create an export and see it listed.
+2. Reject duplicates — Step 3 — second create with same name returns visible error.
 ```
 
 ## API and interfaces
 
-The schematic contract the steps implement, immediately before them.
-
-- Signatures and how types connect. Not bodies. One heading per group; above each fence, a link to the file.
-- **Public API:** signatures a caller uses, then a usage snippet. Section 4.12 locks it.
-- **Interfaces:** the type, its members, which type implements it, which calls it. Use the plan’s language (interface, trait, protocol).
-- Neither exists: keep the heading, write one sentence.
+Place immediately before steps; show signatures and wiring (no bodies) with file links above each fence.
+- **Public API:** signatures + usage snippet (locked per Section 4.12).
+- **Interfaces:** members, implementers, callers in target language. Keep heading with one sentence if none exist.
 
 ````markdown
 ## API and interfaces
 
-### Public API
-
-[`src/Export.cs`](../src/Export.cs)
-
+### Public API — [`src/Export.cs`](../src/Export.cs)
 ```csharp
 public static class Export
 {
     public static Result<ExportId> Create(string name);
 }
 ```
-
 Usage:
-
 ```csharp
 Result<ExportId> created = Export.Create("Report");
 ```
 
-### Interfaces
-
-[`src/IExportStore.cs`](../src/IExportStore.cs)
-
+### Interfaces — [`src/IExportStore.cs`](../src/IExportStore.cs)
 ```csharp
 public interface IExportStore
 {
@@ -157,36 +138,30 @@ public interface IExportStore
     bool Contains(string name);
 }
 ```
-
-`FileExportStore` implements `IExportStore`. `Export.Create` calls `Add`.
+`FileExportStore` implements `IExportStore`; `Export.Create` calls `Add`.
 ````
 
 ## Shared Block
 
-Field order: `What` → `Why` → `How` → `Experience` → `Acceptance` → `Tests` → `[Public API]` → `[Size]` → `[Context]` → `[Where]` → `Docs` → `Verify` → `Debug` → `[If it fails]`.
+Follow the exact heading order in the skeleton below (`/implement` appends `Step check`). Always include `What`, `Why`, `How`, `Experience`, `Acceptance`, `Docs`, `Verify`, `Debug`; include `Tests` when shipping behavior, `Public API` when changing public surface, `Size` if near/over budget, `Context` when constraints/sources apply, `Where` when touching files, `If it fails` on schema/state/external risk.
 
-| Field | Required |
-|-------|----------|
-| `What`, `Why`, `How`, `Experience`, `Acceptance`, `Docs`, `Verify`, `Debug` | Always |
-| `Tests` | Step ships behavior (cite card IDs) |
-| `Public API` | Step ships or changes a public surface; matches **API and interfaces** |
-| `Size` | Step may exceed the soft budget |
-| `Context` | Omit only when no constraint or source exists |
-| `Where` | Omit when no file is touched |
-| `If it fails` | Schema, state, or external-system risk |
+- Specify concrete implementation in `How` so another agent invents nothing (types, visibility, signatures, params, returns, call-site edits, validation, error paths, control/data flow, concurrency, perf/security, state, edge cases).
+- ❗ Make every step stand on shared sections (Context Anchor, Target Solution, **API and interfaces**) and itself: a Builder reads nothing else. Never write `as in Step 2` or `see above`; cite symbol + shared heading. Repeat every step-bound constraint (**Topics**, Assumption, `C{n}`) in `How` or `Context`.
 
-- ❗ `How` names the concrete implementation so another agent invents nothing: types, items, visibility, signatures, parameters, returns, call-site edits, validation, error paths, control flow, data flow, thread-safety, performance and security constraints, prerequisite state, rationale, edge cases.
-- ❗ Every `How` has fenced **Before** and **After**: current code, then the Target Solution shape (real signatures and key bodies), anchored by path and symbol. Not stubs or an intermediate shape. New file: After only. Requirements fit: skip unless a gap needs a code fix; then stop and file the gap as a blocker.
-- ❗ Cite a concrete source in `Context` when an external reference exists.
-- Extra illustrative snippets are welcome. They never replace Before/After or card **Content**.
-- A picture goes in the Target Solution or a step’s `How`, only where `tech-docs-templates.md` § Diagrams (In plans and reviews) calls for one. Read that section now, before drawing. It never replaces Before/After.
-- `Where`: link, approximate lines, symbol; mark `primary`, `call-site`, or `additive`.
-- `Docs`: every doc from the Impact search, as link plus section (Overview row, architecture section, concept or domain entry, README section, guide, decision record), and the comment work in code: contract doc comments with Related on new and changed members, block comments, tags, sections, `Sync:` pairs. Or `none — {why no doc states what this step changes}`. `After` shows doc comments of new members.
-- `Verify`: exact Release command per the tech skill, plus expected result.
+```text
+Wrong How: "Wrap the remaining constructs the same way as in Step 1."
+Right How: "Wrap base lists and `where` clauses via `LineWrapper.TryBreakAt` (Target Solution § LineWrapper): break before `:` and each `where`, +4 spaces, per Target Solution § Break points."
+```
+
+- ❗ Put fenced **Before** and **After** code in every `How` (current code → Target Solution signatures + key bodies, anchored by path/symbol; never stubs or intermediate shapes; new file: After only; Requirements fit: skip unless blocked).
+- Cite external references in `Context`. Extra snippets are welcome but never replace Before/After or card **Content**. Add a diagram only where `tech-docs-templates.md` § Diagrams (In plans and reviews) calls for one (read it first; never replaces Before/After).
+- `Where`: relative link, ~lines, symbol, role (`primary`, `call-site`, `additive`).
+- `Docs`: every Impact-search doc (link + section per `tech-docs.md` § Doc set) and code comment work (contract docs + Related, block comments, tags, sections, `Sync:` pairs), or `none — {why}`. Include doc comments for new members in `After`.
+- `Verify`: exact Release command per tech skill + expected result.
 
 ```markdown
 ## {ID} - {Title}
-Status: ⬜ {Initial} · {Depends on}
+Depends on: {steps, or none}
 ### What
 ### Why
 ### How
@@ -212,24 +187,24 @@ Prod files: {n} · ~LOC: {n} · over budget because: {or n/a}
 ### Debug
 Reproduce: …
 First probe if red: …
-UI: {headless Playwright trace / n/a} (headed only when a person asks to watch)
+UI: {headless Playwright trace / n/a} (headed only when asked to watch)
 Collision: other agents locking build or test?
 ### If it fails
 ```
 
 ### Worked example
 
-Copy the depth, not the content. An executing agent builds this step without one decision of its own.
+Copy the depth, not the content.
 
 ````markdown
 ## Step 3 - Reject a duplicate export name
-Status: ⬜ · Depends on: Step 1
+Depends on: Step 1
 ### What
 `Export.Create` returns `ExportError.DuplicateName` when the store already holds the name.
 ### Why
-Two exports with one name make the older one unreachable by name.
+Duplicate names make the older export unreachable by name.
 ### How
-`Create` asks the store before it adds. No new type. Names compare ordinal and case-sensitive, as `IExportStore.Contains` does today. Add the enum member `DuplicateName` after `EmptyName` in `ExportError`.
+Check `_Store.Contains(name)` before `_Store.Add(name)` using ordinal case-sensitive comparison. Add `DuplicateName` after `EmptyName` in `ExportError`.
 
 Before ([`src/Export.cs`](../src/Export.cs) `Create`):
 ```csharp
@@ -240,11 +215,11 @@ public static Result<ExportId> Create(string name)
 ```
 After:
 ```csharp
-/// <summary>Creates an export under a name that is unique in the store.</summary>
-/// <returns>The new id; <see cref="ExportError.DuplicateName"/> when the name exists.</returns>
+/// <summary>Creates an export under a name unique in the store.</summary>
+/// <returns>New id, or <see cref="ExportError.DuplicateName"/> if the name exists.</returns>
 public static Result<ExportId> Create(string name)
 {
-    // Names are unique per store; reject before the add so no partial row exists.
+    // Names are unique per store; reject before adding to avoid partial rows.
     if (_Store.Contains(name))
     {
         return Result<ExportId>.Fail(ExportError.DuplicateName);
@@ -254,66 +229,67 @@ public static Result<ExportId> Create(string name)
 }
 ```
 ### Experience
-After this step a person can: submit a name twice and get an error the second time.
-They should see: `An export named "Report" already exists.` and still one row in the list.
+After this step a person can: submit a name twice and see a duplicate error.
+They should see: `An export named "Report" already exists.` and one row in the list.
 How to try: run `dotnet run --project src/App -c Release -- export create Report` twice
-Not yet: names that differ only in case count as different.
+Not yet: case-only differences still count as distinct.
 ### Acceptance
-- [ ] The second create prints the duplicate-name message.
+- [ ] Second create prints the duplicate-name message.
 - [ ] `export list` prints one row titled Report.
 ### Tests
 - TEST-EXPORT-NO-DUPLICATE — add
 ### Public API
-Signature unchanged. New error value `ExportError.DuplicateName`.
+Signature unchanged; adds `ExportError.DuplicateName`.
 ### Where
 - [`src/Export.cs`](../src/Export.cs) ~L20 `Export.Create` (primary)
 - [`src/ExportError.cs`](../src/ExportError.cs) `ExportError` (additive)
 ### Docs
-- [README.md](../README.md) § Errors — new row `DuplicateName`
-- Code: doc comment on `Create` (returns) and on `DuplicateName`
+- [README.md](../README.md) § Errors — add `DuplicateName` row
+- Code: doc comments on `Create` (`<returns>`) and `DuplicateName`
 ### Verify
-`dotnet test src/Export.Tests/Export.Tests.csproj -c Release -- --treenode-filter "/*/*/ExportTests/*"` → all pass, including `CreateTwiceWithSameNameReturnsDuplicateName`.
+`dotnet test --project src/Export.Tests/Export.Tests.csproj -c Release --treenode-filter "/*/*/ExportTests/*"` → all pass, including `CreateTwiceWithSameNameReturnsDuplicateName`.
 ### Debug
-Reproduce: the `Verify` command with the one test name in the filter.
-First probe if red: do both calls use the same store instance?
+Reproduce: run `Verify` filtered to that single test.
+First probe if red: do both calls share one store instance?
 UI: n/a
-Collision: rerun once alone before changing code.
+Collision: rerun once alone before editing code.
 ````
 
 ```text
 Wrong How: "Add duplicate detection to the export logic and handle the error appropriately."
-           (which type, which check, which error, which message: the executing agent must invent all four)
+           (type, check, error, message all left for the executing agent to invent)
 ```
 
 ## Requirements fit (last step)
 
 ```markdown
 ## Step {N} - Requirements fit
-Status: ⬜ Depends on all prior steps
+Depends on: all prior steps
 ### What
-Walk the built solution as a user. Check every requirement and test ID in scope.
+Walk the built solution as a user; verify every scoped requirement and test ID.
 ### Why
-A green build can still miss the user outcome.
+A green build can still miss user outcomes.
 ### How
-- Re-read the linked entries and cards. Ignore implementer intent.
-- Per requirement: run Done-when. Cite evidence. Tick Met in the area file. Fill `Built in`.
-- Per card: confirm the Content exists as a test that can fail. Add its marker and set `Status`.
-- Mark ✅ only when the check holds with no caveats.
-- Any ❌ or leftover ⬜ = blocker (`tech-reporting.md`).
+- Re-read linked entries and cards; ignore implementer intent.
+- Per requirement: run Done-when through the real boundary, cite evidence, confirm `Met ✅` and `Built in` in the area file.
+- Per card: confirm Content exists as a falsifiable marked test (`Status ✅`).
+- Tick ✅ only with zero caveats; any ❌ or leftover ⬜ = blocker (`tech-reporting.md`).
 ### Experience
-A person can execute every Done-when without reading the source.
+Every Done-when runs without reading source.
 ### Acceptance
-- [ ] Every requirement in scope Met ✅
+- [ ] Every scoped requirement Met ✅
 - [ ] Every test ID ✅
+### Docs
+none — verification step only; all doc updates landed in prior steps.
 ### Verify
-Zero leftover ⬜.
+`reqtrace check` (.NET: `--results artifacts/trace-results`) → `0 errors`; zero leftover ⬜.
 ### Debug
-Re-run the failing Done-when alone. Check for a collision before redesign.
+Re-run failing Done-when alone; rule out collision before redesign.
 ```
 
 ## Coverage tables
 
-Include every requirement, test ID, and answer as a row. Record dropped items with a reason. Write both into the Context Anchor.
+Place both in Context Anchor; include every requirement, test ID, answer, and dropped item (with reason).
 
 ```markdown
 **Coverage (requirements → plan):**
@@ -332,7 +308,7 @@ Include every requirement, test ID, and answer as a row. Record dropped items wi
 
 ## Closing sections
 
-Each row of **Edge Cases and Risks** lands on a step, a card, a `C{n}`, or Out with a reason. A `C{n}` names both options, who or what chose, and what the choice gives up. **Closing Summary** is three sentences: what exists after the last step, what stays Out, the first command to run. **Task Checklist** repeats the Step Overview rows in order, with the same links and marks.
+Map every **Edge Cases and Risks** row to a step, card, `C{n}`, or Out with reason. State both options, decider, and trade-off in each `C{n}`. Write **Closing Summary** in three sentences: end state, exclusions, first command.
 
 ```markdown
 ## Edge Cases and Risks
@@ -344,10 +320,5 @@ Each row of **Edge Cases and Risks** lands on a step, a card, a `C{n}`, or Out w
 
 ## Decisions & Trade-offs
 
-- **C1 — Check, then add, without a lock.** Options: atomic `TryAdd` on the store · check then add in `Create`. Chosen by: Q3 answer (the CLI is single-threaded). Gives up: safety under parallel callers.
-
-## Task Checklist
-
-1. ⬜ [Step 1 — Create export](#step-1---create-export)
-2. ⬜ [Step 1R — Review Step 1](#step-1---create-export)
+- **C1 — Check then add without lock.** Options: atomic `TryAdd` · check-then-add in `Create`. Chosen by: Q3 (single-threaded CLI). Gives up: parallel-caller safety.
 ```

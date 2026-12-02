@@ -1,10 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Smoke tests for the M2.5 stateful layers and the
+/// Smoke tests for the stateful layers and the
 /// <see cref="Session{TStack,TTrailer,TInterceptor}"/> API:
 /// <see cref="IPv4LayerWithAutoIpId"/> and <see cref="TcpLayerWithAutoSequence"/>.
 /// </summary>
@@ -16,32 +16,57 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(StatefulSessionSmokeTests))]
 internal sealed class StatefulSessionSmokeTests
 {
+    #region Frame fixture and wire readers
+
+    /// <summary>Destination MAC of every test frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    /// <summary>Source MAC of every test frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
+
+    /// <summary>Source IPv4 address 192.168.1.1.</summary>
     private static readonly IPv4Address _SrcIp4 = new(0xC0A80101);
+
+    /// <summary>Destination IPv4 address 192.168.1.2.</summary>
     private static readonly IPv4Address _DstIp4 = new(0xC0A80102);
 
+    /// <summary>IPv4 header size in bytes without options.</summary>
     private const int _IPv4HeaderSize = 20;
+
+    /// <summary>TCP header size in bytes without options.</summary>
     private const int _TcpHeaderSize = 20;
+
+    /// <summary>Ethernet II header size in bytes.</summary>
     private const int _EthHeaderSize = 14;
+
+    /// <summary>UDP header size in bytes.</summary>
     private const int _UdpHeaderSize = 8;
 
     /// <summary>Read the IPv4 Identification field from a frame whose IPv4 header starts at offset 14.</summary>
+    /// <param name="frame">Ethernet/IPv4 frame.</param>
+    /// <returns>The big-endian Identification value.</returns>
     private static ushort _ReadIPv4Id(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_EthHeaderSize + 4, 2));
 
     /// <summary>Read the TCP sequence number from a frame whose TCP header starts at offset 14+20.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame without IPv4 options.</param>
+    /// <returns>The big-endian sequence number.</returns>
     private static uint _ReadTcpSeq(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_EthHeaderSize + _IPv4HeaderSize + 4, 4));
 
-    /// <summary>Read the TCP ACK number from a frame.</summary>
+    /// <summary>Read the TCP ACK number from a frame whose TCP header starts at offset 14+20.</summary>
+    /// <param name="frame">Ethernet/IPv4/TCP frame without IPv4 options.</param>
+    /// <returns>The big-endian acknowledgment number.</returns>
     private static uint _ReadTcpAck(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_EthHeaderSize + _IPv4HeaderSize + 8, 4));
 
-    #region IPv4LayerWithAutoIpId
+    #endregion
 
+    #region Automatic IPv4 Identification
+
+    /// <summary>Three packets of one session seeded with 100 carry the IPv4 Identification values 100, 101 and 102.</summary>
     [Test]
-    public async Task AutoIpId_IncrementsByOne_PerFrame()
+    public async Task AutoIpIdIncrementsByOnePerFrame()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 100);
@@ -77,8 +102,9 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(ids[2]).IsEqualTo<ushort>(102);
     }
 
+    /// <summary>A session seeded with 0xFFFF writes 0xFFFF into the first packet and wraps to 0 in the second.</summary>
     [Test]
-    public async Task AutoIpId_WrapsAround_AtUshortMax()
+    public async Task AutoIpIdWrapsAroundAtUshortMax()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: ushort.MaxValue);
@@ -112,8 +138,9 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(id2).IsEqualTo<ushort>(0);
     }
 
+    /// <summary>A second session opened from the same stack restarts at the seed Identification 42, independent of the first.</summary>
     [Test]
-    public async Task AutoIpId_DistinctSessions_HaveIndependentCounters()
+    public async Task AutoIpIdDistinctSessionsHaveIndependentCounters()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 42);
@@ -148,10 +175,11 @@ internal sealed class StatefulSessionSmokeTests
 
     #endregion
 
-    #region TcpLayerWithAutoSequence
+    #region Automatic TCP sequence numbers
 
+    /// <summary>The TCP sequence number of each packet of a session advances by the previous packet's payload length.</summary>
     [Test]
-    public async Task AutoTcpSeq_AdvancesByPayloadLength_PerFrame()
+    public async Task AutoTcpSeqAdvancesByPayloadLengthPerFrame()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -194,8 +222,77 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(seq3).IsEqualTo(1150U);
     }
 
+    /// <summary>
+    /// An application layer inside the auto-sequence TCP layer is part of the TCP segment: over three
+    /// packets the sequence advances by the TLS record header (55 bytes) plus the 10-byte payload
+    /// each time (RFC 9293 §3.4).
+    /// </summary>
     [Test]
-    public async Task AutoTcpSeq_SynConsumesOneSequenceNumber()
+    public async Task AutoTcpSeqAdvancesByInnerHeaderAndPayloadPerFrame()
+    {
+        TlsRecordLayer tls = TlsRecordLayer.BuildRecord(
+            TlsContentType.ApplicationData, TlsRecordLayer.Tls12, new byte[50]);
+        uint[] seqs = _EmitAutoSeqOverTls(tls, TcpFlags.Ack, packetCount: 3, payloadLength: 10);
+
+        await Assert.That(tls.HeaderSize).IsEqualTo(55);
+        await Assert.That(seqs[0]).IsEqualTo(1000U);
+        await Assert.That(seqs[1]).IsEqualTo(1065U);
+        await Assert.That(seqs[2]).IsEqualTo(1130U);
+    }
+
+    /// <summary>FIN still consumes one sequence number on top of the inner header and payload bytes.</summary>
+    [Test]
+    public async Task AutoTcpSeqFinAddsOneOnTopOfInnerBytes()
+    {
+        TlsRecordLayer tls = TlsRecordLayer.BuildRecord(
+            TlsContentType.ApplicationData, TlsRecordLayer.Tls12, new byte[50]);
+        uint[] seqs = _EmitAutoSeqOverTls(tls, TcpFlags.FinAck, packetCount: 2, payloadLength: 10);
+
+        await Assert.That(seqs[1] - seqs[0]).IsEqualTo(55U + 10U + 1U);
+    }
+
+    /// <summary>
+    /// Emits <paramref name="packetCount"/> packets over Ethernet, IPv4, an auto-sequence TCP layer and
+    /// <paramref name="tls"/>, and returns the TCP sequence number of each.
+    /// </summary>
+    /// <param name="tls">TLS record layer inside TCP.</param>
+    /// <param name="flags">TCP flags of every segment.</param>
+    /// <param name="packetCount">Number of packets to emit.</param>
+    /// <param name="payloadLength">Trailing payload bytes per packet.</param>
+    /// <returns>The sequence number per packet, in emission order.</returns>
+    private static uint[] _EmitAutoSeqOverTls(TlsRecordLayer tls, byte flags, int packetCount, int payloadLength)
+    {
+        FB.EthernetLayer eth = new(_DstMac, _SrcMac);
+        FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
+        FB.TcpLayerWithAutoSequence tcp = new(srcPort: 12345, dstPort: 443, initialSequence: 1000, flags: flags);
+        StatefulCreatedStack<
+            Stack<TlsRecordLayer,
+                Stack<TcpLayerWithAutoSequence,
+                    StatelessStack<IPv4Layer,
+                        StatelessStack<EthernetLayer, StackEnd>>>>,
+            NoTrailer,
+            NoInterceptor> stack = StatefulFrameStack.CreateForSession(
+                FrameStack.Start(eth).Then(ip).Then(tcp).Then(tls));
+
+        byte[] payload = new byte[payloadLength];
+        byte[] buf = new byte[stack.HeaderSize + payloadLength];
+        uint[] seqs = new uint[packetCount];
+        using Session<
+            Stack<TlsRecordLayer,
+                Stack<TcpLayerWithAutoSequence, StatelessStack<IPv4Layer, StatelessStack<EthernetLayer, StackEnd>>>>,
+            NoTrailer, NoInterceptor> session = stack.OpenSession();
+        for (int i = 0; i < packetCount; i++)
+        {
+            session.NextPacket(payload).MoveNext(buf, out int written);
+            seqs[i] = _ReadTcpSeq(buf.AsSpan(0, written));
+        }
+
+        return seqs;
+    }
+
+    /// <summary>A SYN with empty payload carries sequence 4242 and the next packet 4243: SYN consumes one sequence number.</summary>
+    [Test]
+    public async Task AutoTcpSeqSynConsumesOneSequenceNumber()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -230,8 +327,12 @@ internal sealed class StatefulSessionSmokeTests
 
     #region Combined: auto-IPID + auto-TCP-Seq in one stack
 
+    /// <summary>
+    /// In one stack with both stateful layers, the second packet carries Identification 8 (from 7) and sequence 10
+    /// (from 0 plus the 10-byte payload): both counters advance independently.
+    /// </summary>
     [Test]
-    public async Task Combined_AutoIpId_And_AutoTcpSeq_BothAdvance()
+    public async Task CombinedAutoIpIdAndAutoTcpSeqBothAdvance()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 7);
@@ -270,6 +371,10 @@ internal sealed class StatefulSessionSmokeTests
 
     #region Layer-reported status
 
+    /// <summary>
+    /// UDP over IPv6 with a pinned zero checksum in a stateful session writes nothing and ends with
+    /// <see cref="BuildStatus.InvalidLayerState"/>.
+    /// </summary>
     [Test]
     public async Task StatefulUdpOverIPv6PinnedZeroChecksumReturnsInvalidLayerState()
     {
@@ -297,6 +402,10 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(status).IsEqualTo(BuildStatus.InvalidLayerState);
     }
 
+    /// <summary>
+    /// A 70,000-byte payload over a raw IPv4/TCP stack fails with <see cref="BuildStatus.InvalidLayerState"/>
+    /// (Total Length cannot hold it), and the next packet still starts at sequence 1000: the failed packet moved no counter.
+    /// </summary>
     [Test]
     public async Task StatefulOversizePayloadReturnsInvalidLayerStateAndKeepsCounters()
     {
@@ -328,6 +437,11 @@ internal sealed class StatefulSessionSmokeTests
     /// Runs the first <c>MoveNext</c> of a session packet.  Synchronous so the
     /// <c>ref struct</c> sequence never lives across an <c>await</c>.
     /// </summary>
+    /// <typeparam name="TStack">Cons-list shape of the session.</typeparam>
+    /// <param name="session">Open session; its counters advance only when the frame is written.</param>
+    /// <param name="payload">Payload of the packet.</param>
+    /// <param name="buffer">Destination of the first frame.</param>
+    /// <returns>Whether a frame was written, its length, and the sequence status afterwards.</returns>
     private static (bool Wrote, int Written, BuildStatus Status) _EmitFirst<TStack>(
         Session<TStack, NoTrailer, NoInterceptor> session, ReadOnlySpan<byte> payload, Span<byte> buffer)
         where TStack : struct, IStackNode
@@ -339,10 +453,14 @@ internal sealed class StatefulSessionSmokeTests
 
     #endregion
 
-    #region Session pool
+    #region Session pool and dispose lifecycle
 
+    /// <summary>
+    /// A session opened after another one was disposed (and its internals pooled) starts from the seed counters,
+    /// not from the values the first session left behind.
+    /// </summary>
     [Test]
-    public async Task Session_Pool_RecyclesInternalsAfterDispose()
+    public async Task SessionPoolRecyclesInternalsAfterDispose()
     {
         // Verifies that the internals pool is operational: opening a second session
         // after disposing the first produces a correctly initialised session even
@@ -381,8 +499,9 @@ internal sealed class StatefulSessionSmokeTests
         await Assert.That(id).IsEqualTo<ushort>(7);
     }
 
+    /// <summary>A second <c>Dispose</c> of the same session is a no-op and throws nothing.</summary>
     [Test]
-    public async Task Session_DisposedTwice_IsSafe()
+    public async Task SessionDisposedTwiceIsSafe()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4);
@@ -410,17 +529,21 @@ internal sealed class StatefulSessionSmokeTests
     /// </summary>
     private readonly struct DisposedThrowsMarkerInterceptor : IFrameInterceptor
     {
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
         {
         }
+
+        /// <inheritdoc />
         public void OnFrameComplete(scoped Span<byte> frame)
         {
         }
     }
 
+    /// <summary><c>NextPacket</c> on a disposed session throws <see cref="ObjectDisposedException"/>.</summary>
     [Test]
-    public async Task Session_NextPacket_AfterDispose_Throws()
+    public async Task SessionNextPacketAfterDisposeThrows()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4);
@@ -453,11 +576,13 @@ internal sealed class StatefulSessionSmokeTests
     /// </summary>
     private readonly struct StaleHandleMarkerInterceptor : IFrameInterceptor
     {
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
         {
         }
 
+        /// <inheritdoc />
         public void OnFrameComplete(scoped Span<byte> frame)
         {
         }
@@ -470,7 +595,7 @@ internal sealed class StatefulSessionSmokeTests
     /// are re-rented by a second caller.
     /// </summary>
     [Test]
-    public async Task Session_StaleHandle_AfterPoolReuse_Throws()
+    public async Task SessionStaleHandleAfterPoolReuseThrows()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4);
@@ -539,16 +664,22 @@ internal sealed class StatefulSessionSmokeTests
     /// <summary>Marker interceptor that gives the stale-sequence test its own pool.</summary>
     private readonly struct StaleSequenceMarkerInterceptor : IFrameInterceptor
     {
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice) where TLayer : struct, IProtocolLayer
         {
         }
 
+        /// <inheritdoc />
         public void OnFrameComplete(scoped Span<byte> frame)
         {
         }
     }
 
+    /// <summary>
+    /// A sequence created before its session was disposed and the internals re-rented writes nothing and reports
+    /// <see cref="BuildStatus.SessionDisposed"/>, while the new session's counter is untouched.
+    /// </summary>
     [Test]
     public async Task StaleSequenceAfterDisposeReturnsSessionDisposed()
     {
@@ -603,6 +734,104 @@ internal sealed class StatefulSessionSmokeTests
             StaleSequenceMarkerInterceptor> fresh = b.NextPacket([1, 2]);
         _ = fresh.MoveNext(buffer, out int written);
         return (staleWrote, staleStatus, _ReadIPv4Id(buffer.AsSpan(0, written)));
+    }
+
+    /// <summary>
+    /// The size properties answer for a live session (Ethernet with a 1,500-byte budget, IPv4, UDP: 42 header bytes,
+    /// no trailer) and throw <see cref="ObjectDisposedException"/> once it is disposed, because the pooled internals
+    /// may then describe another session.
+    /// </summary>
+    [Test]
+    public async Task SizePropertiesThrowAfterDispose()
+    {
+        StatefulCreatedStack<
+            Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer,
+            NoInterceptor> stack = StatefulFrameStack.CreateForSession(
+                FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac, maxFrameSize: 1500))
+                    .Then(new IPv4LayerWithAutoIpId(_SrcIp4, _DstIp4))
+                    .Then(new UdpLayer(1, 2)));
+        Session<
+            Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer,
+            NoInterceptor> session = stack.OpenSession();
+        (int Header, int Trailer, int MaxFrame) live = (session.HeaderSize, session.TrailerSize, session.MaxFrameSize);
+
+        session.Dispose();
+
+        await Assert.That(live).IsEqualTo((_EthHeaderSize + _IPv4HeaderSize + _UdpHeaderSize, 0, 1500));
+        await Assert.That(() => session.HeaderSize).Throws<ObjectDisposedException>();
+        await Assert.That(() => session.TrailerSize).Throws<ObjectDisposedException>();
+        await Assert.That(() => session.MaxFrameSize).Throws<ObjectDisposedException>();
+    }
+
+    /// <summary>
+    /// Interceptor that holds a reference to an object, standing in for an interceptor that captures test fixtures.
+    /// Its own generic instantiation gives the test a private, initially empty session pool.
+    /// </summary>
+    /// <param name="Captured">The object the interceptor keeps alive while the session is open.</param>
+    private readonly record struct CapturingInterceptor(object Captured) : IFrameInterceptor
+    {
+        /// <inheritdoc />
+        public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
+            where TLayer : struct, IProtocolLayer
+        {
+        }
+
+        /// <inheritdoc />
+        public void OnFrameComplete(scoped Span<byte> frame)
+        {
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Session{TStack,TTrailer,TInterceptor}.Dispose"/> clears the pooled internals: an object only the
+    /// session's interceptor referenced is collectable after dispose, although the internals stay in the static pool.
+    /// </summary>
+    [Test]
+    public async Task DisposeReleasesObjectsTheInterceptorCaptured()
+    {
+        WeakReference captured = _OpenAndDisposeCapturingSession();
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        await Assert.That(captured.IsAlive).IsFalse();
+    }
+
+    /// <summary>
+    /// Opens a session whose interceptor captures a fresh object, emits one packet, disposes the session and returns
+    /// a weak reference to the object.  Not inlined, so no local of this frame keeps the object alive.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference _OpenAndDisposeCapturingSession()
+    {
+        object fixture = new byte[1024];
+        StatefulCreatedStack<
+            Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer,
+            CapturingInterceptor> stack = StatefulFrameStack.CreateForSession<
+                Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+                CapturingInterceptor>(
+                FrameStack.Start(new EthernetLayer(_DstMac, _SrcMac))
+                    .Then(new IPv4LayerWithAutoIpId(_SrcIp4, _DstIp4))
+                    .Then(new UdpLayer(1, 2)),
+                new CapturingInterceptor(fixture));
+        byte[] buffer = new byte[stack.HeaderSize + 2];
+        using (Session<
+            Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+            NoTrailer,
+            CapturingInterceptor> session = stack.OpenSession())
+        {
+            using StatefulFrameSequence<
+                Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>,
+                NoTrailer,
+                CapturingInterceptor> sequence = session.NextPacket([1, 2]);
+            _ = sequence.MoveNext(buffer, out _);
+        }
+
+        return new WeakReference(fixture);
     }
 
     #endregion

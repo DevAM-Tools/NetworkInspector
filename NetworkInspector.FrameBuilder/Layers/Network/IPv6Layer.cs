@@ -1,21 +1,22 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
-/// IPv6 network-layer header (40 bytes) for the new <see cref="FrameStack"/> API.
+/// IPv6 network-layer header (40 bytes) for the <see cref="FrameStack"/> API.
 /// </summary>
 /// <remarks>
 /// <para>Capabilities:</para>
 /// <list type="bullet">
 ///   <item><see cref="IProtocolLayer"/>.</item>
-///   <item><see cref="IProvidesProtocolType"/> — value 0x86DD (EtherType IPv6) so an
+///   <item><see cref="ILinkChild"/> — EtherType 0x86DD so an
 ///   outer Ethernet/VLAN auto-patches its EtherType.</item>
-///   <item><see cref="IProvidesNextProtocolValue"/> — outer link layer must patch us.</item>
-///   <item><see cref="IConsumesNextProtocolValue"/> — patches our NextHeader byte
-///   from the next-inner layer's protocol type.</item>
-///   <item><see cref="IProvidesPseudoHeader"/> — publishes addresses for transport-checksum.</item>
+///   <item><see cref="INetworkChild"/> — IP protocol 41 so an outer IP layer of a
+///   6in4 / IPv6-in-IPv6 tunnel (RFC 4213, RFC 2473) auto-patches its Protocol field.</item>
+///   <item><see cref="IAcceptsNetworkChild"/> — patches our NextHeader byte
+///   from the next-inner layer's <see cref="INetworkChild.IpProtocol"/>.</item>
+///   <item><see cref="IProvidesIPv6PseudoHeader"/> — publishes addresses for transport-checksum.</item>
 /// </list>
 /// <para>Post-fix phases:</para>
 /// <list type="bullet">
@@ -25,10 +26,12 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// </remarks>
 public readonly struct IPv6Layer :
-    IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
-    IProvidesProtocolType, IProvidesNextProtocolValue<EtherTypeKind>,
-    IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader
+    IFixPhaseParticipant, IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
+    IProvidesProtocolType, ILinkChild, INetworkChild,
+    IAcceptsNetworkChild, IProvidesIPv6PseudoHeader
 {
+    #region Configuration and state
+
     /// <summary>Offset of the NextHeader field within the IPv6 header.</summary>
     private const int _NextHeaderOffset = 6;
 
@@ -38,8 +41,13 @@ public readonly struct IPv6Layer :
     /// <summary>Offset of the DstAddr field within the IPv6 header.</summary>
     private const int _DstAddrOffset = 24;
 
+    /// <summary>Source address written into the header and published to the transport pseudo-header.</summary>
     private readonly IPv6Address _SrcAddr;
+
+    /// <summary>Destination address written into the header and published to the transport pseudo-header.</summary>
     private readonly IPv6Address _DstAddr;
+
+    /// <summary>Hop limit written verbatim.</summary>
     private readonly byte _HopLimit;
 
     /// <summary>Explicit NextHeader value when caller pinned one; meaningful only when <see cref="_NextHeaderIsExplicit"/> is <c>true</c>.</summary>
@@ -52,6 +60,10 @@ public readonly struct IPv6Layer :
     /// explicit <c>0</c> (HopByHop) from "auto".
     /// </summary>
     private readonly bool _NextHeaderIsExplicit;
+
+    #endregion
+
+    #region Construction
 
     /// <summary>Creates an IPv6 layer.  PayloadLength is always patched in post-fix.</summary>
     /// <param name="srcAddr">Source address.</param>
@@ -76,6 +88,10 @@ public readonly struct IPv6Layer :
         _ExplicitNextHeader = nh;
     }
 
+    #endregion
+
+    #region Header write and next-header patch
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -88,6 +104,27 @@ public readonly struct IPv6Layer :
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => EtherTypes.IPv6;
+    }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public ushort EtherType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => EtherTypes.IPv6;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.IPv6;
     }
 
     /// <inheritdoc />
@@ -108,7 +145,17 @@ public readonly struct IPv6Layer :
         }
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -136,6 +183,10 @@ public readonly struct IPv6Layer :
     }
 
     /// <summary>Publishes IPv6 addressing and transport extents to the shared <see cref="PostFixContext"/>.</summary>
+    /// <param name="frame">Complete frame; the addresses and NextHeader are read from this layer's header.</param>
+    /// <param name="myOffset">Offset of this layer's header in <paramref name="frame"/>.</param>
+    /// <param name="myLength">Bytes from this header to the end of the frame data; bounds the transport region.</param>
+    /// <param name="ctx">Context that receives the pseudo-header fields and transport extents.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -147,4 +198,6 @@ public readonly struct IPv6Layer :
         ctx.TransportOffset = myOffset + IPv6Header.Size;
         ctx.TransportEnd = myOffset + myLength;
     }
+
+    #endregion
 }

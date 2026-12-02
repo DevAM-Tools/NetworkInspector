@@ -17,6 +17,8 @@
   <Project Path="NetworkInspector.Protocols/NetworkInspector.Protocols.csproj" />
   <Project Path="NetworkInspector.FrameBuilder/NetworkInspector.FrameBuilder.csproj" />
   <Project Path="NetworkInspector.Sources/NetworkInspector.Sources.csproj" />
+  <Project Path="NetworkInspector.Sources.Live/NetworkInspector.Sources.Live.csproj" />
+  <Project Path="NetworkInspector.Sources.Live.Tests/NetworkInspector.Sources.Live.Tests.csproj" />
   <Project Path="NetworkInspector.Sessions/NetworkInspector.Sessions.csproj" />
   <Project Path="NetworkInspector.Exporters/NetworkInspector.Exporters.csproj" />
   <Project Path="NetworkInspector.Exporters.DuckDb/NetworkInspector.Exporters.DuckDb.csproj" />

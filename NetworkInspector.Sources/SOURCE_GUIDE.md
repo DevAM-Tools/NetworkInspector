@@ -4,7 +4,7 @@
 
 > Canonical reference for implementing, reviewing, and maintaining frame sources.
 > Derived from the established patterns in `PcapngSource`, `BlfSource`, `AscSource`,
-> `RandomFrameSource`, and `CachedFrameSource`.
+> `RandomFrameSource`, `CachedFrameSource`, and `LiveSource` (`NetworkInspector.Sources.Live`).
 
 ---
 
@@ -70,7 +70,7 @@ Special-purpose sources:
 | Source | Purpose |
 |--------|---------|
 | `RandomFrameSource` | Deterministic synthetic frame generation (testing, benchmarks) |
-| `CachedFrameSource` | Decorator that adds `IRandomAccessFrameSource`; holds each inner `Frame`; optional RA inner |
+| `CachedFrameSource` | Decorator that adds `IRandomAccessFrameSource` (`FrameById`, `FramesById`); zero-copy RAM-only (`InMemoryCacheBackend`) or tiered 2Q + CRC32C disk spill (`TieredSpillBackend`); optional RA inner |
 
 ---
 
@@ -519,13 +519,27 @@ BLF uses a **2Q (Two-Queue) eviction cache** for decompressed containers:
 - The sequential path offers every container the scanner decoded to the cache (`OnContainerDecoded`), so a container
   is inflated once, not once by the scanner and again by `NextFrame`; a full scan offers the containers it decoded at open
 
+### 11.3a Tiered Frame Cache & Disk Spill (`CachedFrameSource`)
+
+`CachedFrameSource` selects its internal `ICachedFrameStore` backend from `CachedFrameSourceOptions.EnableDiskSpill`:
+- **`InMemoryCacheBackend` (`EnableDiskSpill = false`, default):** Lock-free `ChunkedOuterArray<Frame[]>` + `bool[]`
+  (16,384 slots/chunk, 0 bytes allocated per frame inside a chunk, bounded by `frames.maxCachedPayload`).
+- **`TieredSpillBackend` (`EnableDiskSpill = true`):** Packs records into 64 KiB SOH blocks (dedicated blocks for jumbo
+  frames), indexes virtual offsets in `PackedLongSequence` (`< 2 B/frame`) + an O(1) region map (`CompactSpillIndex`),
+  stays 100 % in RAM with zero disk files below `cache.memoryBudget`, and lazily spills cold blocks with Castagnoli
+  `Crc32C` checksums to an exclusive `0600` / `DeleteOnClose` `FileSpillStorage` (`ReaderGate` + `RandomAccess`) up to
+  `cache.maxSpillSize`. Hot spilled blocks live in a KiB-weighed `TwoQueueCache` (jumbo bypass, short `_CacheLock` with
+  no I/O) fronted by a lock-free 4-way `[ThreadStatic]` `SpillThreadMemo`. Details:
+  [`docs/concepts.md`](../docs/concepts.md#tiered-frame-cache-and-disk-spill) and
+  [`docs/guides/spilling-frame-cache.md`](../docs/guides/spilling-frame-cache.md).
+
 ---
 
 ### 11.4 Frame Memory (Slabs)
 
 Sequential reads copy frame bytes out of the backend or a decompressed container. With `FrameSlabSize = 0`
-(default) every frame gets its own array. With a slab size set, `FrameSlabAllocator` (a frame policy on top of the
-Core `SlabAllocator<T>`, link-compiled) bump-allocates consecutive frames in shared slabs:
+(default) every frame gets its own array. With a slab size set, `FrameSlabAllocator` (in `NetworkInspector.Core`,
+a frame policy on top of `SlabAllocator<T>`) bump-allocates consecutive frames in shared slabs:
 
 - A new slab starts when the rest of the current one is too small; old slabs live on through their frames.
 - Frames above `slabSize / 4` get their own array, so one jumbo frame neither wastes nor pins a slab.

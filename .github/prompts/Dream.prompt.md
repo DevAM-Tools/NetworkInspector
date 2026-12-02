@@ -1,12 +1,12 @@
 ---
 name: dream
-description: Consolidate and repair the repository's knowledge - domain pages, requirements, test content, and the trace between them and the code. Merges duplicates, resolves or cards contradictions, repairs stale links; never changes production code. Use on /dream, when knowledge has piled up, or when requirements, tests, and code have drifted apart.
+description: Consolidate and repair domain pages, requirements, test content, and trace links without editing code. Use on /dream or knowledge drift.
 argument-hint: Mode touched or full, optionally an area
 agent: agent
 ---
 
 Execute `/dream` workflow.
 
-- Read `../copilot-instructions.md` unless it is already in context.
-- Read `../skills/workflow-dream.md`.
+- Read [`copilot-instructions.md`](../copilot-instructions.md) unless it is already in context.
+- Read [`workflow-dream.md`](../skills/workflow-dream.md).
 - Apply rules exactly; do not restate them here.

@@ -31,7 +31,11 @@ internal static class ConvertCommand
         int BlfCacheBudgetBytes,
         bool Tolerant,
         bool Overwrite,
-        bool Verbose = false);
+        bool Verbose = false)
+    {
+        /// <summary>Whether frames are streamed to standard output (<c>-o -</c>).</summary>
+        internal bool IsStdout => OutputPath == "-";
+    }
 
     #endregion
 
@@ -64,10 +68,11 @@ internal static class ConvertCommand
     /// empty file behind. When <paramref name="filter"/> is <see langword="null"/> the loop stays
     /// frame-level and never parses; <paramref name="stack"/> is then unused and may be
     /// <see langword="null"/>. A filter that cannot produce a verdict aborts the loop rather than
-    /// writing an output whose contents silently depend on where filtering stopped. A cancelled or failed
-    /// conversion ends without <c>OnFinish</c>: the listener is disposed and its output is deleted, so no partial file looks
-    /// like a result. Thread safety: single-threaded; the sources, the filter, and the listeners are driven from the calling thread
-    /// only (none of them is thread-safe).
+    /// writing an output whose contents silently depend on where filtering stopped. When <paramref name="cancellationToken"/>
+    /// cancels on the first stop signal, input reading stops at the earliest frame boundary and any open output with at least one
+    /// frame is finalized and published; a forced second stop signal (<see cref="CliStop.AbortToken"/>) or runtime failure discards
+    /// the unfinished staging output. Thread safety: single-threaded; the sources, the filter, and the listeners are driven from
+    /// the calling thread only (none of them is thread-safe).
     /// </remarks>
     /// <param name="sources">Active, already-started frame sources; read round-robin, one frame per source per turn.</param>
     /// <param name="createExporter">Opens the listener for an output path; called for the first output and for every split.</param>
@@ -84,13 +89,16 @@ internal static class ConvertCommand
     /// </param>
     /// <param name="error">Receives progress lines and warnings.</param>
     /// <param name="planLog">Receives the one <c>parse: …</c> line (<c>--verbose</c>) before the first frame; <see langword="null"/> prints nothing.</param>
-    /// <param name="cancellationToken">Passed to the sources; a cancelled read throws <see cref="OperationCanceledException"/>.</param>
-    /// <param name="filesWritten">Number of output files that were finished (<c>OnFinish</c> called).</param>
+    /// <param name="cancellationToken">Stops input reading cleanly on the first stop signal.</param>
+    /// <param name="filesWritten">Number of outputs that were finished (<c>OnFinish</c> called).</param>
     /// <param name="listenerStopped">
     /// <see langword="true"/> when the loop ended early because a listener returned <see langword="false"/> from <c>OnFrame</c>
     /// (it unsubscribed itself, for example after an error); the unpublished split is discarded when publishing to disk. The input was not
-    /// converted completely. A listener that stops because of a cancellation is not reported here: that run ends as cancelled.
+    /// converted completely. A listener that stops because of a cancellation is not reported here.
     /// </param>
+    /// <param name="publication">Publishes completed splits from their staging paths.</param>
+    /// <param name="stdoutTarget">Optional standard-output stream target when <c>-o -</c> is active.</param>
+    /// <param name="stop">Optional two-stage stop coordinator tracking shutdown steps and forced abort.</param>
     /// <returns>
     /// The number of frames handed to the listener. A <see langword="long"/>: several sources can together deliver more than
     /// <see cref="int.MaxValue"/> frames when no frame limit is set.
@@ -100,8 +108,7 @@ internal static class ConvertCommand
     /// prepared; the unfinished output was discarded.
     /// </exception>
     /// <exception cref="CliUsageException"><paramref name="createExporter"/> found an invalid option text; the unfinished output was discarded.</exception>
-    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled; the unfinished output was discarded.</exception>
-    /// <param name="publication">Publishes completed splits from their staging paths.</param>
+    /// <exception cref="OperationCanceledException">A forced second stop signal aborted finalization; the unfinished output was discarded.</exception>
     internal static long RunConvertLoop(
         List<IFrameSource> sources,
         Func<string, IFrameListener> createExporter,
@@ -116,7 +123,9 @@ internal static class ConvertCommand
         CancellationToken cancellationToken,
         out int filesWritten,
         out bool listenerStopped,
-        CliOutputPublication? publication = null)
+        CliOutputPublication? publication = null,
+        CliStdoutTarget? stdoutTarget = null,
+        CliStop? stop = null)
     {
         // Loop state. exporter and currentPath describe the output that is open right now (and only that one): they are cleared
         // as soon as an output is finished, so the cleanup in the catch block can never delete a finished output.
@@ -151,23 +160,53 @@ internal static class ConvertCommand
         }
 
         RoundRobinSourceIterator iterator = new(sources);
+        int idleLivePolls = 0;
 
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            while (iterator.HasActive && (maxFrames == 0 || totalFrames < maxFrames))
+            while (iterator.HasActive
+                && !cancellationToken.IsCancellationRequested
+                && (maxFrames == 0 || totalFrames < maxFrames))
             {
-                // Read the next frame of the current source. A cancelled read must reach the catch block below; any other read
-                // error is skipped only in tolerant mode.
-                cancellationToken.ThrowIfCancellationRequested();
                 IFrameSource source = iterator.Current;
                 Frame? frame;
                 try
                 {
-                    frame = source.NextFrame(cancellationToken);
+                    if (source is CliMultiLiveSourcePump livePump)
+                    {
+                        if (!livePump.TryDequeue(cancellationToken, out frame, out bool pumpExhausted))
+                        {
+                            idleLivePolls++;
+                            iterator.Advance();
+                            if (idleLivePolls >= iterator.ActiveCount)
+                            {
+                                idleLivePolls = 0;
+                                livePump.WaitAnyReady(cancellationToken);
+                            }
+
+                            continue;
+                        }
+
+                        if (pumpExhausted)
+                        {
+                            idleLivePolls = 0;
+                            iterator.MarkCurrentExhaustedAndAdvance();
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        frame = source.NextFrame(cancellationToken);
+                    }
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested
+                    && (stop is null || !stop.AbortToken.IsCancellationRequested))
+                {
+                    break;
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
+                    idleLivePolls = 0;
                     if (tolerant)
                     {
                         // A source that fails again before it delivered a frame cannot move past the problem: it is dropped, so
@@ -181,6 +220,8 @@ internal static class ConvertCommand
 
                     throw;
                 }
+
+                idleLivePolls = 0;
 
                 // A null frame is the end of that source: it leaves the rotation and the others carry on.
                 if (frame is null)
@@ -213,7 +254,7 @@ internal static class ConvertCommand
                     }
                     else
                     {
-                        packet = created!;
+                        packet = created!; // Invariant: TryParse succeeded with non-null created packet.
                     }
 
                     recyclePacket = packet;
@@ -242,23 +283,34 @@ internal static class ConvertCommand
                     // Finish the previous output first: OnFinish completes it, Dispose releases the file handle.
                     if (exporter is not null)
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
+                        stop?.SetStep("finalizing output");
+                        stop?.AbortToken.ThrowIfCancellationRequested();
                         exporter.OnFinish();
                         (exporter as IDisposable)?.Dispose();
-                        cancellationToken.ThrowIfCancellationRequested();
+                        stdoutTarget?.ThrowIfFaulted();
+                        stop?.AbortToken.ThrowIfCancellationRequested();
                         publication?.Publish();
                         filesWritten++;
 
                         // Finished: from here on nothing of it is cleaned up, even when the next output cannot be opened.
                         exporter = null;
                         currentPath = null;
+                        stop?.SetStep("reading frames");
                     }
 
                     // Begin owns the staging folder even if the factory throws before returning a listener.
-                    string nextPath = splitManager.NextPath();
-                    nextPath = publication?.Begin(nextPath) ?? nextPath;
+                    string nextPath = stdoutTarget is not null
+                        ? "-"
+                        : splitManager.NextPath();
+                    if (publication is not null)
+                    {
+                        nextPath = publication.Begin(nextPath);
+                    }
+
                     exporter = createExporter(nextPath);
-                    currentPath = nextPath;
+                    currentPath = stdoutTarget is not null
+                        ? null
+                        : nextPath;
 
                     // Size splitting reads the exporter's live byte counter; an exporter without one cannot be split by size, which
                     // is refused here instead of silently never splitting.
@@ -275,10 +327,10 @@ internal static class ConvertCommand
 
                 // Write the frame, then count it. Counters change only after the write, so a failing write is not counted. false
                 // means the listener unsubscribed itself (for example an exporter in strict mode after its first recoverable
-                // error): reading on would hand frames to a listener that no longer takes them and drop them silently. A listener
-                // that stops because the run was cancelled makes the loop end as cancelled, so its output is discarded.
+                // error): reading on would hand frames to a listener that no longer takes them and drop them silently.
+                stdoutTarget?.Activate();
                 bool continueConvert = exporter.OnFrame(frame.Value);
-                cancellationToken.ThrowIfCancellationRequested();
+                stdoutTarget?.AfterRecord();
 
                 totalFrames++;
                 fileFrames++;
@@ -290,7 +342,7 @@ internal static class ConvertCommand
 
                 if (!continueConvert)
                 {
-                    listenerStopped = true;
+                    listenerStopped = !cancellationToken.IsCancellationRequested;
                     break;
                 }
 
@@ -302,33 +354,47 @@ internal static class ConvertCommand
                 iterator.Advance();
             }
 
-            cancellationToken.ThrowIfCancellationRequested();
+            stop?.AbortToken.ThrowIfCancellationRequested();
             if (listenerStopped && publication is not null)
             {
                 CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
                 return totalFrames;
             }
 
-            // Normal end (sources exhausted or limit reached): finish the last output. This is the only path that finalizes the
-            // output that is still open; every other exit discards it in the catch block.
+            // Finalize the open output whenever at least one frame was written (including after the first stop signal); discard
+            // when zero frames were written so empty runs create no file and emit zero bytes on standard output.
             if (exporter is not null)
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                exporter.OnFinish();
-                (exporter as IDisposable)?.Dispose();
-                cancellationToken.ThrowIfCancellationRequested();
-                publication?.Publish();
-                filesWritten++;
-                exporter = null;
-                currentPath = null;
+                if (fileFrames == 0)
+                {
+                    stdoutTarget?.Discard();
+                    CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
+                }
+                else
+                {
+                    stop?.SetStep("finalizing output");
+                    stop?.AbortToken.ThrowIfCancellationRequested();
+                    exporter.OnFinish();
+                    (exporter as IDisposable)?.Dispose();
+                    stdoutTarget?.ThrowIfFaulted();
+                    stop?.AbortToken.ThrowIfCancellationRequested();
+                    publication?.Publish();
+                    filesWritten++;
+                    exporter = null;
+                    currentPath = null;
+                }
+            }
+            else
+            {
+                stdoutTarget?.Discard();
             }
 
             return totalFrames;
         }
         catch
         {
-            // Cancelled or failed: the output was not finished, so it is disposed and deleted instead of finalized. A cancellation
-            // arrives here as the OperationCanceledException of a source read; the caller maps it to its own exit code.
+            // Runtime failure or forced 2nd-signal abort: dispose the listener and delete any unfinished staging file.
+            stdoutTarget?.Discard();
             CliCommandSupport.DiscardUnfinished(ref exporter, ref currentPath, splitManager.IsDirectoryOutput, error);
             throw;
         }
@@ -474,18 +540,23 @@ internal static class ConvertCommand
             }
         }
 
-        // Required parts, checked before anything is opened. "-" (standard output) is refused as a target: every output is a
-        // path that the run prepares, finishes, and, when the run does not complete, deletes or restores.
+        // Required parts, checked before anything is opened. Omitting -o is refused so binary frames never flood an interactive
+        // terminal by mistake; "-o -" streams frames to standard output when file-only options are absent.
         if (sourceSpecs.Count == 0)
         {
             io.Error.WriteLine("Error: No source files specified.");
             return (int)ExitCode.ArgumentError;
         }
 
-        if (string.IsNullOrEmpty(outputPath) || outputPath == "-")
+        if (string.IsNullOrEmpty(outputPath))
         {
-            io.Error.WriteLine(
-                "Error: Output file path required (-o / --output). Stdout ('-') is not supported.");
+            io.Error.WriteLine("Error: Output file path required (-o <path>, or -o - for standard output).");
+            return (int)ExitCode.ArgumentError;
+        }
+
+        if (outputPath == "-" && CliCommandSupport.CheckStdoutFlags(splitSize, splitCount, overwrite) is { } flagProblem)
+        {
+            io.Error.WriteLine("Error: " + flagProblem);
             return (int)ExitCode.ArgumentError;
         }
 
@@ -507,30 +578,36 @@ internal static class ConvertCommand
     }
 
     /// <summary>
-    /// Executes the conversion pipeline inside a plugin session. The session (plugins started, settings loaded) is open for the
-    /// whole run and disposed after it, so the plugins are stopped even when the run fails or is cancelled; Ctrl+C cancels the
-    /// token for both the plugin start and the frame loop.
+    /// Executes the conversion pipeline inside a plugin session under two-stage stop-signal handling (<see cref="CliStop"/>).
     /// </summary>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
-    /// <param name="cancellationToken">The outer token; linked with Ctrl+C.</param>
+    /// <param name="cancellationToken">Outer cancellation token.</param>
     /// <returns>The exit code.</returns>
     private static Task<int> _ExecuteAsync(ConvertArguments arguments, CliIo io, CancellationToken cancellationToken) =>
-        CliCommandSupport.RunCancellableAsync(io, async token =>
+        CliCommandSupport.RunWithStopAsync(io, async stop =>
         {
-            // A session that cannot open has already printed its error line; its exit code ends the command.
-            (CliPluginSession? opened, int openExit) = await CliPluginSession.OpenAsync(arguments.Settings, io, token)
+            stop.SetStep("starting plugins");
+            (CliPluginSession? opened, int openExit) = await CliPluginSession.OpenAsync(
+                    arguments.Settings,
+                    io,
+                    stop.InputStopToken)
                 .ConfigureAwait(false);
             if (opened is null)
             {
                 return openExit;
             }
 
-            // The conversion itself is synchronous (sources and listeners are blocking APIs); only the session open and close are
-            // asynchronous.
             await using (opened.ConfigureAwait(false))
             {
-                return _Run(opened, arguments, io, token);
+                try
+                {
+                    return _Run(opened, arguments, io, stop);
+                }
+                finally
+                {
+                    stop.SetStep("stopping plugins");
+                }
             }
         }, cancellationToken);
 
@@ -541,20 +618,21 @@ internal static class ConvertCommand
     /// <param name="session">The open plugin session.</param>
     /// <param name="arguments">The parsed arguments.</param>
     /// <param name="io">Output and error writers.</param>
-    /// <param name="token">Cancels the run (Ctrl+C).</param>
+    /// <param name="stop">Two-stage stop coordinator.</param>
     /// <returns>The exit code.</returns>
-    private static int _Run(CliPluginSession session, ConvertArguments arguments, CliIo io, CancellationToken token)
+    private static int _Run(CliPluginSession session, ConvertArguments arguments, CliIo io, CliStop stop)
     {
-        // Specs resolve through the registry, so plugin kinds and formats work exactly like built-in ones. A bad spec is a
-        // usage error (exit 1), not a source error.
         FrameFormatConfig format;
         List<SourceConfig> configs;
         try
         {
             format = arguments.OutputFormatSpec is { Length: > 0 } formatSpec
                 ? FrameFormatConfig.Parse(formatSpec, session.Registry)
-                : FrameFormatConfig.FromExtension(Path.GetExtension(arguments.OutputPath), session.Registry);
-            configs = arguments.SourceSpecs.ConvertAll(spec => CliCommandSupport.WithBlfCache(SourceConfig.Parse(spec, session.Registry),
+                : arguments.IsStdout
+                    ? FrameFormatConfig.Parse("pcapng", session.Registry)
+                    : FrameFormatConfig.FromExtension(Path.GetExtension(arguments.OutputPath), session.Registry);
+            configs = arguments.SourceSpecs.ConvertAll(spec => CliCommandSupport.WithBlfCache(
+                SourceConfig.Parse(spec, session.Registry),
                 arguments.BlfCacheBudgetBytes));
         }
         catch (ArgumentException ex)
@@ -573,29 +651,36 @@ internal static class ConvertCommand
             }
         }
 
-        // An existing output is refused (or accepted with --overwrite) before a long run starts; nothing is deleted yet. The
-        // check uses a manager of its own, so the manager of the run still starts at its first path. Only the first path is
-        // checked here; a later split path that exists is refused when its output is opened.
-        SplitOutputManager firstPathManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount, format.IsDirectoryOutput);
-        // The refusal names the path that was checked. In a split run that is the first split file (base_00001.ext), not the base
-        // name the user typed, which is never written: naming the typed path would point at a file that does not exist.
-        string firstPath = firstPathManager.NextPath();
-        if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _, out PluginError? targetError))
+        if (arguments.IsStdout)
         {
-            io.Error.WriteLine("Error: " + CliCommandSupport.TargetText(targetError, firstPath));
-            return (int)ExitCode.ArgumentError;
+            if (format.IsDirectoryOutput || !format.Registration.Creation.TryGetForStreams(out _))
+            {
+                io.Error.WriteLine(Invariant(
+                    $"Error: Format '{format.Registration.Format}' requires a file or directory output path and cannot write to standard output."));
+                return (int)ExitCode.ArgumentError;
+            }
+        }
+        else
+        {
+            SplitOutputManager firstPathManager = new(
+                arguments.OutputPath,
+                arguments.SplitSizeBytes,
+                arguments.SplitCount,
+                format.IsDirectoryOutput);
+            string firstPath = firstPathManager.NextPath();
+            if (!ExportTargets.TryCheck(firstPath, format.IsDirectoryOutput, arguments.Overwrite, out _, out PluginError? targetError))
+            {
+                io.Error.WriteLine("Error: " + CliCommandSupport.TargetText(targetError, firstPath));
+                return (int)ExitCode.ArgumentError;
+            }
         }
 
-        // An exporter request carries the stack, so conversion always builds one (a few milliseconds); frames are parsed only
-        // when a filter is set.
         FrameInterfaceRegistry frames = new();
         if (!session.TryBuildStack(frames, out Stack? stack, out int stackExit))
         {
             return stackExit;
         }
 
-        // The stack outlives the sources: sources are disposed in the inner finally, the stack by the using around it. The filter
-        // is compiled before the first source opens, so an invalid expression ends the command without touching any input.
         List<IFrameSource> sources = [];
         using (stack)
         {
@@ -606,47 +691,54 @@ internal static class ConvertCommand
                     return (int)ExitCode.ArgumentError;
                 }
 
-                // Sources are plugin code: a failure to open one ends the command with the exit code of OpenSources; the sources
-                // opened so far are in the list and are disposed below.
+                if (stop.InputStopToken.IsCancellationRequested && !stop.AbortToken.IsCancellationRequested)
+                {
+                    _WriteSummary(io.Error, totalFrames: 0, filesWritten: 0, arguments.IsStdout, stopped: true);
+                    return (int)ExitCode.Success;
+                }
+
+                stop.SetStep("opening sources");
                 int sourceExit = CliCommandSupport.OpenSources(configs, stack, session.StoredLimit, frames, sources, io);
                 if (sourceExit != (int)ExitCode.Success)
                 {
                     return sourceExit;
                 }
 
-                return _RunLoop(arguments, format, sources, stack, session.StoredLimit, filter, io, token);
+                return _RunLoop(arguments, format, sources, stack, session.StoredLimit, filter, io, stop);
             }
             finally
             {
+                stop.SetStep("closing sources");
                 CliSourceLifetime.DisposeSources(sources, io.Error);
             }
         }
     }
 
     /// <summary>
-    /// Runs the convert loop and prints the summary on the error writer (the conversion has no result for standard output).
-    /// The exceptions of the loop become exit codes here: a cancellation is a success (0) because it is the user's decision, a
-    /// <see cref="CliUsageException"/> is a usage error (1), everything else a runtime failure (3).
+    /// Runs the convert loop and prints the summary on the error writer.
     /// </summary>
-    /// <param name="arguments">The parsed arguments.</param>
-    /// <param name="format">The output format.</param>
-    /// <param name="sources">The opened sources.</param>
-    /// <param name="stack">The stack of the session.</param>
-    /// <param name="storedLimit">Returns the stored value of a limit key, or <see langword="null"/>; the format's options start there.</param>
-    /// <param name="filter">The compiled filter, or <see langword="null"/>.</param>
-    /// <param name="io">Output and error writers.</param>
-    /// <param name="token">Cancels the run (Ctrl+C).</param>
-    /// <returns>The exit code.</returns>
     private static int _RunLoop(ConvertArguments arguments, FrameFormatConfig format, List<IFrameSource> sources, Stack stack,
-        Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CancellationToken token)
+        Func<string, LimitValue?> storedLimit, CliRunFilter? filter, CliIo io, CliStop stop)
     {
-        using CliOutputPublication publication = new(format.IsDirectoryOutput, arguments.Overwrite, io.Error);
+        using CliOutputPublication? publication = arguments.IsStdout
+            ? null
+            : new CliOutputPublication(format.IsDirectoryOutput, arguments.Overwrite, io.Error);
+        using CliStdoutTarget? stdoutTarget = arguments.IsStdout
+            ? new CliStdoutTarget(io)
+            : null;
         try
         {
-            SplitOutputManager splitManager = new(arguments.OutputPath, arguments.SplitSizeBytes, arguments.SplitCount, format.IsDirectoryOutput);
+            stop.SetStep("reading frames");
+            SplitOutputManager splitManager = new(
+                arguments.OutputPath,
+                arguments.SplitSizeBytes,
+                arguments.SplitCount,
+                format.IsDirectoryOutput);
             long totalFrames = RunConvertLoop(
                 sources,
-                path => _CreateListener(format, path, stack, storedLimit, io, token),
+                path => stdoutTarget is not null
+                    ? _CreateStdoutListener(format, stdoutTarget, stack, storedLimit, io, stop.AbortToken)
+                    : _CreateListener(format, path, stack, storedLimit, io, stop.AbortToken),
                 splitManager,
                 stack,
                 filter,
@@ -654,12 +746,16 @@ internal static class ConvertCommand
                 arguments.ProgressInterval,
                 arguments.Tolerant,
                 io.Error,
-                arguments.Verbose ? io.Error : null,
-                token,
+                arguments.Verbose
+                    ? io.Error
+                    : null,
+                stop.InputStopToken,
                 out int filesWritten,
-                out bool listenerStopped, publication);
+                out bool listenerStopped,
+                publication,
+                stdoutTarget,
+                stop);
 
-            // The loop ended early because the writer stopped taking frames: that is a failure, not a complete conversion.
             if (listenerStopped)
             {
                 io.Error.WriteLine(Invariant(
@@ -667,12 +763,14 @@ internal static class ConvertCommand
                 return (int)ExitCode.RuntimeError;
             }
 
-            io.Error.WriteLine(Invariant($"Conversion complete: {totalFrames} frames written to {filesWritten} file(s)."));
+            _WriteSummary(io.Error, totalFrames, filesWritten, arguments.IsStdout, stop.IsStopSignaled);
+            CliCommandSupport.WriteLiveLosses(io.Error, sources);
             return (int)ExitCode.Success;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (!stop.AbortToken.IsCancellationRequested)
         {
-            io.Error.WriteLine("Conversion cancelled.");
+            _WriteSummary(io.Error, totalFrames: 0, filesWritten: 0, arguments.IsStdout, stopped: true);
+            CliCommandSupport.WriteLiveLosses(io.Error, sources);
             return (int)ExitCode.Success;
         }
         catch (CliUsageException ex)
@@ -680,11 +778,22 @@ internal static class ConvertCommand
             io.Error.WriteLine("Error: " + ex.Message);
             return (int)ExitCode.ArgumentError;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             io.Error.WriteLine(Invariant($"Error during conversion: {ex.Message}"));
             return (int)ExitCode.RuntimeError;
         }
+    }
+
+    /// <summary>Writes the completion or orderly-stop summary line to standard error.</summary>
+    private static void _WriteSummary(TextWriter error, long totalFrames, int filesWritten, bool isStdout, bool stopped)
+    {
+        string verb = stopped
+            ? "stopped"
+            : "complete";
+        error.WriteLine(isStdout
+            ? Invariant($"Conversion {verb}: {totalFrames} frames written to stdout.")
+            : Invariant($"Conversion {verb}: {totalFrames} frames written to {filesWritten} file(s)."));
     }
 
     /// <summary>Creates the listener at the private staging path of this split.</summary>
@@ -710,18 +819,39 @@ internal static class ConvertCommand
         return listener;
     }
 
+    /// <summary>Creates a stream frame listener writing to <paramref name="stdoutTarget"/>.</summary>
+    private static IFrameListener _CreateStdoutListener(FrameFormatConfig format, CliStdoutTarget stdoutTarget, Stack stack,
+        Func<string, LimitValue?> storedLimit, CliIo io, CancellationToken token)
+    {
+        if (!format.TryCreateToStdout(
+                stdoutTarget,
+                stack,
+                storedLimit,
+                ignored => io.Error.WriteLine("Warning: " + ignored.Message),
+                out IFrameListener? listener,
+                out PluginError? error,
+                token))
+        {
+            throw error.Value.Code == PluginErrorCode.InvalidOption
+                ? new CliUsageException(error.Value.Message)
+                : new InvalidOperationException(error.Value.Message);
+        }
+
+        return listener;
+    }
+
     /// <summary>Prints usage information for the convert command.</summary>
     private static void _PrintUsage(TextWriter error)
     {
-        error.WriteLine("Usage: ni convert <sources...> -o <output> [options]");
+        error.WriteLine("Usage: ni convert <sources...> -o <output | -> [options]");
         error.WriteLine();
-        error.WriteLine("Convert capture files between formats (frame-level, no protocol parsing).");
+        error.WriteLine("Convert capture files or live traffic between formats (frame-level, no protocol parsing).");
         error.WriteLine();
         error.WriteLine("Arguments:");
         error.WriteLine("  <sources...>          One or more source files or specs");
         error.WriteLine();
         error.WriteLine("Options:");
-        error.WriteLine("  -o, --output          Output file path (required)");
+        error.WriteLine("  -o, --output          Output file path, or -o - to stream frames to standard output (required)");
         error.WriteLine("  --output-format, -f   Output format spec (see below; overrides extension)");
         error.WriteLine("  --overwrite           Replace an existing output (otherwise an existing output is an error)");
         error.WriteLine("  -n, --max-frames      Maximum number of frames to convert");
@@ -759,10 +889,13 @@ internal static class ConvertCommand
         error.WriteLine("  data.blf              Auto-detected BLF");
         error.WriteLine("  log.asc               Auto-detected CANalyzer ASC");
         error.WriteLine("  pcap:path=<file>      Explicit PCAP spec; pcapng:path=<file>, blf:path=<file>, asc:path=<file>");
+        error.WriteLine("  live:interface=any|<selector>[,filter=...,count=N,duration=T]");
+        error.WriteLine("                        Capture live traffic from all local interfaces or one adapter");
         error.WriteLine("  random:count=N,seed=S,mode=udp4|udp6|random  Synthetic frames");
         error.WriteLine();
         error.WriteLine("Examples:");
         error.WriteLine("  ni convert capture.pcap -o output.pcapng");
+        error.WriteLine("  ni convert live:interface=any,count=100 -o - > capture.pcapng");
         error.WriteLine("  ni convert input.blf -o output.pcapng --progress 1000");
         error.WriteLine("  ni convert input.pcap -o output.blf --output-format blf:compression=best");
         error.WriteLine("  ni convert big.pcapng -o split.pcapng --split-count 10000");

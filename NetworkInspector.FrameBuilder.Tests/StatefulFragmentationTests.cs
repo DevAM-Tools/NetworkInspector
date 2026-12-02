@@ -3,26 +3,25 @@
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Tests for stateful-path fragmentation and ACK-mutation introduced by the
-/// review remediation pass.
+/// Tests for fragmentation on the stateful session path and for ACK mutation of an open session.
 /// </summary>
 /// <remarks>
 /// <para>
 /// Covers:
 /// <list type="bullet">
-///   <item>F1 — Stateful fragmentation loop: oversize payloads on a stateful
-///         IPv4 stack must produce multiple correct fragments instead of a
+///   <item>Stateful fragmentation loop: oversize payloads on a stateful
+///         IPv4 stack produce multiple correct fragments instead of a
 ///         single oversize frame.</item>
-///   <item>F2 — <see cref="IPv4LayerWithAutoIpId"/> implements
+///   <item><see cref="IPv4LayerWithAutoIpId"/> implements
 ///         <see cref="IFragmentable"/>: <c>dontFragment=false</c> permits
 ///         splitting; <c>dontFragment=true</c> raises
 ///         <see cref="BuildStatus.FragmentationRequired"/>.</item>
-///   <item>F1 (counter discipline) — IPv4 Identification advances by exactly
+///   <item>Counter discipline: IPv4 Identification advances by exactly
 ///         one per <em>logical packet</em> (not per fragment); TCP sequence
 ///         number advances by the full payload size (not per fragment).</item>
-///   <item>F3 — <see cref="Session{TStack,TTrailer,TInterceptor}.UpdateAck"/>
+///   <item><see cref="Session{TStack,TTrailer,TInterceptor}.UpdateAck"/>
 ///         updates the ACK number written into subsequent frames.</item>
-///   <item>F8 — Scratch reentrancy guard: nested fragmenting builds on the
+///   <item>Scratch reentrancy guard: nested fragmenting builds on the
 ///         same thread (e.g. via an interceptor) do not corrupt the outer
 ///         iterator's cached headers.</item>
 /// </list>
@@ -31,33 +30,69 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(StatefulFragmentationTests))]
 internal sealed class StatefulFragmentationTests
 {
+    #region Frame fixture and wire readers
+
+    /// <summary>Destination MAC of every test frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    /// <summary>Source MAC of every test frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
+
+    /// <summary>Source IPv4 address 10.0.0.1.</summary>
     private static readonly IPv4Address _SrcIp4 = IPv4Address.FromBytes([10, 0, 0, 1]);
+
+    /// <summary>Destination IPv4 address 10.0.0.2.</summary>
     private static readonly IPv4Address _DstIp4 = IPv4Address.FromBytes([10, 0, 0, 2]);
 
+    /// <summary>Ethernet MTU in bytes asserted by the link layer; also the size of every fragment buffer.</summary>
     private const int _MtuFrameBytes = 1500;
+
+    /// <summary>Ethernet II header size in bytes.</summary>
     private const int _EthHeaderSize = 14;
+
+    /// <summary>IPv4 header size in bytes without options.</summary>
     private const int _IPv4HeaderSize = 20;
+
+    /// <summary>UDP header size in bytes.</summary>
     private const int _UdpHeaderSize = 8;
+
+    /// <summary>TCP header size in bytes without options.</summary>
     private const int _TcpHeaderSize = 20;
 
+    /// <summary>Reads the IPv4 Identification field of an Ethernet/IPv4 frame.</summary>
+    /// <param name="frame">Frame that starts with a 14-byte Ethernet header.</param>
+    /// <returns>The big-endian Identification value.</returns>
     private static ushort _ReadIPv4Id(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_EthHeaderSize + 4, 2));
 
+    /// <summary>Reads the IPv4 flags and fragment-offset word of an Ethernet/IPv4 frame.</summary>
+    /// <param name="frame">Frame that starts with a 14-byte Ethernet header.</param>
+    /// <returns>The big-endian word: bit 0x2000 is MF, the low 13 bits are the offset in 8-byte units.</returns>
     private static ushort _ReadIPv4FlagsField(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt16BigEndian(frame.Slice(_EthHeaderSize + 6, 2));
 
+    /// <summary>Reads the TCP acknowledgment number of an Ethernet/IPv4/TCP frame without IPv4 options.</summary>
+    /// <param name="frame">Frame that starts with a 14-byte Ethernet header and a 20-byte IPv4 header.</param>
+    /// <returns>The big-endian acknowledgment number.</returns>
     private static uint _ReadTcpAck(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_EthHeaderSize + _IPv4HeaderSize + 8, 4));
 
+    /// <summary>Reads the TCP sequence number of an Ethernet/IPv4/TCP frame without IPv4 options.</summary>
+    /// <param name="frame">Frame that starts with a 14-byte Ethernet header and a 20-byte IPv4 header.</param>
+    /// <returns>The big-endian sequence number.</returns>
     private static uint _ReadTcpSeq(ReadOnlySpan<byte> frame)
         => BinaryPrimitives.ReadUInt32BigEndian(frame.Slice(_EthHeaderSize + _IPv4HeaderSize + 4, 4));
 
-    #region F1 + F2 — stateful IPv4 fragmentation
+    #endregion
 
+    #region Stateful IPv4 fragmentation
+
+    /// <summary>
+    /// A 3000-byte UDP payload over an auto-ID IPv4 layer that allows fragmentation, with a 1500-byte MTU, yields
+    /// three fragments that share the seeded Identification 4242 with MF/offset 1/0, 1/183 and 0/366.
+    /// </summary>
     [Test]
-    public async Task StatefulIPv4_OversizePayload_EmitsMultipleFragments_WithSameIPID()
+    public async Task StatefulIPv4OversizePayloadEmitsMultipleFragmentsWithSameIPID()
     {
         // Per-fragment IP body = 1500 - 14 - 20 = 1466 → rounded down to
         // multiple of 8 = 1464.  Inner-of-fragmentable payload (UDP header
@@ -115,8 +150,12 @@ internal sealed class StatefulFragmentationTests
         await Assert.That(f2 & 0x1FFF).IsEqualTo(366);
     }
 
+    /// <summary>
+    /// The same oversize payload over an auto-ID IPv4 layer with Don't Fragment set writes nothing and ends with
+    /// <see cref="BuildStatus.FragmentationRequired"/>.
+    /// </summary>
     [Test]
-    public async Task StatefulIPv4_OversizePayload_DontFragment_True_Returns_FragmentationRequired()
+    public async Task StatefulIPv4OversizePayloadDontFragmentTrueReturnsFragmentationRequired()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 1, dontFragment: true);
@@ -146,8 +185,12 @@ internal sealed class StatefulFragmentationTests
         await Assert.That(status).IsEqualTo(BuildStatus.FragmentationRequired);
     }
 
+    /// <summary>
+    /// Two fragmented packets in one session carry Identification values that differ by exactly one: the counter
+    /// advances per logical packet, not per fragment.
+    /// </summary>
     [Test]
-    public async Task StatefulIPv4_OversizeAcrossTwoPackets_AdvancesIPIdByOnePerPacket()
+    public async Task StatefulIPv4OversizeAcrossTwoPacketsAdvancesIPIdByOnePerPacket()
     {
         // Two oversize packets, each yielding multiple fragments.  IPID must
         // advance by exactly one between the packets, not by the per-packet
@@ -216,10 +259,14 @@ internal sealed class StatefulFragmentationTests
 
     #endregion
 
-    #region F1 — TCP sequence advances by full payload length (once per logical packet)
+    #region TCP sequence advances by full payload length (once per logical packet)
 
+    /// <summary>
+    /// Two fragmented 4000-byte TCP packets in one session start at sequence 5,000,000 and 5,004,000: the auto
+    /// sequence advances by the payload length, not by the fragment sizes.
+    /// </summary>
     [Test]
-    public async Task StatefulTcp_OversizePayload_TcpSeqAdvancesByFullPayloadLength()
+    public async Task StatefulTcpOversizePayloadTcpSeqAdvancesByFullPayloadLength()
     {
         // 4000-byte TCP payload across IPv4/Eth at MTU 1500.  Inner-of-IPv4
         // payload = 20 (TCP header) + 4000 = 4020.  Per-fragment slot = 1464.
@@ -253,6 +300,9 @@ internal sealed class StatefulFragmentationTests
     }
 
     /// <summary>Drains one stateful TCP packet from the session and returns the TCP sequence number of fragment 0.</summary>
+    /// <param name="session">Open session whose counters advance by this packet.</param>
+    /// <param name="payload">TCP payload of the packet.</param>
+    /// <returns>The sequence number in the first emitted fragment; 0 when no fragment was emitted.</returns>
     private static uint _DrainTcpPacketFirstSeq(
         Session<Stack<TcpLayerWithAutoSequence, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>, NoTrailer, NoInterceptor> session,
         ReadOnlySpan<byte> payload)
@@ -275,10 +325,14 @@ internal sealed class StatefulFragmentationTests
 
     #endregion
 
-    #region F3 — Session.UpdateAck
+    #region Session ACK update
 
+    /// <summary>
+    /// Each <c>UpdateAck</c> call changes the acknowledgment number of the next frame of the session: 0, then
+    /// 0xCAFEBABE, then 0x12345678.
+    /// </summary>
     [Test]
-    public async Task Session_UpdateAck_UpdatesAckOnSubsequentFrames()
+    public async Task SessionUpdateAckUpdatesAckOnSubsequentFrames()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 1);
@@ -324,8 +378,9 @@ internal sealed class StatefulFragmentationTests
         await Assert.That(ack3).IsEqualTo<uint>(0x12345678);
     }
 
+    /// <summary><c>UpdateAck</c> on a disposed session throws <see cref="ObjectDisposedException"/>.</summary>
     [Test]
-    public async Task Session_UpdateAck_AfterDispose_Throws_ObjectDisposedException()
+    public async Task SessionUpdateAckAfterDisposeThrowsObjectDisposedException()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 1);
@@ -348,7 +403,7 @@ internal sealed class StatefulFragmentationTests
 
     #endregion
 
-    #region F8 — scratch reentrancy guard
+    #region Scratch reentrancy guard
 
     /// <summary>
     /// Interceptor that, on the FIRST OnFrameComplete, runs a complete
@@ -359,20 +414,34 @@ internal sealed class StatefulFragmentationTests
     /// </summary>
     private struct ReentrantFragmentInterceptor : FB.IFrameInterceptor
     {
+        /// <summary><c>true</c> once the nested build ran; it runs at most once per interceptor copy.</summary>
         private bool _Triggered;
+
+        /// <summary>Receives a copy of every fragment of the nested build; shared by all copies of this struct.</summary>
         public List<byte[]> InnerFragments;
 
+        /// <summary>Creates an interceptor that has not yet run its nested build.</summary>
+        /// <param name="innerFragments">List that collects the nested build's fragments.</param>
         public ReentrantFragmentInterceptor(List<byte[]> innerFragments)
         {
             _Triggered = false;
             InnerFragments = innerFragments;
         }
 
+        /// <summary>Ignores header callbacks; the test observes only completed frames.</summary>
+        /// <typeparam name="TLayer">Layer type of the written header.</typeparam>
+        /// <param name="layer">Unused.</param>
+        /// <param name="headerSlice">Unused.</param>
         public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
             where TLayer : struct, IProtocolLayer
         {
         }
 
+        /// <summary>
+        /// On the first call, runs a nested 3000-byte fragmenting build with different ports on the same thread and
+        /// collects its fragments into <see cref="InnerFragments"/>; later calls do nothing.
+        /// </summary>
+        /// <param name="frame">The completed outer frame; not changed.</param>
         public void OnFrameComplete(scoped Span<byte> frame)
         {
             if (_Triggered)
@@ -421,8 +490,12 @@ internal sealed class StatefulFragmentationTests
         }
     }
 
+    /// <summary>
+    /// A fragmenting build whose interceptor runs another fragmenting build on the same thread still emits three
+    /// outer fragments that all carry the outer IPv4 addresses, and the nested build completes too.
+    /// </summary>
     [Test]
-    public async Task Scratch_ReentrantBuildFromInterceptor_DoesNotCorruptOuterFragments()
+    public async Task ScratchReentrantBuildFromInterceptorDoesNotCorruptOuterFragments()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4, dontFragment: false);
@@ -475,6 +548,108 @@ internal sealed class StatefulFragmentationTests
 
         // Inner build also produced 3 fragments and was untouched by the outer.
         await Assert.That(innerFragments.Count).IsEqualTo(3);
+    }
+
+    #endregion
+
+    #region Application segmentation over an auto-ID IPv4 layer
+
+    /// <summary>
+    /// SOME/IP-TP segments are separate UDP/IPv4 datagrams, so every segment gets its own IPv4
+    /// Identification (RFC 6864 §4.1): 500, 501, 502, and the next packet continues at 503.
+    /// </summary>
+    [Test]
+    public async Task SomeIpTpSegmentsOverAutoIpIdGetIncrementingIdentification()
+    {
+        (List<byte[]> segments, BuildStatus status, ushort nextPacketId) =
+            _EmitSomeIpTpOverAutoIpId(payloadLength: 3000);
+
+        await Assert.That(status).IsEqualTo(BuildStatus.Success);
+        await Assert.That(segments.Count).IsEqualTo(3);
+        await Assert.That(_ReadIPv4Id(segments[0])).IsEqualTo<ushort>(500);
+        await Assert.That(_ReadIPv4Id(segments[1])).IsEqualTo<ushort>(501);
+        await Assert.That(_ReadIPv4Id(segments[2])).IsEqualTo<ushort>(502);
+        await Assert.That(nextPacketId).IsEqualTo<ushort>(503);
+    }
+
+    /// <summary>
+    /// Every rewritten segment stays an unfragmented datagram with valid IPv4 and UDP checksums, and
+    /// tshark reads distinct IPv4 Identifications.
+    /// </summary>
+    [Test]
+    [NotInParallel(nameof(SomeIpTpSegmentsOverAutoIpIdPassTsharkChecksums))]
+    public async Task SomeIpTpSegmentsOverAutoIpIdPassTsharkChecksums()
+    {
+        TsharkVerifier.RequireAvailable();
+        (List<byte[]> segments, _, _) = _EmitSomeIpTpOverAutoIpId(payloadLength: 3000);
+
+        List<string?[]> rows = TsharkVerifier.GetFieldValuesPerPacket(
+            segments, ["ip.id", "ip.checksum.status", "udp.checksum.status", "ip.flags.mf"]);
+
+        await Assert.That(rows.Count).IsEqualTo(3);
+        await Assert.That(rows[0][0]).IsEqualTo("0x01f4");
+        await Assert.That(rows[1][0]).IsEqualTo("0x01f5");
+        await Assert.That(rows[2][0]).IsEqualTo("0x01f6");
+        for (int i = 0; i < rows.Count; i++)
+        {
+            await Assert.That(rows[i][1]).IsEqualTo("2").Because(Invariant($"segment {i} IPv4 checksum"));
+            await Assert.That(rows[i][2]).IsEqualTo("2").Because(Invariant($"segment {i} UDP checksum"));
+            await Assert.That(rows[i][3]).IsEqualTo("False").Because(Invariant($"segment {i} is not an IP fragment"));
+        }
+    }
+
+    /// <summary>
+    /// Emits one SOME/IP-TP packet of <paramref name="payloadLength"/> bytes over Ethernet (MTU 1500),
+    /// <see cref="IPv4LayerWithAutoIpId"/> seeded with 500 and UDP, then a small second packet.
+    /// </summary>
+    /// <param name="payloadLength">Payload bytes of the segmented packet.</param>
+    /// <returns>
+    /// The segments of the first packet, its status and the IPv4 Identification of the second packet.
+    /// </returns>
+    private static (List<byte[]> Segments, BuildStatus Status, ushort NextPacketId) _EmitSomeIpTpOverAutoIpId(
+        int payloadLength)
+    {
+        FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
+        FB.IPv4LayerWithAutoIpId ip = new(_SrcIp4, _DstIp4, initialIdentification: 500);
+        FB.UdpLayer udp = new(30490, 30490);
+        FB.SomeIpTpLayerWithAutoCounter tp = new(serviceId: 0x1234, methodId: 0x0001);
+        StatefulCreatedStack<
+            Stack<SomeIpTpLayerWithAutoCounter,
+                Stack<UdpLayer,
+                    Stack<IPv4LayerWithAutoIpId,
+                        StatelessStack<EthernetLayer, StackEnd>>>>,
+            NoTrailer,
+            NoInterceptor> stack = StatefulFrameStack.CreateForSession(
+                FrameStack.Start(eth).Then(ip).Then(udp).Then(tp));
+
+        byte[] payload = new byte[payloadLength];
+        for (int i = 0; i < payload.Length; i++)
+        {
+            payload[i] = (byte)(i * 7);
+        }
+
+        using Session<
+            Stack<SomeIpTpLayerWithAutoCounter,
+                Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>>,
+            NoTrailer, NoInterceptor> session = stack.OpenSession();
+        List<byte[]> segments = [];
+        byte[] scratch = new byte[_MtuFrameBytes];
+        BuildStatus status;
+        using (StatefulFrameSequence<
+            Stack<SomeIpTpLayerWithAutoCounter,
+                Stack<UdpLayer, Stack<IPv4LayerWithAutoIpId, StatelessStack<EthernetLayer, StackEnd>>>>,
+            NoTrailer, NoInterceptor> seq = session.NextPacket(payload))
+        {
+            while (seq.MoveNext(scratch, out int n))
+            {
+                segments.Add(scratch.AsSpan(0, n).ToArray());
+            }
+
+            status = seq.Status;
+        }
+
+        _ = session.NextPacket([1, 2, 3, 4]).MoveNext(scratch, out int written);
+        return (segments, status, _ReadIPv4Id(scratch.AsSpan(0, written)));
     }
 
     #endregion

@@ -114,7 +114,7 @@ public sealed class LayoutTransferTests : JourneyTest
     private static async Task _PasteAsync(IPage page)
     {
         await page.Locator("[data-tool=dash-menu]").ClickAsync();
-        await page.Locator("[data-test=dash-paste-layout] [data-test=paste]").ClickAsync();
+        await page.Locator("[data-test=dash-paste-layout] [data-test=paste][data-paste-ready=true]").ClickAsync();
     }
 
     /// <summary>Opens the dashboard menu and waits until its entries render, so a check of an entry that may be missing reads the

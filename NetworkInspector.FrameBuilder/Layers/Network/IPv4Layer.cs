@@ -1,20 +1,22 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
 
 /// <summary>
-/// IPv4 network-layer header (20 bytes, no options) for the new
+/// IPv4 network-layer header (20 bytes, no options) for the
 /// <see cref="FrameStack"/> API.
 /// </summary>
 /// <remarks>
 /// <para>Capabilities:</para>
 /// <list type="bullet">
 ///   <item><see cref="IProtocolLayer"/> — network layer.</item>
-///   <item><see cref="IProvidesProtocolType"/> — value 0x0800 so an outer
+///   <item><see cref="ILinkChild"/> — EtherType 0x0800 so an outer
 ///   <see cref="EthernetLayer"/> can auto-patch its EtherType.</item>
-///   <item><see cref="IConsumesNextProtocolValue"/> — patches the IP Protocol
-///   field from an inner transport layer's protocol type.</item>
+///   <item><see cref="INetworkChild"/> — IP protocol 4 so an outer IP layer of an
+///   IP-in-IP tunnel (RFC 2003) can auto-patch its Protocol field.</item>
+///   <item><see cref="IAcceptsNetworkChild"/> — patches the IP Protocol
+///   field from the inner layer's <see cref="INetworkChild.IpProtocol"/>.</item>
 ///   <item><see cref="IProvidesPseudoHeader"/> — publishes its addresses
 ///   to <see cref="PostFixContext"/> for transport-layer checksums.</item>
 /// </list>
@@ -28,10 +30,12 @@ namespace NetworkInspector.FrameBuilder;
 /// </list>
 /// </remarks>
 public readonly struct IPv4Layer :
-    IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
-    IProvidesProtocolType, IProvidesNextProtocolValue<EtherTypeKind>,
-    IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader, IFragmentable
+    IFixPhaseParticipant, IStatelessLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent,
+    IProvidesProtocolType, ILinkChild, INetworkChild,
+    IAcceptsNetworkChild, IProvidesPseudoHeader, IFragmentable
 {
+    #region Configuration and state
+
     /// <summary>Offset of the Protocol field within the IPv4 header.</summary>
     private const int _ProtocolFieldOffset = 9;
 
@@ -50,8 +54,13 @@ public readonly struct IPv4Layer :
     /// <summary>Mask of the FragmentOffset bits (in 8-octet units).</summary>
     private const ushort _FragmentOffsetMask = 0x1FFF;
 
+    /// <summary>Source address written into the header and published to the transport pseudo-header.</summary>
     private readonly IPv4Address _SrcAddr;
+
+    /// <summary>Destination address written into the header and published to the transport pseudo-header.</summary>
     private readonly IPv4Address _DstAddr;
+
+    /// <summary>Time-to-Live written verbatim.</summary>
     private readonly byte _Ttl;
 
     /// <summary>Caller-supplied IP Identification (stateless: caller picks; default 0).</summary>
@@ -71,6 +80,10 @@ public readonly struct IPv4Layer :
     /// </summary>
     public bool CanFragment { get; }
 
+    #endregion
+
+    #region Construction
+
     /// <summary>
     /// Creates an IPv4 layer.  TotalLength and HeaderChecksum are always
     /// computed automatically in the post-fix phases.
@@ -89,9 +102,10 @@ public readonly struct IPv4Layer :
     /// Use <see cref="Auto.Explicit"/> to pin.
     /// </param>
     /// <param name="dontFragment">
-    /// Don't-Fragment (DF) flag.  Default <c>true</c> (matches the historical
-    /// behaviour of <see cref="IPv4Header.Create"/>).  Set to <c>false</c> to
-    /// allow router fragmentation — mainly for protocol-conformance tests.
+    /// Don't-Fragment (DF) flag.  Default <c>true</c>: the header carries DF=1 and a frame larger than the
+    /// smallest MTU of the stack fails with <see cref="BuildStatus.FragmentationRequired"/>.  Set to
+    /// <c>false</c> to emit DF=0 and let the build split such a frame into IPv4 fragments
+    /// (<see cref="CanFragment"/>).
     /// </param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public IPv4Layer(IPv4Address srcAddr, IPv4Address dstAddr, byte ttl = 64,
@@ -106,6 +120,10 @@ public readonly struct IPv4Layer :
         // Store "fragmentation allowed" so the struct's default(IPv4Layer) emits DF=1.
         CanFragment = !dontFragment;
     }
+
+    #endregion
+
+    #region Header write and protocol patch
 
     /// <inheritdoc />
     public int HeaderSize
@@ -122,12 +140,34 @@ public readonly struct IPv4Layer :
     }
 
     /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public ushort EtherType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => EtherTypes.IPv4;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.IPv4;
+    }
+
+    /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void WriteHeader(scoped Span<byte> dst)
     {
         IPv4Header hdr = IPv4Header.Create(
             _SrcAddr, _DstAddr, _ExplicitProtocol, _Ttl, _Identification,
             dontFragment: !CanFragment);
+        // Invariant: dst is exactly HeaderSize (IStatelessLayer contract), so TryWrite cannot fail here.
         _ = hdr.TryWrite(dst, out _);
     }
 
@@ -142,7 +182,17 @@ public readonly struct IPv4Layer :
         }
     }
 
+    #endregion
+
+    #region Post-fix phases
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader | FixPhaseMask.OuterChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -183,6 +233,10 @@ public readonly struct IPv4Layer :
     /// shared <see cref="PostFixContext"/>.  Inner transport layers consume
     /// this in <see cref="FixPhase.InnerChecksum"/>.
     /// </summary>
+    /// <param name="frame">Complete frame buffer; read only.</param>
+    /// <param name="myOffset">Offset where this IPv4 header starts.</param>
+    /// <param name="myLength">Bytes from this header's start to the end of the IP datagram.</param>
+    /// <param name="ctx">Context that receives the addresses, the protocol and the transport segment bounds.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -199,6 +253,10 @@ public readonly struct IPv4Layer :
         ctx.TransportOffset = myOffset + IPv4Header.Size;
         ctx.TransportEnd = myOffset + myLength;
     }
+
+    #endregion
+
+    #region Fragmentation
 
     /// <inheritdoc />
     /// <remarks>
@@ -222,4 +280,6 @@ public readonly struct IPv4Layer :
         // any DF flag that may have been carried over from the cached header is dropped.
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _FlagsFragOffsetOffset, 2), fragField);
     }
+
+    #endregion
 }

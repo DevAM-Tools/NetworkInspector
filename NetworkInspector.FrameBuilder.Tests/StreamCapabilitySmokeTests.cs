@@ -1,11 +1,10 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Smoke tests for the Stage-0 capability surface introduced ahead of the
-/// <see cref="TcpConnection{TC2S,TS2C}"/> work (plan section 3.0.1 / 3.0.2):
+/// Smoke tests for the stream capability surface that <see cref="TcpConnection{TC2S,TS2C}"/> builds on:
 /// the <see cref="IStreamCarrier"/> and <see cref="IStreamProducer"/>
 /// markers, plus the <see cref="FrameSink"/> delegate contract.
 /// </summary>
@@ -19,24 +18,29 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(StreamCapabilitySmokeTests))]
 internal sealed class StreamCapabilitySmokeTests
 {
+    /// <summary><see cref="TcpLayer"/> implements <see cref="IStreamCarrier"/>.</summary>
     [Test]
-    public async Task TcpLayer_IsStreamCarrier()
+    public async Task TcpLayerIsStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(TcpLayer))).IsTrue();
 
+    /// <summary><see cref="TcpLayerWithOptions"/> implements <see cref="IStreamCarrier"/>.</summary>
     [Test]
-    public async Task TcpLayerWithOptions_IsStreamCarrier()
+    public async Task TcpLayerWithOptionsIsStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(TcpLayerWithOptions))).IsTrue();
 
+    /// <summary><see cref="TcpLayerWithAutoSequence"/> implements <see cref="IStreamCarrier"/>.</summary>
     [Test]
-    public async Task TcpLayerWithAutoSequence_IsStreamCarrier()
+    public async Task TcpLayerWithAutoSequenceIsStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(TcpLayerWithAutoSequence))).IsTrue();
 
+    /// <summary><see cref="UdpLayer"/> does not implement <see cref="IStreamCarrier"/>: UDP carries datagrams, not a stream.</summary>
     [Test]
-    public async Task UdpLayer_IsNotStreamCarrier()
+    public async Task UdpLayerIsNotStreamCarrier()
         => await Assert.That(typeof(IStreamCarrier).IsAssignableFrom(typeof(UdpLayer))).IsFalse();
 
+    /// <summary>A producer called through <see cref="IStreamProducer"/> writes exactly its bytes into the supplied writer.</summary>
     [Test]
-    public async Task IStreamProducer_WritesIntoSuppliedBufferWriter()
+    public async Task IStreamProducerWritesIntoSuppliedBufferWriter()
     {
         EchoProducer producer = new("hello-stream"u8.ToArray());
         ArrayBufferWriter<byte> writer = new();
@@ -47,8 +51,9 @@ internal sealed class StreamCapabilitySmokeTests
         await Assert.That(writer.WrittenSpan.SequenceEqual("hello-stream"u8)).IsTrue();
     }
 
+    /// <summary>A <see cref="FrameSink"/> receives each frame once, in call order, including an empty frame.</summary>
     [Test]
-    public async Task FrameSink_DelegateInvokedOncePerFrame()
+    public async Task FrameSinkDelegateInvokedOncePerFrame()
     {
         List<byte[]> frames = [];
         FrameSink sink = frame => frames.Add(frame.ToArray());
@@ -69,6 +74,8 @@ internal sealed class StreamCapabilitySmokeTests
     /// </summary>
     private sealed class EchoProducer(byte[] payload) : IStreamProducer
     {
+        /// <summary>Copies the whole payload into <paramref name="writer"/> and advances it by the payload length.</summary>
+        /// <param name="writer">Destination writer; receives exactly the payload bytes.</param>
         public void WriteStream(IBufferWriter<byte> writer)
         {
             Span<byte> dst = writer.GetSpan(payload.Length);

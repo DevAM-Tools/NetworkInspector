@@ -294,7 +294,7 @@ internal sealed class CliPluginSession : IAsyncDisposable
             IReadOnlyList<string> paths = PluginPathsSetting.Read(application.ReadOnly,
                 text => _LogSession(io, logFile, "Warning", "settings", text));
             PluginLoader loader = new(new PluginLoaderOptions(Path.Combine(settingsBase, _ScanCacheFile), _ApplicationName, _HostVersion,
-                [NetworkInspectorPlugins.Kind(registry)], NetworkInspectorBuiltIns.Types,
+                [NetworkInspectorPlugins.Kind(registry)], io.BuiltInPlugins ?? NetworkInspectorBuiltIns.Types,
                 new PluginLoaderLimits(_LiveLimit(application, PluginLimits.MetadataSize), _LiveLimit(application, PluginLimits.CallTimeout)),
                 _LimitTexts));
             PluginScan scan = loader.Scan(paths, cancellationToken);

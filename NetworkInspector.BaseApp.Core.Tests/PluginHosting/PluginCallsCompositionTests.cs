@@ -111,7 +111,8 @@ internal sealed class PluginCallsCompositionTests
 
             await Assert.That(Expect.Error(neverAnswer)).IsEqualTo(new CommandError(CommandErrorCode.Failed,
                 "hanging.never did not answer within 1 s: Hanging Command Plugin may be stuck"));
-            await Assert.That(neverTook).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1));
+            // The limit's timer may fire up to one clock tick before the test's stopwatch reaches 1 s: 50 ms of slack.
+            await Assert.That(neverTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
             await Assert.That(neverTook).IsLessThanOrEqualTo(TimeSpan.FromSeconds(5));
             await Assert.That(addAnswer.Ok).IsTrue();
             await Assert.That(addTook).IsLessThan(TimeSpan.FromMilliseconds(500));
@@ -152,7 +153,8 @@ internal sealed class PluginCallsCompositionTests
             await Assert.That(pages.Ok).IsTrue();
             await Assert.That(pagesTook).IsLessThan(TimeSpan.FromMilliseconds(500));
             await Assert.That(Expect.Error(answer).Message).IsEqualTo("popup hanging.popup answer check did not answer within 1 s: Hanging UI Plugin may be stuck");
-            await Assert.That(answerTook).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1));
+            // The limit's timer may fire up to one clock tick before the test's stopwatch reaches 1 s: 50 ms of slack.
+            await Assert.That(answerTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
             await Assert.That(answerTook).IsLessThanOrEqualTo(TimeSpan.FromSeconds(5));
             await Assert.That(add.Ok).IsTrue();
             await Assert.That(core.Popups.Stack.Value.Stack.Count).IsEqualTo(1);
@@ -219,7 +221,9 @@ internal sealed class PluginCallsCompositionTests
             JsonCommandAnswer otherPlugin = await core.Commands.Run("throwing.ok");
             JsonCommandAnswer add = await core.Commands.Run("sample.counter.add", "{\"amount\":1}");
 
-            await Assert.That(firstTook).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1));
+            // The call waited for the 1 s limit rather than failing at once. The limit's timer may fire up to one clock tick
+            // before the test's stopwatch reaches 1 s (measured: 999.5 ms), so the bound leaves 50 ms for that.
+            await Assert.That(firstTook).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
             await Assert.That(Expect.Error(firstNever).Code).IsEqualTo(CommandErrorCode.Failed);
             await Assert.That(Expect.Error(secondNever).Code).IsEqualTo(CommandErrorCode.Failed);
             await Assert.That(Expect.Error(block).Code).IsEqualTo(CommandErrorCode.Failed);

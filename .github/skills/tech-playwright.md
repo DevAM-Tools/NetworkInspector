@@ -1,310 +1,149 @@
 # Playwright (web UI test and debug)
 
-Load when a web UI is in scope (Blazor, HTML, CSS, or `*.spec.ts`), when
-**planning** a product web UI before spec files exist, or when verifying HTML
-illustrations. Case design and suite size: `tech-test.md`. Product look and
-layout: `tech-web.md` (product UI only — not illustrations). Blazor component
-tests: `tech-blazor.md`. C# runner: `tech-tunit.md`.
+Load when a web UI is in scope (Blazor, HTML, CSS, `*.spec.ts`), when **planning** a product web UI before files exist, or when verifying HTML illustrations. Case design: `tech-test.md`; product UI: `tech-web.md` (not illustrations); Blazor components: `tech-blazor.md`; C# runner: `tech-tunit.md`.
 
-## Role
+## Role & Runner
 
-- Browser journeys and UI debug (failed `Verify` → Playwright before redesign, Section 4.15). Use Playwright **intensively** for observable UI behavior (`tech-test.md`). Not a smoke-only suite.
-- Illustrations: agent create-time (and `/review` full) only. Asserts in
-  `workflow-illustrate.md`. Do not ship Playwright, `package.json`, or specs in
-  the illustration zip. `/review` launches the browser in **full** mode;
-  illustrate always may.
-- Not for component-logic tests (bUnit or the repo’s component runner).
-
-## Permission
-
-Treat Playwright as a **permanent** repo tool. Add it through the New Dependency Protocol (`copilot-instructions.md` Section 4.7). Do not `npm init` or add a stack silently.
-
-## Runner (stack-native; no `npx`)
-
-❗ Do **not** use `npx`. Install Playwright per the New Dependency Protocol, then run that stack’s CLI.
+- Use Playwright for observable browser journeys and UI debugging (failed `Verify` → Playwright before redesign, Section 4.15) — never smoke-only, and never for component-logic tests (bUnit).
+- For illustrations, run at create time and `/review` full mode only (`workflow-illustrate.md`); never ship Playwright, `package.json`, or specs in illustration zips.
+- ❗ Never use `npx`. Add Playwright permanently via the New Dependency Protocol (Section 4.7; never `npm init` silently), then run the stack CLI:
 
 | Stack | Install (after approval) | Run tests | Extra browser install |
 |-------|--------------------------|-----------|------------------------|
-| **.NET / Blazor** | `TUnit` + `TUnit.Playwright` in a dedicated `{App}.UiTest` project — not the unit `.Tests` sibling, not `Microsoft.Playwright.NUnit` / `.MSTest` / `.Xunit` | `dotnet test path/App.UiTest/App.UiTest.csproj -c Release` | **Default:** installed system browser — no download. **Bundled only:** see Commands |
-| **Python** | `playwright`, `pytest-playwright` | `uv run pytest tests/e2e/` | **Default:** system browser via the `conftest.py` below. **Bundled only:** `uv run playwright install chromium` |
-| **Node / TypeScript** (`*.spec.ts`) | `@playwright/test` as a **devDependency** in an approved `package.json` | `pnpm exec playwright test` · `npm exec playwright test` · or an approved `package.json` script | **Default:** system browser via `playwright.config.ts` below. **Bundled only:** `pnpm exec playwright install chromium` |
-| **Rust** | No first-class Microsoft runner | Approved sidecar: Python `pytest-playwright` or Node `@playwright/test`. `playwright-rust` only if the user accepts it in the dependency protocol | That sidecar’s browser rule |
+| **.NET / Blazor** | `TUnit` + `TUnit.Playwright` in `{App}.UiTest` (`tech-tunit.md` § Scope & Framework) | `dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release` | Default: system browser. Bundled: see Commands |
+| **Python** | `playwright`, `pytest-playwright` | `uv run pytest tests/e2e/` | Default: system via `conftest.py`. Bundled: `uv run playwright install chromium` |
+| **Node / TS** (`*.spec.ts`) | `@playwright/test` devDependency in approved `package.json` | `pnpm exec playwright test` / `npm exec` / approved script | Default: system via `playwright.config.ts`. Bundled: `pnpm exec playwright install chromium` |
+| **Rust** | Approved sidecar (Python or Node); `playwright-rust` only if approved | Sidecar CLI | Sidecar rule |
 
-**.NET default:** C# UI tests are TUnit. Inherit a project `JourneyTest` base (or `PageTest` with shared launch options). Do not add a Node Playwright suite for a .NET UI unless the user asks. Node `@playwright/test` is for Node apps, create-time illustration verify, and approved sidecars.
-
-Do not mix unit tests and browser journeys in the same project.
+In .NET, inherit a `JourneyTest` base (or `PageTest` with shared launch options); add Node Playwright to a .NET UI only if requested.
 
 ## Browser selection
 
-These skills serve many repositories. Every project that adopts them uses the
-same two environment variables and the same order, so a developer configures a
-machine once.
-
-❗ **Default:** the **installed system browser** through a Playwright channel —
-no Playwright-downloaded Chromium on a normal dev machine with Edge or Chrome.
+❗ Default to the **installed system browser** via a Playwright channel (no bundled Chromium download on normal dev machines). Keep engine `chromium`, set `Channel` or `ExecutablePath` on launch options, and surface launch errors without silent fallback (Section 4.1):
 
 | Variable | Value | Behavior |
 |----------|-------|----------|
-| `PLAYWRIGHT_BROWSER_EXECUTABLE` | path to a browser executable | Wins over the channel. An installed Chromium-based browser that the organization permits for test automation. No download |
-| `PLAYWRIGHT_BROWSER_CHANNEL` | *(unset)* or `system` | `msedge` on Windows, `chrome` on Linux x64 and macOS, bundled Chromium on Linux ARM64 (no branded Chrome exists there) |
-| | `msedge`, `chrome`, `msedge-beta`, `chrome-beta`, … | That Playwright channel |
-| | `bundled` or `chromium` | Playwright-managed Chromium — requires the stack’s install command once |
-| `PLAYWRIGHT_BROWSERS_PATH` | shared folder, for example `%LOCALAPPDATA%\ms-playwright` or `~/.cache/ms-playwright` | Playwright’s own variable. Set it once per machine (user environment) so every project reuses one bundled download |
-
-Keep the engine `chromium` when using branded channels. Set `Channel` (or
-`ExecutablePath`) on launch options only. A launch that fails is reported with
-the browser’s error; the helpers below never fall back silently (Section 4.1).
+| `PLAYWRIGHT_BROWSER_EXECUTABLE` | executable path | Wins over channel (IT-approved Chromium-based browser; no download) |
+| `PLAYWRIGHT_BROWSER_CHANNEL` | unset / `system` | `msedge` (Windows), `chrome` (Linux x64 / macOS), bundled Chromium (Linux ARM64) |
+| | `msedge`, `chrome`, `msedge-beta`, … | Named Playwright channel |
+| | `bundled` / `chromium` | Playwright-managed Chromium (requires stack install once) |
+| `PLAYWRIGHT_BROWSERS_PATH` | shared path (`%LOCALAPPDATA%\ms-playwright` / `~/.cache/ms-playwright`) | Reuses one bundled download across repos |
 
 ### Managed (enterprise) browsers
 
-An organization can block automation of its managed Edge or Chrome through
-Group Policy or MDM — for example `RemoteDebuggingAllowed` disabled, forced
-extensions, or blocked command-line switches. Symptoms: the launch fails, the
-browser closes at once, or the launch times out. `edge://policy` or
-`chrome://policy` lists the active policies.
-
-❗ Do not work around browser policy. No launcher or batch files, switches,
-registry or profile edits, or portable copies meant to escape it. The policy is
-the organization’s security control. Use the next option instead, in order:
-
-1. **Another installed channel** that the policy does not restrict
-   (`PLAYWRIGHT_BROWSER_CHANNEL=chrome` when only Edge is managed).
-2. **An approved executable:** `PLAYWRIGHT_BROWSER_EXECUTABLE` pointing at an
-   installed Chromium-based browser that IT permits for test automation.
-3. **Bundled Chromium with a shared cache:** `PLAYWRIGHT_BROWSER_CHANNEL=bundled`
-   plus `PLAYWRIGHT_BROWSERS_PATH`, so the download happens once per machine.
-   Headless-only runs (CI) may install the smaller headless shell with
-   `install --only-shell` (Playwright ≥ 1.49).
-4. **Ask IT** for a test-automation exception for the system browser.
-
-Record the chosen option in the project’s UI-test README section so the next
-developer does not rediscover it.
+Group Policy / MDM (`edge://policy`, `chrome://policy`) may block automation (immediate exit/timeout). ❗ Never bypass browser policy (no launchers, batch files, switches, registry/profile edits, or portable copies). Use in order and record chosen option in README:
+1. Another unrestricted installed channel (`PLAYWRIGHT_BROWSER_CHANNEL=chrome`).
+2. An IT-approved browser via `PLAYWRIGHT_BROWSER_EXECUTABLE`.
+3. `PLAYWRIGHT_BROWSER_CHANNEL=bundled` + shared `PLAYWRIGHT_BROWSERS_PATH` (CI headless: `install --only-shell` on Playwright ≥ 1.49).
+4. Request an IT test-automation exception.
 
 ### Launch options per stack
 
 **.NET** (`{App}.UiTest/PlaywrightBrowserSettings.cs`):
-
 ```csharp
-using System.Runtime.InteropServices;
-using Microsoft.Playwright;
-
-/// <summary>
-/// Builds Playwright launch options from PLAYWRIGHT_BROWSER_EXECUTABLE and
-/// PLAYWRIGHT_BROWSER_CHANNEL. Thread safety: stateless; safe from parallel tests.
-/// </summary>
+/// <summary>Builds Playwright launch options from PLAYWRIGHT_BROWSER_EXECUTABLE/CHANNEL. Stateless.</summary>
 internal static class PlaywrightBrowserSettings
 {
-    private const string _ExecutableVariable = "PLAYWRIGHT_BROWSER_EXECUTABLE";
-    private const string _ChannelVariable = "PLAYWRIGHT_BROWSER_CHANNEL";
-
     public static BrowserTypeLaunchOptions CreateLaunchOptions()
     {
-        // An approved executable wins: no channel lookup, no download.
-        string? executable = Environment.GetEnvironmentVariable(_ExecutableVariable);
-        if (!string.IsNullOrWhiteSpace(executable))
+        string? exe = Environment.GetEnvironmentVariable("PLAYWRIGHT_BROWSER_EXECUTABLE");
+        if (!string.IsNullOrWhiteSpace(exe))
         {
-            return new BrowserTypeLaunchOptions { ExecutablePath = executable };
+            return new() { ExecutablePath = exe };
         }
 
-        // Unset means the branded system browser of this OS.
-        string requested = Environment.GetEnvironmentVariable(_ChannelVariable) ?? "system";
-        string? channel = requested switch
+        string req = Environment.GetEnvironmentVariable("PLAYWRIGHT_BROWSER_CHANNEL") ?? "system";
+        string? channel = req switch
         {
             "bundled" or "chromium" => null,
-            "system" => _SystemChannel(),
-            _ => requested,
+            "system" when OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.Arm64 => null,
+            "system" when OperatingSystem.IsWindows() => "msedge",
+            "system" => "chrome",
+            _ => req,
         };
-
-        return new BrowserTypeLaunchOptions { Channel = channel };
-    }
-
-    private static string? _SystemChannel()
-    {
-        // Linux ARM64 has no branded Chrome build; bundled Chromium is the only option.
-        if (OperatingSystem.IsLinux() && RuntimeInformation.OSArchitecture == Architecture.Arm64)
-        {
-            return null;
-        }
-
-        return OperatingSystem.IsWindows()
-            ? "msedge"
-            : "chrome";
+        return new() { Channel = channel };
     }
 }
 ```
 
 **Node** (`playwright.config.ts`):
-
 ```ts
 import { defineConfig } from "@playwright/test";
-
-// Same variables and order as the .NET and Python helpers.
 const executablePath = process.env.PLAYWRIGHT_BROWSER_EXECUTABLE || undefined;
-const requested = process.env.PLAYWRIGHT_BROWSER_CHANNEL ?? "system";
-
-function systemChannel(): string | undefined {
-  if (process.platform === "win32") {
-    return "msedge";
-  }
-  // Linux ARM64 has no branded Chrome build.
-  if (process.platform === "linux" && process.arch === "arm64") {
-    return undefined;
-  }
-  return "chrome";
-}
-
-function resolveChannel(): string | undefined {
-  if (executablePath || requested === "bundled" || requested === "chromium") {
-    return undefined;
-  }
-  return requested === "system" ? systemChannel() : requested;
-}
-
-export default defineConfig({
-  use: { launchOptions: { executablePath, channel: resolveChannel() } },
-});
+const req = process.env.PLAYWRIGHT_BROWSER_CHANNEL ?? "system";
+const sysChannel = process.platform === "win32" ? "msedge"
+  : (process.platform === "linux" && process.arch === "arm64") ? undefined : "chrome";
+const channel = (executablePath || req === "bundled" || req === "chromium") ? undefined
+  : (req === "system" ? sysChannel : req);
+export default defineConfig({ use: { launchOptions: { executablePath, channel } } });
 ```
 
-**Python** (`tests/e2e/conftest.py`; overrides the pytest-playwright fixture so
-the variables work without CLI flags):
-
+**Python** (`tests/e2e/conftest.py`):
 ```python
-import os
-import platform
-import sys
-
-import pytest
-
+import os, platform, sys, pytest
 
 @pytest.fixture(scope="session")
 def browser_type_launch_args(browser_type_launch_args: dict[str, object]) -> dict[str, object]:
-    # An approved executable wins: no channel lookup, no download.
-    executable = os.environ.get("PLAYWRIGHT_BROWSER_EXECUTABLE")
-    if executable:
-        return {**browser_type_launch_args, "executable_path": executable}
-
-    # An explicit --browser-channel on the command line wins over the default.
+    if exe := os.environ.get("PLAYWRIGHT_BROWSER_EXECUTABLE"):
+        return {**browser_type_launch_args, "executable_path": exe}
     if "channel" in browser_type_launch_args and "PLAYWRIGHT_BROWSER_CHANNEL" not in os.environ:
+        return browser_type_launch_args  # CLI --browser-channel wins over default
+    req = os.environ.get("PLAYWRIGHT_BROWSER_CHANNEL", "system")
+    if req in ("bundled", "chromium"):
         return browser_type_launch_args
-
-    requested = os.environ.get("PLAYWRIGHT_BROWSER_CHANNEL", "system")
-    if requested in ("bundled", "chromium"):
-        return browser_type_launch_args
-    if requested != "system":
-        return {**browser_type_launch_args, "channel": requested}
-
-    # Linux ARM64 has no branded Chrome build.
+    if req != "system":
+        return {**browser_type_launch_args, "channel": req}
     if sys.platform == "linux" and platform.machine() in ("aarch64", "arm64"):
         return browser_type_launch_args
-    channel = "msedge" if sys.platform == "win32" else "chrome"
-    return {**browser_type_launch_args, "channel": channel}
+    return {**browser_type_launch_args, "channel": "msedge" if sys.platform == "win32" else "chrome"}
 ```
 
-## VS Code / Cursor integration
+## Integrated browser & IDE debug
 
-Use **Playwright Test for VS Code** (`ms-playwright.playwright`) for headed debug on **Node/TypeScript** suites only: Test Explorer, Pick Locator, Record, trace viewer, codegen. Use the workspace’s local `@playwright/test` — not `npx`.
+Use **Playwright Test for VS Code** (`ms-playwright.playwright`) only for headed Node/TS suites (never for .NET `{App}.UiTest`, which uses `PWDEBUG=1`, IDE runner, or traces).
 
-.NET UI tests (`{App}.UiTest`): Unix `PWDEBUG=1`, PowerShell `$env:PWDEBUG = "1"`,
-the IDE test runner, or .NET trace files. Do not use that extension.
-
-## Integrated browser
-
-❗ Use the integrated browser on the running UI while implementing, verifying,
-and debugging it (Section 4.8): open the page, navigate, click, type, read what
-rendered, check the console. It does not replace a Playwright journey.
+Use the integrated browser on running UIs during implement, verify, and debug (Section 4.8; does not replace Playwright journeys). Without one, say so once and use headless traces (headed only when asked to watch):
 
 | Tool | Browser |
 |------|---------|
-| Cursor | Agent Browser: navigate, click, type, fill, read, screenshot, console, network |
-| VS Code (Copilot) | Integrated Browser (chat tools on by default via `workbench.browser.enableChatTools`) |
+| Cursor | Agent Browser (navigate, click, type, fill, read, screenshot, console, network) |
+| VS Code (Copilot) | Integrated Browser (`workbench.browser.enableChatTools`) |
 | Claude Code desktop app | Browser pane |
-| Claude Code CLI / VS Code extension | Claude in Chrome browser tools when connected |
-
-No browser tool in this session: say so once, then use a headless run with a
-trace (Commands). Headed Playwright only when the person asks to watch.
+| Claude Code CLI / VS Code ext | Claude in Chrome tools when connected |
+| Google Antigravity VS Code ext / IDE / CLI | `/browser` (Chrome DevTools MCP on local Chrome) |
+| Google Antigravity App | Built-in `browser` subagent (structured actions, no in-page JS) |
+| OpenAI Codex (VS Code ext) | None built in (use headless trace) |
 
 ## Host safety
 
-Rules and budget: `tech-test.md` § Host safety. Mechanics:
-
-- ❗ Run headless in agent runs, `Verify`, and the default run. Never commit
-  `Headless = false`, `headless: false`, `SlowMo`, or `--headed` in code, config,
-  or a documented default command. Use `PWDEBUG`, `--debug`, and `--headed` only for a
-  person who asks to watch.
-- ❗ Never launch a browser per test in your own code. Use the runner’s browser
-  fixture and a new context per test; close each context in teardown.
-- ❗ Start the app under test once per run (in-process host or one process the run
-  owns). Stop it in teardown, process tree included.
-- Cap parallel journeys: .NET `[assembly: ParallelLimiter<HostProcessLimit>]` in
-  `{App}.UiTest` (`tech-tunit.md`) · Node `workers: "50%"` in
-  `playwright.config.ts`, at most 4 · Python `-n` per `tech-pytest.md`.
-- Send downloads to the test’s temp directory. Choose files with
-  `SetInputFiles` / `set_input_files`, never through the OS file dialog.
+Follow `tech-test.md` § Resource budget (new context per test, app once per run with tree kill, ≤ 4 browsers):
+- ❗ Run headless in agent runs, `Verify`, and default runs. Never commit `Headless = false`, `headless: false`, `SlowMo`, or `--headed` in code, config, or default docs (use `PWDEBUG`/`--debug`/`--headed` only when a person asks to watch).
+- Cap parallel journeys: .NET `[assembly: ParallelLimiter<HostProcessLimit>]` (`tech-tunit.md`) · Node `workers: "50%"` (max 4) · Python `-n` (`tech-pytest.md`).
+- Send downloads to temp dir; select files via `SetInputFiles` / `set_input_files` (never OS file dialogs).
 
 ## Commands
 
-Run the journey that covers the change. A full UI-project run is for a cross-cutting UI change or final verification (`tech-test.md`). Paths start at the repository root.
+Run change-covering journeys; run full UI project for cross-cutting UI changes or final verification (`tech-test.md`).
+Env syntax: Unix `VAR=val cmd` · PowerShell `$env:VAR = "val"; cmd` (never write a `.ps1` wrapper). Shared cache: `$HOME/.cache/ms-playwright` (Unix) · `$env:LOCALAPPDATA\ms-playwright` (Windows).
 
-### .NET UI tests (TUnit)
-
-Use the [TUnit filter syntax and failure checks](tech-tunit.md#commands).
-
+**.NET UI tests (TUnit)** (filter syntax & exit-8 check: `tech-tunit.md` § Commands):
 ```bash
 dotnet build path/App.UiTest/App.UiTest.csproj -c Release
-dotnet test path/App.UiTest/App.UiTest.csproj -c Release -- --treenode-filter "/*/*/HomePageLoads/*"
-dotnet test path/App.UiTest/App.UiTest.csproj -c Release
-```
-
-Headed debug, only when a person asks to watch (Unix, then Windows PowerShell):
-
-```bash
-PWDEBUG=1 dotnet test path/App.UiTest/App.UiTest.csproj -c Release -- --treenode-filter "/*/*/HomePageLoads/*"
-```
-
-```powershell
-$env:PWDEBUG = "1"
-dotnet test path/App.UiTest/App.UiTest.csproj -c Release -- --treenode-filter "/*/*/HomePageLoads/*"
-```
-
-Switch browser (Unix, then Windows PowerShell):
-
-```bash
-PLAYWRIGHT_BROWSER_CHANNEL=chrome dotnet test path/App.UiTest/App.UiTest.csproj -c Release
-PLAYWRIGHT_BROWSER_EXECUTABLE=/opt/approved-browser/browser dotnet test path/App.UiTest/App.UiTest.csproj -c Release
-```
-
-```powershell
-$env:PLAYWRIGHT_BROWSER_CHANNEL = "chrome"
-dotnet test path/App.UiTest/App.UiTest.csproj -c Release
-```
-
-Bundled Chromium only (Section 4.7 exemption: `playwright.ps1` is Playwright’s
-vendor-shipped install tool, not a repo script; it needs PowerShell 7 `pwsh`,
-also on Linux and macOS). Build first; the tool is generated into the build
-output.
-
-```bash
-dotnet build path/App.UiTest/App.UiTest.csproj -c Release
+dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release --treenode-filter "/*/*/HomePageLoads/*"
+PWDEBUG=1 dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release --treenode-filter "/*/*/HomePageLoads/*"  # headed only if asked
+PLAYWRIGHT_BROWSER_CHANNEL=chrome dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release
+PLAYWRIGHT_BROWSER_EXECUTABLE=/opt/approved-browser/browser dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release
+# Bundled Chromium only (vendor playwright.ps1 exempt per §4.7; needs pwsh after Release build):
 PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" pwsh path/App.UiTest/bin/Release/net10.0/playwright.ps1 install chromium
-PLAYWRIGHT_BROWSER_CHANNEL=bundled dotnet test path/App.UiTest/App.UiTest.csproj -c Release
-```
-
-```powershell
-dotnet build path/App.UiTest/App.UiTest.csproj -c Release
-$env:PLAYWRIGHT_BROWSERS_PATH = "$env:LOCALAPPDATA\ms-playwright"
-pwsh path/App.UiTest/bin/Release/net10.0/playwright.ps1 install chromium
-$env:PLAYWRIGHT_BROWSER_CHANNEL = "bundled"
-dotnet test path/App.UiTest/App.UiTest.csproj -c Release
+PLAYWRIGHT_BROWSER_CHANNEL=bundled dotnet test --project path/App.UiTest/App.UiTest.csproj -c Release
 ```
 
 ```csharp
 public abstract class JourneyTest : PageTest
 {
     protected JourneyTest() : base(PlaywrightBrowserSettings.CreateLaunchOptions()) { }
-
     public override string BrowserName => "chromium";
 }
-
 public sealed class HomePageLoads : JourneyTest
 {
     [Test]
@@ -317,78 +156,35 @@ public sealed class HomePageLoads : JourneyTest
 }
 ```
 
-MTP filter: `tech-tunit.md`. Do not pass VSTest-style `--filter FullyQualifiedName~…`.
-
-### Python
-
-The `conftest.py` above reads the variables. `--browser-channel` on the command line also works.
-
+**Python** (`--browser-channel` also works; without `uv`, use declared runner):
 ```bash
 uv run pytest tests/e2e/test_export.py -v
-# Headed: only when a person asks to watch (§ Host safety)
-uv run pytest tests/e2e/test_export.py --headed --slowmo=500
+uv run pytest tests/e2e/test_export.py --headed --slowmo=500  # only if asked
 PLAYWRIGHT_BROWSER_CHANNEL=chrome uv run pytest tests/e2e/test_export.py -v
-PLAYWRIGHT_BROWSER_CHANNEL=bundled uv run playwright install chromium
-PLAYWRIGHT_BROWSER_CHANNEL=bundled uv run pytest tests/e2e/test_export.py -v
+PLAYWRIGHT_BROWSER_CHANNEL=bundled uv run playwright install chromium && PLAYWRIGHT_BROWSER_CHANNEL=bundled uv run pytest tests/e2e/test_export.py -v
 ```
 
-```powershell
-$env:PLAYWRIGHT_BROWSER_CHANNEL = "chrome"
-uv run pytest tests/e2e/test_export.py -v
-$env:PLAYWRIGHT_BROWSER_CHANNEL = "bundled"
-uv run playwright install chromium
-uv run pytest tests/e2e/test_export.py -v
-```
-
-No `uv`: use the project’s declared runner (`tech-python.md`).
-
-### Node / TypeScript (local dependency — not `npx`)
-
+**Node / TypeScript** (or `npm exec` / approved `package.json` script):
 ```bash
-pnpm exec playwright test
 pnpm exec playwright test --project=chromium e2e/export.spec.ts
-pnpm exec playwright test --debug e2e/export.spec.ts
+pnpm exec playwright test --debug e2e/export.spec.ts  # only if asked
 pnpm exec playwright show-trace test-results/.../trace.zip
 pnpm exec playwright screenshot --viewport-size=375,667 file:///ABS/illustrations/slug/index.html
 PLAYWRIGHT_BROWSER_CHANNEL=chrome pnpm exec playwright test
 ```
 
-```powershell
-$env:PLAYWRIGHT_BROWSER_CHANNEL = "chrome"
-pnpm exec playwright test
-pnpm exec playwright screenshot --viewport-size=375,667 file:///ABS/illustrations/slug/index.html
-```
-
-`npm exec playwright test` is equivalent when the repo uses npm. Use a documented
-`package.json` script when the repo already defines one. Unix env prefix or
-PowerShell `$env:NAME = "value"` — not a `.ps1` wrapper.
-
-Run headed debug with `--debug` or `--headed` only when a person asks to watch (§ Host safety). Trace on failure; do not sleep.
-
-Fix common misses: wrong cwd; `PLAYWRIGHT_BROWSER_CHANNEL=bundled` without that stack’s install command; branded browser missing on CI (use `bundled` there); a managed browser blocked by policy (Managed browsers above); targeting Debug instead of the running app URL.
+Common misses: wrong cwd; `bundled` without browser install; missing branded browser on CI (use `bundled`); enterprise browser policy; hitting Debug URL instead of running app.
 
 ## Specs
 
-Mechanics only. Case design and suite size: `tech-test.md`.
-
-- One journey per spec/class when possible. Node name: `feature_scenario.spec.ts`. C#: PascalCase (`tech-tunit.md`).
-- Assert what the user can see (heading, table row, error text, URL).
-- **Named UI requirements:** each concrete UI requirement ID / `TEST-<AREA>-<TOPIC>` gets an observable assert. Do not stop at smoke (“heading visible”) when the requirement names validation, navigation, or layout.
-- **Product UI:** run the journey at the viewports of `tech-web.md` § Breakpoints unless the user waived responsiveness.
-- **Product UI, at each viewport:** assert `document.documentElement.scrollWidth <= window.innerWidth`, and that no visible element has `scrollWidth > clientWidth` unless it is a scroll region or an ellipsis with a tooltip. Assert that a table below its container width renders as cards.
-- **Product UI, finger:** run the phone viewport with `hasTouch: true` and, on Chromium, `isMobile: true`. Assert `matchMedia("(pointer: coarse)").matches` first; otherwise the size asserts test the mouse scale. Then assert the finger sizes of `tech-web.md` § Density on every visible button, link, and input (hit box ≥ 40 × 40 CSS px; a full-width list row ≥ 36 px high).
-- **Product UI, tooltips:** run these asserts per tooltip implementation: a shared tooltip component counts once, each hand-made tooltip counts on its own. Pointer: hover the element, assert the tooltip visible; move onto the tooltip, assert it still visible; move to a point outside element and tooltip, assert it hidden. Keyboard: focus the element, assert visible; press `Escape`, assert hidden; focus it again, press `Tab`, assert hidden. Check with `toBeVisible()` and `toBeHidden()`; their auto-wait covers an open or close delay.
-- **Color tokens:** the color test of `tech-web.md` § Visual language reads each token with `getComputedStyle(document.documentElement).getPropertyValue(...)` and its paired surface, then checks every bound of that section (base surface channels, channel spread, contrast range, line contrast). It walks the token list, never a sample.
-- **Illustrations:** asserts in `workflow-illustrate.md` only. Do not apply
-  product viewports from `tech-web.md`. Spec files are optional keep-tests in
-  the repo, never part of the zip. Illustrations are not required to be
-  responsive.
-- Wait for locators. Do not use `waitForTimeout` as a sync strategy.
-- Seed data in-process or via a documented test hook. Do not click through setup that is out of scope.
+- Write one journey per spec/class (`feature_scenario.spec.ts` / C# PascalCase). Assert observable UI for every concrete UI requirement/card (never stop at smoke tests). Trace on failure; wait on locators (never `waitForTimeout`). Seed data in-process or via test hook.
+- **Viewports & overflow:** run across `tech-web.md` § Breakpoints viewports; assert `document.documentElement.scrollWidth <= window.innerWidth`, no visible element with `scrollWidth > clientWidth` (except scroll regions / ellipsis+tooltip), and tables rendering as cards below container width.
+- **Finger targets:** run phone with `hasTouch: true` (Chromium: + `isMobile: true`), assert `matchMedia("(pointer: coarse)").matches` first, then assert hit boxes ≥ `40 × 40` CSS px (full-width list rows ≥ `36 px` high).
+- **Tooltips** (once per shared component, once per custom tooltip): hover → visible → move onto tooltip → still visible → move outside both → hidden; focus → visible → `Escape` → hidden → focus → `Tab` → hidden (use auto-waiting `toBeVisible()`/`toBeHidden()`).
+- **Color tokens:** walk every dark-theme token via `getComputedStyle(document.documentElement).getPropertyValue(...)` against its paired surface checking all `tech-web.md` § Visual language bounds (never sample).
 
 ```ts
-// Wrong
-await page.waitForTimeout(1000);
-// Right
+// Wrong: await page.waitForTimeout(1000);
+// Right:
 await expect(page.getByRole("heading", { name: "Export" })).toBeVisible();
 ```

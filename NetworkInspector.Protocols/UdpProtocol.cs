@@ -60,14 +60,6 @@ public sealed partial class UdpProtocol : IProtocol
 
     #region Fields
 
-    /// <summary>
-    /// The error of a re-parse whose first parse recorded no stream effect for this UDP layer. The payload is
-    /// present, so an insufficient-data error would mislead.
-    /// </summary>
-    private static readonly ParseError _MissingStreamEffectError = ParseError.Custom(
-        ProtocolName,
-        "No recorded UDP stream for this layer: the packet is a re-parse, but its first parse recorded none.");
-
     // BytesField container carries header byte range for UI highlighting
     [BytesField("udp", "UDP", IndexGroup = _UdpIndexGroup)]
     private FieldId _ProtocolFieldId;
@@ -96,7 +88,7 @@ public sealed partial class UdpProtocol : IProtocol
 
     #endregion
 
-    #region Stream index (always present when IP layer exists, eagerly appended)
+    #region Stream identity (eagerly appended: udp.stream when tracked, otherwise one error field)
 
     /// <summary>Conversation index identifying the UDP "stream" (unique 4-tuple).</summary>
     [U64Field("udp.stream", "Stream index", IndexGroup = "udp.stream")]
@@ -117,6 +109,10 @@ public sealed partial class UdpProtocol : IProtocol
     // Reported when the stream table is full (see udp.max_tracked_streams): no udp.stream is assigned for a new tuple.
     [StringField("udp.error.stream_limit", "UDP stream limit reached", IndexGroup = "udp.error")]
     private FieldId _StreamLimitFieldId;
+
+    // A re-parse found no effect recorded for this layer, so its stream index is unknown (TransportStreamState.NotRecorded).
+    [StringField("udp.error.stream_unknown", "Stream index unknown", IndexGroup = "udp.error")]
+    private FieldId _StreamUnknownFieldId;
 
     // Port dispatch table
     [ProtocolTableU64(PortTableName, "UDP Port")]
@@ -146,38 +142,16 @@ public sealed partial class UdpProtocol : IProtocol
     #endregion
 
     #region Cross-Protocol Field References
-    // Resolved during OnStart via stack.GetFieldId() for reading IP addresses
-    // from the field tree via sibling navigation (not flat-array scan). This is only the fallback: the normal path reads the
-    // per-thread address caches of the IP protocols, which also work when no field tree is built.
+    /// <summary>
+    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IP layer
+    /// (stream key, checksum pseudo header) is read through <see cref="EnclosingIp"/> during Parse only.
+    /// </summary>
+    private IpTreeFieldIds _IpTreeIds;
 
-    /// <summary>FieldId of the IPv4 container field ("ip"), used to identify the IP
-    /// container when walking backwards through siblings.</summary>
-    private FieldId _IpContainerFieldId;
-
-    /// <summary>FieldId of the IPv6 container field ("ipv6"), used to identify the IPv6
-    /// container when walking backwards through siblings.</summary>
-    private FieldId _Ipv6ContainerFieldId;
-
-    /// <summary>FieldId of ip.src (resolved at startup).</summary>
-    private FieldId _IpSrcFieldId;
-
-    /// <summary>FieldId of ip.dst (resolved at startup).</summary>
-    private FieldId _IpDstFieldId;
-
-    /// <summary>FieldId of ipv6.src (resolved at startup).</summary>
-    private FieldId _Ipv6SrcFieldId;
-
-    /// <summary>FieldId of ipv6.dst (resolved at startup).</summary>
-    private FieldId _Ipv6DstFieldId;
-
-    /// <summary>ProtocolId of the IPv4 protocol ("ip"), resolved at startup.
-    /// Used to select the correct per-protocol thread-local address cache when
-    /// <see cref="IProtocol.Parse"/> is dispatched from an enclosing IPv4 layer.</summary>
-    private ProtocolId _Ipv4ProtocolId;
-
-    /// <summary>ProtocolId of the IPv6 protocol ("ipv6"), resolved at startup.
-    /// Used to select the correct per-protocol thread-local address cache when
-    /// <see cref="IProtocol.Parse"/> is dispatched from an enclosing IPv6 layer.</summary>
+    /// <summary>
+    /// ProtocolId of the IPv6 protocol ("ipv6"), resolved at startup. <see cref="IPv6Protocol.UdpTransportLength"/> (the
+    /// jumbogram length) describes the IPv6 payload itself, so it applies only when IPv6 dispatched this datagram directly.
+    /// </summary>
     private ProtocolId _Ipv6ProtocolId;
 
     #endregion
@@ -190,18 +164,28 @@ public sealed partial class UdpProtocol : IProtocol
     /// </summary>
     private readonly UdpStreamTracker _StreamTracker = new();
 
-    /// <summary>Resolves cross-protocol field IDs for checksum computation and stream tracking.</summary>
+    /// <summary>
+    /// The shared rule that shows the stream identity (<c>udp.stream</c> or one of the three stream error fields), the same
+    /// one TCP uses. Built in <see cref="_OnStartCustom"/>, after field registration.
+    /// </summary>
+    private TransportStreamFields _StreamFields = null!;
+
+    /// <summary>
+    /// Resolves cross-protocol field IDs for checksum computation and stream tracking and builds the stream field rule.
+    /// </summary>
     partial void _OnStartCustom(Stack stack)
     {
-        _IpContainerFieldId = stack.GetFieldId("ip") ?? FieldId.Invalid;
-        _Ipv6ContainerFieldId = stack.GetFieldId("ipv6") ?? FieldId.Invalid;
-        _IpSrcFieldId = stack.GetFieldId("ip.src") ?? FieldId.Invalid;
-        _IpDstFieldId = stack.GetFieldId("ip.dst") ?? FieldId.Invalid;
-        _Ipv6SrcFieldId = stack.GetFieldId("ipv6.src") ?? FieldId.Invalid;
-        _Ipv6DstFieldId = stack.GetFieldId("ipv6.dst") ?? FieldId.Invalid;
-        _Ipv4ProtocolId = stack.GetProtocolId("ip") ?? ProtocolId.Invalid;
+        _IpTreeIds = IpTreeFieldIds.Resolve(stack);
         _Ipv6ProtocolId = stack.GetProtocolId("ipv6") ?? ProtocolId.Invalid;
         _HeuristicTableId = stack.GetHeuristicProtocolTableId(HeuristicTableName) ?? HeuristicProtocolTableId.Invalid;
+        _StreamFields = new TransportStreamFields(
+            _StreamFieldId,
+            _UdpStreamGroupId,
+            _StreamLimitFieldId,
+            "UDP stream table is full (setting udp.max_tracked_streams); no stream index assigned",
+            _NoIpLayerFieldId,
+            _StreamUnknownFieldId,
+            _UdpErrorGroupId);
     }
 
     /// <summary>
@@ -317,72 +301,21 @@ public sealed partial class UdpProtocol : IProtocol
         }
 
         // ── Stream tracking and checksum pre-computation ──────────────────────────────────────────
-        // Read IP addresses from the per-protocol thread-local caches (populated by
-        // IPv4Protocol/IPv6Protocol during their eager Parse, which a replay runs again on its own thread). Falls back to sibling-walk navigation
-        // for edge cases (custom stacks, non-standard encapsulations). The caches avoid the field-tree walk and are the
-        // only source when no field tree is built.
-        //
-        // CallerProtocolId selects which cache to check first. In tunnel scenarios
-        // (e.g., IPv6-over-IPv4 / 6in4), both caches may hold valid entries for the same
-        // PacketId — the outer IPv4 layer caches its addresses, then the inner IPv6 layer
-        // caches its own. Without this guard, checking IPv4 first would return the outer
-        // tunnel endpoints instead of the inner IPv6 endpoints, producing a wrong
-        // pseudo-header and an incorrect stream key.
-        Packet packet = parentField.Packet;
-        bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
-        bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
+        // The enclosing IP layer, by the one rule every transport uses (EnclosingIp: the innermost active IP parse, the field
+        // tree as fallback). It is looked up once and serves the stream key here and the checksum pseudo header below.
+        bool ipFound = EnclosingIp.TryGet(in parentField, in _IpTreeIds, out EnclosingIpLayer ipLayer);
 
-        // Whether the enclosing layer is IPv6, set by the branches below. It decides how a zero checksum is read.
-        bool enclosedByIpv6 = false;
+        // Whether the enclosing layer is IPv6. It decides how a zero checksum is read.
+        bool enclosedByIpv6 = ipFound && ipLayer.IsIpv6;
 
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
-        {
-            // IPv4: build connection key
-            UdpConnectionKey connKey = UdpConnectionKey.FromIPv4(src4.RawValue, dst4.RawValue, srcPort, dstPort);
-            if (!_TryAppendUdpStream(in parentField, in context, in connKey, layerKey, isReplay))
-            {
-                return _MissingStreamEffectError;
-            }
-        }
-        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
-        {
-            // IPv6: build connection key
-            enclosedByIpv6 = true;
-            UdpConnectionKey connKey = new(new UInt128(src6.High, src6.Low), new UInt128(dst6.High, dst6.Low), srcPort, dstPort);
-            if (!_TryAppendUdpStream(in parentField, in context, in connKey, layerKey, isReplay))
-            {
-                return _MissingStreamEffectError;
-            }
-        }
-        else if (parentField.HasFieldTree
-            && _TryFindPreviousIpAddressesFallback(parentField, out IPv4Address fbSrc4, out IPv4Address fbDst4, in context))
-        {
-            // Fallback: IPv4 via sibling walk (edge case — cache miss)
-            UdpConnectionKey connKey = UdpConnectionKey.FromIPv4(fbSrc4.RawValue, fbDst4.RawValue, srcPort, dstPort);
-            if (!_TryAppendUdpStream(in parentField, in context, in connKey, layerKey, isReplay))
-            {
-                return _MissingStreamEffectError;
-            }
-        }
-        else if (parentField.HasFieldTree
-            && _TryFindPreviousIpv6AddressesFallback(parentField, out IPv6Address fbSrc6, out IPv6Address fbDst6, in context))
-        {
-            // Fallback: IPv6 via sibling walk (edge case — cache miss)
-            enclosedByIpv6 = true;
-            UdpConnectionKey connKey = new(new UInt128(fbSrc6.High, fbSrc6.Low), new UInt128(fbDst6.High, fbDst6.Low), srcPort, dstPort);
-            if (!_TryAppendUdpStream(in parentField, in context, in connKey, layerKey, isReplay))
-            {
-                return _MissingStreamEffectError;
-            }
-        }
-        else
-        {
-            // No enclosing IP/IPv6 layer found — append error field for diagnostics.
-            // This can happen with misconfigured tunnels or unusual link-layer encapsulations.
-            parentField.Append(_NoIpLayerFieldId,
-                FieldValue.NewString("No enclosing IPv4/IPv6 layer found for stream tracking"));
-            context.RecordGroupPresence(_UdpErrorGroupId);
-        }
+        // The stream identity is shown by the rule TCP uses too (TransportStreamFields): udp.stream for a tracked layer, one
+        // named error field otherwise (no IP layer, as with misconfigured tunnels or unusual link-layer encapsulations; full
+        // table; replay without a recorded effect). The layer and its payload dispatch continue in every state: the payload
+        // dispatch is stateless, so DNS or SOME/IP above stay visible even when the stream index is unknown.
+        TransportStream stream = ipFound
+            ? _ResolveUdpStream(parentField.Packet.Id, in ipLayer, srcPort, dstPort, layerKey, isReplay)
+            : TransportStream.NoIpLayer;
+        _StreamFields.Append(in parentField, in context, stream);
 
         // Checksum verification is decided here, after the enclosing layer is known (needed for index group recording; the
         // status field itself is appended further below once the UDP container exists, so the result is computed once).
@@ -434,12 +367,12 @@ public sealed partial class UdpProtocol : IProtocol
 
             if (checksumVerified)
             {
-                bool? checksumValid = _ValidateChecksum(in udpContainer, data.Span, effectiveLength, in context);
-                string statusText = checksumValid switch
+                TransportChecksum verdict = _DecideChecksum(ipFound, in ipLayer, data.Span, effectiveLength);
+                string statusText = verdict switch
                 {
-                    true => "[Good]",
-                    false => "[Bad]",
-                    null => "[Unverified]",
+                    TransportChecksum.Good => "[Good]",
+                    TransportChecksum.Bad => "[Bad]",
+                    _ => "[Unverified]",
                 };
                 udpContainer.Append(_ChecksumStatusFieldId, FieldValue.NewString(statusText));
             }
@@ -515,78 +448,40 @@ public sealed partial class UdpProtocol : IProtocol
     }
 
     /// <summary>
-    /// Validates the UDP checksum (RFC 768: ones' complement sum over the pseudo-header, header and data, which is zero
-    /// for a valid datagram). The IP addresses come from the per-thread address caches first, choosing the cache that
-    /// matches the calling IP layer (tunnels can leave both filled for one packet); only when no cache matches is the
-    /// field tree walked backwards.
-    /// Returns <see langword="true"/> if valid, <see langword="false"/> if invalid,
-    /// or <see langword="null"/> if no IP layer was found.
+    /// Decides the UDP checksum verdict (RFC 768: the ones' complement sum over the pseudo header, header and data is zero
+    /// for a valid datagram) from the enclosing IP layer that <c>_ParseBody</c> looked up.
     /// </summary>
-    /// <param name="container">The UDP container, used for the packet id and the sibling walk.</param>
-    /// <param name="udpSpan">The datagram bytes starting at the UDP header.</param>
-    /// <param name="udpLength">The UDP length field; used for the pseudo-header and to bound the summed bytes.</param>
-    /// <param name="context">Parse context carrying the calling IP protocol.</param>
-    /// <returns>The validation result, or <see langword="null"/> when the IP addresses cannot be determined.</returns>
+    /// <param name="found">Whether <paramref name="layer"/> was found.</param>
+    /// <param name="layer">The enclosing IP layer from <see cref="EnclosingIp.TryGet"/>.</param>
+    /// <param name="udpSpan">The datagram bytes starting at the UDP header, as captured.</param>
+    /// <param name="udpLength">The UDP length field; used for the pseudo header and to bound the summed bytes.</param>
+    /// <returns>
+    /// <see cref="TransportChecksum.Unverified"/> without an enclosing IP layer or when the enclosing header declares more
+    /// bytes than were captured; otherwise <see cref="TransportChecksum.Good"/> or <see cref="TransportChecksum.Bad"/>.
+    /// </returns>
     /// <remarks>
-    /// Summing stops at the declared length (capped to the captured bytes). A datagram truncated by the capture
-    /// therefore sums fewer bytes than the pseudo-header announces and is reported as bad, not as unverified.
+    /// Same lookup and the same cut rule as TCP and ICMPv6 (Sync: TCP <c>_DecideChecksum</c>, ICMPv6
+    /// <c>_DecideChecksum</c>). A UDP length field larger than the captured bytes of an uncut datagram is malformed and sums
+    /// as bad. Cost: one pass over the datagram; no allocation.
     /// </remarks>
-    private bool? _ValidateChecksum(
-        in MutField container, ReadOnlySpan<byte> udpSpan, uint udpLength, in ParseContext context)
+    private static TransportChecksum _DecideChecksum(
+        bool found, in EnclosingIpLayer layer, ReadOnlySpan<byte> udpSpan, uint udpLength)
     {
-        int segmentLen = (int)Math.Min(udpLength, (uint)udpSpan.Length);
-
-        // Same cache selection rule as in _ParseBody: the calling IP layer decides which cache is consulted first, so the
-        // inner addresses of a tunnel are used instead of the outer ones.
-        Packet packet = container.Packet;
-        bool callerIsIpv4 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv4ProtocolId;
-        bool callerIsIpv6 = context.Dispatch.HasDispatch && context.Dispatch.CallerProtocolId == _Ipv6ProtocolId;
-
-        (IPv4Address Src, IPv4Address Dst)? ipv4 = null;
-        (IPv6Address Src, IPv6Address Dst)? ipv6 = null;
-        if (!callerIsIpv6 && IPv4Protocol.TryGetCachedAddresses(packet, out IPv4Address src4, out IPv4Address dst4))
+        if (!found || layer.IsCut(udpSpan.Length))
         {
-            ipv4 = (src4, dst4);
-        }
-        else if (!callerIsIpv4 && IPv6Protocol.TryGetCachedAddresses(packet, out IPv6Address src6, out IPv6Address dst6))
-        {
-            ipv6 = (src6, dst6);
-        }
-        else if (!container.HasFieldTree
-            || !IpAddressExtractor.TryFindPreviousIpAddresses(
-                in container,
-                _IpContainerFieldId, _Ipv6ContainerFieldId,
-                _IpSrcFieldId, _IpDstFieldId, _Ipv6SrcFieldId, _Ipv6DstFieldId,
-                out ipv4,
-                out ipv6))
-        {
-            return null;
+            return TransportChecksum.Unverified;
         }
 
         // Over IPv6 a zero checksum is invalid (RFC 8200 section 8.1; only IPv4 allows "not computed"), so it is bad without
         // summing: a coincidental sum of zero must not turn it into [Good].
-        if (ipv6.HasValue && BinaryPrimitives.ReadUInt16BigEndian(udpSpan[6..]) == 0)
+        if (layer.IsIpv6 && BinaryPrimitives.ReadUInt16BigEndian(udpSpan[6..]) == 0)
         {
-            return false;
+            return TransportChecksum.Bad;
         }
 
-        // Pseudo-header sum with the UDP length field (not the captured length), then fold in the captured datagram.
-        ulong pseudoSum;
-        if (ipv4.HasValue)
-        {
-            pseudoSum = InternetChecksum.ComputeIPv4PseudoHeaderSum(
-                ipv4.Value.Src.RawValue, ipv4.Value.Dst.RawValue, _UdpProtocolNumber, (ushort)udpLength);
-        }
-        else
-        {
-            IPv6Address srcAddr = ipv6!.Value.Src;
-            IPv6Address dstAddr = ipv6!.Value.Dst;
-            pseudoSum = InternetChecksum.ComputeIPv6PseudoHeaderSum(
-                srcAddr.High, srcAddr.Low, dstAddr.High, dstAddr.Low, _UdpProtocolNumber, udpLength);
-        }
-
-        ushort result = InternetChecksum.ComputeWithPseudoHeader(udpSpan[..segmentLen], pseudoSum);
-        return result == 0;
+        // Pseudo header with the UDP length field (not the captured length), then the datagram up to that length.
+        int segmentLen = (int)Math.Min(udpLength, (uint)udpSpan.Length);
+        return EnclosingIp.Verify(in layer, udpSpan[..segmentLen], _UdpProtocolNumber, udpLength);
     }
 
     #endregion
@@ -594,35 +489,48 @@ public sealed partial class UdpProtocol : IProtocol
     #region Stream tracking helpers
 
     /// <summary>
-    /// Appends <c>udp.stream</c>. On a first parse the index comes from the stream tracker and is
-    /// recorded for this layer; on a replay it comes from the recorded effect and the tracker stays
-    /// untouched. Returns <see langword="false"/> when a replay finds no effect for this layer, so
-    /// the caller degrades instead of falling back to a tracker mutation on a reader thread.
+    /// Resolves the stream identity of this UDP layer. On a first parse the index comes from the stream tracker and the
+    /// outcome (index or full table) is recorded for this layer; on a replay it comes from the recorded effect and the
+    /// tracker stays untouched. A replay without a recorded effect yields <see cref="TransportStream.NotRecorded"/> instead of
+    /// a tracker mutation on a reader thread.
     /// </summary>
-    private bool _TryAppendUdpStream(
-        in MutField parentField,
-        in ParseContext context,
-        in UdpConnectionKey connKey,
+    /// <param name="id">The packet being parsed.</param>
+    /// <param name="ipLayer">The enclosing IP layer; its addresses and the ports form the connection key.</param>
+    /// <param name="srcPort">UDP source port.</param>
+    /// <param name="dstPort">UDP destination port.</param>
+    /// <param name="layerKey">Effect layer key of this UDP layer.</param>
+    /// <param name="isReplay">Whether the ingest gate classified this parse as a replay.</param>
+    /// <returns>The tracked index, <see cref="TransportStream.TableFull"/> or <see cref="TransportStream.NotRecorded"/>.</returns>
+    private TransportStream _ResolveUdpStream(
+        PacketId id,
+        in EnclosingIpLayer ipLayer,
+        ushort srcPort,
+        ushort dstPort,
         int layerKey,
         bool isReplay)
     {
+        // Replay: only the recorded effect answers; the connection key is not needed.
         if (isReplay)
         {
-            if (!_TryGetStreamEffect(parentField.Packet.Id, layerKey, out StreamEffect recorded))
+            if (!_TryGetStreamEffect(id, layerKey, out StreamEffect recorded))
             {
-                return false;
+                return TransportStream.NotRecorded;
             }
 
-            if (recorded.IsLimitReached)
-            {
-                _AppendStreamLimit(in parentField, in context);
-                return true;
-            }
-
-            parentField.Append(_StreamFieldId, FieldValue.NewU64(recorded.StreamIndex));
-            context.RecordGroupPresence(_UdpStreamGroupId);
-            return true;
+            return recorded.IsLimitReached
+                ? TransportStream.TableFull
+                : TransportStream.Tracked(recorded.StreamIndex);
         }
+
+        // First parse: the key normalizes the two directions of one tuple, so both share one stream index.
+        UdpConnectionKey connKey = ipLayer.IsIpv6
+            ? new(
+                new UInt128(ipLayer.Ipv6Source.High, ipLayer.Ipv6Source.Low),
+                new UInt128(ipLayer.Ipv6Destination.High, ipLayer.Ipv6Destination.Low),
+                srcPort,
+                dstPort)
+            : UdpConnectionKey.FromIPv4(
+                ipLayer.Ipv4Source.RawValue, ipLayer.Ipv4Destination.RawValue, srcPort, dstPort);
 
         // The setting is a ulong while the tracker compares against a Dictionary count (int), so values from int.MaxValue up
         // are clamped instead of overflowing the cast.
@@ -634,77 +542,12 @@ public sealed partial class UdpProtocol : IProtocol
         // recorded like an index, so a replay reproduces it even if the table had room later.
         if (!_StreamTracker.TryGetOrCreateStreamIndex(in connKey, maxStreams, out uint streamIndex))
         {
-            _AppendStreamLimit(in parentField, in context);
-            _RecordStreamEffect(parentField.Packet.Id, layerKey, StreamEffect.LimitReached);
-            return true;
+            _RecordStreamEffect(id, layerKey, StreamEffect.LimitReached);
+            return TransportStream.TableFull;
         }
 
-        StreamEffect effect = new(streamIndex);
-        parentField.Append(_StreamFieldId, FieldValue.NewU64(effect.StreamIndex));
-        context.RecordGroupPresence(_UdpStreamGroupId);
-        _RecordStreamEffect(parentField.Packet.Id, layerKey, effect);
-        return true;
-    }
-
-    /// <summary>Reports that the stream table is full: names the setting, so the user knows which limit was hit.</summary>
-    private void _AppendStreamLimit(in MutField parentField, in ParseContext context)
-    {
-        parentField.Append(_StreamLimitFieldId, FieldValue.NewString(
-            "UDP stream table is full (setting udp.max_tracked_streams); no stream index assigned"));
-        context.RecordGroupPresence(_UdpErrorGroupId);
-    }
-
-    #endregion
-
-    #region Fallback IP Address Lookup (sibling walk)
-
-    /// <summary>
-    /// Fallback: walks previous siblings to find IPv4 addresses when the
-    /// per-protocol thread-local caches do not contain cached data. Walking from the last sibling finds the
-    /// immediately enclosing IP layer, which is the correct one in tunnels. Requires a field tree.
-    /// </summary>
-    private bool _TryFindPreviousIpAddressesFallback(
-        in MutField parentField, out IPv4Address src, out IPv4Address dst, in ParseContext context)
-    {
-        // materialize: false — IP containers are already eager at parse time.
-        if (parentField.TryGetLastChild(out MutField prev, materialize: false)
-            && IpAddressExtractor.TryFindPreviousIpAddresses(in prev,
-                _IpContainerFieldId, _Ipv6ContainerFieldId,
-                _IpSrcFieldId, _IpDstFieldId, _Ipv6SrcFieldId, _Ipv6DstFieldId,
-                out (IPv4Address Src, IPv4Address Dst)? ipv4, out _)
-            && ipv4.HasValue)
-        {
-            src = ipv4.Value.Src;
-            dst = ipv4.Value.Dst;
-            return true;
-        }
-        src = default;
-        dst = default;
-        return false;
-    }
-
-    /// <summary>
-    /// Fallback: walks previous siblings to find IPv6 addresses when the
-    /// per-protocol thread-local caches do not contain cached data.
-    /// </summary>
-    private bool _TryFindPreviousIpv6AddressesFallback(
-        in MutField parentField, out IPv6Address src, out IPv6Address dst, in ParseContext context)
-    {
-        // materialize: false — IP containers are already eager at parse time.
-        if (parentField.TryGetLastChild(out MutField prev, materialize: false)
-            && IpAddressExtractor.TryFindPreviousIpAddresses(in prev,
-                _IpContainerFieldId, _Ipv6ContainerFieldId,
-                _IpSrcFieldId, _IpDstFieldId, _Ipv6SrcFieldId, _Ipv6DstFieldId,
-                out _, out (IPv6Address Src, IPv6Address Dst)? ipv6)
-            && ipv6.HasValue)
-        {
-            src = ipv6.Value.Src;
-            dst = ipv6.Value.Dst;
-            return true;
-        }
-        src = default;
-        dst = default;
-        return false;
+        _RecordStreamEffect(id, layerKey, new StreamEffect(streamIndex));
+        return TransportStream.Tracked(streamIndex);
     }
 
     #endregion

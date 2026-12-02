@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -12,10 +12,10 @@ namespace NetworkInspector.FrameBuilder;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="MoveNext"/> is guaranteed throw-free.  Erroneous runtime
-/// situations are surfaced via <see cref="Status"/> and a <c>false</c> return;
-/// after <c>false</c>, <see cref="BuildStatus.Success"/> means the sequence
-/// drained cleanly.
+/// <see cref="MoveNext"/> is guaranteed throw-free for every runtime situation.
+/// Erroneous runtime situations are surfaced via <see cref="Status"/> and a
+/// <c>false</c> return; after <c>false</c>, <see cref="BuildStatus.Success"/> means
+/// the sequence drained cleanly.
 /// </para>
 /// <para>
 /// Fragmentation strategy ("build once, slice many"): the unfragmented frame
@@ -33,6 +33,12 @@ namespace NetworkInspector.FrameBuilder;
 /// emitted; <see cref="Dispose"/> releases it when the caller stops early.
 /// Without it an abandoned fragmenting build keeps the scratch reserved and
 /// every later fragmenting build on that thread allocates a private buffer.
+/// Pass the sequence by reference (<c>ref</c>, <c>scoped ref</c>): a by-value copy
+/// shares the scratch reservation.  The first copy that ends the reservation (last
+/// fragment, failure or <see cref="Dispose"/>) releases it once; disposing another
+/// copy is then a no-op, and its <see cref="MoveNext"/> throws
+/// <see cref="InvalidOperationException"/> instead of emitting from a buffer that a
+/// later build may already hold.
 /// </para>
 /// <para>Thread safety: instance is single-use and not thread-safe.</para>
 /// </remarks>
@@ -44,7 +50,7 @@ public ref struct FrameSequence<TStack, TTrailer, TInterceptor>
     where TTrailer : struct, ITrailerLayer
     where TInterceptor : struct, IFrameInterceptor
 {
-    #region Fields
+    #region Configuration and state
 
     /// <summary>
     /// Hard upper bound on cons-list depth.  Stacks deeper than this set
@@ -61,9 +67,15 @@ public ref struct FrameSequence<TStack, TTrailer, TInterceptor>
     #region Lifecycle
 
     /// <summary>Creates a new iterator.</summary>
+    /// <param name="values">Cons-list values of this build.</param>
+    /// <param name="trailer">Trailer.</param>
+    /// <param name="interceptor">Interceptor.</param>
+    /// <param name="layout">Layout of <paramref name="values"/>, or <c>default</c> to read it on the first frame.</param>
+    /// <param name="payload">Frame payload.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal FrameSequence(TStack values, TTrailer trailer, TInterceptor interceptor, ReadOnlySpan<byte> payload)
-        => _Engine = new(values, trailer, interceptor, default, payload);
+    internal FrameSequence(
+        TStack values, TTrailer trailer, TInterceptor interceptor, StackLayoutDescriptor layout, ReadOnlySpan<byte> payload)
+        => _Engine = new(values, trailer, interceptor, default, layout, payload);
 
     /// <summary>
     /// Ends the sequence and releases the per-thread scratch reservation of a
@@ -75,7 +87,7 @@ public ref struct FrameSequence<TStack, TTrailer, TInterceptor>
 
     #endregion
 
-    #region Public API
+    #region Frame iteration
 
     /// <summary>Outcome of the build operation; set during <see cref="MoveNext"/>.</summary>
     public readonly BuildStatus Status => _Engine.Status;
@@ -91,10 +103,21 @@ public ref struct FrameSequence<TStack, TTrailer, TInterceptor>
     /// <see cref="Status"/>: <see cref="BuildStatus.BufferTooSmall"/>,
     /// <see cref="BuildStatus.FragmentationRequired"/>,
     /// <see cref="BuildStatus.StackTooDeep"/>,
-    /// <see cref="BuildStatus.InvalidLayerState"/>.
+    /// <see cref="BuildStatus.InvalidLayerState"/>.  A frame longer than
+    /// <see cref="Array.MaxLength"/> reports <see cref="BuildStatus.BufferTooSmall"/>
+    /// before anything is written.  The only throws are a broken layer contract and a
+    /// stale by-value copy of a fragmenting sequence (caller misuse).
     /// </remarks>
     /// <param name="dst">Destination buffer for the frame.</param>
     /// <param name="bytesWritten">Frame length in bytes when the call returns <c>true</c>.</param>
+    /// <exception cref="OverflowException">
+    /// The <see cref="IProtocolLayer.HeaderSize"/> values of custom layers sum beyond
+    /// <see cref="int.MaxValue"/> (see <see cref="Stack{THead,TTail}.TotalHeaderSize"/>).
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// This sequence is a by-value copy of a fragmenting sequence, and another copy already
+    /// ended their shared scratch reservation (see the lifetime remarks of the type).
+    /// </exception>
     public bool MoveNext(Span<byte> dst, out int bytesWritten) => _Engine.MoveNext(dst, out bytesWritten);
 
     #endregion

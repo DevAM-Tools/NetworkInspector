@@ -47,4 +47,20 @@ internal readonly struct NoSessionState : ISequenceState
         SessionState unused = default;
         return values.WriteHeaders(dst, 0, offsets, ref interceptor, ref unused);
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// No-op: stateless layers write identical bytes for every segment, and the segment
+    /// already holds them from the scratch copy.  Perf: skipping saves a header walk per segment.
+    /// </remarks>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public void RewriteOuterHeaders<TStack>(
+        in TStack values,
+        scoped Span<byte> frame,
+        scoped ReadOnlySpan<int> offsets,
+        int targetDepth,
+        int dataLength)
+        where TStack : struct, IStackNode
+    {
+    }
 }

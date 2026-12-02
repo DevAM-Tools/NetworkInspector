@@ -1,12 +1,12 @@
 ---
 name: council
-description: Pressure-test one decision with Skeptic, Problem-First, Upside, Outsider, and Builder. Exam mode teardowns a built result after the implement Closing Review, on request. Spec mode checks every draft Spec delta for gaps before approval. Use on /council, "council this", "pressure-test this", or "exam". Do not edit. Not a /review substitute.
+description: Five-view decision council (Lite/Full), Exam teardown, or Spec gap check in one agent. Use on /council, "council this", "pressure-test this", or "exam".
 argument-hint: State the decision, fork, or question to dissect
 agent: agent
 ---
 
 Execute `/council` workflow.
 
-- Read `../copilot-instructions.md` unless it is already in context.
-- Read `../skills/workflow-council.md`.
+- Read [`copilot-instructions.md`](../copilot-instructions.md) unless it is already in context.
+- Read [`workflow-council.md`](../skills/workflow-council.md).
 - Apply rules exactly; do not restate them here.

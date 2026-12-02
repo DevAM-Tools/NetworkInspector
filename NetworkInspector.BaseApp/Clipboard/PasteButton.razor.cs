@@ -12,7 +12,8 @@ namespace NetworkInspector.BaseApp.Clipboard;
 /// and <c>navigator.userActivation.isActive</c>); the bytes stay in the browser until the server checked the reported length
 /// against the live limit, then travel as one bounded stream decoded with a strict UTF-8 decoder. Rejected — an exported
 /// <c>readText()</c> (any page script could call it on a timer). Residual risk — a plugin page can render a paste button and ask the
-/// person to click it. Sync: <c>PasteButton.razor.js</c> (<c>attach</c>, <c>take</c>, <c>drop</c>, <c>detach</c>, the status names).
+/// person to click it. Sync: <c>PasteButton.razor.js</c> (<c>attach</c>, <c>take</c>, <c>drop</c>, <c>detach</c>, the status names,
+/// the <c>data-paste-ready</c> marker set once the listener is attached).
 /// </remarks>
 /// <example><code>&lt;PasteButton Pasted="_OnPastedAsync" /&gt;</code></example>
 public sealed partial class PasteButton : IAsyncDisposable

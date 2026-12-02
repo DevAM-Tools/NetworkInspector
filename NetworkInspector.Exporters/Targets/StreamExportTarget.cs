@@ -46,6 +46,9 @@ public sealed class StreamExportTarget : IExportTarget
     /// <returns>A target whose entry closes standard output when the exporter finishes.</returns>
     public static StreamExportTarget Stdout() => new(Console.OpenStandardOutput(), ownsStream: true);
 
+    /// <summary>Whether this target owns and closes its underlying stream on disposal (for example standard output).</summary>
+    internal bool OwnsStream => _OwnsStream;
+
     #endregion
 
     #region Opening

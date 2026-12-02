@@ -53,10 +53,11 @@ namespace NetworkInspector.Protocols;
 /// <para><b>Not decoded:</b> the NDP options 6, 9 to 13, 15 to 23, 27 to 30, 32 to 36, 39 to 42 and 144 (secure
 /// neighbour discovery, 6LoWPAN, handover and encrypted DNS) are named and sized but their content is not decoded;
 /// they show type and length only.</para>
-/// <para><b>Enclosing IPv6 header:</b> two checks read the header bytes that the IPv6 container stores as its value
-/// (<see cref="EnclosingIpHeader"/>) when the field is emitted, and the per-thread IPv6 cache (which holds the same hop limit)
-/// when the index group is recorded, because the mode without a field tree has no container to read. A
-/// Neighbor Discovery message must arrive with hop limit 255 (RFC 4861 section 6.1.2: a router on the path would have
+/// <para><b>Enclosing IPv6 header:</b> <c>Parse</c> reads the hop limit, the declared upper-layer length and the pseudo-header
+/// addresses of the enclosing IPv6 layer (<see cref="EnclosingIp"/>, Parse only), decides the checksum verdict, records the
+/// index group from that <see cref="EnclosingIpFacts"/> instance, and hands the same interned instance to the populator
+/// through <see cref="LazyContext.Shared"/> so <c>Build</c> and <c>Skip</c> modes agree and the populator never reads
+/// per-thread state. A Neighbor Discovery message must arrive with hop limit 255 (RFC 4861 section 6.1.2: a router on the path would have
 /// decremented it, so any other value shows an off-link sender); another value is reported as
 /// <c>icmpv6.nd.error.hop_limit</c>. A message that the capture length cut (the header declares more payload than was
 /// captured) cannot have its checksum verified and shows <c>[Unverified]</c> instead of <c>[Bad]</c>.</para>
@@ -453,29 +454,11 @@ public sealed partial class Icmpv6Protocol : IProtocol
     #endregion
 
     #region Cross-Protocol Field References
-    // Resolved during OnStart for the checksum pseudo-header lookup. They are the fallback when the per-thread IPv6
-    // address cache does not hold this packet (see _ValidateChecksum): the lazy populator can run long after the
-    // parse, on another thread. The fallback walks siblings (same path as UDP/TCP) rather than scanning the flat
-    // field array, because the first occurrence in the flat array would be the outermost tunneled IPv6 header,
-    // which is the wrong address pair. FieldId.Invalid marks a protocol that is not part of the stack.
-
-    /// <summary>FieldId of the IPv4 container field ("ip").</summary>
-    private FieldId _IpContainerFieldId;
-
-    /// <summary>FieldId of the IPv6 container field ("ipv6").</summary>
-    private FieldId _Ipv6ContainerFieldId;
-
-    /// <summary>FieldId of ip.src (resolved at startup).</summary>
-    private FieldId _IpSrcFieldId;
-
-    /// <summary>FieldId of ip.dst (resolved at startup).</summary>
-    private FieldId _IpDstFieldId;
-
-    /// <summary>FieldId of ipv6.src (resolved at startup).</summary>
-    private FieldId _Ipv6SrcFieldId;
-
-    /// <summary>FieldId of ipv6.dst (resolved at startup).</summary>
-    private FieldId _Ipv6DstFieldId;
+    /// <summary>
+    /// IP field ids for the tree fallback of <see cref="EnclosingIp.TryGet"/>, resolved in OnStart. The enclosing IPv6
+    /// layer (checksum pseudo header, cut, hop limit) is read through <see cref="EnclosingIp"/> during Parse only.
+    /// </summary>
+    private IpTreeFieldIds _IpTreeIds;
 
     // Pre-allocated populator delegate: one instance for all packets, so Parse does not allocate a closure per packet.
     private LazyPopulator _Populator = null!;
@@ -499,12 +482,7 @@ public sealed partial class Icmpv6Protocol : IProtocol
     /// </summary>
     partial void _OnStartCustom(Stack stack)
     {
-        _IpContainerFieldId = stack.GetFieldId("ip") ?? FieldId.Invalid;
-        _Ipv6ContainerFieldId = stack.GetFieldId("ipv6") ?? FieldId.Invalid;
-        _IpSrcFieldId = stack.GetFieldId("ip.src") ?? FieldId.Invalid;
-        _IpDstFieldId = stack.GetFieldId("ip.dst") ?? FieldId.Invalid;
-        _Ipv6SrcFieldId = stack.GetFieldId("ipv6.src") ?? FieldId.Invalid;
-        _Ipv6DstFieldId = stack.GetFieldId("ipv6.dst") ?? FieldId.Invalid;
+        _IpTreeIds = IpTreeFieldIds.Resolve(stack);
         _Populator = _PopulateIcmpv6Fields;
 
         _MldFieldIds = new Icmpv6MldFieldIds
@@ -710,18 +688,20 @@ public sealed partial class Icmpv6Protocol : IProtocol
         container.AppendWithCustomText(_CodeFieldId, FieldValue.NewU64(code), new LazyString(DisplayTables.GetIcmpv6CodeDisplayText(type, code)));
         container.AppendWithCustomText(_ChecksumFieldId, FieldValue.NewU64(checksum), new LazyString(DisplayTables.FormatHexU16(checksum)));
 
-        // Checksum validation (uses IPv6 pseudo-header, RFC 4443 section 2.3). The status field is always emitted when
-        // verification is on, because Parse records its index group from the setting alone (whether an IPv6 layer
-        // exists is not known there). When the enclosing IPv6 addresses cannot be determined, the status is
-        // "[Unverified]" (the same text UDP uses) instead of a missing field that the index would still announce.
+        EnclosingIpFacts facts = context.Shared as EnclosingIpFacts
+            ?? EnclosingIpFacts.Unknown;
+
+        // Checksum status (IPv6 pseudo header, RFC 4443 section 2.3). The status field is always emitted when verification
+        // is on, because Parse records its index group from the setting alone. Invariant: the verdict comes only from the
+        // facts; Parse decided it (_DecideChecksum), because only Parse may read the enclosing IP layer. A missing verdict
+        // reads as "[Unverified]" (the same text UDP and TCP use) instead of a missing field that the index would announce.
         if (_VerifyChecksum)
         {
-            bool? valid = _ValidateChecksum(in container, icmpData.Span);
-            string statusText = valid switch
+            string statusText = facts.Checksum switch
             {
-                true => "[Good]",
-                false => "[Bad]",
-                null => "[Unverified]",
+                TransportChecksum.Good => "[Good]",
+                TransportChecksum.Bad => "[Bad]",
+                _ => "[Unverified]",
             };
             container.Append(_ChecksumStatusFieldId, FieldValue.NewString(statusText));
         }
@@ -748,14 +728,13 @@ public sealed partial class Icmpv6Protocol : IProtocol
         {
             Icmpv6NdpParser.Parse(in container, icmpData[_NdpHeaderSize..], type, in _NdpFieldIds);
 
-            // The hop limit check reads the enclosing IPv6 header; it is the same test Parse used for the index group.
-            if (container.HasFieldTree
-                && EnclosingIpHeader.TryFindPrevious(in container, _IpContainerFieldId, _Ipv6ContainerFieldId, out EnclosingIpHeader ip)
-                && _HasInvalidNdpHopLimit(in ip))
+            // Same decision as the index group in Parse (cached hop limit of the dispatching IPv6 layer), so field and group
+            // agree in Build and Skip modes alike. Sync: _RecordNdpGroups.
+            if (facts.Known && facts.HopLimit != _NdpRequiredHopLimit)
             {
                 container.Append(
                     _NdErrorHopLimitFieldId,
-                    FieldValue.NewString(string.Create(CultureInfo.InvariantCulture, $"IPv6 hop limit must be 255 for this message (found {ip.HopLimit})")));
+                    FieldValue.NewString(Invariant($"IPv6 hop limit must be 255 for this message (found {facts.HopLimit})")));
             }
         }
 
@@ -881,9 +860,21 @@ public sealed partial class Icmpv6Protocol : IProtocol
             context.RecordGroupPresence(_Icmpv6EchoGroupId);
         }
 
+        // Invariant: the populator reads the enclosing header only through these facts. Capture the enclosing IPv6 header's
+        // cut status, hop limit and the checksum verdict now, while the innermost active IP parse holds it (EnclosingIp, the
+        // rule TCP, UDP and ICMP use too), so index recording and Build/Skip populators share the exact same facts. ICMPv6
+        // over IPv4 has no IPv6 pseudo header: its facts stay unknown and its checksum unverified. The checksum is decided
+        // only when a reader can open the container (a tree, or a Skip consumer that expands it inline).
+        bool ipFound = EnclosingIp.TryGet(in parentField, in _IpTreeIds, out EnclosingIpLayer ipLayer);
+        bool ipv6Found = ipFound && ipLayer.IsIpv6;
+        TransportChecksum checksum = _VerifyChecksum && parentField.WantsFieldContents(_ProtocolFieldId)
+            ? _DecideChecksum(ipv6Found, in ipLayer, span)
+            : TransportChecksum.NotChecked;
+        EnclosingIpFacts facts = EnclosingIpFacts.From(ipv6Found, in ipLayer, data.Length, checksum);
+
         _RecordErrorGroups(in context, type, span);
         _RecordMldGroups(in context, type, data.Length);
-        _RecordNdpGroups(in context, in parentField, type, span);
+        _RecordNdpGroups(in context, facts, type, span);
 
         if (_VerifyChecksum)
         {
@@ -902,7 +893,13 @@ public sealed partial class Icmpv6Protocol : IProtocol
         // messages up to 2 KiB), and the title depends on the type byte only, so it is also a shared string.
         FieldValue containerValue = FieldValue.NewBytes(data)
             .WithCustomRepresentation(new LazyString(DisplayTables.GetByteCountDisplayText(data.Length)));
-        parentField.AppendLazyWithCustomText(_ProtocolFieldId, containerValue, new LazyString(DisplayTables.GetIcmpv6ContainerTitle(type)), _Populator);
+        parentField.AppendLazyWithCustomText(
+            _ProtocolFieldId,
+            containerValue,
+            new LazyString(DisplayTables.GetIcmpv6ContainerTitle(type)),
+            _Populator,
+            in containerValue,
+            facts);
 
         return data.Length;
     }
@@ -973,7 +970,11 @@ public sealed partial class Icmpv6Protocol : IProtocol
     /// Records the Neighbor Discovery groups. The fixed-header groups and the option groups come from one call of
     /// <see cref="Icmpv6NdpParser.DetectGroups"/>, the same function whose rules the lazy parse follows.
     /// </summary>
-    private void _RecordNdpGroups(in ParseContext context, in MutField parentField, byte type, ReadOnlySpan<byte> message)
+    /// <param name="context">Parse context receiving recorded index groups.</param>
+    /// <param name="facts">Enclosing IPv6 facts captured during <see cref="Parse"/>.</param>
+    /// <param name="type">ICMPv6 message type byte.</param>
+    /// <param name="message">Complete ICMPv6 message bytes.</param>
+    private void _RecordNdpGroups(in ParseContext context, EnclosingIpFacts facts, byte type, ReadOnlySpan<byte> message)
     {
         if (!Icmpv6NdpParser.IsNdpType(type))
         {
@@ -981,15 +982,10 @@ public sealed partial class Icmpv6Protocol : IProtocol
         }
 
         // The hop limit is judged for every Neighbor Discovery message, also for one whose body is too short to decode: the
-        // sender is wrong either way. The group is the one the option errors use. The hop limit comes from the per-thread
-        // IPv6 cache, not from the field tree: the mode that builds no tree has no IPv6 container to read, and the index
-        // must be the same in both modes. The cache describes the innermost IPv6 layer being parsed, which is the layer this
-        // message sits in; the populator reads the same byte from that layer's container.
-        // Residual risk, accepted: an ICMPv6 message directly behind an IPv4 header (invalid, but the protocol table is shared)
-        // inside an IPv6 tunnel would see the outer IPv6 hop limit here, while the populator finds the IPv4 container and
-        // emits nothing; only malformed input can make the index announce a group without a field.
-        if (IPv6Protocol.TryGetCachedHopLimit(parentField.Packet, out byte hopLimit)
-            && hopLimit != _NdpRequiredHopLimit)
+        // sender is wrong either way. The group is shared with the option errors, and both Parse and the lazy populator test
+        // the same EnclosingIpFacts from the dispatching IPv6 layer so index and emitted field cannot diverge.
+        // Sync: _PopulateIcmpv6Fields (EnclosingIpFacts).
+        if (facts.Known && facts.HopLimit != _NdpRequiredHopLimit)
         {
             context.RecordGroupPresence(_Icmpv6NdErrorGroupId);
         }
@@ -1019,14 +1015,6 @@ public sealed partial class Icmpv6Protocol : IProtocol
         _RecordIf(in context, groups, NdpGroups.Pref64, _Icmpv6NdOptPref64GroupId);
         _RecordIf(in context, groups, NdpGroups.Error, _Icmpv6NdErrorGroupId);
     }
-
-    /// <summary>
-    /// Tells whether the enclosing header is IPv6 with a hop limit other than 255. The populator's test for the field; the
-    /// index group applies the same comparison to the cached hop limit of the same header.
-    /// </summary>
-    private static bool _HasInvalidNdpHopLimit(in EnclosingIpHeader ip) =>
-        ip.IsIPv6
-        && ip.HopLimit != _NdpRequiredHopLimit;
 
     /// <summary>Records <paramref name="groupId"/> when <paramref name="flag"/> is set in <paramref name="groups"/>.</summary>
     private static void _RecordIf(in ParseContext context, NdpGroups groups, NdpGroups flag, IndexGroupId groupId)
@@ -1155,73 +1143,25 @@ public sealed partial class Icmpv6Protocol : IProtocol
     #region Checksum
 
     /// <summary>
-    /// Validates the ICMPv6 checksum using the IPv6 cache first, then the innermost
-    /// enclosing IPv6 layer (sibling walk, same contract as UDP/TCP). A flat
-    /// <c>TryGetFieldValue</c> scan would pick the first <c>ipv6.src</c>/<c>ipv6.dst</c>
-    /// in storage order — the outermost header in a tunnel — and compute the wrong checksum.
-    /// Returns <see langword="null"/> when no IPv6 layer is found.
+    /// Decides the ICMPv6 checksum verdict during Parse (RFC 4443 section 2.3: the ones' complement sum over the IPv6
+    /// pseudo header and the whole message is zero for a valid message).
     /// </summary>
-    /// <param name="container">The ICMPv6 container; provides the packet id and the field tree for the fallback.</param>
-    /// <param name="icmpSpan">The whole ICMPv6 message including the transmitted checksum.</param>
-    /// <returns>Whether the checksum is valid, or <see langword="null"/> when it cannot be determined.</returns>
-    private bool? _ValidateChecksum(in MutField container, ReadOnlySpan<byte> icmpSpan)
-    {
-        // A message that the capture length cut cannot be verified: the missing bytes are part of the sum, so the honest
-        // answer is "unknown", not "bad". The check comes first because it needs the field tree and the cache path below
-        // does not look at it.
-        if (container.HasFieldTree
-            && EnclosingIpHeader.TryFindPrevious(in container, _IpContainerFieldId, _Ipv6ContainerFieldId, out EnclosingIpHeader enclosing)
-            && enclosing.IsIPv6
-            && enclosing.IsTruncated(icmpSpan.Length))
-        {
-            return null;
-        }
-
-        // Fast path: the per-thread cache is written by IPv6Protocol.Parse and cleared again in its finally block, so
-        // the entry exists only while the IPv6 parse is still on the call stack. A lazy populator therefore always
-        // misses it and takes the sibling walk below; the fast path serves eager materialization only. The cache
-        // matches only while it still holds this packet's id. The upper-layer length of the pseudo header (RFC 8200
-        // section 8.1) is the ICMPv6 message length; the sum of message plus pseudo header is 0 when valid.
-        if (IPv6Protocol.TryGetCachedAddresses(container.Packet, out IPv6Address src, out IPv6Address dst))
-        {
-            // The pseudo header carries a 32-bit upper-layer length (RFC 8200 section 8.1); a 16-bit cast would wrap for a
-            // message of 64 KiB or more. A span length is never negative, so the conversion to uint is exact.
-            uint icmpLen = (uint)icmpSpan.Length;
-            ulong pseudoSum = InternetChecksum.ComputeIPv6PseudoHeaderSum(
-                src.High, src.Low, dst.High, dst.Low, _Icmpv6ProtocolNumber, icmpLen);
-            return InternetChecksum.ComputeWithPseudoHeader(icmpSpan, pseudoSum) == 0;
-        }
-
-        // Fallback: without a field tree (no sibling to read) the pseudo header cannot be built, so the result is
-        // "unknown" rather than a guess. Otherwise take the nearest preceding IPv6 layer; an IPv4 layer found first
-        // (ICMPv6 is never valid over IPv4) leaves 'ipv6' empty and also yields "unknown".
-        if (!container.HasFieldTree)
-        {
-            return null;
-        }
-
-        if (!IpAddressExtractor.TryFindPreviousIpAddresses(
-                in container,
-                _IpContainerFieldId,
-                _Ipv6ContainerFieldId,
-                _IpSrcFieldId,
-                _IpDstFieldId,
-                _Ipv6SrcFieldId,
-                _Ipv6DstFieldId,
-                out _,
-                out (IPv6Address Src, IPv6Address Dst)? ipv6)
-            || !ipv6.HasValue)
-        {
-            return null;
-        }
-
-        IPv6Address srcAddr = ipv6.Value.Src;
-        IPv6Address dstAddr = ipv6.Value.Dst;
-        uint len = (uint)icmpSpan.Length; // 32-bit upper-layer length, see the cache branch above
-        ulong sum = InternetChecksum.ComputeIPv6PseudoHeaderSum(
-            srcAddr.High, srcAddr.Low, dstAddr.High, dstAddr.Low, _Icmpv6ProtocolNumber, len);
-        return InternetChecksum.ComputeWithPseudoHeader(icmpSpan, sum) == 0;
-    }
+    /// <param name="ipv6Found">Whether <paramref name="layer"/> is an enclosing IPv6 layer.</param>
+    /// <param name="layer">The enclosing IP layer from <see cref="EnclosingIp.TryGet"/>.</param>
+    /// <param name="message">The whole ICMPv6 message including the transmitted checksum, as captured.</param>
+    /// <returns>
+    /// <see cref="TransportChecksum.Unverified"/> without an enclosing IPv6 layer (ICMPv6 over IPv4 has no IPv6 pseudo
+    /// header) or when the enclosing header declares more bytes than were captured; otherwise good or bad.
+    /// </returns>
+    /// <remarks>
+    /// Parse only. Same lookup and the same cut rule as TCP and UDP (Sync: TCP <c>_DecideChecksum</c>, UDP
+    /// <c>_DecideChecksum</c>). The pseudo header carries a 32-bit upper-layer length (RFC 8200 section 8.1), so a message
+    /// of 64 KiB or more does not wrap; a span length is never negative. Cost: one pass over the message; no allocation.
+    /// </remarks>
+    private static TransportChecksum _DecideChecksum(bool ipv6Found, in EnclosingIpLayer layer, ReadOnlySpan<byte> message)
+        => !ipv6Found || layer.IsCut(message.Length)
+            ? TransportChecksum.Unverified
+            : EnclosingIp.Verify(in layer, message, _Icmpv6ProtocolNumber, (uint)message.Length);
 
     #endregion
 }

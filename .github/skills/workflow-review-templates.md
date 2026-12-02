@@ -1,35 +1,31 @@
 # Review Templates
 
-Load at `workflow-review.md` Stage 5, and from `workflow-dream.md` and `workflow-docs-repair.md` when writing a finding. Rules live there.
+Load at `workflow-review.md` Stage 5, and from `workflow-dream.md` / `workflow-docs-repair.md` when writing findings. Rules live there.
 
 ## Shared Block (every finding)
 
-Field order: `What` → `Why` → `Evaluate` → `How` → `[Context]` → `[Where]` → `Verify`. `Context` omitted only when no constraint or source exists. `Where` omitted when no file is touched.
+Field order: `What` → `Why` → `Evaluate` → `How` → `[Context]` → `[Where]` → `Verify` (omit `Context` only with no constraint/source; omit `Where` when no file changes).
 
-- ❗ `Why` covers: what is wrong; why it matters; what follows if it stays (caller, security, data, ops, release).
-- ❗ A person who did not write the code can accept or reject the finding **and the fix** from `What`, `Why`, `Evaluate`.
-- ❗ `How` names the concrete fix so another agent invents nothing: types, items, visibility, signatures, parameters, returns, call-site edits, validation, error paths, control flow, data flow, thread-safety, performance and security constraints, prerequisite state, rationale, edge cases.
-- ❗ Every `How` has fenced **Problem** and **Fix** code: real signatures and key bodies, anchored by path and symbol. Not stubs, not comments-as-code, not an intermediate shape.
-- A picture goes in `Why` or `How`, only where `tech-docs-templates.md` § Diagrams (In plans and reviews) calls for one. Read that section now, before drawing. It never replaces Problem/Fix.
-- Reject a `How` that allows more than one implementation, **except** when Consistency recorded two Fix options.
-- ❗ Cite a concrete source in `Context` when an external reference exists. File cites are clickable relative links (Section 4.6).
-- `Where`: link, approximate lines, symbol.
-- `Verify`: exact Release command and expected result. Record it also when already run. Static: do not run it.
-- Write `⬜` on the `Status` line and in the Summary **Findings** cell together. `/implement` advances both. A later review file starts every Status at `⬜` again.
-- `Severity` is required for Error and Performance, omitted otherwise.
+- Cover in `Why`: what is wrong, why it matters, and what breaks if left (caller, security, data, ops, release).
+- Make `What`, `Why`, and `Evaluate` clear enough that a reader who did not write the code can accept or reject both finding and fix.
+- Specify the concrete fix in `How` so another agent invents nothing (types, visibility, signatures, params, returns, call sites, validation, error paths, flow, concurrency, perf/security, state, rationale, edge cases). Reject multi-interpretation `How`, except when Consistency lists two Fix options.
+- ❗ Include fenced **Problem** and **Fix** code in every `How` (real signatures + key bodies anchored by path/symbol; never stubs, comments-as-code, or intermediate shapes).
+- Add a diagram in `Why`/`How` only where `tech-docs-templates.md` § Diagrams (In plans and reviews) calls for one (read it first; never replaces Problem/Fix).
+- Cite external sources in `Context` (relative links, Section 4.6). `Where`: relative link, ~lines, symbol. `Verify`: exact Release command + expected result (record even if run; static: do not run).
+- Set `Status: ⬜` on both the finding line and Summary **Findings** cell (Section 5); each new review file starts all rows at `⬜`. Include `Severity` only for Error and Performance.
 
 ```markdown
 ## {ID} - {Title}
 Status: ⬜ · Severity: {High | Medium | Low} · Depends on: {IDs or —}
 ### What
 ### Why
-{what is wrong; why it matters; what follows if it stays}
+{what is wrong; why it matters; what follows if left}
 ### Evaluate
 Look at: {link / symbol or command}
-Accept when: {observable a person can check}
-Must not change: {behavior that must stay}
+Accept when: {observable check}
+Must not change: {preserved behavior}
 ### How
-Fenced **Problem** / **Fix**. Extra illustration snippets welcome.
+Fenced **Problem** / **Fix** (extra snippets welcome).
 ### Context
 ### Where
 ### Verify
@@ -43,13 +39,13 @@ Copy the depth, not the content.
 ## E1 - Export accepts a duplicate name
 Status: ⬜ · Severity: High · Depends on: —
 ### What
-`Export.Create` adds a second export when the name already exists. The store check `Contains` is never called on this path.
+`Export.Create` adds a second export for an existing name; `_Store.Contains` is never called.
 ### Why
-Two rows titled Report exist after the second submit. REQ-EXPORT-NO-DUPLICATE forbids it and lookups by name return the first row only. If it stays, users believe their newer report was saved.
+Two "Report" rows violate REQ-EXPORT-NO-DUPLICATE; lookups return only the older row while users think their new report saved.
 ### Evaluate
 Look at: [`src/Export.cs`](../src/Export.cs) `Create`
-Accept when: a second `Create("Report")` returns `ExportError.DuplicateName` and the store holds one row.
-Must not change: the first `Create("Report")` succeeds and returns its id.
+Accept when: second `Create("Report")` returns `ExportError.DuplicateName` and one row remains.
+Must not change: first `Create("Report")` succeeds and returns its id.
 ### How
 Problem ([`src/Export.cs`](../src/Export.cs) ~L20):
 ```csharp
@@ -62,7 +58,7 @@ Fix:
 ```csharp
 public static Result<ExportId> Create(string name)
 {
-    // Names are unique per store; reject before the add so no partial row exists.
+    // Names are unique per store; reject before adding to avoid partial rows.
     if (_Store.Contains(name))
     {
         return Result<ExportId>.Fail(ExportError.DuplicateName);
@@ -88,12 +84,12 @@ Skeptic (parts). REQ-EXPORT-NO-DUPLICATE in [`spec/requirements/export.md`](../s
 ### Where
 [`src/Export.cs`](../src/Export.cs) ~L20 `Export.Create` (primary)
 ### Verify
-`dotnet test src/Export.Tests/Export.Tests.csproj -c Release -- --treenode-filter "/*/*/ExportTests/*"` → all pass, including `CreateTwiceWithSameNameReturnsDuplicateName`.
+`dotnet test --project src/Export.Tests/Export.Tests.csproj -c Release --treenode-filter "/*/*/ExportTests/*"` → all pass, including `CreateTwiceWithSameNameReturnsDuplicateName`.
 ````
 
 ## Findings Overview
 
-❗ Link every finding ID in Overview, **Findings**, and **Priority** to its block (GitHub slug: lowercase, punctuation other than `-` dropped, spaces → `-`).
+❗ Link every finding ID in Overview, **Findings**, and **Priority** to its heading (`#` + GitHub slug: lowercase, drop punctuation except `-`, spaces → `-`).
 
 ```markdown
 | ID | Bucket | Title | Summary |
@@ -103,29 +99,27 @@ Skeptic (parts). REQ-EXPORT-NO-DUPLICATE in [`spec/requirements/export.md`](../s
 
 ## Summary
 
-Verdict, every finding in one table, every hunt in one table. No paragraphs instead of tables.
-
-- **Release:** one line when Ready. When Blocked, one block per blocker (`tech-reporting.md`).
-- **Findings:** one row per finding. Status starts `⬜`. Keep the row after a fix; change Status. **Release** and **Counts** stay the verdict of the review that wrote the file.
-- **Checks:** one row per hunt. `none` means it ran and found nothing. `n/a` needs a reason. A missing row is an incomplete Summary.
-- **Priority:** fix order, one line each, or `none`.
+Use tables, never prose paragraphs.
+- **Release:** one line when Ready; one blocker block per blocker (`tech-reporting.md`) when Blocked. Keep **Release** and **Counts** frozen to the review that wrote the file; `/implement` updates only **Findings** Status.
+- **Checks:** one row per hunt (`none` = ran clean; `n/a` requires reason; missing row = incomplete).
+- **Priority:** ordered fix list or `none`.
 
 ```markdown
 ## Summary
 
 **Release:** Ready for public release | Blocked by {IDs}
 
-**Execution:** {build and test outcome, or `Not run — static review`}
+**Execution:** {build/test outcome, or `Not run — static review`}
 
 **Counts:** Error {n} · Cosmetic {n} · Refactoring {n} · Performance {n}
 
-**Hot paths:** {names, or `none`}
+**Hot paths:** {names or `none`}
 
 ### Findings
 
 | ID | Status | Bucket | Result |
 |----|--------|--------|--------|
-| [E1](#e1---export-accepts-a-duplicate-name) | ⬜ | Error · High | {defect and where, one sentence} |
+| [E1](#e1---export-accepts-a-duplicate-name) | ⬜ | Error · High | {defect and location, one sentence} |
 
 ### Checks
 
@@ -156,41 +150,31 @@ Verdict, every finding in one table, every hunt in one table. No paragraphs inst
 | Skeptic parts | |
 | Skeptic whole | |
 | Outsider | |
-| Closing requirements | {or `n/a — not a Closing Review`} |
-| Closing verify | {or `n/a — not a Closing Review`} |
+| Closing requirements | {or `n/a — not Closing Review`} |
+| Closing verify | {or `n/a — not Closing Review`} |
+| Closing leftovers | {or `n/a — not Closing Review`} |
+| Closing briefing | {or `n/a — not Closing Review`} |
 | Custom instructions | {`present` or `none`} |
-| Skills | {loaded skill names} |
+| Skills | {loaded skills} |
 | Unloaded trigger | {`none` or Error ID} |
 
 ### Priority
 
-1. [E1](#e1---export-accepts-a-duplicate-name) — {what the fix changes}
+1. [E1](#e1---export-accepts-a-duplicate-name) — {what fix changes}
 ```
 
-Nothing found: Findings is one row `| — | — | — | none |`, Priority is `none`.
-
-Patch before Completion if a Checks row is missing, a finding is absent from Findings, a row has no Status, or a link does not match a heading.
+If zero findings: Findings row `| — | — | — | none |`, Priority `none`. Patch before Completion if any Checks row, Findings row, Status, or heading anchor is missing/broken.
 
 ## Output Modes
 
-**File mode** (default): `reviews/review_<slug>_<iteration>.md`, iteration from 1. In chat: counts, verdict, path, prioritized actions. Do not repost blocks.
-
-**Chat-only** only on `chat only` or `ohne Review-Datei`: all sections in chat; no file.
+- **File mode (default):** write `reviews/review_<slug>_<iteration>.md` (from 1); never repost blocks in chat (`workflow-review.md` § Completion).
+- **Chat-only** (only on `chat only` / `ohne Review-Datei`): output all sections in chat, no file.
 
 ## Review File Sections
 
-1. Findings Overview
-2. Summary
-3. Scope
-4. Test Execution
-5. Perspective Sweep (the table of `tech-sweep.md`, Skeptic and Outsider rows)
-6. Errors
-7. Cosmetic Issues
-8. Refactoring Opportunities
-9. Performance and Allocations
-10. Priority Action List
+1. Findings Overview · 2. Summary · 3. Scope · 4. Test Execution · 5. Perspective Sweep (`tech-sweep.md`, Skeptic + Outsider rows) · 6. Errors · 7. Cosmetic Issues · 8. Refactoring Opportunities · 9. Performance and Allocations · 10. Priority Action List.
 
-A bucket section without findings says `none`; never omit it.
+Write `none` for empty bucket sections; never omit them.
 
 ```markdown
 ## Scope
@@ -206,5 +190,5 @@ A bucket section without findings says `none`; never omit it.
 | Command | Result |
 |---------|--------|
 | `dotnet build src/Export/Export.csproj -c Release` | 0 warnings, 0 errors |
-| `dotnet test src/Export.Tests/Export.Tests.csproj -c Release -- --treenode-filter "/*/*/ExportTests/*"` | 12 passed, 0 failed |
+| `dotnet test --project src/Export.Tests/Export.Tests.csproj -c Release --treenode-filter "/*/*/ExportTests/*"` | 12 passed, 0 failed |
 ```

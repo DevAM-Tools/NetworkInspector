@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 namespace NetworkInspector.FrameBuilder;
 
@@ -26,8 +26,10 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// </remarks>
 public readonly struct SomeIpTpLayerWithAutoCounter :
-    IStatefulLayer, IPayloadLayer, IPseudoHeaderIndependent, IFragmentable
+    IFixPhaseParticipant, IStatefulLayer, IPayloadLayer, IPseudoHeaderIndependent, IFragmentable
 {
+    #region Wire layout
+
     /// <summary>Offset of the Length field within the SOME/IP header.</summary>
     private const int _LengthOffset = 4;
 
@@ -37,13 +39,32 @@ public readonly struct SomeIpTpLayerWithAutoCounter :
     /// <summary>Total header size: 16-byte SOME/IP header + 4-byte TP word.</summary>
     public const int HeaderBytes = SomeIpHeader.Size + 4;
 
+    #endregion
+
+    #region Configuration and construction
+
+    /// <summary>Service ID written into every message of the session.</summary>
     private readonly ushort _ServiceId;
+
+    /// <summary>Method or event ID written into every message of the session.</summary>
     private readonly ushort _MethodId;
+
+    /// <summary>Client ID written into every message of the session.</summary>
     private readonly ushort _ClientId;
+
+    /// <summary>SessionId that <see cref="InitializeState"/> seeds the counter with; never 0 (reserved).</summary>
     private readonly ushort _InitialSessionId;
+
+    /// <summary>SOME/IP protocol version byte written into every message.</summary>
     private readonly byte _ProtocolVersion;
+
+    /// <summary>Interface version byte written into every message.</summary>
     private readonly byte _InterfaceVersion;
+
+    /// <summary>Message type with the TP flag (0x20) always set.</summary>
     private readonly byte _MessageType;
+
+    /// <summary>Return code written into every message.</summary>
     private readonly byte _ReturnCode;
 
     /// <summary>Creates a stateful SOME/IP-TP layer with an auto-incrementing SessionId.</summary>
@@ -80,6 +101,10 @@ public readonly struct SomeIpTpLayerWithAutoCounter :
         _InterfaceVersion = interfaceVersion;
         _ProtocolVersion = protocolVersion;
     }
+
+    #endregion
+
+    #region SessionId counter and header write
 
     /// <inheritdoc />
     public int HeaderSize
@@ -134,7 +159,17 @@ public readonly struct SomeIpTpLayerWithAutoCounter :
         BinaryPrimitives.WriteUInt32BigEndian(dst.Slice(SomeIpHeader.Size, 4), 0u);
     }
 
+    #endregion
+
+    #region Length post-fix and segmentation
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -182,4 +217,6 @@ public readonly struct SomeIpTpLayerWithAutoCounter :
         }
         BinaryPrimitives.WriteUInt32BigEndian(frame.Slice(myOffset + SomeIpHeader.Size, 4), tpWord);
     }
+
+    #endregion
 }

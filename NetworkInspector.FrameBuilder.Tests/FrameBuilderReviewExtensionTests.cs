@@ -3,16 +3,16 @@
 namespace NetworkInspector.FrameBuilder.Tests;
 
 /// <summary>
-/// Additional FrameBuilder tests introduced by the review remediation pass:
+/// Cross-cutting FrameBuilder behaviors of segmentation, trailers, interceptors and value reuse:
 /// <list type="bullet">
-///   <item>F4 — SOME/IP-TP application-layer segmentation produces correctly
+///   <item>SOME/IP-TP application-layer segmentation produces correctly
 ///         offset, alignment-rounded segments with a per-segment TP word.</item>
-///   <item>F4 — Trailers (Ethernet FCS) are applied per emitted fragment.</item>
-///   <item>F8 — Interceptor ordering: <see cref="IFrameInterceptor.OnHeaderWritten{TLayer}"/>
-///         fires once per header in outer→inner order during the scratch
-///         build (not per fragment); <see cref="IFrameInterceptor.OnFrameComplete"/>
-///         fires once per emitted frame.</item>
-///   <item>F12 — Reusing a <see cref="CreatedStack{TStack,TTrailer,TInterceptor}"/>
+///   <item>Trailers (Ethernet FCS) are applied per emitted fragment.</item>
+///   <item>Interceptor calls: <see cref="IFrameInterceptor.OnHeaderWritten{TLayer}"/>
+///         fires once per header on a single-frame build and never on a fragmented
+///         build; <see cref="IFrameInterceptor.OnFrameComplete"/> fires once per
+///         emitted frame or fragment.</item>
+///   <item>Reusing a <see cref="CreatedStack{TStack,TTrailer,TInterceptor}"/>
 ///         to emit two payloads back-to-back keeps both outputs correct.</item>
 ///   <item>VLAN QinQ — Eth + outer VLAN + inner VLAN + IPv4 + UDP composes,
 ///         emits, and yields the right ethertype chain.</item>
@@ -26,18 +26,38 @@ namespace NetworkInspector.FrameBuilder.Tests;
 [NotInParallel(nameof(StatefulFragmentationTests))]
 internal sealed class FrameBuilderReviewExtensionTests
 {
+    #region Endpoints and wire sizes
+
+    /// <summary>Destination MAC address of every frame.</summary>
     private static readonly MacAddress _DstMac = MacAddress.FromBytes([0x00, 0x11, 0x22, 0x33, 0x44, 0x55]);
+
+    /// <summary>Source MAC address of every frame.</summary>
     private static readonly MacAddress _SrcMac = MacAddress.FromBytes([0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB]);
+
+    /// <summary>Source IPv4 address (10.0.0.1) of every frame.</summary>
     private static readonly IPv4Address _SrcIp4 = IPv4Address.FromBytes([10, 0, 0, 1]);
+
+    /// <summary>Destination IPv4 address (10.0.0.2) of every frame.</summary>
     private static readonly IPv4Address _DstIp4 = IPv4Address.FromBytes([10, 0, 0, 2]);
 
+    /// <summary>Ethernet MTU of the fragmenting stacks, in bytes.</summary>
     private const int _MtuFrameBytes = 1500;
+
+    /// <summary>Ethernet header size without FCS, in bytes.</summary>
     private const int _EthHeaderSize = 14;
+
+    /// <summary>IPv4 header size without options, in bytes.</summary>
     private const int _IPv4HeaderSize = 20;
+
+    /// <summary>UDP header size, in bytes.</summary>
     private const int _UdpHeaderSize = 8;
+
+    /// <summary>SOME/IP-TP header size (16-byte SOME/IP header plus the 4-byte TP word), in bytes.</summary>
     private const int _SomeIpTpHeaderSize = 20;
 
-    #region #3 SOME/IP-TP fragmentation — F4
+    #endregion
+
+    #region SOME/IP-TP segmentation
 
     /// <summary>
     /// Verifies that a stack with <see cref="FB.SomeIpTpLayer"/> innermost emits
@@ -46,7 +66,7 @@ internal sealed class FrameBuilderReviewExtensionTests
     /// 16-byte-unit offset and More Segments flag.
     /// </summary>
     [Test]
-    public async Task SomeIpTp_OversizePayload_EmitsApplicationSegments_With16ByteAlignment()
+    public async Task SomeIpTpOversizePayloadEmitsApplicationSegmentsWith16ByteAlignment()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
         // IPv4 default DF=true: IP fragmentation is forbidden.  SOME/IP-TP
@@ -141,14 +161,14 @@ internal sealed class FrameBuilderReviewExtensionTests
 
     #endregion
 
-    #region #4 Trailer per fragment — F4
+    #region Trailer per fragment
 
     /// <summary>
     /// Verifies that an Ethernet FCS trailer is recomputed and appended on
     /// every emitted fragment of a fragmenting build, not just the first.
     /// </summary>
     [Test]
-    public async Task IPv4Fragmentation_AppendsValidFcsToEveryFragment()
+    public async Task IPv4FragmentationAppendsValidFcsToEveryFragment()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4, dontFragment: false);
@@ -193,7 +213,7 @@ internal sealed class FrameBuilderReviewExtensionTests
         foreach (byte[] frag in fragments)
         {
             ReadOnlySpan<byte> data = frag.AsSpan(0, frag.Length - 4);
-            uint expectedCrc = _ComputeReferenceCrc32(data);
+            uint expectedCrc = FrameTestHelpers.ComputeReferenceCrc32(data);
             uint actualCrc = BinaryPrimitives.ReadUInt32LittleEndian(frag.AsSpan(frag.Length - 4, 4));
             await Assert.That(actualCrc).IsEqualTo(expectedCrc);
         }
@@ -201,20 +221,20 @@ internal sealed class FrameBuilderReviewExtensionTests
 
     #endregion
 
-    #region #5 Interceptor ordering — F8
+    #region Interceptor calls
 
     /// <summary>
     /// Verifies the documented interceptor contract:
     /// <list type="bullet">
     ///   <item>Single-frame build: <c>OnHeaderWritten</c> fires once per layer
     ///         (outer→inner) and <c>OnFrameComplete</c> fires once.</item>
-    ///   <item>Fragmenting build: <c>OnHeaderWritten</c> is intentionally
-    ///         suppressed during the scratch build; <c>OnFrameComplete</c>
+    ///   <item>Fragmenting build: <c>OnHeaderWritten</c> never fires (the
+    ///         headers are written once into the scratch); <c>OnFrameComplete</c>
     ///         fires exactly once per emitted fragment.</item>
     /// </list>
     /// </summary>
     [Test]
-    public async Task Interceptor_OrderingAndCount_AcrossSingleFrameAndFragmentedBuilds()
+    public async Task InterceptorOrderingAndCountAcrossSingleFrameAndFragmentedBuilds()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac, maxFrameSize: _MtuFrameBytes);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4, dontFragment: false);
@@ -264,39 +284,54 @@ internal sealed class FrameBuilderReviewExtensionTests
             fragmentCount++;
         }
         await Assert.That(fragmentCount).IsEqualTo(3);
-        // OnHeaderWritten suppressed during scratch build for fragmenting path.
+        // OnHeaderWritten never runs on the fragmenting path.
         await Assert.That(CountingInterceptor.HeaderCount).IsEqualTo(0);
         // One OnFrameComplete per emitted fragment.
         await Assert.That(CountingInterceptor.FrameCount).IsEqualTo(fragmentCount);
     }
 
-    /// <summary>Process-shared counters captured by <see cref="CountingInterceptor"/>.</summary>
+    /// <summary>
+    /// Interceptor that counts its calls in process-wide static counters, so every by-value copy the engine holds
+    /// adds to the same totals.
+    /// </summary>
+    /// <remarks>Not thread-safe: the class runs in the <c>NotInParallel</c> group, so only one build counts at a time.</remarks>
     private struct CountingInterceptor : FB.IFrameInterceptor
     {
+        /// <summary>Number of <see cref="OnHeaderWritten{TLayer}"/> calls since the last <see cref="Reset"/>.</summary>
         internal static int HeaderCount;
+
+        /// <summary>Number of <see cref="OnFrameComplete"/> calls since the last <see cref="Reset"/>.</summary>
         internal static int FrameCount;
 
+        /// <summary>Creates an interceptor and sets both counters to 0.</summary>
         public CountingInterceptor()
         {
             Reset();
         }
 
+        /// <summary>Sets <see cref="HeaderCount"/> and <see cref="FrameCount"/> to 0.</summary>
         internal static void Reset()
         {
             HeaderCount = 0;
             FrameCount = 0;
         }
 
+        /// <summary>Adds one to <see cref="HeaderCount"/>.</summary>
+        /// <typeparam name="TLayer">Layer whose header was written; ignored.</typeparam>
+        /// <param name="layer">Ignored.</param>
+        /// <param name="headerSlice">Ignored.</param>
         public void OnHeaderWritten<TLayer>(in TLayer layer, scoped Span<byte> headerSlice)
             where TLayer : struct, FB.IProtocolLayer
             => HeaderCount++;
 
+        /// <summary>Adds one to <see cref="FrameCount"/>.</summary>
+        /// <param name="frame">Ignored.</param>
         public void OnFrameComplete(scoped Span<byte> frame) => FrameCount++;
     }
 
     #endregion
 
-    #region #7 Value reuse — F12
+    #region Value reuse
 
     /// <summary>
     /// Emits two consecutive single-frame builds from the same
@@ -305,7 +340,7 @@ internal sealed class FrameBuilderReviewExtensionTests
     /// no header cache pollution).
     /// </summary>
     [Test]
-    public async Task CreatedStack_BackToBackBuilds_AreIndependent()
+    public async Task CreatedStackBackToBackBuildsAreIndependent()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.IPv4Layer ip = new(_SrcIp4, _DstIp4);
@@ -358,7 +393,7 @@ internal sealed class FrameBuilderReviewExtensionTests
 
     #endregion
 
-    #region #8 VLAN QinQ
+    #region VLAN QinQ
 
     /// <summary>
     /// Verifies that an Ethernet + outer VLAN (QinQ) + inner VLAN + IPv4 + UDP
@@ -366,7 +401,7 @@ internal sealed class FrameBuilderReviewExtensionTests
     /// <c>0x88A8</c> (S-Tag) → <c>0x8100</c> (C-Tag) → <c>0x0800</c> (IPv4).
     /// </summary>
     [Test]
-    public async Task VlanQinQ_Emits_WithCorrectEthertypeChain()
+    public async Task VlanQinQEmitsWithCorrectEthertypeChain()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.VlanLayer outerVlan = new(vlanId: 100, isQinQ: true);
@@ -417,7 +452,7 @@ internal sealed class FrameBuilderReviewExtensionTests
 
     #endregion
 
-    #region #9 Depth boundary
+    #region Six-layer stack
 
     /// <summary>
     /// Verifies that a six-layer stack (Eth + outer VLAN + inner VLAN + IPv4 +
@@ -426,7 +461,7 @@ internal sealed class FrameBuilderReviewExtensionTests
     /// is patched correctly across the long header chain.
     /// </summary>
     [Test]
-    public async Task SixLayerStack_Emits_WithCorrectTotalSizeAndSomeIpLength()
+    public async Task SixLayerStackEmitsWithCorrectTotalSizeAndSomeIpLength()
     {
         FB.EthernetLayer eth = new(_DstMac, _SrcMac);
         FB.VlanLayer outerVlan = new(vlanId: 10, isQinQ: true);
@@ -479,30 +514,4 @@ internal sealed class FrameBuilderReviewExtensionTests
     }
 
     #endregion
-
-    /// <summary>
-    /// Reference CRC-32 (IEEE 802.3) used to independently verify the FCS the
-    /// trailer wrote.
-    /// </summary>
-    private static uint _ComputeReferenceCrc32(ReadOnlySpan<byte> data)
-    {
-        const uint Polynomial = 0xEDB88320u;
-        uint crc = 0xFFFFFFFFu;
-        for (int i = 0; i < data.Length; i++)
-        {
-            crc ^= data[i];
-            for (int k = 0; k < 8; k++)
-            {
-                if ((crc & 1) != 0)
-                {
-                    crc = Polynomial ^ (crc >> 1);
-                }
-                else
-                {
-                    crc = crc >> 1;
-                }
-            }
-        }
-        return ~crc;
-    }
 }

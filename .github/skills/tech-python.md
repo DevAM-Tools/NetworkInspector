@@ -1,103 +1,59 @@
 # Python Standards
 
-Load when `*.py`, `pyproject.toml`, or `*.pyi` is in scope. Python mechanisms for Section 4. Strictly typed, idiomatic Python. Section order matches `tech-csharp.md` and `tech-rust.md`.
+Load when `*.py`, `pyproject.toml`, or `*.pyi` is in scope. Strictly typed Python mechanisms for Section 4 (section order matches `tech-csharp.md` and `tech-rust.md`).
 
-## Language
+## Language, Naming & Files
 
-- Prefer Python **3.13** for new projects (`requires-python = ">=3.13"`); minimum 3.12. Soft default: keep an existing `requires-python`; propose a bump in Grill Me, never bump silently.
-- Use 3.12 syntax: `type` aliases, type parameters (`def first[T](…)`, `class Box[T]`), `@override`, `Self`.
-- Use 3.13-only typing (`TypeIs`, `warnings.deprecated`, `ReadOnly` in `TypedDict`, type-parameter defaults) only when `requires-python` is ≥ 3.13; on 3.12 `typing_extensions` needs the New Dependency Protocol.
-- ❗ Annotate every function, method, parameter, return, and class attribute.
-- ❗ No `Any`, and no untyped `*args` / `**kwargs` on public boundaries, without user approval.
+- Prefer Python **3.13** (`requires-python = ">=3.13"`; min 3.12; keep existing `requires-python` unless bumped in Grill Me). Use 3.12 syntax (`type` aliases, `def first[T](…)`, `class Box[T]`, `@override`, `Self`); use 3.13-only typing (`TypeIs`, `warnings.deprecated`, `ReadOnly`, type-param defaults) only on ≥ 3.13 (`typing_extensions` on 3.12 requires Section 4.7 approval).
+- ❗ Annotate every function, method, parameter, return, and class attribute; ban `Any` and untyped `*args`/`**kwargs` on public boundaries without approval.
+- `snake_case` functions/modules/vars; `PascalCase` classes/aliases; `UPPER_SNAKE_CASE` `Final` constants; `_` private prefix (no `__` unless real subclass clash); role-based names (no `data2`/`helper`/`util`).
+- Keep one cohesive module per file, export public names via `__all__` in `__init__.py`, use absolute imports (ruff `I`), avoid import-time side effects.
 
-## Naming
+## Style & Types
 
-- `snake_case` functions, modules, variables; `PascalCase` classes and type aliases; `UPPER_SNAKE_CASE` constants marked `Final`.
-- Prefix private names with `_`; no `__` mangling unless a subclass clash is real.
-- Name by role; no `data2`, `helper`, or topic-less `util` modules.
-
-## Files and modules
-
-- One cohesive module per file; export public names via `__all__` in `__init__.py`.
-- Use absolute imports. Ordering: ruff `I`.
-- No import-time side effects (I/O, logging setup, network).
-
-## Style
-
-- Set Ruff's `line-length` to 120. Run `ruff format`.
-- ❗ One callable exit per line; in a conditional expression put each calling branch on its own line.
-- Use `match` for structural branching instead of `isinstance` ladders.
-- ❗ Pass `encoding="utf-8"` explicitly; never depend on the process locale.
-
-## Types and API design
-
-- Cross public boundaries with `Protocol`, `TypedDict`, `Enum`, and dataclasses — never loose `dict` or `object`.
-- Make data immutable: `@dataclass(frozen=True, slots=True)`, `Final` constants, `tuple` returns when callers must not mutate.
-- Accept `Sequence` / `Mapping` / `Iterable`; return concrete types.
-- Mark overrides with `@override`.
-
-```python
-@dataclass(frozen=True, slots=True)
-class Export:
-    name: str
-    tags: tuple[str, ...]
-
-
-def first[T](items: Sequence[T]) -> T | None: ...
-```
+- Set Ruff `line-length = 120`; format with `ruff format`. Pass `encoding="utf-8"` explicitly (never process locale). Use `match` instead of `isinstance` ladders.
+- ❗ Keep one callable exit per line; put conditional expression calling branches on separate lines.
+- Cross public boundaries with `Protocol`, `TypedDict`, `Enum`, and `@dataclass(frozen=True, slots=True)` (never loose `dict`/`object`); return `tuple` for immutable sequences; accept `Sequence`/`Mapping`/`Iterable`, return concrete types.
 
 ## Errors and logging
-
-Choose one form per API:
 
 | Situation | Form |
 |-----------|------|
 | Plain absence | `T \| None` |
-| Expected failure the caller must handle (parsing, validation, hot paths) | `Result[T, E]` below, consumed with `match` |
-| Failure the caller cannot handle locally (I/O, configuration, external service) | Documented exception from the package hierarchy |
+| Expected caller-handled failure (parsing, validation, hot paths) | `Result[T, E]` below + `match` |
+| Unhandleable boundary failure (I/O, config, external service) | Documented package exception (`Raises:`) |
 
 ```python
 @dataclass(frozen=True, slots=True)
 class Ok[T]:
     value: T
 
-
 @dataclass(frozen=True, slots=True)
 class Err[E]:
     error: E
 
-
 type Result[T, E] = Ok[T] | Err[E]
 
-
 def parse_port(text: str) -> Result[int, PortError]:
-    if not text.isdigit():
+    if not (text.isascii() and text.isdigit()):
         return Err(PortError.NOT_A_NUMBER)
     port = int(text)
-    if not 1 <= port <= 65535:
+    if not (1 <= port <= 65535):
         return Err(PortError.OUT_OF_RANGE)
     return Ok(port)
 
-
 match parse_port(raw):
-    case Ok(value=port):
-        connect(port)
-    case Err(error=error):
-        report(error)
+    case Ok(value=port): connect(port)
+    case Err(error=error): report(error)
 ```
 
-- Define `Ok`, `Err`, `Result` once per package (for example `result.py`).
-- Derive package exceptions from one base (`class ExportError(Exception)`). Chain with `raise … from err`. List them under `Raises:`.
-- ❗ No bare `except:`. Catch `Exception` only at a top-level boundary (CLI entry, request handler, worker loop), log with `logger.exception`, then re-raise or convert. Never swallow `BaseException`, `KeyboardInterrupt`, or `CancelledError`.
-- Create `logger = logging.getLogger(__name__)` per module. Never configure handlers in libraries.
-- Pass log arguments lazily (`logger.info("exported %s rows", count)`), never f-strings (ruff `G004`).
-- ❗ Never log secrets, tokens, or PII.
-- Validate at trust boundaries; document omitted validation.
+- Define `Ok`/`Err`/`Result` once per package (`result.py`). Derive package exceptions from one base; chain with `raise … from err`.
+- ❗ Ban bare `except:`. Catch `Exception` only at top-level boundaries (CLI, request handler, worker loop), log via `logger.exception`, re-raise/convert. Never swallow `BaseException`, `KeyboardInterrupt`, or `CancelledError`.
+- Use `logger = logging.getLogger(__name__)` with lazy `%s` args (`G004`, never f-strings); never configure handlers in libraries.
 
 ## Lints and suppressions
 
-❗ Enforce rules with tools. Start every project with this baseline (pre-approved; changes need approval):
-
+Start every project with this pre-approved baseline (on 3.12 set `py312` / `3.12`); treat `pyright` strict (or `mypy --strict`) errors as build errors:
 ```toml
 [project]
 requires-python = ">=3.13"
@@ -109,14 +65,7 @@ target-version = "py313"
 [tool.ruff.lint]
 select = [
   "E", "W", "F", "I", "N", "UP", "B", "SIM", "C4", "RUF",
-  "ANN",   # annotations everywhere; ANN401 bans Any
-  "S",     # security (bandit)
-  "BLE",   # blind except
-  "TRY",   # exception patterns
-  "RET", "PTH", "PERF", "PL",
-  "G", "LOG",  # logging format
-  "T20",   # print
-  "D",     # docstrings
+  "ANN", "S", "BLE", "TRY", "RET", "PTH", "PERF", "PL", "G", "LOG", "T20", "D",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -129,11 +78,7 @@ convention = "google"
 typeCheckingMode = "strict"
 pythonVersion = "3.13"
 ```
-
-- On 3.12 set `target-version = "py312"` and `pythonVersion = "3.12"`.
-- ❗ Treat pyright strict errors (or `mypy --strict` where that is the SSOT) as build errors.
-- ❗ Suppress nothing (`# noqa`, `# type: ignore`, `# pyright: ignore`, `cast` to `Any`) without user approval; then name the rule id and reason at the narrowest scope.
-
+Suppressions (Section 4.1) — `# noqa`, `# type: ignore`, `# pyright: ignore`, `cast` to `Any` — name rule ID and reason at narrowest scope:
 ```python
 unused = probe()  # noqa: F841  # Reason: {why}. User approved.
 raw: Any = lib.call()  # pyright: ignore[reportUnknownMemberType]  # Reason: {why}. User approved.
@@ -141,130 +86,71 @@ raw: Any = lib.call()  # pyright: ignore[reportUnknownMemberType]  # Reason: {wh
 
 ## Comments and docs
 
-- Content, tags, navigation, and the Sync check: `tech-docs.md`. Semantic blocks: Section 4.6.
-- ❗ Write Google-style docstrings on every module, class, function, and method, private included (ruff `D` enforces the public ones; review enforces the rest): summary, then `Args:`, `Returns:`, `Raises:`, `Example:` on public entry points. Document thread safety and omitted validation.
-- Reference code by qualified name in backticks (`` `export.store.ExportStore.add` ``); no checker exists, so the Sync check greps each one.
-- Related (`tech-docs.md` § References): a `Related:` section in the docstring, one qualified name per item with a short reason. `Sync:` couplings go in the same section.
-- Sections: `# region {name}` … `# endregion` (VS Code and PyCharm fold them). No file header besides the copyright line and the module docstring; the docstring describes the file.
+Mechanisms for `tech-docs.md` (`tech-instructions.md` § New language skill): Google docstrings (`Args:`, `Returns:`, `Raises:`, `Example:` on public entries; ruff `D` checks public, review checks private), grep-checked qualified backticks (`` `export.store.ExportStore.add` ``) in `Related:` alongside `Sync:`, and `# region {name}` … `# endregion` sections.
 
 ```python
 class InvoiceReader:
     """Stream one invoice CSV file into an `invoices.model.InvoiceBatch`.
 
-    Memory stays bounded by the longest row. Not thread-safe: create one reader per file.
+    Bounded by longest row. Not thread-safe: one reader per file.
 
     Related:
-        `invoices.model.InvoiceBatch`: the model this reader fills.
+        `invoices.model.InvoiceBatch`: model filled by this reader.
         Architecture: docs/architecture.md § Import.
         Sync: README.md § Options (--input).
     """
-
     # region Row parsing
     def route(self, path: str) -> int | None:
-        """Return the index of the supplier that owns the file at `path`.
+        """Return supplier index owning `path`, or None if unowned.
 
         Args:
-            path: Invoice file path, relative to the import root.
-
-        Returns:
-            The supplier index, or None when no supplier owns the path.
+            path: Invoice file path relative to import root.
         """
-        # --supplier wins. Do not consult the index on that branch.
+        # --supplier wins; skip index lookup.
         if self._override_supplier is not None:
             return self._override_supplier
 
-        # Index is immutable after build. Keys match OS paths.
-        index = SupplierIndex.build(self._root)
-        return index.get(path)
-
+        # Immutable after build; keys match OS paths.
+        return SupplierIndex.build(self._root).get(path)
     # endregion
 ```
 
-Each block opens with a comment that states its intent and what to watch; one blank line separates the blocks.
+## Integer arithmetic & Security
 
-## Integer arithmetic
-
-- ❗ Validate ranges at boundaries. `int` does not overflow, but fixed-width targets do: check before `struct.pack`, wire formats, `numpy` dtypes, and database columns.
-
-## Security
-
-- **Processes:** `subprocess.run([program, arg], check=True)`; never `shell=True`, `os.system`, or `os.popen` with input.
-- **Deserialization:** never `pickle`, `marshal`, `shelve`, or `yaml.load` on untrusted data; use `json` / `yaml.safe_load`, then validate into typed objects.
-- **Code execution:** no `eval`, `exec`, or `compile` on input.
-- **SQL:** driver placeholders (`cursor.execute("… WHERE id = ?", (item_id,))`); never f-strings or `%`.
-- **Limits** (`tech-limits.md`): no reference implementation yet; implement the mechanism as a frozen dataclass with documented defaults; check ranges in `__post_init__` and raise the package's configuration error; one fixed default per limit for the reference machine of the project. Format and protocol facts are `Final` constants. Comment the security decision at the definition.
-- **Paths:** resolve, then confirm the result stays under the root.
-
+- Validate ranges before fixed-width targets (`struct.pack`, wire formats, `numpy` dtypes, DB columns; Section 4.1).
+- **Processes:** `subprocess.run([program, arg], check=True)`; ban `shell=True`, `os.system`, `os.popen`.
+- **Deserialization/Exec:** ban `pickle`, `marshal`, `shelve`, `yaml.load`, `eval`, `exec`, `compile` on untrusted input (`json`/`yaml.safe_load` → typed objects).
+- **SQL:** driver placeholders only (`?`), never f-strings/`%`. **HTTP:** explicit timeout. **XML:** avoid untrusted XML or add hardened parser via Section 4.7.
+- **Limits** (`tech-limits.md`): frozen dataclass with reference-machine defaults, `__post_init__` validation, `Final` format constants, security comment.
+- **Secrets/Temp:** `secrets.token_urlsafe`, `hmac.compare_digest`, `NamedTemporaryFile`/`mkstemp` (never `random`/`mktemp`).
+- **Paths:** resolve and confirm inside root:
 ```python
 def resolve_inside(root: Path, relative: str) -> Path | None:
     base = root.resolve()
     candidate = (base / relative).resolve()
-    if not candidate.is_relative_to(base):
-        return None
-    return candidate
+    return candidate if candidate.is_relative_to(base) else None
 ```
 
-- **Secrets:** `secrets.token_urlsafe` for tokens, `hmac.compare_digest` for comparison; never `random`.
-- **Temporary files:** `NamedTemporaryFile` / `mkstemp`; never `mktemp`.
-- **Network:** give every HTTP call an explicit timeout.
-- **Untrusted XML:** avoid it, or add a hardened parser through the New Dependency Protocol.
+## Async & Thread safety
 
-## Async
-
-- ❗ Never block the event loop (`time.sleep`, blocking I/O, heavy CPU); use `asyncio.sleep`, async libraries, or `asyncio.to_thread`.
-- Run concurrent work in an `asyncio.TaskGroup`; keep a reference to every task.
-- Bound waits with `async with asyncio.timeout(seconds):`.
-- ❗ Let `CancelledError` propagate; clean up in `finally`.
-- Use `asyncio.Lock` in the loop; `threading.Lock` only for thread-shared state, never across `await`.
-
-## Thread safety
-
-- ❗ Protect shared mutable state and document the primitive.
-- Pick the cheapest correct primitive (Section 4.3): no sharing → one-time init → `threading.Lock` with a short section (no I/O, `await`, or callbacks) → `queue.Queue` where waiting is the design.
-- Use threads for I/O only; run CPU work in `ProcessPoolExecutor` or an approved native extension.
-- ❗ Never rely on the GIL: free-threaded builds (3.13t+) run bytecode in parallel, so every check-then-set and read-modify-write on shared objects needs a lock.
+- ❗ Never block the event loop (`time.sleep`, blocking I/O, heavy CPU → `asyncio.sleep`/async libs/`asyncio.to_thread`), and always let `CancelledError` propagate (clean up in `finally`).
+- Use `asyncio.TaskGroup` (retain task refs), `async with asyncio.timeout(seconds):`, and `asyncio.Lock` (never `threading.Lock` across `await`).
+- Primitive ladder (Section 4.3): no sharing → one-time init → short `threading.Lock` → `queue.Queue`. Use threads for I/O only (`ProcessPoolExecutor` / approved native ext for CPU).
+- ❗ Never rely on the GIL: free-threaded builds (3.13t+) execute bytecode in parallel, so protect every check-then-set and RMW on shared objects with a lock.
 
 ## Performance and allocation
 
-❗ Python allocates on almost every operation. Avoid needless objects on **every** path; on hot paths create none that the result does not need (Section 4.4).
+Minimize object creation on every path; allocate only what results require on hot paths (Section 4.4): use `slots=True` dataclasses, reuse `bytearray`/`memoryview`, stream via generators, avoid loop f-strings/`+` (`"".join` instead) and throwaway comprehensions, bound caches (`lru_cache(maxsize=…)` on pure fns only), use `array`/approved `numpy` after fixing algorithms. Profiling: `tech-python-profiling.md`.
 
-- Use `slots=True` dataclasses; reuse `bytearray` and `memoryview` slices instead of new `bytes`.
-- Stream with generators; never materialize a full list that is only iterated once.
-- Avoid temporaries in loops: f-strings, `+` concatenation (use `"".join`), comprehensions that build throwaway lists.
-- Cache only pure functions with bounded keys (`functools.lru_cache(maxsize=…)`).
-- Use `array` or approved `numpy` for numeric data; move bulk work to a native extension only through the New Dependency Protocol. Fix the algorithm first.
+## Console and files, Tests, Dependencies, Copyright, Commands
 
-### Profiling
-
-Load `tech-python-profiling.md` when a measurement is needed (Section 3).
-
-## Console and files
-
-- ❗ Set UTF-8 once at process start in executables with console I/O (Section 4.7).
-
+Console UTF-8 (Section 4.7; `TextIOWrapper` check keeps pyright clean):
 ```python
-# Typeshed types the streams as TextIO; only TextIOWrapper has reconfigure().
 for stream in (sys.stdin, sys.stdout, sys.stderr):
     if isinstance(stream, io.TextIOWrapper):
         stream.reconfigure(encoding="utf-8")
 ```
-
-- ❗ Stream files: iterate the file object or copy through a bounded buffer; never `read_text()` / `read_bytes()` on unbounded files.
-- `print` only in the CLI entry point (ruff `T20`).
-
-## Tests
-
-`tech-test.md` + `tech-pytest.md`.
-
-## Dependencies
-
-New Dependency Protocol: Section 4.7. After approval add packages with the project runner (`uv add`, `poetry add`); keep the lock file tracked. `pip-audit` is a tool that needs the protocol too.
-
-## Copyright
-
-`# {copyright}` from `COPYRIGHT`.
-
-## Commands
+Stream files via iteration or bounded buffers (never `read_text()`/`read_bytes()` on unbounded files); `print` only in CLI entry (`T20`). Tests: `tech-test.md` + `tech-pytest.md`. Deps: Section 4.7 (`uv add`/`poetry add`, track lock file, `pip-audit` needs approval). Copyright: `# {copyright}`.
 
 ```bash
 uv run ruff check .
@@ -273,4 +159,4 @@ uv run pyright
 uv run pytest -q
 ```
 
-Without `uv`, use the project’s runner (`poetry run`, `.venv/bin/…`).
+Without `uv`, use the project's runner (`poetry run`, `.venv/bin/…`).

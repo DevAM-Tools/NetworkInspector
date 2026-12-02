@@ -7,10 +7,9 @@ namespace NetworkInspector.Core.Fields;
 /// thread-static <see cref="SlabAllocator{T}"/> and replaces the slab when it cannot serve the request.
 /// </summary>
 /// <remarks>
-/// Lives beside <see cref="SlabAllocator{T}"/> and not on it because <c>SlabAllocator.cs</c> is link-compiled into
-/// <c>NetworkInspector.Sources</c>, which does not need this helper. Thread safety: the caller passes its own thread-static slab by
-/// reference, so no synchronization is needed. The JIT specializes the method per slot type, so there is no boxing or virtual
-/// dispatch.
+/// Internal Core helper beside <see cref="SlabAllocator{T}"/> for packet-field thread-static rollover. Thread safety: the caller
+/// passes its own thread-static slab by reference, so no synchronization is needed. The JIT specializes the method per slot
+/// type, so there is no boxing or virtual dispatch.
 /// </remarks>
 internal static class SlabAllocation
 {

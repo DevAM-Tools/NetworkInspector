@@ -7,17 +7,18 @@
 [nuget-badge]: https://img.shields.io/nuget/v/NetworkInspector.Exporters?logo=nuget&label=NetworkInspector.Exporters
 [nuget]: https://www.nuget.org/packages/NetworkInspector.Exporters
 
-`TextExporter` prints parsed packets as an indented protocol tree, like the packet detail view of common analyzers. Use it
-to look at parse results without a viewer, in CI artifacts, and in triage logs. It is a packet exporter
-(`IPacketListener`): packets must carry a field tree (`FieldTreeMode.Build`, the default) for the tree format; the flat shapes below
-also accept a tree-free parse.
+`TextExporter` prints parsed packets as a concise single-line summary (`TextDetailLevel.Line`) or an indented protocol tree,
+like the packet list and packet detail views of common analyzers. Use it to inspect live traffic on a terminal, look at parse
+results without a viewer, in CI artifacts, and in triage logs. It is a packet exporter (`IPacketListener`): packets must carry
+a field tree (`FieldTreeMode.Build`, the default) for `Summary`, `Standard`, and `Full` tree views, while `TextDetailLevel.Line`
+(`ParseDepth.Packet`) and the flat shapes below accept a tree-free parse.
 
 ## Highlights
 
-- **Readable protocol trees** with the same display texts as the dissectors (`Ethernet II, Src: …`).
-- **One line rule.** Every line is the display line of its field, the same text as `Field.ToString()` (see Display Lines).
-- **Three detail levels.**
-- **Bounded output.** Long strings and byte values are truncated (256 characters by default).
+- **Readable protocol trees and single-line packet summaries** with the same display texts as the dissectors (`Ethernet II, Src: …`).
+- **One line rule.** Every tree/flat field line is the display line of its field, the same text as `Field.ToString()` (see Display Lines).
+- **Four detail levels:** `Line` (tree-free single-line packet view), `Summary`, `Standard`, and `Full`.
+- **Bounded, terminal-safe output.** Control characters (C0, DEL, C1) are escaped and long strings and byte values are truncated (256 characters by default).
 - **Stdout support** for live inspection in a terminal.
 
 ## Display Lines
@@ -84,6 +85,7 @@ Buffer 1 (32):
 
 | Level | Output |
 | --- | --- |
+| `TextDetailLevel.Line` | One tree-free summary line per packet (`<packetNumber>  [<timestamp>]  <frameLength> B  <info>`, no blank separator line unless `FrameBytes`/`Buffers` hex dumps follow); demands `ParseDepth.Packet` |
 | `TextDetailLevel.Summary` | One line per top-level container (protocol layers and top-level groups; nested containers are not listed), no value fields |
 | `TextDetailLevel.Standard` (default) | Protocol layers and all value fields, without raw byte buffers |
 | `TextDetailLevel.Full` | Every field; `Bytes` values as upper-case hex |
@@ -158,7 +160,7 @@ static void WriteText(IEnumerable<Packet> packets)
 | --- | --- | --- |
 | `ToFile` / `ToStream` / `ToStdout` / `ToTarget` | Output target (`ToTarget` takes a host `IExportTarget` and writes the one entry `Main`) | required |
 | `WithUiName` / `WithDescription` | User-facing metadata | — |
-| `WithDetailLevel(level)` | Summary, Standard, or Full | `Standard` |
+| `WithDetailLevel(level)` | Line, Summary, Standard, or Full | `Standard` |
 | `WithMaxTextLength(int)` | Truncate string and byte values (`0` = no limit) | 256 |
 | `WithContent(ExportContent)` | Shape (tree, selected fields, all fields), selected fields, the frame bytes and the additional buffers (both default off), and the custom text and representation members. `Info` has no effect: the tree shows the info as the `packet.info` field line and the flat shapes write none | `DefaultContent` (tree) |
 | `WithTargetPacketCount(int)` | Stop after N packets (`0` = no limit) | 0 |
@@ -181,9 +183,10 @@ static void WriteText(IEnumerable<Packet> packets)
   non-ASCII, is unchanged; Unicode bidirectional controls are written as they are. In the selected-fields line the `|` between
   occurrences and the two spaces between parts are not escaped inside values: the parts are for reading, not for parsing.
 - In `Strict` mode a packet that cannot be written counts as skipped and as an error, like in the other exporters.
-- The tree format skips packets parsed with `FieldTreeMode.Skip`: the packet is counted as skipped and `ItemSkipped` carries
+- The tree format at `Summary`, `Standard`, and `Full` skips packets parsed with `FieldTreeMode.Skip`: the packet is counted as skipped and `ItemSkipped` carries
   `ExportErrorKind.SerializationError` and the message `Skip packets cannot be exported (HasFieldTree is false).` (the same kind
-  and message as every exporter with a hierarchy shape, and no exception). A flat shape skips a packet that has neither a field
+  and message as every exporter with a hierarchy shape, and no exception). `TextDetailLevel.Line` writes `Packet.Info` directly without
+  requiring a field tree (applying the same C0/DEL/C1/backslash escaping and `WithMaxTextLength` truncation). A flat shape skips a packet that has neither a field
   tree nor fields staged by the exporter's observer, with a message that names the cause.
 
 ## Links

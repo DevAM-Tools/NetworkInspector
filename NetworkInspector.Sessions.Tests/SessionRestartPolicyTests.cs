@@ -194,7 +194,8 @@ internal sealed class SessionRestartPolicyTests
         await Assert.That(statusAtReturn).IsEqualTo(JobStatus.Running);
         await Assert.That(tokenFired).IsTrue();
         await Assert.That(report!.JobsCancelled.Contains(job.Id)).IsTrue();
-        await Assert.That(report.WaitDuration).IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1));
+        // A timed wait may end up to one clock tick before the measured span reaches 1 s: 50 ms of slack.
+        await Assert.That(report.WaitDuration).IsGreaterThanOrEqualTo(TimeSpan.FromMilliseconds(950));
         await Assert.That(rig.Session.Generation).IsEqualTo(1);
         await Assert.That((job.Status, job.EndReason)).IsEqualTo((JobStatus.Cancelled, JobEndReason.StackReplaced));
     }

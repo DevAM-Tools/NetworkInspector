@@ -404,14 +404,23 @@ public sealed class CommandsPageTests : JourneyTest
         using JsonDocument cancelledAnswer = await sample.PostCommandAsync("test.counter.slow", "{\"gate\":\"never\"}");
         using JsonDocument failedAnswer = await sample.PostCommandAsync("sample.counter.fail", "{}");
 
-        // The seed as the log holds it: the refused and the failed call, the failed one with its code. The cancelled call's outcome is
-        // what the page must show below, so it is not a seed condition.
+        // Wait until the pipeline finished unwinding the timed-out test.counter.slow call and wrote its log entry: AgentLimitsMiddleware
+        // answers HTTP 408 as soon as the 2 s request token fires, before CommandPipeline appends the entry to CommandLog.
+        Stopwatch settle = Stopwatch.StartNew();
+        JsonElement[] slowLog = await _LogAsync(sample, "test.counter.slow");
+        while (slowLog.Length == 0 && settle.Elapsed < TimeSpan.FromSeconds(5))
+        {
+            await Task.Yield();
+            slowLog = await _LogAsync(sample, "test.counter.slow");
+        }
+
         JsonElement[] refusedLog = await _LogAsync(sample, "sample.counter.add");
         JsonElement[] failLog = await _LogAsync(sample, "sample.counter.fail");
-        if (failLog.Length != 1
+        if (failLog.Length != 1 || slowLog.Length != 1
             || !refusedLog.Any(static entry => string.Equals(entry.GetProperty("outcome").GetString(), "refused", StringComparison.OrdinalIgnoreCase)))
         {
-            throw new InvalidOperationException(Invariant($"The seed did not log the refused and the failed call: fail {failLog.Length}."));
+            throw new InvalidOperationException(
+                Invariant($"The seed did not log all three calls: fail {failLog.Length}, slow {slowLog.Length}."));
         }
 
         string failCode = failLog[0].GetProperty("error").GetString() ?? string.Empty;

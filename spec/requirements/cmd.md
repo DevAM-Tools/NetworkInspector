@@ -36,7 +36,7 @@ is a command and passes one pipeline. That gives one place for checks, logging, 
     `LimitExceeded` naming the limit.
   - **State:** active · **Met:** ✅
   - **Proof:** test
-  - **Built in:** [`NetworkInspector.BaseApp.Core/Commands/CommandQueues.cs`](../../NetworkInspector.BaseApp.Core/Commands/CommandQueues.cs) `CommandQueues`, `SerialQueue`, [`NetworkInspector.BaseApp.Core/Commands/Targets.cs`](../../NetworkInspector.BaseApp.Core/Commands/Targets.cs) `TargetRegistry`, [`NetworkInspector.BaseApp.Core/Commands/CommandPipeline.cs`](../../NetworkInspector.BaseApp.Core/Commands/CommandPipeline.cs) `CommandPipeline`
+  - **Built in:** [`NetworkInspector.BaseApp.Core/Commands/CommandQueues.cs`](../../NetworkInspector.BaseApp.Core/Commands/CommandQueues.cs) `CommandQueues`, [`NetworkInspector.BaseApp.Core/Commands/Targets.cs`](../../NetworkInspector.BaseApp.Core/Commands/Targets.cs) `TargetRegistry`, [`NetworkInspector.BaseApp.Core/Commands/CommandPipeline.cs`](../../NetworkInspector.BaseApp.Core/Commands/CommandPipeline.cs) `CommandPipeline`
 - **REQ-CMD-STRICT** — The system shall refuse an unknown parameter, a missing or blank required parameter, a wrong
     kind, or a value outside a closed choice with `InvalidParameters` naming the parameter and the allowed values; an
     unknown id with `NotFound`; a command that does not fit the current state with `InvalidState`.

@@ -531,16 +531,10 @@ public sealed class PageRegistry
     internal static string UnknownSettingsTab(string tab) => Invariant($"There is no settings tab \"{CutForDisplay(tab)}\".");
 
     /// <summary>An address text for a sentence: whole up to <see cref="DisplayCut"/> characters, else its first 64 characters and
-    /// <c>…</c>.</summary>
+    /// <c>…</c> without splitting a UTF-16 surrogate pair.</summary>
     /// <param name="text">The text (untrusted).</param>
     /// <returns>The text to show.</returns>
-    internal static string CutForDisplay(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return text.Length <= DisplayCut
-            ? text
-            : string.Concat(text.AsSpan(0, DisplayCut), "…");
-    }
+    internal static string CutForDisplay(string text) => TextClip.WithEllipsis(text, DisplayCut);
 
     /// <summary>The availability of a page: its delegate, or always enabled.</summary>
     /// <param name="page">The page.</param>

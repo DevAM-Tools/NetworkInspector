@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder.Headers;
@@ -11,6 +11,8 @@ namespace NetworkInspector.FrameBuilder.Headers;
 /// </summary>
 internal readonly struct SomeIpHeader
 {
+    #region Header fields
+
     /// <summary>Size of the SOME/IP header in bytes.</summary>
     internal const int Size = 16;
 
@@ -71,9 +73,13 @@ internal readonly struct SomeIpHeader
         get; init;
     }
 
+    #endregion
+
+    #region Wire writing
+
     /// <summary>Writes the 16 header bytes in network order; <see langword="false"/> and 0 when the destination is shorter.</summary>
     /// <remarks>
-    /// Replaces a generated writer: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
+    /// Perf: one length check, then fixed-offset stores on an exact-size slice, so the JIT drops the
     /// per-store bounds checks. Layers call it directly (no interface dispatch). Writes nothing when it fails.
     /// </remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -100,4 +106,6 @@ internal readonly struct SomeIpHeader
         bytesWritten = Size;
         return true;
     }
+
+    #endregion
 }

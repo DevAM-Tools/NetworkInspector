@@ -1,4 +1,4 @@
-﻿// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
+// Copyright © 2026 DevAM. All rights reserved. Licensed under MIT license. See license in the repository root for license information.
 
 
 namespace NetworkInspector.FrameBuilder;
@@ -22,12 +22,19 @@ namespace NetworkInspector.FrameBuilder;
 /// </para>
 /// </remarks>
 public readonly struct IPv4LayerWithAutoIpId :
-    IStatefulLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent, IProvidesProtocolType,
-    IProvidesNextProtocolValue<EtherTypeKind>, IConsumesNextProtocolValue<IpNextProtocolKind>, IProvidesPseudoHeader,
+    IFixPhaseParticipant, IStatefulLayer, IRootLayer, IInteriorLayer, IPseudoHeaderIndependent, IProvidesProtocolType,
+    ILinkChild, INetworkChild, IAcceptsNetworkChild, IProvidesPseudoHeader,
     IFragmentable
 {
+    #region Wire layout
+
+    /// <summary>Offset of the 8-bit Protocol field from the start of the IPv4 header (RFC 791).</summary>
     private const int _ProtocolFieldOffset = 9;
+
+    /// <summary>Offset of the 4-byte Source Address from the start of the IPv4 header (RFC 791).</summary>
     private const int _SrcAddrOffset = 12;
+
+    /// <summary>Offset of the 4-byte Destination Address from the start of the IPv4 header (RFC 791).</summary>
     private const int _DstAddrOffset = 16;
 
     /// <summary>Offset of the Flags+FragmentOffset combined 16-bit field.</summary>
@@ -39,8 +46,17 @@ public readonly struct IPv4LayerWithAutoIpId :
     /// <summary>Mask of the FragmentOffset bits (in 8-octet units).</summary>
     private const ushort _FragmentOffsetMask = 0x1FFF;
 
+    #endregion
+
+    #region Configuration and construction
+
+    /// <summary>Source address written into every header of the session.</summary>
     private readonly IPv4Address _SrcAddr;
+
+    /// <summary>Destination address written into every header of the session.</summary>
     private readonly IPv4Address _DstAddr;
+
+    /// <summary>Time-to-Live written into every header of the session.</summary>
     private readonly byte _Ttl;
 
     /// <summary>Initial Identification value to seed the session counter with.</summary>
@@ -49,7 +65,15 @@ public readonly struct IPv4LayerWithAutoIpId :
     /// <summary>Explicit Protocol value when pinned; <c>0</c> means "patch from inner".</summary>
     private readonly byte _ExplicitProtocol;
 
-    /// <summary>See <see cref="IPv4Layer"/> for the negation rationale.</summary>
+    /// <summary>
+    /// <c>true</c> when the DF (Don't Fragment) flag is clear, so the engine may split an oversized packet into
+    /// fragments at this layer; <c>false</c> (the default) makes an oversized packet fail with
+    /// <see cref="BuildStatus.FragmentationRequired"/>.
+    /// </summary>
+    /// <remarks>
+    /// Stored negated (DF set ⇔ <c>false</c>) so <c>default(IPv4LayerWithAutoIpId)</c> refuses fragmentation like the
+    /// constructor default does; mirrors <see cref="IPv4Layer.CanFragment"/>.
+    /// </remarks>
     public bool CanFragment { get; }
 
     /// <summary>Creates a stateful auto-IPID IPv4 layer.</summary>
@@ -82,6 +106,10 @@ public readonly struct IPv4LayerWithAutoIpId :
         CanFragment = !dontFragment;
     }
 
+    #endregion
+
+    #region Layer contract
+
     /// <inheritdoc />
     public int HeaderSize
     {
@@ -95,6 +123,31 @@ public readonly struct IPv4LayerWithAutoIpId :
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => EtherTypes.IPv4;
     }
+
+    /// <inheritdoc />
+    public ProtocolNamespace ConsumedNamespace
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => ProtocolNamespace.IpProtocol;
+    }
+
+    /// <inheritdoc />
+    public ushort EtherType
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => EtherTypes.IPv4;
+    }
+
+    /// <inheritdoc />
+    public byte IpProtocol
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => IpProtocols.IPv4;
+    }
+
+    #endregion
+
+    #region Identification counter and header write
 
     /// <inheritdoc />
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -131,7 +184,17 @@ public readonly struct IPv4LayerWithAutoIpId :
         }
     }
 
+    #endregion
+
+    #region Post-fix: length, pseudo-header, checksum
+
+    /// <summary>Returns the phases in which <see cref="ApplyPostFix"/> acts (<see cref="IFixPhaseParticipant"/>).</summary>
+    /// <returns>Every phase in which <see cref="ApplyPostFix"/> writes a frame byte or a context member.</returns>
+    /// <remarks>Sync: <see cref="ApplyPostFix"/> (a phase it starts acting in joins this set).</remarks>
+    FixPhaseMask IFixPhaseParticipant.FixPhases() => FixPhaseMask.Length | FixPhaseMask.PublishPseudoHeader | FixPhaseMask.OuterChecksum;
+
     /// <inheritdoc />
+    /// <remarks>Sync: <see cref="IFixPhaseParticipant.FixPhases"/> (lists every phase this method acts in).</remarks>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -163,7 +226,14 @@ public readonly struct IPv4LayerWithAutoIpId :
         }
     }
 
-    /// <summary>See <see cref="IPv4Layer"/> for the pseudo-header publish details.</summary>
+    /// <summary>
+    /// Publishes this header's addresses, Protocol byte and transport span into <paramref name="ctx"/> so the inner
+    /// transport layer can compute its checksum over the IPv4 pseudo-header in <see cref="FixPhase.InnerChecksum"/>.
+    /// </summary>
+    /// <param name="frame">Complete frame buffer; the Protocol field is already patched by the write walk.</param>
+    /// <param name="myOffset">Offset where this IPv4 header starts.</param>
+    /// <param name="myLength">This header plus everything after it (IPv4 Total Length), in bytes.</param>
+    /// <param name="ctx">Post-fix context that receives the pseudo-header fields.</param>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _PublishPseudoHeader(scoped Span<byte> frame, int myOffset, int myLength, scoped ref PostFixContext ctx)
     {
@@ -175,6 +245,10 @@ public readonly struct IPv4LayerWithAutoIpId :
         ctx.TransportOffset = myOffset + IPv4Header.Size;
         ctx.TransportEnd = myOffset + myLength;
     }
+
+    #endregion
+
+    #region Fragmentation
 
     /// <inheritdoc />
     /// <remarks>
@@ -192,5 +266,7 @@ public readonly struct IPv4LayerWithAutoIpId :
         }
         BinaryPrimitives.WriteUInt16BigEndian(frame.Slice(myOffset + _FlagsFragOffsetOffset, 2), fragField);
     }
+
+    #endregion
 }
 

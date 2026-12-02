@@ -282,7 +282,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         // are considered: a unit that reached the parser by detection or by a hand-off was chosen for its content already.
         if (Settings.DetectDtls
             && _DtlsProtocolId.IsValid
-            && _IsBoundUdpPort(parentField.Packet.Id)
+            && _IsBoundUdpPort(parentField.Packet)
             && SomeIpDtlsProbe.LooksLikeDtls(data.Span)
             && !SomeIpDtlsProbe.LooksLikeSomeIp(data.Span))
         {
@@ -387,7 +387,7 @@ public sealed partial class SomeIpProtocol : IProtocol
         learned = false;
         pending = default;
         PacketId id = parentField.Packet.Id;
-        if (_IsBoundPort(id))
+        if (_IsBoundPort(parentField.Packet))
         {
             return true;
         }
@@ -476,8 +476,8 @@ public sealed partial class SomeIpProtocol : IProtocol
     }
 
     /// <summary>Whether the carrying datagram runs on a UDP port that SOME/IP is bound to (either end counts, as for any bound port).</summary>
-    private bool _IsBoundUdpPort(PacketId id) =>
-        UdpPortCache.TryGet(id, out ushort source, out ushort destination)
+    private bool _IsBoundUdpPort(Packet packet) =>
+        UdpPortCache.TryGet(packet, out ushort source, out ushort destination)
         && (_UdpPorts.Contains(source) || _UdpPorts.Contains(destination));
 
     /// <summary>
@@ -492,16 +492,16 @@ public sealed partial class SomeIpProtocol : IProtocol
     /// and the source of its response. The transport publishes the ports; a unit that no transport published ports for (a direct
     /// call, a nested protocol) is not on a bound port.
     /// </summary>
-    private bool _IsBoundPort(PacketId id)
+    private bool _IsBoundPort(Packet packet)
     {
         // Only the innermost enclosing transport publishes its ports during dispatch.
-        if (UdpPortCache.TryGet(id, out ushort udpSource, out ushort udpDestination)
+        if (UdpPortCache.TryGet(packet, out ushort udpSource, out ushort udpDestination)
             && (_UdpPorts.Contains(udpSource) || _UdpPorts.Contains(udpDestination)))
         {
             return true;
         }
 
-        if (TcpPortCache.TryGet(id, out ushort tcpSource, out ushort tcpDestination)
+        if (TcpPortCache.TryGet(packet, out ushort tcpSource, out ushort tcpDestination)
             && (_TcpPorts.Contains(tcpSource) || _TcpPorts.Contains(tcpDestination)))
         {
             return true;

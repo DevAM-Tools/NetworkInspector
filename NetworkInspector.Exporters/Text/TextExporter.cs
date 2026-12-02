@@ -230,12 +230,14 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
     {
         get
         {
-            if (_Collector is null)
+            if (_Collector is not null)
             {
-                return ParseDemand.FieldTree;
+                return _Collector.CreateDemand();
             }
 
-            return _Collector.CreateDemand();
+            return _DetailLevel == TextDetailLevel.Line
+                ? new ParseDemand { Depth = ParseDepth.Packet }
+                : ParseDemand.FieldTree;
         }
     }
 
@@ -442,10 +444,10 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             return _Skip(stageKind, stageMessage!); // Invariant: a false result carries a message.
         }
 
-        // Skip packets carry no field tree, so there is nothing to print: an expected input error, refused here without an exception
-        // and counted as a skipped item (in Strict mode the export ends instead). Every exporter with a hierarchy shape reports the
-        // same kind and message. The flat shapes need no tree: their fields were staged during the parse.
-        if (_Stage is null && !packet.HasFieldTree)
+        // Skip packets carry no field tree, so there is nothing to print in the tree detail levels: an expected input error,
+        // refused here without an exception and counted as a skipped item (in Strict mode the export ends instead). Line detail
+        // and flat shapes need no tree.
+        if (_Stage is null && _DetailLevel != TextDetailLevel.Line && !packet.HasFieldTree)
         {
             return _Skip(ExportErrorKind.SerializationError, "Skip packets cannot be exported (HasFieldTree is false).");
         }
@@ -461,7 +463,12 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
             _Buffer.Reset();
 
             int packetNumber = PacketCount + 1;
-            if (_Stage is null)
+            if (_Stage is null && _DetailLevel == TextDetailLevel.Line)
+            {
+                _WriteSummaryLine(packet, packetNumber);
+                _WriteByteDumps(packet);
+            }
+            else if (_Stage is null)
             {
                 _WritePacketHeader(packet, packetNumber);
                 _WriteFieldTree(packet);
@@ -758,6 +765,57 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         {
             _Buffer.WriteByte((byte)10); // line feed
         }
+    }
+
+    /// <summary>
+    /// Writes one tree-free summary line for <see cref="TextDetailLevel.Line"/>:
+    /// <c>&lt;packetNumber&gt;  [&lt;timestamp&gt;]  &lt;frameLength&gt; B[  &lt;escapedInfo&gt;]\n</c>.
+    /// </summary>
+    /// <param name="packet">The packet to summarize.</param>
+    /// <param name="packetNumber">1-based packet number.</param>
+    /// <exception cref="InvalidOperationException">
+    /// A numeric or timestamp format failed, or the packet's deferred info formatter faulted; the caller skips the packet.
+    /// </exception>
+    private void _WriteSummaryLine(Packet packet, int packetNumber)
+    {
+        Span<byte> numBuf = stackalloc byte[20];
+        if (!packetNumber.TryFormat(numBuf, out int numWritten, format: default, provider: CultureInfo.InvariantCulture))
+        {
+            _ThrowFormatFailed("packet number");
+        }
+
+        _Buffer.Write(numBuf[..numWritten]);
+        _Buffer.Write("  ["u8);
+
+        Span<byte> tsBuf = stackalloc byte[Timestamp.MaxFormattedLength];
+        if (!packet.Timestamp.TryFormat(tsBuf, out int tsWritten, format: default, provider: CultureInfo.InvariantCulture))
+        {
+            _ThrowFormatFailed("packet timestamp");
+        }
+
+        _Buffer.Write(tsBuf[..tsWritten]);
+        _Buffer.Write("]  "u8);
+
+        if (!packet.Frame.Length.TryFormat(numBuf, out int lenWritten, format: default, provider: CultureInfo.InvariantCulture))
+        {
+            _ThrowFormatFailed("frame length");
+        }
+
+        _Buffer.Write(numBuf[..lenWritten]);
+        _Buffer.Write(" B"u8);
+
+        // Security: Threat = crafted packet payload / dissector summary containing C0, DEL, or C1 (U+009B CSI) terminal
+        // escape sequences or megabyte text lines flooding interactive stdout. Mitigation = read via ExportTextReader.ReadInfo
+        // (refusing faulted lazy formatters) and encode via _WriteSpan, which escapes all C0/DEL/C1 controls and backslashes
+        // and bounds output at _MaxTextLength (default 256). Rejected alternative = writing raw packet.Info. Residual risk = none.
+        string info = ExportTextReader.ReadInfo(packet);
+        if (info.Length > 0)
+        {
+            _Buffer.Write("  "u8);
+            _WriteSpan(info, _MaxTextLength);
+        }
+
+        _Buffer.WriteByte((byte)'\n');
     }
 
     /// <summary>
@@ -1703,7 +1761,7 @@ public sealed class TextExporter : IPacketListener, IErrorTolerantExporter, IPar
         {
             if (!Enum.IsDefined(level))
             {
-                throw new ArgumentOutOfRangeException(nameof(level), level, "Detail level must be Summary, Standard, or Full.");
+                throw new ArgumentOutOfRangeException(nameof(level), level, "Detail level must be Summary, Standard, Full, or Line.");
             }
 
             _DetailLevel = level;

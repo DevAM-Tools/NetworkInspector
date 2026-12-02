@@ -54,7 +54,9 @@ repository are its first consumers. Every layer, marker and sequence type is
 `public`; only helpers that no caller needs (`StackHelpers`, `FrameEngine`,
 `ISequenceState` and its implementations, `FrameSequenceScratch`,
 `FragmentGeometryHelper`, `FrameLimits`, `PduTransportEncoding`,
-`IPv6ExtensionLayerHelpers`, the header structs) are `internal`. Public members
+`IPv6ExtensionLayerHelpers`, the header structs) are `internal`. The assembly
+grants no `InternalsVisibleTo`: its own tests and the protocol tests reach it
+through the same public surface as any package consumer. Public members
 follow `copilot-instructions.md` §4.12 (misuse analysis, Try-APIs at
 expected-failure boundaries) and document every limit.
 
@@ -71,8 +73,10 @@ outer layers).  Two cons-list flavours exist:
 
 `StackEnd` is the terminating element.  `WriteHeaders` walks the list
 **outer→inner**, recording each layer's start offset, then patches the
-outer's *next-protocol* field with the inner layer's protocol type
-(unless the outer was pinned via `Auto<T>.Explicit`).
+outer's *next-protocol* field with the inner layer's value in that field's
+namespace — the `ILinkChild.EtherType` under an EtherType field, the
+`INetworkChild.IpProtocol` under an IP protocol field (unless the outer was
+pinned via `Auto<T>.Explicit`).
 
 ### 1.2 Fluent Composition
 
@@ -117,7 +121,13 @@ A fix to the build state machine therefore lands once for both.
 the calling thread's pooled scratch buffer until the last fragment is emitted;
 `Dispose` releases it when the caller stops early. Without it an abandoned
 fragmenting build keeps the per-thread scratch reserved, and every later
-fragmenting build on that thread allocates a private buffer.
+fragmenting build on that thread allocates a private buffer. Pass a sequence by
+`ref`, never by value: a copy shares the reservation. Each reservation carries a
+lease token, so the copy that ends it first (last fragment, failure or `Dispose`)
+releases it once; disposing another copy is then a no-op, and its `MoveNext` throws
+`InvalidOperationException` instead of emitting from a scratch a later build may
+hold. A thread keeps a scratch of up to 64 KiB between builds; a larger one (a frame
+that rounds above 64 KiB) is dropped when its build ends.
 
 ---
 
@@ -127,12 +137,12 @@ fragmenting build on that thread allocates a private buffer.
 
 | Position class | Required marker(s) | Examples |
 |----------------|--------------------|----------|
-| Root link / bus | `IRootLayer` (+ `IInteriorLayer` if anything stacks under it) | `EthernetLayer`, `SocketCanLayer`, `IPv4Layer` (raw-IP) |
-| Network | `IInteriorLayer`, `IProvidesProtocolType`, optionally `IProvidesPseudoHeader`, optionally `IFragmentable` | `IPv4Layer`, `IPv6Layer` |
-| Transport (checksum-bearing) | `IRequiresPseudoHeader`, `IProvidesProtocolType` | `UdpLayer`, `TcpLayer`, `IcmpV6EchoLayer` |
-| Application interior | `IInteriorLayer`, `IPseudoHeaderIndependent` | `PduTransportLayer` |
+| Root link / bus | `IRootLayer` (+ `IInteriorLayer` and `IAcceptsLinkChild` if anything stacks under it) | `EthernetLayer`, `SocketCanLayer`, `IPv4Layer` (raw-IP) |
+| Network | `IInteriorLayer`, `IAcceptsNetworkChild`, `ILinkChild` and/or `INetworkChild`, optionally `IProvidesPseudoHeader` / `IProvidesIPv6PseudoHeader`, optionally `IFragmentable` | `IPv4Layer`, `IPv6Layer`, IPv6 extension headers |
+| Transport (checksum-bearing) | `INetworkChild` and `IRequiresPseudoHeader` (TCP, UDP) or `IRequiresIPv6Carrier` (ICMPv6) | `UdpLayer`, `TcpLayer`, `IcmpV6EchoLayer` |
+| Application interior | `IInteriorLayer`, `IPayloadLayer`, `IPseudoHeaderIndependent` | `PduTransportLayer`, `LlcLayer` |
 | Application terminal | `IPayloadLayer`, `IPseudoHeaderIndependent` | `SomeIpLayer`, `SomeIpTpLayer`, `SignalMessageLayer`, `PduTransportMultiLayer` |
-| Pure terminal (no payload coupling) | neither `IInteriorLayer` nor `IPayloadLayer` | `ArpLayer`, `IcmpV4EchoLayer` |
+| Pure terminal (no payload coupling) | a child marker, neither `IInteriorLayer` nor `IPayloadLayer` | `ArpLayer`, `IcmpV4EchoLayer` |
 | Trailer | `ITrailerLayer` (orthogonal — attached via `WithTrailer`) | `EthernetFcs`, `NoTrailer` |
 
 ### 2.2 By Statefulness
@@ -169,24 +179,32 @@ which `Then(...)` overloads match at the call site.
 |--------|---------|----------------|
 | `IRootLayer` | May be the root of a frame (passed to `FrameStack.Start`). | Link/bus layers, raw-IP roots. |
 | `IInteriorLayer` | Accepts an inner layer beneath it. May be the outer operand of `Then(...)`. | Most non-terminal layers. |
-| `IPayloadLayer` | Pure terminal payload carrier; outer needs no next-protocol patch. | `SomeIpLayer`, `SignalMessageLayer`, … |
-| `IRequiresPseudoHeader` | Needs an outer `IProvidesPseudoHeader` for transport-checksum. | `UdpLayer`, `TcpLayer`, `IcmpV6EchoLayer`. |
-| `IPseudoHeaderIndependent` | Needs no pseudo-header from the outer. | Everything that is *not* `IRequiresPseudoHeader`. |
+| `IPayloadLayer` | Payload carrier; the outer needs no next-protocol patch, so it composes onto any interior layer. | `SomeIpLayer`, `SignalMessageLayer`, `PduTransportLayer`, `LlcLayer`, … |
+| `IAcceptsLinkChild` | Owns an EtherType field: only an `ILinkChild` or a payload layer may sit inside. | `EthernetLayer`, `VlanLayer`, `LlcLayer`, `LinuxSllLayer`, `LinuxSll2Layer`. |
+| `IAcceptsNetworkChild` | Owns an IP protocol field: only an `INetworkChild` or a payload layer may sit inside. | `IPv4Layer`, `IPv6Layer`, IPv6 extension headers. |
+| `ILinkChild` | Names itself with an EtherType (`EtherType`). | `IPv4Layer` (0x0800), `IPv6Layer` (0x86DD), `ArpLayer`, `VlanLayer`. |
+| `INetworkChild` | Names itself with an IP protocol number (`IpProtocol`). | TCP, UDP, ICMP, ICMPv6, IPv6 extension headers, `IPv4Layer` (4), `IPv6Layer` (41). |
+| `IRequiresPseudoHeader` | Needs an outer `IProvidesPseudoHeader` for transport-checksum. | `UdpLayer`, `TcpLayer`. |
+| `IRequiresIPv6Carrier` | Needs an outer `IProvidesIPv6PseudoHeader` (ICMPv6, RFC 4443 §2.3). | `IcmpV6EchoLayer` and the other ICMPv6 layers. |
+| `IPseudoHeaderIndependent` | Needs no pseudo-header from the outer. | Everything that is neither `IRequiresPseudoHeader` nor `IRequiresIPv6Carrier`. |
 
-> **Mutual exclusion rule**: `IInteriorLayer` and `IPayloadLayer` are
-> *mutually exclusive*.  A pure terminal that publishes a protocol type
-> to its outer (e.g. `ArpLayer`) implements *neither* — it cannot be
-> appended via the payload `Then(...)` overload because no inner is
-> allowed.
+> **Pairing rule**: a child must name itself in the namespace of the
+> outer layer's field, so `Eth → ICMPv4`, `IPv4 → ARP`, `IPv4 → VLAN`,
+> `Eth → IPv6 extension header` and `IPv4 → ICMPv6` do not compile.  A
+> layer that is both `IInteriorLayer` and `IPayloadLayer` (PDU Transport,
+> LLC) needs no field on its outer and accepts inner layers.  A pure
+> terminal that publishes a protocol type to its outer (e.g. `ArpLayer`)
+> implements *neither* marker, so nothing can be appended to it.
 
 ### 3.2 Behavioural Markers (runtime contracts)
 
 | Marker | Contract |
 |--------|----------|
-| `IProvidesProtocolType` | Exposes a 16-bit `ProtocolType` to be written into the predecessor's next-protocol field. |
-| `IProvidesNextProtocolValue<TKind>` | Same as above with a phantom-type discriminator (`EtherTypeKind`, `IpNextProtocolKind`) for compile-time namespace documentation. |
-| `IConsumesNextProtocolValue` / `<TKind>` | Owns a next-protocol field and patches it via `PatchNextProtocol`. |
+| `IProvidesProtocolType` | Exposes the layer's 16-bit `ProtocolType` in its primary namespace; informational, the write walk does not read it. |
+| `IProvidesNextProtocolValue` | Base of `ILinkChild` / `INetworkChild`: the layer offers a value for an outer next-protocol field. |
+| `IConsumesNextProtocolValue` | Owns a next-protocol field (`ConsumedNamespace`: EtherType or IP protocol) and patches it via `PatchNextProtocol`; the write walk passes the inner child's value of that namespace, so IPv4-in-IPv4 gets 4 and Ethernet → IPv4 gets 0x0800. |
 | `IProvidesPseudoHeader` | Publishes its addresses and segment offsets into `PostFixContext` during `FixPhase.PublishPseudoHeader`. |
+| `IProvidesIPv6PseudoHeader` | Publishes (or passes on) an IPv6 pseudo-header. |
 | `IProvidesMtu` | Publishes a link-layer MTU; consumed by `IFragmentable` layers. |
 | `IRequiresMtu` | Needs an outer `IProvidesMtu` somewhere along the cons-list. |
 | `IFragmentable` | Can split its payload across multiple frames (network or application segmentation). |
@@ -201,18 +219,20 @@ Mechanical rules for any new layer:
 1. Start with `IStatelessLayer` *or* `IStatefulLayer` (never both).
 2. Decide root/interior/payload position; add `IRootLayer` /
    `IInteriorLayer` / `IPayloadLayer` accordingly.
-3. Decide pseudo-header pairing; add `IRequiresPseudoHeader` /
-   `IPseudoHeaderIndependent`.  Almost every non-checksum-bearing layer
-   needs `IPseudoHeaderIndependent`.
-4. If the layer publishes a protocol-type value upward, add
-   `IProvidesProtocolType` and the typed
-   `IProvidesNextProtocolValue<TKind>` for the appropriate namespace.
+3. Decide pseudo-header pairing; add exactly one of `IRequiresPseudoHeader`,
+   `IRequiresIPv6Carrier` and `IPseudoHeaderIndependent`.  Almost every
+   non-checksum-bearing layer needs `IPseudoHeaderIndependent`.
+4. If the layer names itself in an outer next-protocol field, add
+   `IProvidesProtocolType` and `ILinkChild` (EtherType) and/or
+   `INetworkChild` (IP protocol number); otherwise it is a payload layer.
 5. If the layer owns a next-protocol field (EtherType, IP Protocol,
-   IPv6 NextHeader, …), add `IConsumesNextProtocolValue<TKind>`.
+   IPv6 NextHeader, …), add `IAcceptsLinkChild` or `IAcceptsNetworkChild`
+   and return the matching `ConsumedNamespace`.
 6. If the layer carries a pseudo-header (network layer with addresses),
-   add `IProvidesPseudoHeader`.
+   add `IProvidesPseudoHeader` (`IProvidesIPv6PseudoHeader` for IPv6).
 7. If fragmentation/segmentation applies, add `IFragmentable` and
-   classify via `FragmentationKind`.
+   classify via `FragmentationKind`; override `GetFragmentHeaderSize` when
+   later fragments carry a shorter header.
 8. For link layers, add `IProvidesMtu`.
 
 See [Appendix C](#appendix-c-capability-decision-matrix) for a full
@@ -230,13 +250,14 @@ NetworkInspector.FrameBuilder/
     IRootLayer.cs / IInteriorLayer.cs / IPayloadLayer.cs
     IRequiresPseudoHeader.cs / IProvidesPseudoHeader.cs / IPseudoHeaderIndependent.cs
     IProvidesProtocolType.cs / IProvidesNextProtocolValue.cs / IConsumesNextProtocolValue.cs
+    ILinkChild.cs / INetworkChild.cs / IAcceptsLinkChild.cs / IAcceptsNetworkChild.cs / ProtocolNamespace.cs
+    IProvidesIPv6PseudoHeader.cs / IRequiresIPv6Carrier.cs
     IProvidesMtu.cs / IRequiresMtu.cs
     IFragmentable.cs / FragmentationKind.cs
     IIPv6ExtensionLayer.cs
     IStreamCarrier.cs / IStreamProducer.cs
     IStackNode.cs / IStatelessStack.cs
     ITrailerLayer.cs
-    EtherTypeKind.cs / IpNextProtocolKind.cs    ← phantom-type discriminators
   Headers/                                  ← header structs with a handwritten TryWrite
     EthernetHeader.cs / VlanTag.cs / ArpHeader.cs
     IPv4Header.cs / IPv6Header.cs
@@ -332,7 +353,6 @@ layer's file.  Examples:
 | Layout object | `XxxLayout` | `SignalMessageLayout` |
 | Per-frame value bag | `XxxValueSet` | `SignalMessageValueSet` |
 | Capability marker | `IXxx` | `IRootLayer`, `IPayloadLayer` |
-| Phantom-type kind | `XxxKind` | `EtherTypeKind`, `IpNextProtocolKind` |
 | Constants class | `XxxTypes` / `XxxFlags` / `XxxProtocols` | `EtherTypes`, `TcpFlags`, `IpProtocols` |
 | Private fields | `_PascalCase` | `_SrcPort`, `_PduId` |
 | Local layer-internal const | `private const … XxxOffset / XxxMask / XxxSize` | `LengthOffset`, `MoreFragmentsMask` |
@@ -366,11 +386,11 @@ Every layer is a `public readonly struct`:
 public readonly struct XxxLayer :
     IStatelessLayer,           // OR IStatefulLayer
     IRootLayer,                // optional, if root-eligible
-    IInteriorLayer,            // OR IPayloadLayer (mutually exclusive)
-    IPseudoHeaderIndependent,  // OR IRequiresPseudoHeader
+    IInteriorLayer,            // and/or IPayloadLayer
+    IPseudoHeaderIndependent,  // OR IRequiresPseudoHeader OR IRequiresIPv6Carrier
     IProvidesProtocolType,     // when applicable
-    IProvidesNextProtocolValue<XxxKind>,
-    IConsumesNextProtocolValue<XxxKind>,
+    ILinkChild,                // and/or INetworkChild: the value it gives an outer field
+    IAcceptsNetworkChild,      // OR IAcceptsLinkChild: the field it owns
     IProvidesPseudoHeader,
     IFragmentable,
     IProvidesMtu
@@ -396,8 +416,11 @@ public readonly struct XxxLayer :
         get => XxxHeader.Size;
     }
 
-    // 5. ProtocolType (when IProvidesProtocolType)
+    // 5. ProtocolType (when IProvidesProtocolType); EtherType / IpProtocol (child markers);
+    //    ConsumedNamespace (when it owns a next-protocol field)
     public ushort ProtocolType { get => IpProtocols.Xxx; }
+    public byte IpProtocol { get => IpProtocols.Xxx; }
+    public ProtocolNamespace ConsumedNamespace { get => ProtocolNamespace.IpProtocol; }
 
     // 6. WriteHeader (stateless) — eager bytes, length/checksum left at 0
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -426,13 +449,15 @@ public readonly struct XxxLayer :
 - **Use a factory** (and keep the constructor `private`) when validation
   must run before the struct is constructed or when multiple flavours
   share storage but differ in semantics.  Examples:
-  - `PduTransportLayer.Single(config, pduId)` — validates `config` and
-    pulls field-size bytes out before assigning.
+  - `PduTransportLayer.Single(config, pduId)` — validates `config`,
+    pulls field-size bytes out and range-checks `pduId` against the ID
+    field width before assigning.
   - `PduTransportMultiLayer.Create(config, slots)` — validates non-empty
-    `slots`, range-checks every payload size against the configured
-    `Length` field, performs a defensive copy of the slot array.
-  - `SignalMessageLayer.FromRawBytes(bytes)` — sentinel factory for the
-    legacy raw-payload mode.
+    `slots`, performs a defensive copy of the slot array, then range-checks
+    every slot's PDU id and payload size against the configured ID and
+    `Length` fields and sums the total with `checked` arithmetic.
+  - `SignalMessageLayer.FromRawBytes(bytes)` — copies caller-encoded
+    payload bytes and writes them verbatim (raw-payload mode).
 
 > **Rule**: factories must be named after their semantic intent
 > (`Single`, `Multi`, `Create`, `FromRawBytes`, …), not after the layer
@@ -526,8 +551,9 @@ Rules:
    the static `Create` factory — they are always patched in post-fix.
 6. The header struct never knows about layers; layers know about
    headers.
-7. Test every header: a `HeaderWriteTests` case per struct compares the written bytes with a hand-written byte string and
-   checks the one-byte-short destination.
+7. Test every header through its public layer: a `HeaderWriteTests` case per layer compares the bytes of `WriteHeader`
+   with a hand-written byte string. The destination is marker-filled and one byte longer than `HeaderSize`, so a skipped
+   field and a write past the header both fail.
 
 Layers serialise via:
 
@@ -587,7 +613,11 @@ is what the tests rely on to inject corruption / conformance vectors.
 
 After `WriteHeaders` finishes, the cons-list is walked once per
 `FixPhase` so layers can patch length, checksum, pseudo-header and
-trailer bytes:
+trailer bytes.  A created stack reads once which phases its layers act in;
+the engine skips the walk of a phase in which no layer acts (an
+Ethernet → IPv4 → UDP frame runs four walks, a raw Ethernet frame none).
+Library layers declare their phases internally next to `ApplyPostFix`; a
+custom layer counts as acting in every phase, so it is always called:
 
 | Phase | Walk direction | Use |
 |-------|---------------|-----|
@@ -646,6 +676,12 @@ public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, 
 }
 ```
 
+A layer inside this library also implements the internal
+`IFixPhaseParticipant` explicitly next to `ApplyPostFix` and returns every
+phase in which `ApplyPostFix` writes a frame byte or a `PostFixContext`
+member.  `StackLayoutTests` fails for a library layer without the
+declaration, and when its default instance acts in a phase missing from it.
+
 ### 9.2 Critical Rules
 
 1. **Never throw from `ApplyPostFix`.**  Use defensive checks at
@@ -667,7 +703,7 @@ public void ApplyPostFix(FixPhase phase, scoped Span<byte> frame, int myOffset, 
    the previous fragment / iteration may have left a residual value.
 5. **Use `BinaryPrimitives.WriteUInt*BigEndian`** for direct frame
    writes inside post-fix — header serialisation already happened in
-   `WriteHeader`, and we now patch raw bytes by offset.
+   `WriteHeader`, so post-fix patches raw bytes by offset.
 6. **Never rely on a pre-zeroed destination.**  `WriteHeader` writes into the
    caller's buffer or into pooled scratch that holds residue from the previous
    frame; clear every padding byte explicitly (see `IPv6HopByHopLayer`,
@@ -706,9 +742,9 @@ header-after-extensions offset (RFC 8200 §8.1).
 
 ## 10. Composition & Stacking Rules
 
-### 10.1 The Six `Then(...)` Overloads
+### 10.1 The Fifteen `Then(...)` Overloads
 
-`Composition/StackThenExtensions.cs` declares **six** extension methods,
+`Composition/StackThenExtensions.cs` declares **fifteen** extension methods,
 each in its own static class.  C# rejects two methods in the same type
 sharing a parameter signature even when their constraints differ
 (CS0111), so overloads must be split.  Two structural dimensions
@@ -717,12 +753,20 @@ combine:
 | Dimension | Variants |
 |-----------|----------|
 | Stack-shape transition | `StatelessStack + stateless ⇒ StatelessStack` (A) · `StatelessStack + stateful ⇒ Stack` (B) · `Stack + any ⇒ Stack` (C) |
-| Pseudo-header pairing | "Loose" (`TNew : IPseudoHeaderIndependent`) · "Strict" (`TNew : IRequiresPseudoHeader`, `TOld : IProvidesPseudoHeader`) |
+| Layer pairing | "Link" (`TNew : ILinkChild`, `TOld : IAcceptsLinkChild`) · "Network" (`TNew : INetworkChild, IPseudoHeaderIndependent`, `TOld : IAcceptsNetworkChild`) · "Strict" (`TNew : INetworkChild, IRequiresPseudoHeader`, `TOld : IAcceptsNetworkChild, IProvidesPseudoHeader`) · "IPv6" (`TNew : INetworkChild, IRequiresIPv6Carrier`, `TOld : IAcceptsNetworkChild, IProvidesIPv6PseudoHeader`) · "Payload" (`TNew : IPayloadLayer`) |
 
-That's `3 × 2 = 6` overloads.  Every call resolves to exactly one of
-them; mismatches are compile errors with informative messages
-(e.g. *"UDP requires a pseudo-header but the outer Ethernet layer does
-not provide one"*).
+That's `3 × 5 = 15` overloads.  Every call resolves to at most one of
+them; mismatches are compile errors (CS0311 / CS0315 / CS1929): UDP needs a
+pseudo-header that Ethernet does not provide, ICMP has no EtherType, ARP
+and VLAN have no IP protocol number, ICMPv6 needs an IPv6 pseudo-header.
+At build time the write walk patches each outer next-protocol field with
+the inner layer's value in that field's namespace, so tunnels need no
+pinned field: IPv4 inside IPv4 writes protocol 4 (RFC 2003), IPv6 inside
+IPv4 writes 41 (RFC 4213), and Ethernet → IPv4 writes 0x0800.  A composition
+the constraints cannot rule out (an IPv6 extension header on IPv4 under
+ICMPv6, a custom carrier that publishes no pseudo-header) reports
+`BuildStatus.InvalidLayerState` from the transport checksum instead of
+throwing.
 
 ### 10.2 Outer Constraints
 
@@ -752,8 +796,9 @@ FrameStack
 |------------|---------------------|
 | Bus root (`SocketCanLayer`) | Root only — no `Then(...)` after it. |
 | Link root (`EthernetLayer`) | Root, anything `IInteriorLayer` may follow. |
-| IPv4 / IPv6 | Either root (raw-IP) or after Ethernet/VLAN. |
-| Transport (UDP, TCP, ICMPv6) | After a pseudo-header-providing network layer. |
+| IPv4 / IPv6 | Root (raw-IP), after Ethernet/VLAN/SNAP/SLL, or inside another IP layer (tunnel). |
+| Transport (UDP, TCP) | After a pseudo-header-providing network layer. |
+| ICMPv6 | After IPv6 or an IPv6 extension header. |
 | Application terminal | After a transport (or after PDU-Transport / SocketCAN, depending on the layer's pseudo-header marker). |
 
 When in doubt, follow the existing layers' marker sets — every
@@ -777,7 +822,9 @@ public struct SessionState
     public bool   HasIPv6AutoFragId;   public uint   IPv6NextFragId;
     public bool   HasTcpStream;        public uint   TcpStreamNextSeq; public uint TcpStreamAck; ...
     public int    CurrentPayloadLength;
+    internal int  CurrentDataLength;   internal int  CurrentInnerBytes;   // set by the walk
     // ...
+
 }
 ```
 
@@ -824,6 +871,12 @@ public void WriteHeader(scoped Span<byte> dst, ref SessionState state)
 5. A packet whose build fails before its first frame reaches the caller does
    not advance any counter: the engine snapshots `SessionState` before the
    write walk and restores it on failure.
+6. `Session.Dispose` advances the internals' version (`Interlocked`), clears the
+   stack values, trailer, interceptor and `SessionState`, and returns the internals
+   to the pool, so the pool never keeps a caller's memory alive. Every member of a
+   disposed or stale handle, `HeaderSize`, `TrailerSize` and `MaxFrameSize`
+   included, throws `ObjectDisposedException`; the version is read with
+   `Volatile.Read` because the pool hands internals between threads.
 
 ### 11.3 Deliberate Limit: Closed Slot Set
 
@@ -867,7 +920,7 @@ public readonly struct IPv4Layer : ..., IFragmentable
 | Kind | Strategy | Inner-checksum coverage |
 |------|----------|-------------------------|
 | `NetworkLayer` (default, alignment 8) | Build-once, slice-many.  `Length`, `PublishPseudoHeader`, `InnerChecksum` run **once** on the unfragmented scratch.  Per fragment: `Length` + `OuterChecksum` + `Trailer` re-runs on the smaller frame. | Once, on the unfragmented scratch; the transport header carrying it is present in fragment 0 only. |
-| `ApplicationSegmentation` (alignment 16, e.g. SOME/IP-TP) | Per-segment full post-fix walk.  Every emitted segment is its own complete network-layer datagram with its own transport checksum.  Outer `IFragmentable` layers (e.g. IPv4 with DF cleared) are **not** patched — they keep their full headers. | Per segment. |
+| `ApplicationSegmentation` (alignment 16, e.g. SOME/IP-TP) | Per-segment full post-fix walk.  Every emitted segment is its own complete network-layer datagram with its own transport checksum.  Outer `IFragmentable` layers (e.g. IPv4 with DF cleared) are **not** patched — they keep their full headers.  In a session the headers outer to the segmenter are written again per segment after the first, so `IPv4LayerWithAutoIpId` gives each segment its own Identification (RFC 6864 §4.1). | Per segment. |
 
 ### 12.2 Implementation Rules
 
@@ -885,8 +938,17 @@ public readonly struct IPv4Layer : ..., IFragmentable
    write MF + offset in one go (see `IPv4Layer.PatchFragmentHeader`).
 5. Network-layer fragmentables must be on the **innermost** position
    that needs slicing — the iterator picks the innermost fragmentable
-   layer and slices its payload.  Outer fragmentables along the cons-
-   list are intentionally not patched.
+   layer and slices its payload.  Only that layer gets
+   `PatchFragmentHeader`; an outer fragmentable (the outer IPv4 of an
+   IP-in-IP tunnel) keeps its DF bit, offset and Identification and gets
+   only its TotalLength and checksum re-patched (RFC 2003 §3.1).
+6. A layer whose later fragments carry a shorter header overrides
+   `GetFragmentHeaderSize(bool isFirstFragment)` (default `HeaderSize`)
+   and rewrites the header to that size in `PatchFragmentHeader`; the
+   iterator places the slice directly after it.  `IPv4LayerWithOptions`
+   keeps only the options with the copy flag set in fragments after the
+   first (RFC 791 §3.1).  A later size above `HeaderSize` or below zero
+   ends the build with `BuildStatus.InvalidLayerState`.
 
 ---
 
@@ -1021,19 +1083,22 @@ SignalMessageLayer layer = new(layout, values);
    constructor must call `ReferenceEquals(values.Layout, layout)` and
    throw `ArgumentException` on mismatch.  Catches the most common
    test-wiring mistake instead of silently emitting garbage on the wire.
-2. **Layout is immutable, ValueSet is mutable but single-use**.
-   Document this in the type's `<remarks>`.
+2. **Layout is immutable, the value set is mutable**: the layer constructor
+   encodes the values into its own snapshot, so the caller may change and
+   reuse the value set for the next layer.  Document this in the type's
+   `<remarks>`.
 3. **Provide a `For(layout)` factory** on the value set to enforce the
    binding at construction time.
-4. **Provide a raw-bytes escape hatch** for legacy cases:
-   `XxxLayer.FromRawBytes(bytes)`.  Mark it explicitly as legacy in the
-   XML doc; production-style tests should always go through the
-   structured layer constructor.
+4. **Provide a raw-bytes escape hatch** for wire images computed elsewhere:
+   `XxxLayer.FromRawBytes(bytes)` copies the bytes and writes them verbatim.
+   Say in its XML doc that it skips the layout checks; tests that exercise
+   the encoding go through the structured layer constructor.
 5. **Mux selectors are virtual signals**: the encoder reads the
    selector value (raw or physical) from the value set by the mux
    spec's `Name`, then renders only the matching `MuxGroupSpec`.  A
    missing selector value must throw — silent fallback to "group 0" is
-   a footgun.
+   a footgun.  So must a group value or selector value wider than the
+   selector: the writer would mask it onto another group's selector.
 6. **Dispatch bindings (`DispatchBindings`) are pass-through**: the
    FrameBuilder itself does not consume them.  The test bridge writes
    them into the parser JSON and the tshark UAT profile.
@@ -1063,7 +1128,7 @@ via `BuildStatus`:
 | Status | Meaning |
 |--------|---------|
 | `Success` | A frame was written. |
-| `BufferTooSmall` | Caller's buffer is shorter than the frame. |
+| `BufferTooSmall` | Caller's buffer is shorter than the frame, or the unfragmented frame is longer than `Array.MaxLength` so no buffer can hold it. |
 | `FragmentationRequired` | Frame > MTU and either no `IFragmentable` is in the stack or `CanFragment` is `false`. |
 | `InvalidLayerState` | A layer reported a state the frame cannot carry: a length field that cannot represent the frame (IPv4 TotalLength, IPv6 PayloadLength, UDP Length > 65535), UDP over IPv6 with a pinned zero checksum, or a non-power-of-two fragment alignment.  No frame is emitted. |
 | `StackTooDeep` | Cons-list depth > `FrameLimits.MaxSupportedDepth` (32). |
@@ -1080,11 +1145,10 @@ cannot be deferred to construction time belongs in the factory; once
 the struct is constructed, every method is allowed to assume valid
 inputs.
 
-The single exception today is `SignalMessageLayer.WriteHeader` which throws
-`InvalidOperationException` when the active mux selector value matches
-no configured group — a structural mismatch that cannot be caught at
-construction time but should also never occur in well-formed test data.
-Document any such throw-from-write site explicitly.
+`SignalMessageLayer` follows this rule: its constructor encodes every signal
+and throws (for example `InvalidOperationException` when the mux selector
+value matches no configured group), while `WriteHeader` only copies the
+encoded snapshot.  Document any throw-from-write site explicitly.
 
 ### 16.4 Constructor Limits
 
@@ -1093,14 +1157,22 @@ the wire format, not configuration:
 
 | Layer | Limit | Source |
 |-------|-------|--------|
-| `SocketCanLayer`, `SocketCanFdLayer` | `canId` ≤ 0x7FF (standard) / ≤ 0x1FFFFFFF (extended) | Linux SocketCAN |
-| `LinLayer` | `frameId` ≤ 63; `checksumType` ∈ {1, 2} | ISO 17987, DLT_LIN |
-| `FlexRayLayer` | `frameId` ≤ 2047; `cycleCount` ≤ 63; payload ≤ 254 bytes; `typeIndex` ≤ 127 | ISO 17458-2 |
+| `SocketCanLayer`, `SocketCanFdLayer` | `canId` ≤ 0x7FF (standard) / ≤ 0x1FFFFFFF (extended); `data` ≤ 8 / ≤ 64 bytes | Linux SocketCAN |
+| `SocketCanXlLayer` | `data` 1..2048 bytes | ISO 11898-1, Linux SocketCAN |
+| `LinLayer` | `frameId` ≤ 63; `data` ≤ 8 bytes; `checksumType` ∈ {1, 2} | ISO 17987, DLT_LIN |
+| `FlexRayLayer` | `frameId` ≤ 2047; `cycleCount` ≤ 63; payload ≤ 254 bytes and even; `typeIndex` ≤ 127; `hcrc` ≤ 2047; `errorFlags` ≤ 0x1F | ISO 17458-2, DLT_FLEXRAY |
+| `VlanLayer` (and `VlanTag.MakeTci`) | `vlanId` ≤ 4095; `pcp` ≤ 7; `dei` ≤ 1 | IEEE 802.1Q |
+| `LlcLayer.CreateSnap` | `oui` ≤ 0xFFFFFF | IEEE 802.2 SNAP |
+| `LinuxSllLayer`, `LinuxSll2Layer` | `srcAddress` ≤ 8 bytes; SLL2 `hardwareAddressLength` ≤ 255 | LINKTYPE_LINUX_SLL / SLL2 |
+| `PduTransportLayer.Single`, `PduTransportMultiLayer.Create` | PDU id ≤ max of the ID field width; slot payload ≤ max of the Length field width; multi total ≤ `int.MaxValue` (`OverflowException`); single payload above the Length width fails the build with `InvalidLayerState` | AUTOSAR SoAd PDU header |
+| `IPv6Header.MakeVersionClassFlow` (internal) | `flowLabel` ≤ 0xFFFFF | RFC 8200 §3 |
 | `IPv6HopByHopLayer` | option bytes ≤ 2046 (`MaxOptionBytes`) | RFC 8200 §4.3 |
-| `IPv6RoutingLayer` | type-specific data ≤ 2040 bytes (`MaxTypeSpecificDataBytes`) | RFC 8200 §4.4 |
-| `TcpOptionsBuilder` | option area ≤ 40 bytes; `WindowScale` shift ≤ 14; `Sack` 1 to 4 blocks | RFC 9293 §3.1, RFC 7323 §2.3, RFC 2018 §3 |
+| `IPv6RoutingLayer` | type-specific data ≤ 2044 bytes (`MaxTypeSpecificDataBytes`); `4 + length` a multiple of 8 | RFC 8200 §4.4 |
+| `TcpOptionsBuilder` | option area ≤ 40 bytes (a call that does not fit, `SynOptions` included, throws before it writes); `WindowScale` shift ≤ 14; `Sack` 1 to 4 blocks | RFC 9293 §3.1, RFC 7323 §2.3, RFC 2018 §3 |
 | `TcpConnection` stream writes | segment count computed in 64 bits (`SegmentCount`), so a payload near `int.MaxValue` cannot wrap to zero segments | — |
-| `TcpConnection.Open` | `Mss` > 0 | — |
+| `TcpConnection.Open`, per-call `mss` of the write methods | `Mss` 1..65515 (`ArgumentOutOfRangeException` naming `options` or `mss`); over IPv4 a segment above 65,495 bytes fails at build time (`InvalidLayerState`) | IPv6 payload length 65535 − 20-byte TCP header (RFC 8200 §3, RFC 9293 §3.1) |
+| `ChecksumUtils.PseudoHeaderIPv4` | `segment` ≤ 65535 bytes (`ArgumentOutOfRangeException`) | 16-bit pseudo-header length (RFC 768, RFC 9293 §3.1) |
+| Cons-list header sum (`TotalHeaderSize`) | sum of layer `HeaderSize` ≤ `int.MaxValue` (`OverflowException`; only custom layers can reach it) | — |
 
 ---
 
@@ -1116,7 +1188,7 @@ strict.
   `[MethodImpl(MethodImplOptions.AggressiveInlining)]`.
 - `WriteHeader` and `ApplyPostFix` do **not** allocate.
 - Cross-cell capability tests go through the probes in `StackHelpers`
-  (`TryGetLinkMtu`, `TryGetProtocolType`, `PatchNextProtocol`,
+  (`TryGetLinkMtu`, `PatchNextProtocol`,
   `TryGetFragmentation`, `PatchFragmentHeader`, `WriteHeader`, …).  Each probe
   tests `value is IFoo` without a pattern variable (the JIT folds the test to a
   constant per concrete `THead`) and then calls `((IFoo)value).Member`
@@ -1124,7 +1196,9 @@ strict.
   layer through `object`, a `NoInlining` helper, or an interface reference held
   in a local or `out` parameter: that boxes the struct on every frame.
 - `AllocationTests` proves 0 allocated bytes per build for the single-frame and
-  the fragmenting path and per packet of an open session.  The test project disables tiered compilation so the
+  the fragmenting path, per packet of an open session, for a whole `TcpConnection` lifecycle (handshake with and
+  without SYN options, single- and multi-MSS writes, producer writes, fragmenting carriers, teardown) and for
+  `TcpOptionsBuilder.CopyPaddedTo`.  The test project disables tiered compilation so the
   measurement runs optimised code; Tier-0 code never removes boxes.
 
 ### 17.2 Strongly Encouraged
@@ -1162,7 +1236,7 @@ strict.
 | Stateful layer struct | Immutable; per-frame state lives in `SessionState`. | One `Session<>` per producer thread. |
 | `SessionState` | Plain struct owned by the session's pooled internals; not thread-safe. | Drive a session from one thread at a time. |
 | `FrameSequence<>` / `StatefulFrameSequence<>` | `ref struct`; single-use, single-thread. | Never share an iterator; declare it with `using`. |
-| `TcpConnection<,>` | Not thread-safe and not reentrant on one thread. | One connection per thread; a sink must not write on another connection of the same thread while a producer write is in progress. |
+| `TcpConnection<,>` | Not thread-safe; reentrant on one thread: a sink may write on this or another connection while a write is in progress (the inner call uses its own frame and producer buffers). | One connection per thread at a time. |
 | `SignalMessageLayout`, `PduTransportConfigFb`, `SignalMessageValueSet` (read-only consumption) | Immutable. | None. |
 | `SignalMessageValueSet` (mutation) | Not thread-safe. | One value set per emitted frame. |
 
@@ -1203,13 +1277,15 @@ Tests live in `NetworkInspector.FrameBuilder.Tests`:
 NetworkInspector.FrameBuilder.Tests/
   Application/DhcpLayerValidationTests.cs         ← Application-layer validation
   Application/DnsLayerValidationTests.cs
-  Application/PduTransportMultiLayerTests.cs
+  Application/PduTransportLayerTests.cs / Application/PduTransportMultiLayerTests.cs
   Application/SignalMessageLayerWriteRoundTripTests.cs
   Application/TlsRecordLayerValidationTests.cs
   Capabilities/CapabilitySanityTests.cs           ← Marker / overload-set tests
   Capabilities/RawIPv6SmokeTests.cs               ← Position-class tests
   Core/ChecksumUtilsTests.cs
   Frames/FrameTests.cs                            ← Frame bytes and build status
+  Headers/HeaderWriteTests.cs                     ← Header wire bytes through the public layers
+  Helpers/WireSizes.cs                            ← Wire-format header sizes for offset arithmetic
   Layers/SomeIpLayerTests.cs                      ← One file per layer family
   Layers/TcpLayerWithOptionsTests.cs
   Layers/IPv6ExtensionLayerTests.cs
@@ -1218,6 +1294,9 @@ NetworkInspector.FrameBuilder.Tests/
   Layers/LlcLayerTests.cs
   Layers/IcmpV4DestUnreachLayerTests.cs / Layers/IcmpV4RedirectLayerTests.cs
   Layers/IcmpV4TimeExceededLayerTests.cs
+  Layers/BusLayersTests.cs                        ← Bus entry validation and CAN FD padding
+  Layers/VlanLayerTests.cs
+  Layers/DefaultConstructionTests.cs              ← new() and default of value types
   Negative/NegativeCompileTests.cs                ← Compile-time rejections
   Negative/NegativeCompileHarness.cs
   Negative/Snippets/*_must_not_compile.cs.txt
@@ -1229,6 +1308,7 @@ NetworkInspector.FrameBuilder.Tests/
   BusAndExtensionLayerSmokeTests.cs
   FragmentationSmokeTests.cs / StatefulFragmentationTests.cs
   FrameBuilderReviewExtensionTests.cs
+  FrameSequenceCopyTests.cs                       ← By-value sequence copies and the scratch lease
   NewLayerSmokeTests.cs / NewFrameStackSmokeTests.cs
   SessionPoolStressTests.cs
   StatefulSessionSmokeTests.cs
@@ -1306,9 +1386,10 @@ guarantees that cannot be exercised at runtime.
   `IPseudoHeaderIndependent`.
 - ❌ Don't make a layer both `IStatelessLayer` and `IStatefulLayer`.
 - ❌ Don't allocate inside `WriteHeader` / `ApplyPostFix`.
-- ❌ Don't throw inside `ApplyPostFix` (a single documented exception
-  exists in `SignalMessageLayer.WriteHeader` for unmatched mux groups —
-  document any future exception explicitly).
+- ❌ Don't throw inside `WriteHeader` / `ApplyPostFix`; report a runtime
+  condition through `PostFixContext.Status` and validate inputs in the
+  constructor or factory (`SignalMessageLayer` rejects unmatched mux groups
+  there).
 - ❌ Don't use "value 0 means auto" — track a separate explicit bool.
 - ❌ Don't store mutable per-frame state on the layer struct.
 - ❌ Don't use `var`; prefer explicit types or collection expressions
@@ -1435,7 +1516,7 @@ namespace NetworkInspector.FrameBuilder;
 /// </remarks>
 public readonly struct XxxLayer :
     IStatelessLayer, IInteriorLayer, IRequiresPseudoHeader,
-    IProvidesProtocolType, IProvidesNextProtocolValue<IpNextProtocolKind>
+    IProvidesProtocolType, INetworkChild
 {
     private const int LengthOffset = 4;
     private const int ChecksumOffset = 6;
@@ -1598,14 +1679,14 @@ public readonly struct XxxStatefulLayer :
 | If the layer is … | Mandatory markers | Optional markers |
 |------------------|-------------------|------------------|
 | Pure root, no children (CAN, ICMPv4-echo) | `IRootLayer` | `IProvidesMtu` (when carrying a link MTU) |
-| Link/bus root with children (Ethernet, raw-IP) | `IRootLayer`, `IInteriorLayer`, `IPseudoHeaderIndependent`, `IConsumesNextProtocolValue<EtherTypeKind>` | `IProvidesMtu` |
-| Network layer (IPv4, IPv6) | `IInteriorLayer`, `IPseudoHeaderIndependent`, `IProvidesProtocolType`, `IProvidesNextProtocolValue<EtherTypeKind>`, `IConsumesNextProtocolValue<IpNextProtocolKind>`, `IProvidesPseudoHeader` | `IRootLayer` (raw-IP), `IFragmentable` (IPv4 / IPv6-Frag), `IIPv6ExtensionLayer` (IPv6 ext) |
-| Checksum-bearing transport (UDP, TCP, ICMPv6) | `IInteriorLayer` (TCP/UDP) **or** *neither* (terminal echo), `IRequiresPseudoHeader`, `IProvidesProtocolType`, `IProvidesNextProtocolValue<IpNextProtocolKind>` | `IStreamCarrier` (TCP) |
-| Application interior (PDU-Transport single) | `IInteriorLayer`, `IPseudoHeaderIndependent`, `IStatelessLayer` | — |
+| Link/bus root with children (Ethernet, raw-IP) | `IRootLayer`, `IInteriorLayer`, `IPseudoHeaderIndependent`, `IAcceptsLinkChild` | `IProvidesMtu` |
+| Network layer (IPv4, IPv6) | `IInteriorLayer`, `IPseudoHeaderIndependent`, `IProvidesProtocolType`, `ILinkChild`, `INetworkChild`, `IAcceptsNetworkChild`, `IProvidesPseudoHeader` (`IProvidesIPv6PseudoHeader` for IPv6) | `IRootLayer` (raw-IP), `IFragmentable` (IPv4 / IPv6-Frag), `IIPv6ExtensionLayer` (IPv6 ext) |
+| Checksum-bearing transport (UDP, TCP, ICMPv6) | `IInteriorLayer` (TCP/UDP) **or** *neither* (terminal echo), `IRequiresPseudoHeader` (TCP/UDP) or `IRequiresIPv6Carrier` (ICMPv6), `IProvidesProtocolType`, `INetworkChild` | `IStreamCarrier` (TCP) |
+| Application interior (PDU-Transport single, LLC/SNAP) | `IInteriorLayer`, `IPayloadLayer`, `IPseudoHeaderIndependent`, `IStatelessLayer` | `IAcceptsLinkChild` (LLC/SNAP) |
 | Application terminal carrier (SOME/IP, SignalPDU, PDU-Transport multi) | `IPayloadLayer`, `IPseudoHeaderIndependent`, `IStatelessLayer` | `IFragmentable` (SOME/IP-TP) with `FragmentationKind.ApplicationSegmentation` |
-| Pure terminal with outer protocol-type publication (ARP) | `IPseudoHeaderIndependent`, `IProvidesProtocolType`, `IProvidesNextProtocolValue<EtherTypeKind>` | — |
+| Pure terminal with outer protocol-type publication (ARP) | `IPseudoHeaderIndependent`, `IProvidesProtocolType`, `ILinkChild` | — |
 | Stateful auto-counter variant of an existing layer | Same as the stateless original, but `IStatelessLayer` → `IStatefulLayer` | — |
-| IPv6 extension header | `IInteriorLayer`, `IPseudoHeaderIndependent`, `IIPv6ExtensionLayer`, `IProvidesProtocolType`, `IProvidesNextProtocolValue<IpNextProtocolKind>`, `IConsumesNextProtocolValue<IpNextProtocolKind>`, `IProvidesPseudoHeader` | `IFragmentable` (Fragment ext) |
+| IPv6 extension header | `IInteriorLayer`, `IPseudoHeaderIndependent`, `IIPv6ExtensionLayer`, `IProvidesProtocolType`, `INetworkChild`, `IAcceptsNetworkChild`, `IProvidesIPv6PseudoHeader` | `IFragmentable` (Fragment ext) |
 | Trailer (FCS, padding) | `ITrailerLayer` | — |
 
 > When in doubt, find a closely related existing layer and copy its
